@@ -1,0 +1,37 @@
+import { supabase } from './supabase'
+import { OrderError } from './orders'
+import type { Session } from '@supabase/supabase-js'
+
+function requireClient() {
+  if (!supabase) {
+    throw new OrderError('لوحة الباريستا غير مفعّلة حاليًا', 'Supabase is not configured')
+  }
+  return supabase
+}
+
+export async function signInBarista(email: string, password: string): Promise<Session> {
+  const client = requireClient()
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error || !data.session) {
+    throw new OrderError('بيانات الدخول غير صحيحة', error?.message)
+  }
+  return data.session
+}
+
+export async function signOutBarista(): Promise<void> {
+  const client = requireClient()
+  await client.auth.signOut()
+}
+
+export async function getBaristaSession(): Promise<Session | null> {
+  if (!supabase) return null
+  const { data } = await supabase.auth.getSession()
+  return data.session
+}
+
+/** Fires whenever the barista's auth state changes (sign in/out, token refresh). */
+export function onBaristaAuthChange(callback: (session: Session | null) => void) {
+  if (!supabase) return () => {}
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => callback(session))
+  return () => data.subscription.unsubscribe()
+}
