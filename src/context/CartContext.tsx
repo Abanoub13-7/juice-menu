@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react'
 import type { CartLine } from '../types/cart'
 import { lookupProductSize } from '../lib/menuLookup'
+import { getCatalog } from '../lib/catalog'
+import { isSupabaseConfigured } from '../lib/supabase'
 
 export const MAX_QUANTITY = 50
 
@@ -29,9 +31,9 @@ function loadInitialLines(): CartLine[] {
     return parsed.filter((line): line is CartLine => {
       if (!line || typeof line !== 'object') return false
       const candidate = line as Partial<CartLine>
-      const trusted = typeof candidate.productId === 'string' && typeof candidate.sizeLabel === 'string'
+      const trusted = !isSupabaseConfigured && typeof candidate.productId === 'string' && typeof candidate.sizeLabel === 'string'
         ? lookupProductSize(candidate.productId, candidate.sizeLabel)
-        : null
+        : true
       return Boolean(
         trusted &&
         Number.isInteger(candidate.quantity) &&
@@ -56,6 +58,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // works for the current session, it just won't survive a refresh.
     }
   }, [lines])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    let mounted = true
+    void getCatalog().then((rows) => {
+      if (!mounted) return
+      const live = new Map(rows.map((row) => [`${row.product_id}__${row.size}`, row]))
+      setLines((current) => current.flatMap((line) => {
+        const row = live.get(line.key)
+        if (!row) return []
+        return [{ ...line, productName: row.product_name, sizeLabel: row.size, unitPrice: row.unit_price }]
+      }))
+    }).catch(() => {
+      if (mounted) setLines([])
+    })
+    return () => { mounted = false }
+  }, [])
 
   const addLine = useCallback<CartContextValue['addLine']>((input) => {
     const key = `${input.productId}__${input.sizeLabel}`

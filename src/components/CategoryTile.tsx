@@ -1,28 +1,37 @@
-import { getCategoryVisual } from '../data/categoryVisuals'
+import { getFallbackProductImage, getProductImage } from '../data/productImages'
+import type { Product } from '../types/menu'
 
 interface CategoryTileProps {
   visualKey: string | undefined
   size?: 'sm' | 'lg'
+  product?: Product
 }
 
-/**
- * Renders a decorative gradient tile with a category-appropriate icon in
- * place of a product photo. This is visual flavor only — it is derived
- * purely from the category/subcategory id, never from the product's name or
- * price, and can be swapped for real photography later by editing
- * `data/categoryVisuals.ts` or replacing this component.
- */
-export default function CategoryTile({ visualKey, size = 'sm' }: CategoryTileProps) {
-  const { icon: Icon, gradient } = getCategoryVisual(visualKey)
-  const dims = size === 'lg' ? 'h-16 w-16' : 'h-12 w-12'
-  const iconDims = size === 'lg' ? 'h-7 w-7' : 'h-5 w-5'
+/** Product photography is resolved by the stable catalog product ID. */
+export default function CategoryTile({ size = 'sm', product }: CategoryTileProps) {
+  const source = product ? getProductImage(product) : getFallbackProductImage()
+  const dims = size === 'lg' ? 'h-24 w-24' : 'h-[148px] w-full min-[390px]:h-[116px]'
 
   return (
     <div
-      className={`flex ${dims} shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${gradient} shadow-inner`}
-      aria-hidden="true"
+      className={`${dims} relative shrink-0 overflow-hidden rounded-[18px] bg-[#f4efe5]`}
     >
-      <Icon className={`${iconDims} text-white/90`} strokeWidth={1.75} />
+      <img
+        src={source.url}
+        alt={product?.name ?? ''}
+        loading="lazy"
+        width={360}
+        height={260}
+        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+        onError={(event) => {
+          const fallbackUrl = getFallbackProductImage().url
+          if (event.currentTarget.src !== fallbackUrl) {
+            event.currentTarget.src = fallbackUrl
+          } else {
+            event.currentTarget.style.display = 'none'
+          }
+        }}
+      />
     </div>
   )
 }

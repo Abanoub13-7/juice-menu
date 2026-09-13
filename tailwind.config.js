@@ -29,7 +29,7 @@ export default {
         body: ['"Tajawal"', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 2px 10px rgba(6, 40, 34, 0.35)',
+        card: '0 10px 30px rgba(56, 44, 24, 0.06)',
       },
     },
   },

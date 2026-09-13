@@ -8,16 +8,16 @@
   }
 
   body {
-    @apply bg-teal-900 text-cream font-body antialiased;
+    @apply bg-[#fbfaf6] text-[#20352a] font-body antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
   ::selection {
-    @apply bg-gold-400/40 text-white;
+    @apply bg-[#f29a4a]/40 text-[#20352a];
   }
 
   :focus-visible {
-    outline: 2px solid #e3c27a;
+    outline: 2px solid #2f805e;
     outline-offset: 2px;
     border-radius: 4px;
   }

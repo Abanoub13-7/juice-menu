@@ -22,11 +22,11 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
   return (
     <nav
       aria-label="فئات المنيو"
-      className="sticky top-[60px] z-20 bg-teal-900/95 backdrop-blur border-b border-white/5"
+      className="sticky top-[86px] z-20 border-b border-[#e8e0d2] bg-[#fbfaf6]/95 backdrop-blur"
     >
       <div
         ref={containerRef}
-        className="no-scrollbar mx-auto flex max-w-2xl gap-2 overflow-x-auto px-4 py-2.5"
+        className="no-scrollbar mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 py-3 sm:px-6"
       >
         {categories.map((cat) => {
           const isActive = cat.id === activeId
@@ -40,8 +40,8 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
               className={
                 'shrink-0 rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap transition-colors ' +
                 (isActive
-                  ? 'bg-gold-400 text-teal-950'
-                  : 'bg-teal-800/70 text-cream/80 border border-white/10 hover:bg-teal-800')
+                  ? 'bg-[#2f805e] text-white shadow-sm'
+                  : 'border border-[#e5ded1] bg-white text-[#667367] hover:border-[#2f805e]/40')
               }
             >
               {cat.name}

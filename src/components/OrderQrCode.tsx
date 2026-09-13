@@ -8,7 +8,7 @@ export default function OrderQrCode({ token }: { token: string }) {
   const url = `${baseUrl}/order/${token}`
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-5">
+    <div className="flex flex-col items-center gap-3 rounded-[22px] border border-[#e8e0d2] bg-white p-5 shadow-sm">
       <QRCodeSVG value={url} size={196} level="M" includeMargin={false} />
       <p dir="ltr" className="text-[11px] text-teal-900/60 break-all text-center max-w-[220px]">
         {url}

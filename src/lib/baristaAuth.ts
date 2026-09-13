@@ -29,6 +29,11 @@ export async function getBaristaSession(): Promise<Session | null> {
   return data.session
 }
 
+/** Frontend convenience check only; the database RPC remains the security boundary. */
+export function isAdminSession(session: Session | null): boolean {
+  return session?.user.app_metadata?.role === 'admin'
+}
+
 /** Fires whenever the barista's auth state changes (sign in/out, token refresh). */
 export function onBaristaAuthChange(callback: (session: Session | null) => void) {
   if (!supabase) return () => {}

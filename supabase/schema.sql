@@ -52,6 +52,15 @@ create table if not exists public.menu_catalog (
   product_name text not null,
   size text not null,
   unit_price numeric(10, 2) not null check (unit_price >= 0),
+  ingredients text,
+  category_id text,
+  category_name text,
+  subcategory_id text,
+  subcategory_name text,
+  product_sort_order integer,
+  size_sort_order integer,
+  is_active boolean not null default true,
+  product_is_active boolean not null default true,
   primary key (product_id, size)
 );
 alter table public.menu_catalog enable row level security;

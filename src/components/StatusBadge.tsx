@@ -2,10 +2,10 @@ import type { OrderStatus } from '../types/order'
 import { ORDER_STATUS_LABELS_AR } from '../types/order'
 
 const STATUS_STYLES: Record<OrderStatus, string> = {
-  new: 'bg-sky-400/15 text-sky-300 border-sky-400/30',
-  preparing: 'bg-gold-400/15 text-gold-300 border-gold-400/30',
-  ready: 'bg-emerald-400/15 text-emerald-300 border-emerald-400/30',
-  completed: 'bg-cream/10 text-cream/60 border-cream/20',
+  new: 'bg-[#e8f2f7] text-[#32718a] border-[#c7e0ea]',
+  preparing: 'bg-[#fff3dd] text-[#a86028] border-[#f7d4a0]',
+  ready: 'bg-[#e4f3e9] text-[#2f805e] border-[#bfe2ca]',
+  completed: 'bg-[#f0eee9] text-[#687268] border-[#dedbd3]',
 }
 
 export default function StatusBadge({ status, large }: { status: OrderStatus; large?: boolean }) {

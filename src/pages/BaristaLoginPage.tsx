@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { signInBarista } from '../lib/baristaAuth'
 import { OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -10,6 +10,7 @@ export default function BaristaLoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -17,7 +18,8 @@ export default function BaristaLoginPage() {
     setLoading(true)
     try {
       await signInBarista(email, password)
-      navigate('/barista')
+      const destination = (location.state as { from?: string } | null)?.from ?? '/barista'
+      navigate(destination, { replace: true })
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تسجيل الدخول')
     } finally {

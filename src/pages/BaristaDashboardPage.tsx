@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { LogOut, Printer } from 'lucide-react'
-import { getBaristaSession, onBaristaAuthChange, signOutBarista } from '../lib/baristaAuth'
+import { Printer } from 'lucide-react'
+import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
 import { isSupabaseConfigured } from '../lib/supabase'
+import StaffNav from '../components/StaffNav'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -19,6 +20,7 @@ const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
 export default function BaristaDashboardPage() {
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [authed, setAuthed] = useState(false)
+  const [admin, setAdmin] = useState(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -39,6 +41,7 @@ export default function BaristaDashboardPage() {
     async function init() {
       const session = await getBaristaSession()
       setAuthed(Boolean(session))
+      setAdmin(isAdminSession(session))
       setCheckingAuth(false)
       if (session) {
         await refresh()
@@ -77,17 +80,7 @@ export default function BaristaDashboardPage() {
 
   return (
     <div className="min-h-screen bg-teal-950 text-cream p-4">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="font-display text-xl text-gold-300">لوحة الباريستا</h1>
-        <button
-          type="button"
-          onClick={() => signOutBarista()}
-          className="flex items-center gap-1.5 rounded-full bg-teal-800 border border-white/10 px-3 py-1.5 text-sm active:scale-95"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          خروج
-        </button>
-      </div>
+      <StaffNav admin={admin} />
 
       {error && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-clay-500/15 px-3 py-2 text-sm text-clay-500">

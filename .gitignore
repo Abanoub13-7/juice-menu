@@ -11,3 +11,8 @@ yarn-error.log*
 .env
 .env.*
 !.env.example
+
+supabase/.temp/
+
+CON
+supabase/.temp/

@@ -382,9 +382,3 @@ export function getAllProducts(): SearchableProduct[] {
   return out
 }
 
-export const shopInfo = {
-  nameAr: 'سيتي درينك الهرم',
-  nameEn: 'City Drink Alharam',
-  address: 'شارع الهرم - مدينة بيتكو - مطعم جاد 32',
-  phone: '01128929398',
-}
