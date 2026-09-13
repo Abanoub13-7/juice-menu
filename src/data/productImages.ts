@@ -42,6 +42,10 @@ const ASSETS = {
     'https://upload.wikimedia.org/wikipedia/commons/6/63/Sugarcanejuice.jpg',
     'Wikimedia Commons: sugarcane juice in cups',
   ),
+  sharedDateSobiaHibiscusCarobDoum: directImage(
+    'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS9tZX0PxDxRL8vWB0Kqr-l2SV7twjvAyG1z2ybhroFYbVVrTcQQc_HNB0&s',
+    'Google image proxy for the shared Instagram image',
+  ),
   dessert: image('photo-1551024506-0bccd828d307', 'chocolate dessert', 'dedicated'),
 } as const
 
@@ -54,6 +58,10 @@ function includesAny(text: string, words: string[]) {
 function assetForProduct({ product, categoryId, subcategoryId }: SearchableProduct): ProductImageSource {
   const key = `${product.name} ${product.ingredients ?? ''}`
   const visualKey = subcategoryId ?? categoryId
+
+  if (includesAny(key, ['تمر', 'سوبيا', 'عناب', 'خروب', 'دوم'])) {
+    return ASSETS.sharedDateSobiaHibiscusCarobDoum
+  }
 
   if (key.includes('قصب')) return ASSETS.sugarcane
 
