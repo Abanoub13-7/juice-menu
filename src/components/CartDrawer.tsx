@@ -63,6 +63,11 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
                   <p className="text-[12px] text-[#a86028]">
                     {line.sizeLabel} · {line.unitPrice} ج.م
                   </p>
+                  {line.notes && (
+                    <p className="mt-1.5 rounded-lg bg-[#f7f3eb] px-2 py-1 text-[11px] leading-5 text-[#687268]">
+                      <span className="font-bold text-[#526157]">ملاحظات: </span>{line.notes}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center rounded-full bg-[#faf8f3] border border-[#e6dfd3] shrink-0">

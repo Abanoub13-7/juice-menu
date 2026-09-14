@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Printer } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
-import { advanceOrderStatus, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
+import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
@@ -70,6 +70,17 @@ export default function BaristaDashboardPage() {
     }
   }
 
+  async function handleDeleteCompleted() {
+    if (!window.confirm('هل أنت متأكد من حذف جميع الطلبات المكتملة؟ لا يمكن التراجع عن هذا الإجراء.')) return
+    try {
+      const removed = await deleteCompletedOrders()
+      await refresh()
+      window.alert(`تم حذف ${removed} طلب مكتمل`)
+    } catch (err) {
+      setError(err instanceof OrderError ? err.userMessage : 'تعذر حذف الطلبات المكتملة')
+    }
+  }
+
   if (!isSupabaseConfigured) {
     return <Centered>لوحة الباريستا غير متاحة — لم يتم ربط قاعدة البيانات بعد (راجع README)</Centered>
   }
@@ -81,6 +92,8 @@ export default function BaristaDashboardPage() {
   return (
     <div className="min-h-screen bg-teal-950 text-cream p-4">
       <StaffNav admin={admin} />
+
+      {admin && <div className="mb-4 flex justify-end"><button type="button" onClick={() => void handleDeleteCompleted()} className="rounded-full border border-clay-500/50 px-4 py-2 text-xs font-bold text-clay-500 hover:bg-clay-500/10">حذف كل الطلبات المكتملة</button></div>}
 
       {error && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-clay-500/15 px-3 py-2 text-sm text-clay-500">
@@ -135,9 +148,10 @@ function OrderCard({ order, onAdvance }: { order: OrderWithItems; onAdvance: () 
 
       <div className="flex flex-col gap-0.5 mb-2">
         {order.items.map((item) => (
-          <p key={item.id} className="text-[13px] text-cream/90">
-            {item.product_name_snapshot} <span className="text-cream/50">({item.size})</span> × {item.quantity}
-          </p>
+          <div key={item.id} className="text-[13px] text-cream/90">
+            <p>{item.product_name_snapshot} <span className="text-cream/50">({item.size})</span> × {item.quantity}</p>
+            {item.notes && <p className="mt-1 rounded-md bg-gold-300/10 px-2 py-1 text-[11px] leading-5 text-gold-200"><span className="font-bold">ملاحظات: </span>{item.notes}</p>}
+          </div>
         ))}
       </div>
 

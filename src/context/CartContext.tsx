@@ -13,7 +13,7 @@ interface CartContextValue {
   lines: CartLine[]
   itemCount: number
   subtotal: number
-  addLine: (input: { productId: string; productName: string; sizeLabel: string; unitPrice: number; quantity: number }) => void
+  addLine: (input: { productId: string; productName: string; sizeLabel: string; unitPrice: number; quantity: number; notes?: string }) => void
   incrementLine: (key: string) => void
   decrementLine: (key: string) => void
   removeLine: (key: string) => void
@@ -38,7 +38,8 @@ function loadInitialLines(): CartLine[] {
         trusted &&
         Number.isInteger(candidate.quantity) &&
         (candidate.quantity as number) >= 1 &&
-        (candidate.quantity as number) <= MAX_QUANTITY,
+        (candidate.quantity as number) <= MAX_QUANTITY &&
+        (candidate.notes === undefined || typeof candidate.notes === 'string'),
       )
     })
   } catch {
@@ -66,7 +67,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!mounted) return
       const live = new Map(rows.map((row) => [`${row.product_id}__${row.size}`, row]))
       setLines((current) => current.flatMap((line) => {
-        const row = live.get(line.key)
+        const row = live.get(`${line.productId}__${line.sizeLabel}`)
         if (!row) return []
         return [{ ...line, productName: row.product_name, sizeLabel: row.size, unitPrice: row.unit_price }]
       }))
@@ -77,7 +78,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const addLine = useCallback<CartContextValue['addLine']>((input) => {
-    const key = `${input.productId}__${input.sizeLabel}`
+    const notes = input.notes?.trim().slice(0, 500) || undefined
+    const key = `${input.productId}__${input.sizeLabel}__${encodeURIComponent(notes ?? '')}`
     setLines((prev) => {
       const existing = prev.find((l) => l.key === key)
       if (existing) {
@@ -85,7 +87,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           l.key === key ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + input.quantity) } : l,
         )
       }
-      return [...prev, { key, ...input, quantity: Math.min(MAX_QUANTITY, Math.max(1, input.quantity)) }]
+      return [...prev, { key, ...input, notes, quantity: Math.min(MAX_QUANTITY, Math.max(1, input.quantity)) }]
     })
   }, [])
 

@@ -107,13 +107,13 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
 
         {results.length > 0 && (
           <div className="flex flex-col gap-2 pb-6">
-            {results.map(({ product, categoryId, categoryName, subcategoryId, subcategoryName }) => (
+            {results.map(({ product, categoryName, subcategoryName }) => (
               <div key={product.id}>
                 <p className="text-[11px] text-[#a86028] font-semibold mb-1">
                   {categoryName}
                   {subcategoryName ? ` · ${subcategoryName}` : ''}
                 </p>
-                <ProductCard product={product} visualKey={subcategoryId ?? categoryId} />
+                <ProductCard product={product} />
               </div>
             ))}
           </div>

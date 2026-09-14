@@ -16,6 +16,20 @@ export interface CatalogRow {
   is_active: boolean
   product_is_active: boolean
 }
+export interface MenuCategory { id: string; name: string; image_url: string | null; sort_order: number; is_active: boolean }
+
+/**
+ * Raw row shape returned by the category RPCs.
+ * `get_menu_categories` (public) lists active rows only, so it has no
+ * `is_active` column, while `get_menu_categories_admin` always returns it.
+ */
+interface MenuCategoryRow {
+  id: string
+  name: string
+  image_url: string | null
+  sort_order: number
+  is_active?: boolean | null
+}
 
 export interface CatalogProduct {
   product_id: string
@@ -49,6 +63,39 @@ export async function getCatalog(): Promise<CatalogRow[]> {
   const { data, error } = await requireClient().rpc('get_menu_catalog')
   return parseCatalogResponse(data, error)
 }
+/**
+ * Maps a raw RPC row to `MenuCategory`.
+ * A missing `is_active` means the row came from the public RPC, which lists
+ * active rows only, so it is reported as active.
+ */
+function mapMenuCategory(row: MenuCategoryRow): MenuCategory {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    image_url: row.image_url ? String(row.image_url) : null,
+    sort_order: Number(row.sort_order),
+    is_active: row.is_active === undefined || row.is_active === null ? true : Boolean(row.is_active),
+  }
+}
+
+export async function getMenuCategories(): Promise<MenuCategory[]> {
+  const { data, error } = await requireClient().rpc('get_menu_categories')
+  if (error || !Array.isArray(data)) throw new CatalogError('تعذر تحميل الفئات', error?.message)
+  return (data as MenuCategoryRow[]).map((row) => mapMenuCategory(row))
+}
+export async function getAdminMenuCategories(): Promise<MenuCategory[]> {
+  const { data, error } = await requireClient().rpc('get_menu_categories_admin')
+  if (error || !Array.isArray(data)) throw new CatalogError('تعذر تحميل الفئات', error?.message)
+  return (data as MenuCategoryRow[]).map((row) => mapMenuCategory(row))
+}
+export async function saveMenuCategory(input: MenuCategory): Promise<void> {
+  const id = input.id.trim(); const name = input.name.trim()
+  if (!/^[a-z0-9-]+$/.test(id) || !name) throw new CatalogError('بيانات الفئة غير صالحة')
+  const { error } = await requireClient().rpc('admin_upsert_menu_category', { p_id: id, p_name: name, p_image_url: input.image_url?.trim() || null, p_sort_order: input.sort_order, p_is_active: input.is_active })
+  if (error) throw new CatalogError('تعذر حفظ الفئة', error.message)
+}
+export async function moveMenuCategory(id:string,direction:number): Promise<void> { const {error}=await requireClient().rpc('admin_move_menu_category',{p_id:id,p_direction:direction}); if(error) throw new CatalogError('تعذر ترتيب الفئة',error.message) }
+export async function deleteMenuCategory(id:string): Promise<void> { const {error}=await requireClient().rpc('admin_delete_menu_category',{p_id:id}); if(error) throw new CatalogError('تعذر حذف الفئة',error.message) }
 
 export async function getAdminCatalog(): Promise<CatalogRow[]> {
   const { data, error } = await requireClient().rpc('get_menu_catalog_admin')
@@ -173,7 +220,7 @@ export function mergeCatalogPrices(categories: Category[], rows: CatalogRow[]): 
   }))
 }
 
-export function buildLiveCategories(rows: CatalogRow[], fallback: Category[]): Category[] {
+export function buildLiveCategories(rows: CatalogRow[], fallback: Category[], managedCategories: MenuCategory[] = []): Category[] {
   const fallbackProducts = new Map(getAllProducts(fallback).map(({ product }) => [product.id, product]))
   const categories = new Map<string, Category>()
   const liveProducts = new Map<string, Product>()
@@ -181,7 +228,8 @@ export function buildLiveCategories(rows: CatalogRow[], fallback: Category[]): C
   for (const row of rows) {
     let category = categories.get(row.category_id)
     if (!category) {
-      category = { id: row.category_id, name: row.category_name, products: [] }
+      const managed = managedCategories.find((item) => item.id === row.category_id)
+      category = { id: row.category_id, name: managed?.name ?? row.category_name, imageUrl: managed?.image_url ?? undefined, products: [] }
       categories.set(row.category_id, category)
     }
     const source = fallbackProducts.get(row.product_id)
@@ -209,7 +257,8 @@ export function buildLiveCategories(rows: CatalogRow[], fallback: Category[]): C
     }
   }
 
-  return Array.from(categories.values())
+  for (const managed of managedCategories) if (!categories.has(managed.id)) categories.set(managed.id, { id: managed.id, name: managed.name, imageUrl: managed.image_url ?? undefined, products: [] })
+  return Array.from(categories.values()).sort((a, b) => managedCategories.findIndex((item) => item.id === a.id) - managedCategories.findIndex((item) => item.id === b.id))
 }
 
 export function groupCatalogProducts(rows: CatalogRow[]): CatalogProduct[] {

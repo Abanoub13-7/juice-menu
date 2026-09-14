@@ -51,6 +51,27 @@ const ASSETS = {
 
 const FALLBACK = ASSETS.freshFruit
 
+/** One existing visual asset per top-level menu category. Product images remain
+ * available for legacy uses, but the customer menu now uses this compact
+ * category-level mapping instead of repeating an image on every product. */
+const CATEGORY_IMAGES: Record<string, ProductImageSource> = {
+  qasab: ASSETS.sugarcane,
+  'fresh-juice': ASSETS.orange,
+  'fresh-fruit': ASSETS.mango,
+  roasted: ASSETS.nuts,
+  milkshake: ASSETS.milkshake,
+  cocktails: ASSETS.mixedFruit,
+  'city-crash': ASSETS.lemonMint,
+  'diet-zone': ASSETS.green,
+  desserts: ASSETS.dessert,
+  'fruit-boxes': ASSETS.freshFruit,
+  jugs: ASSETS.lemonMint,
+}
+
+export function getCategoryImage(categoryId: string): ProductImageSource {
+  return CATEGORY_IMAGES[categoryId] ?? FALLBACK
+}
+
 function includesAny(text: string, words: string[]) {
   return words.some((word) => text.includes(word))
 }

@@ -38,6 +38,7 @@ create table if not exists public.order_items (
   quantity integer not null check (quantity > 0 and quantity <= 50),
   unit_price numeric(10, 2) not null check (unit_price >= 0),
   subtotal numeric(10, 2) not null check (subtotal >= 0),
+  notes text check (notes is null or char_length(notes) <= 500),
   constraint subtotal_matches_line check (subtotal = quantity * unit_price)
 );
 
@@ -206,7 +207,8 @@ begin
       (select jsonb_agg(jsonb_build_object(
         'id', i.id, 'order_id', i.order_id, 'product_id', i.product_id,
         'product_name_snapshot', i.product_name_snapshot, 'size', i.size,
-        'quantity', i.quantity, 'unit_price', i.unit_price, 'subtotal', i.subtotal
+        'quantity', i.quantity, 'unit_price', i.unit_price, 'subtotal', i.subtotal,
+        'notes', i.notes
       ) order by i.id) from public.order_items i where i.order_id = o.id),
       '[]'::jsonb
     )
@@ -239,6 +241,7 @@ declare
   item_quantity integer;
   item_size text;
   item_product_id text;
+  item_notes text;
   item_total numeric(10, 2) := 0;
   item_count integer := 0;
   generated_code text;
@@ -253,6 +256,13 @@ begin
     if item_count > 100 then raise exception 'Too many order items'; end if;
     item_product_id := item->>'product_id';
     item_size := item->>'size';
+    if item ? 'notes' and jsonb_typeof(item->'notes') not in ('string', 'null') then
+      raise exception 'Invalid order item notes';
+    end if;
+    item_notes := nullif(btrim(item->>'notes'), '');
+    if item_notes is not null and char_length(item_notes) > 500 then
+      raise exception 'Order item notes are too long';
+    end if;
     if item_product_id is null or item_size is null
       or jsonb_typeof(item->'quantity') is distinct from 'number' then
       raise exception 'Invalid order item';
@@ -288,14 +298,15 @@ begin
     item_product_id := item->>'product_id';
     item_size := item->>'size';
     item_quantity := (item->>'quantity')::integer;
+    item_notes := nullif(btrim(item->>'notes'), '');
     select product_id, product_name, size, unit_price into catalog_row
     from public.menu_catalog
     where product_id = item_product_id and size = item_size;
     insert into public.order_items (
-      order_id, product_id, product_name_snapshot, size, quantity, unit_price, subtotal
+      order_id, product_id, product_name_snapshot, size, quantity, unit_price, subtotal, notes
     ) values (
       new_order.id, catalog_row.product_id, catalog_row.product_name, catalog_row.size,
-      item_quantity, catalog_row.unit_price, catalog_row.unit_price * item_quantity
+      item_quantity, catalog_row.unit_price, catalog_row.unit_price * item_quantity, item_notes
     );
   end loop;
 

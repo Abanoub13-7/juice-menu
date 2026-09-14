@@ -45,6 +45,7 @@ export async function createOrder(cartLines: CartLine[]): Promise<CreatedOrder> 
     product_id: line.productId,
     size: line.sizeLabel,
     quantity: line.quantity,
+    notes: line.notes,
   }))
   const { data, error } = await client.rpc('create_order', { p_items: items })
   if (error || !data) {
@@ -152,4 +153,10 @@ export async function advanceOrderStatus(orderId: string, currentStatus: OrderSt
   })
 
   if (error) throw new OrderError('تعذر تحديث حالة الطلب', error.message)
+}
+
+export async function deleteCompletedOrders(): Promise<number> {
+  const { data, error } = await requireClient().rpc('admin_delete_completed_orders')
+  if (error) throw new OrderError('تعذر حذف الطلبات المكتملة', error.message)
+  return Number(data ?? 0)
 }

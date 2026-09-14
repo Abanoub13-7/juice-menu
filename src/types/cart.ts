@@ -4,14 +4,15 @@
  * edits never change what's already sitting in someone's cart.
  */
 export interface CartLine {
-  /** Stable key: `${productId}__${sizeLabel}` — lets the same product with
-   *  two different sizes exist as two separate lines. */
+  /** Stable key includes the normalized note, so differently customized
+   *  versions of the same product always remain separate lines. */
   key: string
   productId: string
   productName: string
   sizeLabel: string
   unitPrice: number
   quantity: number
+  notes?: string
 }
 
 export interface CartTotals {

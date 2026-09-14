@@ -31,6 +31,7 @@ export interface Subcategory {
 export interface Category {
   id: string
   name: string
+  imageUrl?: string
   /** Flat categories set `products` directly. */
   products?: Product[]
   /** Grouped categories (e.g. fresh fruit by flavor) set `subcategories` instead. */

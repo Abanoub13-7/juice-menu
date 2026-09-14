@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { menu } from '../data/menu'
-import { buildLiveCategories, getCatalog } from '../lib/catalog'
+import { buildLiveCategories, getCatalog, getMenuCategories, type MenuCategory } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 export function useLiveMenu() {
@@ -11,8 +11,17 @@ export function useLiveMenu() {
   const refresh = useCallback(async () => {
     try {
       setError(null)
-      const rows = await getCatalog()
-      setCategories(buildLiveCategories(rows, menu))
+      // Category metadata is optional: a missing RPC (for example when the
+      // migration is not applied yet) must not take down the live menu that
+      // getCatalog() provides.
+      const [rows, managedCategories] = await Promise.all([
+        getCatalog(),
+        getMenuCategories().catch((err: unknown) => {
+          if (import.meta.env.DEV) console.warn('get_menu_categories is unavailable, falling back to the static categories:', err)
+          return [] as MenuCategory[]
+        }),
+      ])
+      setCategories(buildLiveCategories(rows, menu, managedCategories))
     } catch (err) {
       if (isSupabaseConfigured) {
         setCategories([])

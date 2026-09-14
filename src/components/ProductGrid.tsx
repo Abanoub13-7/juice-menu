@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import type { Category } from '../types/menu'
 import ProductCard from './ProductCard'
+import CategoryHeader from './CategoryHeader'
 
 interface ProductGridProps {
   categories: Category[]
@@ -21,15 +22,12 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(function Produc
           className="scroll-mt-[140px] mb-12"
           aria-labelledby={`cat-${cat.id}-heading`}
         >
-          <h2 id={`cat-${cat.id}-heading`} className="font-display text-2xl font-bold text-[#20352a] mb-1">
-            {cat.name}
-          </h2>
-          <div className="mb-4 h-1 w-12 rounded-full bg-[#f29a4a]" />
+          <CategoryHeader category={cat} />
 
           {cat.products && cat.products.length > 0 && (
-            <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {cat.products.map((product) => (
-                <ProductCard key={product.id} product={product} visualKey={cat.id} />
+                <ProductCard key={product.id} product={product} />
               ))}
             </div>
           )}
@@ -37,9 +35,9 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(function Produc
           {cat.subcategories?.map((sub) => (
               <div key={sub.id} className="mb-8 last:mb-0">
               <h3 className="mb-3 text-[15px] font-bold text-[#657266]">{sub.name}</h3>
-              <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {sub.products.map((product) => (
-                  <ProductCard key={product.id} product={product} visualKey={sub.id} />
+                  <ProductCard key={product.id} product={product} />
                 ))}
               </div>
             </div>

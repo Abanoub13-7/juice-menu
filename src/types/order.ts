@@ -20,6 +20,7 @@ export interface OrderItemRecord {
   quantity: number
   unit_price: number
   subtotal: number
+  notes: string | null
 }
 
 export interface OrderRecord {
@@ -45,4 +46,5 @@ export interface NewOrderItemInput {
   size: string
   quantity: number
   unitPrice: number
+  notes?: string
 }

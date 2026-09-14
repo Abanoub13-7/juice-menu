@@ -6,7 +6,7 @@ export default function StoreBranches() {
     <section aria-labelledby="branches-heading">
       <div className="mb-4">
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#a86028]">فروعنا</p>
-        <h2 id="branches-heading" className="font-display text-2xl font-bold text-[#20352a]"> الهرم - فيصل - المريوطية - ش التحرير - البحوث - ش مصر والسودان </h2>
+        <h2 id="branches-heading" className="font-display text-2xl font-bold text-[#20352a]">{storeConfig.branchesHeading}</h2>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {storeConfig.branches.map((branch) => (

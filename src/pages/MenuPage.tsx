@@ -6,11 +6,8 @@ import Footer from '../components/Footer'
 import SearchOverlay from '../components/SearchOverlay'
 import CartButton from '../components/CartButton'
 import CartDrawer from '../components/CartDrawer'
-import StoreBranches from '../components/StoreBranches'
-import StoreContact from '../components/StoreContact'
-import StoreLocation from '../components/StoreLocation'
+import StoreInfo from '../components/StoreInfo'
 import { menu } from '../data/menu'
-import { storeConfig } from '../config/store'
 import { useActiveSection } from '../hooks/useActiveSection'
 import { useLiveMenu } from '../hooks/useLiveMenu'
 import { ArrowDown, Leaf } from 'lucide-react'
@@ -20,6 +17,9 @@ export default function MenuPage() {
   const [cartOpen, setCartOpen] = useState(false)
   const { categories, error } = useLiveMenu()
   const { activeId, registerSection, scrollToSection } = useActiveSection(menu[0].id)
+  const scrollToStoreInfo = () => {
+    document.getElementById('store-info')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   if (error) {
     return <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#fbfaf6] px-6 text-center text-[#687268]">تعذر تحميل المنيو الحالية. برجاء المحاولة لاحقًا.</div>
@@ -27,7 +27,7 @@ export default function MenuPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Header onSearchOpen={() => setSearchOpen(true)} />
+      <Header onSearchOpen={() => setSearchOpen(true)} onStoreInfoOpen={scrollToStoreInfo} />
       <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />
 
       <section className="mx-auto grid w-full max-w-6xl gap-5 px-4 pb-2 pt-6 sm:px-6 md:grid-cols-[1.1fr_.9fr] md:items-center md:pt-10">
@@ -48,18 +48,7 @@ export default function MenuPage() {
       <main className="flex-1 pb-24">
         <ProductGrid categories={categories} registerSection={registerSection} />
 
-        <section className="mx-auto grid max-w-6xl gap-5 px-4 pb-12 sm:px-6 lg:grid-cols-[1.15fr_.85fr] lg:items-start">
-          <StoreLocation />
-          <div className="space-y-6 rounded-[24px] bg-[#f3f0e8] p-5 sm:p-6">
-            <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#a86028]">عن المكان</p>
-              <h2 className="font-display text-2xl font-bold text-[#20352a]">نكهة قريبة منك</h2>
-              <p className="mt-2 text-sm leading-7 text-[#687268]">{`اختار طلبك من المنيو، وتعالى عندنا في ${storeConfig.nameAr} أو تواصل معنا مباشرة.`}</p>
-            </div>
-            <StoreContact />
-            <StoreBranches />
-          </div>
-        </section>
+        <StoreInfo />
       </main>
 
       <Footer />

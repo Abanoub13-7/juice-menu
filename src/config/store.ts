@@ -9,6 +9,7 @@ export interface StoreConfig {
   nameAr: string
   nameEn: string
   description: string
+  branchesHeading: string
   phone: string
   whatsapp?: string
   address: string
@@ -26,14 +27,16 @@ export interface StoreConfig {
 }
 
 const address = 'شارع الهرم - مدينة بيتكو - مطعم جاد 32'
+const phone = '01128929398'
 const mapQuery = encodeURIComponent(address)
 const mapUrl = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`
 
 export const storeConfig: StoreConfig = {
-  nameAr: 'سيتي درينك الهرم',
-  nameEn: 'City Drink Alharam',
-  description: 'المنيو الرقمي الرسمي لـ City Drink Alharam: عصائر فريش، كوكتيلات، ميلك شيك، محمصات، وجراكن باللتر.',
-  phone: '01128929398',
+  nameAr: 'سويت درينك الهرم',
+  nameEn: 'Sweet Drink Alharam',
+  description: 'المنيو الرقمي الرسمي لـ sweet Drink Alharam: عصائر فريش، كوكتيلات، ميلك شيك، محمصات، وجراكن باللتر.',
+  branchesHeading: 'الهرم - فيصل - المريوطية - ش التحرير - البحوث - ش مصر والسودان',
+  phone,
   address,
   location: {
     mapUrl,
@@ -41,9 +44,9 @@ export const storeConfig: StoreConfig = {
   },
   branches: [
     {
-      name: 'سيتي درينك الهرم',
+      name: 'سويت درينك الهرم',
       address,
-      phone: '01128929398',
+      phone,
       mapUrl,
     },
   ],
