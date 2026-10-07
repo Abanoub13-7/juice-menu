@@ -32,7 +32,7 @@ const mapQuery = encodeURIComponent(address)
 const mapUrl = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`
 
 export const storeConfig: StoreConfig = {
-  nameAr: 'سويت درينك الهرم',
+  nameAr: 'سيتي درينك الهرم',
   nameEn: 'Sweet Drink Alharam',
   description: 'المنيو الرقمي الرسمي لـ sweet Drink Alharam: عصائر فريش، كوكتيلات، ميلك شيك، محمصات، وجراكن باللتر.',
   branchesHeading: 'الهرم - فيصل - المريوطية - ش التحرير - البحوث - ش مصر والسودان',
@@ -44,7 +44,7 @@ export const storeConfig: StoreConfig = {
   },
   branches: [
     {
-      name: 'سويت درينك الهرم',
+      name: 'سيتي درينك الهرم',
       address,
       phone,
       mapUrl,
