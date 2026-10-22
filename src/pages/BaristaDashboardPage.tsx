@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Printer } from 'lucide-react'
+import { ClipboardList, Printer } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -9,6 +9,8 @@ import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
 import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
+import DailyOrderReport from '../components/DailyOrderReport'
+import OrderInvoicePrint from '../components/OrderInvoicePrint'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -23,6 +25,8 @@ export default function BaristaDashboardPage() {
   const [admin, setAdmin] = useState(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [showReport, setShowReport] = useState(false)
+  const [printJob, setPrintJob] = useState<{ order: OrderWithItems; nonce: number } | null>(null)
   const navigate = useNavigate()
 
   const refresh = useCallback(async () => {
@@ -93,7 +97,16 @@ export default function BaristaDashboardPage() {
     <div className="min-h-screen bg-teal-950 text-cream p-4">
       <StaffNav admin={admin} />
 
-      {admin && <div className="mb-4 flex justify-end"><button type="button" onClick={() => void handleDeleteCompleted()} className="rounded-full border border-clay-500/50 px-4 py-2 text-xs font-bold text-clay-500 hover:bg-clay-500/10">حذف كل الطلبات المكتملة</button></div>}
+      {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} onDone={() => setPrintJob(null)} />}
+
+      {showReport ? (
+        <div className="mx-auto mt-4 max-w-6xl"><DailyOrderReport onClose={() => setShowReport(false)} /></div>
+      ) : (
+      <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={() => setShowReport(true)} className="inline-flex items-center gap-2 rounded-full bg-gold-400 px-4 py-2 text-xs font-bold text-teal-950 active:scale-95"><ClipboardList className="h-4 w-4" aria-hidden="true" />تقرير الطلبات اليومي</button>
+        {admin && <button type="button" onClick={() => void handleDeleteCompleted()} className="rounded-full border border-clay-500/50 px-4 py-2 text-xs font-bold text-clay-500 hover:bg-clay-500/10">حذف كل الطلبات المكتملة</button>}
+      </div>
 
       {error && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-clay-500/15 px-3 py-2 text-sm text-clay-500">
@@ -116,7 +129,7 @@ export default function BaristaDashboardPage() {
 
               <div className="flex flex-col gap-2">
                 {inColumn.map((order) => (
-                  <OrderCard key={order.id} order={order} onAdvance={() => handleAdvance(order)} />
+                  <OrderCard key={order.id} order={order} onAdvance={() => handleAdvance(order)} onPrint={() => setPrintJob({ order, nonce: Date.now() })} />
                 ))}
                 {inColumn.length === 0 && (
                   <p className="text-[12px] text-cream/30 text-center py-6">لا توجد طلبات</p>
@@ -126,11 +139,13 @@ export default function BaristaDashboardPage() {
           )
         })}
       </div>
+      </>
+      )}
     </div>
   )
 }
 
-function OrderCard({ order, onAdvance }: { order: OrderWithItems; onAdvance: () => void }) {
+function OrderCard({ order, onAdvance, onPrint }: { order: OrderWithItems; onAdvance: () => void; onPrint: () => void }) {
   const advanceLabel = ADVANCE_LABEL[order.status]
   const nextIndex = ORDER_STATUS_SEQUENCE.indexOf(order.status) + 1
   const canAdvance = nextIndex < ORDER_STATUS_SEQUENCE.length
@@ -172,7 +187,7 @@ function OrderCard({ order, onAdvance }: { order: OrderWithItems; onAdvance: () 
         )}
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={onPrint}
           aria-label="طباعة الطلب"
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-950/60 border border-white/10 text-cream/70 active:scale-95"
         >

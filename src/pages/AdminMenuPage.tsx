@@ -1,13 +1,15 @@
-﻿import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+﻿import { useDeferredValue, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, ChevronDown, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Plus, RefreshCw, SearchX, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
+import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
 import { menu } from '../data/menu'
 import {
   addCatalogSize,
   CatalogError,
   createCatalogProduct,
   getAdminCatalog,
+  getAdminMenuCategories,
   groupCatalogProducts,
   setProductActive,
   setSizeActive,
@@ -15,7 +17,9 @@ import {
   updateCatalogProduct,
   type CatalogProduct,
   type CatalogRow,
+  type MenuCategory,
 } from '../lib/catalog'
+import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { isSupabaseConfigured } from '../lib/supabase'
 
@@ -42,12 +46,20 @@ export default function AdminMenuPage() {
   const [admin, setAdmin] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [managedCategories, setManagedCategories] = useState<MenuCategory[]>([])
+  const [query, setQuery] = useState('')
+  const [categoryId, setCategoryId] = useState(ALL)
+  const [subcategoryId, setSubcategoryId] = useState(ALL)
   const navigate = useNavigate()
 
   async function refreshCatalog() {
     setRefreshing(true)
     try {
-      setRows(await getAdminCatalog())
+      // Category metadata (order, names, active flag) is optional, read-only, and
+      // must never block the product list if that RPC is unavailable.
+      const [catalogRows, categoryRows] = await Promise.all([getAdminCatalog(), getAdminMenuCategories().catch(() => null)])
+      setRows(catalogRows)
+      if (categoryRows) setManagedCategories(categoryRows)
       setError(null)
     } catch (loadError) {
       setError(friendlyCatalogError(loadError, 'تعذر تحميل الكتالوج'))
@@ -77,13 +89,43 @@ export default function AdminMenuPage() {
     }
   }, [navigate])
 
+  const allProducts = useMemo(() => groupCatalogProducts(rows), [rows])
+  const searchIndex = useMemo(() => buildSearchIndex(allProducts), [allProducts])
+  const categoryOptions = useMemo(() => buildCategoryOptions(allProducts, managedCategories), [allProducts, managedCategories])
+  // Filtering is done in memory on the already-loaded catalog: no request per keystroke.
+  const deferredQuery = useDeferredValue(query)
+  const searched = useMemo(() => searchProducts(searchIndex, deferredQuery), [searchIndex, deferredQuery])
+  // A category/subcategory that no longer exists (e.g. after a refresh) falls back to "all".
+  const activeCategory = categoryOptions.some((option) => option.id === categoryId) ? categoryId : ALL
+  const activeSubcategory = (() => {
+    const option = categoryOptions.find((item) => item.id === activeCategory)
+    if (!option || subcategoryId === ALL) return ALL
+    if (subcategoryId === NO_SUBCATEGORY) return option.hasUnsubcategorized ? NO_SUBCATEGORY : ALL
+    return option.subcategories.some((sub) => sub.id === subcategoryId) ? subcategoryId : ALL
+  })()
+  const visibleProducts = useMemo(() => searched.filter((product) => matchesCategory(product, activeCategory, activeSubcategory)), [searched, activeCategory, activeSubcategory])
+  const searchCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const product of searched) counts[product.category_id] = (counts[product.category_id] ?? 0) + 1
+    return counts
+  }, [searched])
+  const subcategoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const product of searched) {
+      if (product.category_id !== activeCategory) continue
+      const key = product.subcategory_id ?? NO_SUBCATEGORY
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+    return counts
+  }, [searched, activeCategory])
+
   if (!isSupabaseConfigured) return <Message>إدارة المنيو غير متاحة، لم يتم ربط قاعدة البيانات</Message>
   if (!ready || loading) return <Message>جارِ تحميل إدارة المنتجات...</Message>
   if (!admin) {
     return <Message><ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" /><p>هذا القسم مخصص لحسابات الإدارة فقط</p><Link to="/barista" className="mt-4 inline-flex rounded-full bg-[#2f805e] px-4 py-2 font-bold text-white">العودة للطلبات</Link></Message>
   }
 
-  const products = groupCatalogProducts(rows)
+  const products = allProducts
   return (
     <div dir="rtl" className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
       <StaffNav admin />
@@ -94,8 +136,10 @@ export default function AdminMenuPage() {
         </div>
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         {error && <Alert>{error}</Alert>}
+        {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
         {products.length === 0 && <p className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]">لا توجد منتجات في الكتالوج</p>}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{products.map((product) => <ProductManager key={product.product_id} product={product} onRefresh={refreshCatalog} onNotice={setNotice} />)}</div>
+        {products.length > 0 && visibleProducts.length === 0 && <div className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]"><SearchX className="mx-auto mb-3 h-8 w-8 text-[#a86028]" aria-hidden="true" /><p className="font-bold text-[#526157]">لا توجد منتجات مطابقة</p><p className="mt-1">جرّب كلمة أخرى{activeCategory !== ALL ? ' أو اعرض كل المنتجات' : ''}.</p><div className="mt-4 flex flex-wrap justify-center gap-2">{query.trim() && <button type="button" onClick={() => setQuery('')} className="rounded-full border border-[#e5ded1] px-4 py-2 text-xs font-bold text-[#526157]">مسح البحث</button>}{activeCategory !== ALL && <button type="button" onClick={() => { setCategoryId(ALL); setSubcategoryId(ALL) }} className="rounded-full bg-[#2f805e] px-4 py-2 text-xs font-bold text-white">عرض كل المنتجات</button>}</div></div>}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((product) => <ProductManager key={product.product_id} product={product} onRefresh={refreshCatalog} onNotice={setNotice} />)}</div>
       </main>
     </div>
   )
