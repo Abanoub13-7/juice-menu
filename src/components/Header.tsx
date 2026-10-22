@@ -1,4 +1,4 @@
-import { Search, Sun, MapPin } from 'lucide-react'
+import { Search, MapPin } from 'lucide-react'
 import { storeConfig } from '../config/store'
 
 interface HeaderProps {
@@ -11,9 +11,14 @@ export default function Header({ onSearchOpen, onStoreInfoOpen }: HeaderProps) {
     <header className="sticky top-0 z-30 border-b border-[#e8e0d2] bg-[#fbfaf6]/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2f805e] shadow-sm">
-            <Sun className="h-[20px] w-[20px] text-[#fbd27d]" strokeWidth={1.75} aria-hidden="true" />
-          </span>
+          <img
+            src="/store-logo.png"
+            alt="لوجو سيتي درينك الهرم"
+            className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
+            width={56}
+            height={56}
+            fetchPriority="high"
+          />
           <div className="min-w-0">
             <h1 className="truncate font-display text-lg leading-tight text-[#20352a]">{storeConfig.nameAr}</h1>
             <p className="truncate text-[11px] leading-tight tracking-wide text-[#8a9187]">{storeConfig.nameEn}</p>
