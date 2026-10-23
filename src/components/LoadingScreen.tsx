@@ -38,7 +38,7 @@ export default function LoadingScreen() {
             fetchPriority="high"
           />
         </div>
-        <p className="brand-splash__title">سيتي درينك الهرم</p>
+        <p className="brand-splash__title">سويت درينك الهرم</p>
         <p className="brand-splash__subtitle">بنحضّرلك الطعم الطازة...</p>
         <span className="brand-splash__progress" aria-hidden="true"><span /></span>
       </div>
