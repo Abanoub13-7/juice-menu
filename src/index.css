@@ -88,3 +88,111 @@
     font-weight: 800;
     line-height: 1.3;
   }
+
+
+/* ---- Branded loading screen ---- */
+.brand-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 35%, #fffdf5 0%, #f6f8ef 58%, #eaf3e9 100%);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 400ms ease, visibility 400ms ease;
+}
+.brand-splash--leaving {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.brand-splash__content {
+  width: min(100%, 320px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.brand-splash__logo-wrap {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+}
+.brand-splash__logo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  border-radius: 50%;
+  animation: brand-logo-breathe 1.8s ease-in-out infinite;
+}
+.brand-splash__orbit {
+  position: absolute;
+  inset: 7px;
+  border: 2px solid rgba(47, 128, 94, .18);
+  border-top-color: #2f805e;
+  border-right-color: #f29a4a;
+  border-radius: 50%;
+  animation: brand-orbit-spin 2.6s linear infinite;
+}
+.brand-splash__orbit--two {
+  inset: 19px;
+  border-width: 1px;
+  border-color: rgba(242, 154, 74, .3);
+  border-bottom-color: #f29a4a;
+  animation-direction: reverse;
+  animation-duration: 3.4s;
+}
+.brand-splash__title {
+  margin: 0;
+  color: #174b38;
+  font-family: 'Tajawal', sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+}
+.brand-splash__subtitle {
+  margin: 6px 0 20px;
+  color: #64766b;
+  font-family: 'Tajawal', sans-serif;
+  font-size: 15px;
+}
+.brand-splash__progress {
+  display: block;
+  width: 160px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dce8dc;
+}
+.brand-splash__progress > span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2f805e, #f29a4a);
+  animation: brand-progress-slide 1.1s ease-in-out infinite;
+}
+@keyframes brand-logo-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+@keyframes brand-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes brand-progress-slide {
+  0% { transform: translateX(-150%); }
+  100% { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-splash__logo, .brand-splash__orbit, .brand-splash__progress > span {
+    animation: none;
+  }
+  .brand-splash, .brand-splash--leaving { transition: none; }
+}
