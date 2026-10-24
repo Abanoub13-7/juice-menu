@@ -88,21 +88,34 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
 
   return (
     <>
-      <div className="fixed left-4 top-4 z-[100] flex items-center gap-2" dir="rtl">
-        <button
-          type="button"
-          onClick={toggleSound}
-          title={soundEnabled ? 'كتم صوت الطلبات الجديدة' : 'تفعيل صوت الطلبات الجديدة'}
-          aria-label={soundEnabled ? 'كتم صوت التنبيهات' : 'تفعيل صوت التنبيهات'}
-          className={`flex h-11 items-center gap-2 rounded-full border px-3 text-xs font-bold shadow-lg backdrop-blur transition ${soundEnabled ? 'border-emerald-300/30 bg-teal-900/95 text-emerald-100 hover:bg-teal-800' : 'border-white/15 bg-slate-900/95 text-white/70 hover:text-white'}`}
-        >
-          {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
-          <span>{soundEnabled ? 'الصوت مفعّل' : 'الصوت مكتوم'}</span>
-        </button>
+      <div className="mx-auto mb-3 w-full max-w-7xl px-0 sm:px-1" dir="rtl">
+        <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-900/10 bg-white/95 px-3 py-2.5 text-[#183e30] shadow-sm sm:ml-auto sm:w-fit sm:min-w-[19rem] sm:px-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${soundEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
+              {soundEnabled ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5" aria-hidden="true" />}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold">تنبيهات الطلبات</p>
+              <p className="mt-0.5 text-[11px] text-[#718176]">
+                {!soundEnabled ? 'الصوت مكتوم حاليًا' : soundReady ? 'التنبيه الصوتي جاهز للطلبات الجديدة' : 'فعّل الصوت من الزر لاستقبال التنبيه'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={toggleSound}
+            title={!soundEnabled || soundReady ? (soundEnabled ? 'كتم صوت الطلبات الجديدة' : 'تفعيل صوت الطلبات الجديدة') : 'تفعيل الصوت وتجربته'}
+            aria-label={!soundEnabled || soundReady ? (soundEnabled ? 'كتم صوت التنبيهات' : 'تفعيل صوت التنبيهات') : 'تفعيل الصوت وتجربته'}
+            className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-xs font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 sm:px-4 ${soundEnabled ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'bg-slate-800 text-white hover:bg-slate-700'}`}
+          >
+            {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+            <span>{soundEnabled && !soundReady ? 'تفعيل الصوت' : soundEnabled ? 'كتم الصوت' : 'تفعيل الصوت'}</span>
+          </button>
+        </div>
       </div>
 
       {notice && (
-        <div className="order-alert-enter fixed left-4 right-4 top-[4.5rem] z-[110] mx-auto max-w-md" dir="rtl" role="status" aria-live="assertive">
+        <div className="order-alert-enter fixed inset-x-3 top-4 z-[110] mx-auto max-w-md sm:inset-x-4" dir="rtl" role="status" aria-live="assertive">
           <div className="relative overflow-hidden rounded-2xl border border-amber-200/60 bg-[#fffdf6] text-[#183e30] shadow-2xl shadow-black/25">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-emerald-600 via-amber-400 to-orange-500" />
             <div className="flex items-start gap-3 p-4">

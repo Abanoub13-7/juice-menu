@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, RefreshCw } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ListFilter, RefreshCw } from 'lucide-react'
 import { OrderError } from '../lib/orders'
 import { isValidDateString, listOrdersForDay, todayInBusinessZone } from '../lib/dailyReport'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -10,6 +10,7 @@ import { formatMoney, formatOrderTime, formatPlainNumber } from '../utils/format
 /** Read-only daily order report. Never creates, updates, deletes or advances an order. */
 
 const toCents = (value: number) => Math.round(Number(value) * 100)
+type OrderFilter = 'all' | 'new' | 'completed'
 
 function formatLongDate(dateStr: string): string {
   const [year, month, day] = dateStr.split('-').map(Number)
@@ -23,6 +24,7 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>('all')
   const requestId = useRef(0)
 
   const load = useCallback(async (target: string) => {
@@ -63,7 +65,18 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
   }, [orders])
 
   const relation = date === today ? 'today' : date < today ? 'past' : 'future'
-  const allExpanded = orders.length > 0 && expanded.size === orders.length
+  const filteredOrders = useMemo(() => {
+    if (orderFilter === 'new') return orders.filter((order) => order.status === 'new')
+    if (orderFilter === 'completed') return orders.filter((order) => order.status === 'completed')
+    return orders
+  }, [orders, orderFilter])
+  const filterCounts = useMemo(() => ({
+    all: orders.length,
+    new: orders.filter((order) => order.status === 'new').length,
+    completed: orders.filter((order) => order.status === 'completed').length,
+  }), [orders])
+  const filteredTotal = useMemo(() => filteredOrders.reduce((sum, order) => sum + toCents(order.total_amount), 0) / 100, [filteredOrders])
+  const allExpanded = filteredOrders.length > 0 && filteredOrders.every((order) => expanded.has(order.id))
 
   function toggle(id: string) {
     setExpanded((current) => {
@@ -134,9 +147,9 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
                 <p className="mt-1 font-display text-2xl font-bold">{formatPlainNumber(summary.count)}</p>
               </div>
               <div className="rounded-xl border border-[#e8e0d2] bg-white p-3">
-                <p className="text-xs font-bold text-[#7c847b]">مجموع إجماليات الطلبات المعروضة</p>
+                <p className="text-xs font-bold text-[#7c847b]">إجمالي طلبات اليوم</p>
                 <p className="mt-1 font-display text-2xl font-bold">{formatMoney(summary.total)}</p>
-                <p className="mt-1 text-[11px] text-[#7c847b]">هذا مجموع إجمالي الطلبات بكل حالاتها، وليس نقدًا محصّلًا أو مبيعات مكتملة.</p>
+                <p className="mt-1 text-[11px] text-[#7c847b]">يشمل كل الحالات، بصرف النظر عن فلتر تفاصيل الجدول.</p>
               </div>
             </div>
 
@@ -168,101 +181,152 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
               <p className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]">لا توجد طلبات في هذا اليوم</p>
             ) : (
               <>
-                <div className="mb-2 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(allExpanded ? new Set() : new Set(orders.map((order) => order.id)))}
-                    className="text-xs font-bold text-[#2f805e]"
-                  >
-                    {allExpanded ? 'طيّ كل التفاصيل' : 'عرض تفاصيل كل الطلبات'}
-                  </button>
-                </div>
-                <div className="overflow-x-auto rounded-2xl border border-[#e8e0d2] bg-white">
-                  <table className="w-full min-w-[34rem] text-right text-sm">
-                    <thead className="bg-[#faf8f3] text-xs text-[#687268]">
-                      <tr>
-                        <th className="px-3 py-2.5 font-bold">الطلب</th>
-                        <th className="px-3 py-2.5 font-bold">الوقت</th>
-                        <th className="px-3 py-2.5 font-bold">الأصناف</th>
-                        <th className="px-3 py-2.5 font-bold">الإجمالي</th>
-                        <th className="px-3 py-2.5 font-bold">الحالة</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orders.map((order) => {
-                        const open = expanded.has(order.id)
-                        const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0)
-                        return (
-                          <Fragment key={order.id}>
-                            <tr className="border-t border-[#eee8dd] align-top">
-                              <td className="px-3 py-2.5">
-                                <button type="button" onClick={() => toggle(order.id)} aria-expanded={open} aria-label={`تفاصيل الطلب ${order.display_code}`} className="inline-flex items-center gap-1.5 font-mono text-xs font-bold">
-                                  <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-                                  <span dir="ltr">{order.display_code}</span>
-                                </button>
-                              </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 text-xs">{formatOrderTime(order.created_at)}</td>
-                              <td className="px-3 py-2.5 text-xs">
-                                <p className="font-bold">{formatPlainNumber(order.items.length)} صنف · {formatPlainNumber(quantity)} قطعة</p>
-                                <p className="mt-0.5 line-clamp-2 text-[#7c847b]">{order.items.map((item) => `${item.quantity}× ${item.product_name_snapshot} (${item.size})`).join('، ')}</p>
-                              </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 font-bold">{formatMoney(Number(order.total_amount))}</td>
-                              <td className="px-3 py-2.5"><StatusBadge status={order.status} /></td>
-                            </tr>
-                            {open && (
-                              <tr className="bg-[#fffdfa]">
-                                <td colSpan={5} className="px-3 pb-3 pt-1">
-                                  {order.items.length === 0 ? (
-                                    <p className="text-xs text-[#7c847b]">لا توجد عناصر متاحة لهذا الطلب</p>
-                                  ) : (
-                                    <div className="overflow-x-auto">
-                                      <table className="w-full min-w-[26rem] text-right text-xs">
-                                        <thead className="text-[#7c847b]">
-                                          <tr>
-                                            <th className="py-1 font-bold">المنتج</th>
-                                            <th className="py-1 font-bold">المقاس</th>
-                                            <th className="py-1 font-bold">الكمية</th>
-                                            <th className="py-1 font-bold">سعر الوحدة</th>
-                                            <th className="py-1 font-bold">الإجمالي الفرعي</th>
-                                          </tr>
-                                        </thead>
-                                        <tbody>
-                                          {order.items.map((item) => (
-                                            <Fragment key={item.id}>
-                                              <tr className="border-t border-[#f0eadf]">
-                                                <td className="py-1.5 font-bold [overflow-wrap:anywhere]">{item.product_name_snapshot}</td>
-                                                <td className="py-1.5">{item.size}</td>
-                                                <td className="py-1.5">{formatPlainNumber(item.quantity)}</td>
-                                                <td className="whitespace-nowrap py-1.5">{formatMoney(Number(item.unit_price))}</td>
-                                                <td className="whitespace-nowrap py-1.5 font-bold">{formatMoney(Number(item.subtotal))}</td>
+                <section className="mb-3 rounded-2xl border border-[#e8e0d2] bg-white p-3 sm:p-4" aria-label="تصفية تفاصيل الطلبات">
+                  <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-[#20352a]">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e7f3eb] text-[#2f805e]">
+                      <ListFilter className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p>تفاصيل الطلبات</p>
+                      <p className="mt-0.5 text-[11px] font-normal text-[#7c847b]">اختار الحالات التي تريد عرضها في الجدول</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="فلتر حالة الطلب">
+                    {([
+                      { value: 'all', label: 'كل الطلبات', hint: 'عرض جميع الحالات', count: filterCounts.all },
+                      { value: 'new', label: 'الطلبات الجديدة', hint: 'لم يبدأ تحضيرها بعد', count: filterCounts.new },
+                      { value: 'completed', label: 'الطلبات المكتملة', hint: 'تم تسليمها', count: filterCounts.completed },
+                    ] as const).map((option) => {
+                      const active = orderFilter === option.value
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => setOrderFilter(option.value)}
+                          aria-pressed={active}
+                          className={`flex min-h-[4.25rem] items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f805e] focus-visible:ring-offset-2 ${active ? 'border-[#2f805e] bg-[#eaf5ee] text-[#205a41] shadow-sm' : 'border-[#e8e0d2] bg-[#fdfcf9] text-[#526157] hover:border-[#b7d5c2] hover:bg-[#f7fbf8]'}`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-[#2f805e] text-white' : 'bg-[#f0eee7] text-[#7c847b]'}`}>
+                              {active ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : <span className="h-2 w-2 rounded-full bg-current opacity-60" />}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-xs font-extrabold sm:text-sm">{option.label}</span>
+                              <span className={`mt-0.5 block text-[10px] sm:text-[11px] ${active ? 'text-[#397454]' : 'text-[#8a9088]'}`}>{option.hint}</span>
+                            </span>
+                          </span>
+                          <span className={`min-w-8 rounded-full px-2 py-1 text-center text-xs font-extrabold tabular-nums ${active ? 'bg-white text-[#205a41]' : 'bg-[#f0eee7] text-[#687268]'}`}>{formatPlainNumber(option.count)}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
+
+                {filteredOrders.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-10 text-center text-sm text-[#7c847b]">
+                    لا توجد {orderFilter === 'new' ? 'طلبات جديدة' : 'طلبات مكتملة'} في هذا اليوم.
+                    <button type="button" onClick={() => setOrderFilter('all')} className="mr-1 font-bold text-[#2f805e] underline underline-offset-2">عرض كل الطلبات</button>
+                  </p>
+                ) : (
+                  <>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-[#7c847b]">عرض {formatPlainNumber(filteredOrders.length)} من أصل {formatPlainNumber(orders.length)} طلب</p>
+                      <button
+                        type="button"
+                        onClick={() => setExpanded(allExpanded ? new Set() : new Set(filteredOrders.map((order) => order.id)))}
+                        className="rounded-full px-2 py-1 text-xs font-bold text-[#2f805e] hover:bg-[#eaf5ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f805e]"
+                      >
+                        {allExpanded ? 'طيّ كل التفاصيل' : 'عرض تفاصيل كل الطلبات'}
+                      </button>
+                    </div>
+                    <div className="overflow-x-auto rounded-2xl border border-[#e8e0d2] bg-white">
+                      <table className="w-full min-w-[34rem] text-right text-sm">
+                        <thead className="bg-[#faf8f3] text-xs text-[#687268]">
+                          <tr>
+                            <th className="px-3 py-2.5 font-bold">الطلب</th>
+                            <th className="px-3 py-2.5 font-bold">الوقت</th>
+                            <th className="px-3 py-2.5 font-bold">الأصناف</th>
+                            <th className="px-3 py-2.5 font-bold">الإجمالي</th>
+                            <th className="px-3 py-2.5 font-bold">الحالة</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredOrders.map((order) => {
+                            const open = expanded.has(order.id)
+                            const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0)
+                            return (
+                              <Fragment key={order.id}>
+                                <tr className="border-t border-[#eee8dd] align-top">
+                                  <td className="px-3 py-2.5">
+                                    <button type="button" onClick={() => toggle(order.id)} aria-expanded={open} aria-label={`تفاصيل الطلب ${order.display_code}`} className="inline-flex items-center gap-1.5 font-mono text-xs font-bold">
+                                      <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                                      <span dir="ltr">{order.display_code}</span>
+                                    </button>
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-2.5 text-xs">{formatOrderTime(order.created_at)}</td>
+                                  <td className="px-3 py-2.5 text-xs">
+                                    <p className="font-bold">{formatPlainNumber(order.items.length)} صنف · {formatPlainNumber(quantity)} قطعة</p>
+                                    <p className="mt-0.5 line-clamp-2 text-[#7c847b]">{order.items.map((item) => `${item.quantity}× ${item.product_name_snapshot} (${item.size})`).join('، ')}</p>
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-2.5 font-bold">{formatMoney(Number(order.total_amount))}</td>
+                                  <td className="px-3 py-2.5"><StatusBadge status={order.status} /></td>
+                                </tr>
+                                {open && (
+                                  <tr className="bg-[#fffdfa]">
+                                    <td colSpan={5} className="px-3 pb-3 pt-1">
+                                      {order.items.length === 0 ? (
+                                        <p className="text-xs text-[#7c847b]">لا توجد عناصر متاحة لهذا الطلب</p>
+                                      ) : (
+                                        <div className="overflow-x-auto">
+                                          <table className="w-full min-w-[26rem] text-right text-xs">
+                                            <thead className="text-[#7c847b]">
+                                              <tr>
+                                                <th className="py-1 font-bold">المنتج</th>
+                                                <th className="py-1 font-bold">المقاس</th>
+                                                <th className="py-1 font-bold">الكمية</th>
+                                                <th className="py-1 font-bold">سعر الوحدة</th>
+                                                <th className="py-1 font-bold">الإجمالي الفرعي</th>
                                               </tr>
-                                              {item.notes && (
-                                                <tr>
-                                                  <td colSpan={5} className="pb-1.5 text-[11px] text-[#a86028] [overflow-wrap:anywhere]">ملاحظات: {item.notes}</td>
-                                                </tr>
-                                              )}
-                                            </Fragment>
-                                          ))}
-                                        </tbody>
-                                      </table>
-                                    </div>
-                                  )}
-                                </td>
-                              </tr>
-                            )}
-                          </Fragment>
-                        )
-                      })}
-                    </tbody>
-                    <tfoot className="border-t-2 border-[#e8e0d2] bg-[#faf8f3] text-sm font-bold">
-                      <tr>
-                        <td className="px-3 py-3" colSpan={3}>مجموع إجماليات الطلبات المعروضة ({formatPlainNumber(summary.count)} طلب)</td>
-                        <td className="whitespace-nowrap px-3 py-3">{formatMoney(summary.total)}</td>
-                        <td />
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                                            </thead>
+                                            <tbody>
+                                              {order.items.map((item) => (
+                                                <Fragment key={item.id}>
+                                                  <tr className="border-t border-[#f0eadf]">
+                                                    <td className="py-1.5 font-bold [overflow-wrap:anywhere]">{item.product_name_snapshot}</td>
+                                                    <td className="py-1.5">{item.size}</td>
+                                                    <td className="py-1.5">{formatPlainNumber(item.quantity)}</td>
+                                                    <td className="whitespace-nowrap py-1.5">{formatMoney(Number(item.unit_price))}</td>
+                                                    <td className="whitespace-nowrap py-1.5 font-bold">{formatMoney(Number(item.subtotal))}</td>
+                                                  </tr>
+                                                  {item.notes && (
+                                                    <tr>
+                                                      <td colSpan={5} className="pb-1.5 text-[11px] text-[#a86028] [overflow-wrap:anywhere]">ملاحظات: {item.notes}</td>
+                                                    </tr>
+                                                  )}
+                                                </Fragment>
+                                              ))}
+                                            </tbody>
+                                          </table>
+                                        </div>
+                                      )}
+                                    </td>
+                                  </tr>
+                                )}
+                              </Fragment>
+                            )
+                          })}
+                        </tbody>
+                        <tfoot className="border-t-2 border-[#e8e0d2] bg-[#faf8f3] text-sm font-bold">
+                          <tr>
+                            <td className="px-3 py-3" colSpan={3}>إجمالي الطلبات في الجدول ({formatPlainNumber(filteredOrders.length)} طلب)</td>
+                            <td className="whitespace-nowrap px-3 py-3">{formatMoney(filteredTotal)}</td>
+                            <td />
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </>
