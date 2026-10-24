@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
-import { Check, Copy, Printer } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Printer } from 'lucide-react'
 import { getOrderByToken, subscribeToOrder, OrderError } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
-import OrderQrCode from '../components/OrderQrCode'
 import { storeConfig } from '../config/store'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
+import { forgetCustomerOrder, getActiveCustomerOrderToken, setActiveCustomerOrderToken } from '../lib/customerOrderStorage'
 
 export default function OrderPage() {
-  const { token } = useParams<{ token: string }>()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const locationToken = (location.state as { token?: string } | null)?.token
+  const token = locationToken ?? getActiveCustomerOrderToken()
   const [order, setOrder] = useState<OrderWithItems | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
@@ -25,6 +27,7 @@ export default function OrderPage() {
       return
     }
     const orderToken = token
+    setActiveCustomerOrderToken(orderToken)
     let unsubscribe: (() => void) | undefined
 
     async function load() {
@@ -33,7 +36,8 @@ export default function OrderPage() {
         setError(null)
         const found = await getOrderByToken(orderToken)
         if (!found) {
-          setError('لم يتم العثور على هذا الطلب')
+          forgetCustomerOrder(orderToken)
+          setError('لم يتم العثور على هذا الطلب، أو انتهت مدة متابعة الطلب (24 ساعة)')
         } else {
           setOrder(found)
           unsubscribe = subscribeToOrder(orderToken, setOrder)
@@ -49,12 +53,6 @@ export default function OrderPage() {
     return () => unsubscribe?.()
   }, [retryKey, token])
 
-  function copyLink() {
-    navigator.clipboard?.writeText(window.location.href).then(() => {
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
-    })
-  }
 
   if (!isSupabaseConfigured) {
     return (
@@ -69,6 +67,7 @@ export default function OrderPage() {
     return (
       <CenteredMessage>
         <p>{error ?? 'لم يتم العثور على هذا الطلب'}</p>
+        <button type="button" onClick={() => navigate('/')} className="mt-3 rounded-full border border-[#e8e0d2] px-4 py-2 text-sm font-bold">العودة للمنيو</button>
         {error && (
           <button
             type="button"
@@ -140,21 +139,11 @@ export default function OrderPage() {
         </div>
 
         <div className="print:hidden">
-          <OrderQrCode token={order.public_token} />
-
           <div className="flex gap-2 mt-4">
             <button
               type="button"
-              onClick={copyLink}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#e8e0d2] py-2.5 text-sm font-bold text-[#20352a] active:scale-95"
-            >
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              {copied ? 'تم النسخ' : 'نسخ الرابط'}
-            </button>
-            <button
-              type="button"
               onClick={() => window.print()}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#e8e0d2] py-2.5 text-sm font-bold text-[#20352a] active:scale-95"
+              className="w-full flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#e8e0d2] py-2.5 text-sm font-bold text-[#20352a] active:scale-95"
             >
               <Printer className="h-4 w-4" />
               طباعة
