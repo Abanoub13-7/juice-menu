@@ -4,6 +4,7 @@ import { Minus, Plus, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { createOrder, OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 
 interface CartDrawerProps {
   onClose: () => void
@@ -23,9 +24,11 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
     setSubmitting(true)
     try {
       const order = await createOrder(lines)
+      // Persist only the unguessable recovery token and minimal display metadata.
+      rememberCustomerOrder(order)
       clearCart()
       onClose()
-      navigate(`/order/${order.public_token}`)
+      navigate('/order', { state: { token: order.public_token } })
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'حدث خطأ غير متوقع، برجاء المحاولة مرة أخرى')
     } finally {
