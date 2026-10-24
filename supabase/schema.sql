@@ -215,7 +215,8 @@ begin
   )
   into result
   from public.orders o
-  where o.public_token = p_token;
+  where o.public_token = p_token
+    and o.created_at >= now() - interval '24 hours';
 
   return result;
 end;
