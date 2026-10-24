@@ -1,7 +1,8 @@
-﻿import { useDeferredValue, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, ChevronDown, Plus, RefreshCw, SearchX, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
+import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
 import { menu } from '../data/menu'
 import {
@@ -129,6 +130,7 @@ export default function AdminMenuPage() {
   return (
     <div dir="rtl" className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
       <StaffNav admin />
+      <OrderNotificationCenter />
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div><p className="text-xs font-bold text-[#a86028]">لوحة الإدارة</p><h1 className="font-display text-2xl font-bold">إدارة المنتجات</h1><p className="mt-1 text-sm text-[#7c847b]">{products.length} منتج من الكتالوج المباشر</p></div>
