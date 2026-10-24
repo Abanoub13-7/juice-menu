@@ -12,7 +12,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<MenuPage />} />
-          <Route path="/order/:token" element={<OrderPage />} />
+          <Route path="/order" element={<OrderPage />} />
           <Route path="/barista/login" element={<BaristaLoginPage />} />
           <Route path="/barista" element={<BaristaDashboardPage />} />
           <Route path="/admin" element={<Navigate to="/admin/menu" replace />} />
