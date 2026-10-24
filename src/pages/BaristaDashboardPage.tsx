@@ -11,6 +11,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
 import DailyOrderReport from '../components/DailyOrderReport'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
+import OrderNotificationCenter from '../components/OrderNotificationCenter'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -96,6 +97,7 @@ export default function BaristaDashboardPage() {
   return (
     <div className="min-h-screen bg-teal-950 text-cream p-4">
       <StaffNav admin={admin} />
+      <OrderNotificationCenter orders={orders} />
 
       {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} onDone={() => setPrintJob(null)} />}
 
