@@ -7,6 +7,15 @@ type Props = { orders?: OrderWithItems[] }
 type Notice = { id: string; code: string; createdAt: string; total: number }
 
 const SOUND_KEY = 'juice-menu-order-alert-sound'
+const SEEN_ORDERS_KEY = 'juice-menu-seen-order-ids'
+
+function readSeenOrderIds(): Set<string> {
+  try { return new Set(JSON.parse(window.localStorage.getItem(SEEN_ORDERS_KEY) || '[]') as string[]) } catch { return new Set() }
+}
+
+function saveSeenOrderIds(ids: Set<string>) {
+  try { window.localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...ids].slice(-500))) } catch { /* Storage is optional. */ }
+}
 
 function playAlert() {
   const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -19,7 +28,7 @@ function playAlert() {
     oscillator.type = 'sine'
     oscillator.frequency.setValueAtTime(frequency, now + index * 0.13)
     gain.gain.setValueAtTime(0.0001, now + index * 0.13)
-    gain.gain.exponentialRampToValueAtTime(0.18, now + index * 0.13 + 0.025)
+    gain.gain.exponentialRampToValueAtTime(0.32, now + index * 0.13 + 0.025)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.13 + 0.22)
     oscillator.connect(gain)
     gain.connect(context.destination)
@@ -32,6 +41,7 @@ function playAlert() {
 export default function OrderNotificationCenter({ orders: suppliedOrders }: Props) {
   const [fetchedOrders, setFetchedOrders] = useState<OrderWithItems[]>([])
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [touchStartX, setTouchStartX] = useState<number | null>(null)
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try { return window.localStorage.getItem(SOUND_KEY) !== 'off' } catch { return true }
   })
@@ -52,14 +62,21 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   }, [refresh, suppliedOrders])
 
   useEffect(() => {
-    const currentIds = new Set(orders.map((order) => order.id))
     if (knownIds.current === null) {
-      knownIds.current = currentIds
-      return
+      const saved = readSeenOrderIds()
+      // On first use, don't announce historical orders already in the database.
+      if (saved.size === 0) {
+        const initialIds = new Set(orders.map((order) => order.id))
+        knownIds.current = initialIds
+        saveSeenOrderIds(initialIds)
+        return
+      }
+      knownIds.current = saved
     }
     const fresh = orders.find((order) => !knownIds.current?.has(order.id))
-    knownIds.current = currentIds
     if (!fresh) return
+    knownIds.current.add(fresh.id)
+    saveSeenOrderIds(knownIds.current)
     setNotice({ id: fresh.id, code: fresh.display_code, createdAt: fresh.created_at, total: fresh.total_amount })
     if (soundEnabled && soundReady) playAlert()
   }, [orders, soundEnabled, soundReady])
@@ -115,7 +132,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       </div>
 
       {notice && (
-        <div className="order-alert-enter fixed inset-x-3 top-4 z-[110] mx-auto max-w-md sm:inset-x-4" dir="rtl" role="status" aria-live="assertive">
+        <div className="order-alert-enter fixed inset-x-3 top-4 z-[110] mx-auto max-w-md touch-pan-y sm:inset-x-4" dir="rtl" role="status" aria-live="assertive" onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)} onTouchEnd={(event) => { if (touchStartX !== null && Math.abs(event.changedTouches[0].clientX - touchStartX) > 65) setNotice(null); setTouchStartX(null) }}>
           <div className="relative overflow-hidden rounded-2xl border border-amber-200/60 bg-[#fffdf6] text-[#183e30] shadow-2xl shadow-black/25">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-emerald-600 via-amber-400 to-orange-500" />
             <div className="flex items-start gap-3 p-4">
@@ -142,7 +159,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
             </div>
             <div className="flex items-center gap-2 border-t border-[#e8e5d8] bg-[#f7f7ef] px-4 py-2 text-[11px] text-[#64756a]">
               <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-              <span>تم رصد الطلب الجديد — لا يلزم تحديث الصفحة</span>
+              <span>اسحب الإشعار يمينًا أو يسارًا لإخفائه</span>
             </div>
           </div>
         </div>
