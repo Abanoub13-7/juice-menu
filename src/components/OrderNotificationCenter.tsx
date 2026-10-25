@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BellRing, Check, Volume2, VolumeX, X } from 'lucide-react'
+import { BellRing, Check, ChevronLeft, Volume2, VolumeX, X } from 'lucide-react'
 import { listOrders, subscribeToOrderFeed } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 
@@ -8,6 +8,7 @@ type Notice = { id: string; code: string; createdAt: string; total: number }
 
 const SOUND_KEY = 'juice-menu-order-alert-sound'
 const SEEN_ORDERS_KEY = 'juice-menu-seen-order-ids'
+const INITIALIZED_KEY = 'juice-menu-notifications-initialized'
 
 function readSeenOrderIds(): Set<string> {
   try { return new Set(JSON.parse(window.localStorage.getItem(SEEN_ORDERS_KEY) || '[]') as string[]) } catch { return new Set() }
@@ -28,7 +29,7 @@ function playAlert() {
     oscillator.type = 'sine'
     oscillator.frequency.setValueAtTime(frequency, now + index * 0.13)
     gain.gain.setValueAtTime(0.0001, now + index * 0.13)
-    gain.gain.exponentialRampToValueAtTime(0.32, now + index * 0.13 + 0.025)
+    gain.gain.exponentialRampToValueAtTime(0.25, now + index * 0.13 + 0.025)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.13 + 0.22)
     oscillator.connect(gain)
     gain.connect(context.destination)
@@ -40,12 +41,13 @@ function playAlert() {
 
 export default function OrderNotificationCenter({ orders: suppliedOrders }: Props) {
   const [fetchedOrders, setFetchedOrders] = useState<OrderWithItems[]>([])
-  const [notice, setNotice] = useState<Notice | null>(null)
-  const [touchStartX, setTouchStartX] = useState<number | null>(null)
+  const [notices, setNotices] = useState<Notice[]>([])
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try { return window.localStorage.getItem(SOUND_KEY) !== 'off' } catch { return true }
   })
   const [soundReady, setSoundReady] = useState(false)
+  const [soundPanelOpen, setSoundPanelOpen] = useState(false)
+  const touchStart = useRef<{ id: string; x: number; y: number } | null>(null)
   const knownIds = useRef<Set<string> | null>(null)
   const orders = suppliedOrders ?? fetchedOrders
 
@@ -63,32 +65,47 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
 
   useEffect(() => {
     if (knownIds.current === null) {
-      const saved = readSeenOrderIds()
-      // On first use, don't announce historical orders already in the database.
-      if (saved.size === 0) {
-        const initialIds = new Set(orders.map((order) => order.id))
-        knownIds.current = initialIds
-        saveSeenOrderIds(initialIds)
+      let initialized = false
+      try { initialized = window.localStorage.getItem(INITIALIZED_KEY) === 'yes' } catch { /* Storage is optional. */ }
+      // Wait for the first non-empty result so the dashboard's initial [] state is not mistaken for loaded history.
+      if (!initialized) {
+        if (orders.length === 0) return
+        const baseline = new Set(orders.map((order) => order.id))
+        knownIds.current = baseline
+        saveSeenOrderIds(baseline)
+        try { window.localStorage.setItem(INITIALIZED_KEY, 'yes') } catch { /* Storage is optional. */ }
         return
       }
-      knownIds.current = saved
+      knownIds.current = readSeenOrderIds()
     }
-    const fresh = orders.find((order) => !knownIds.current?.has(order.id))
-    if (!fresh) return
-    knownIds.current.add(fresh.id)
+
+    const fresh = orders.filter((order) => !knownIds.current?.has(order.id))
+    if (fresh.length === 0) return
+
+    // Mark every new order and queue a separate visible notice for each one.
+    fresh.forEach((order) => knownIds.current?.add(order.id))
     saveSeenOrderIds(knownIds.current)
-    setNotice({ id: fresh.id, code: fresh.display_code, createdAt: fresh.created_at, total: fresh.total_amount })
-    if (soundEnabled && soundReady) playAlert()
+    setNotices((current) => {
+      const existing = new Set(current.map((notice) => notice.id))
+      const additions = fresh.filter((order) => !existing.has(order.id)).map((order) => ({
+        id: order.id,
+        code: order.display_code,
+        createdAt: order.created_at,
+        total: order.total_amount,
+      }))
+      return [...additions, ...current]
+    })
+    if (soundEnabled && soundReady) {
+      fresh.forEach((_, index) => window.setTimeout(() => playAlert(), index * 650))
+    }
   }, [orders, soundEnabled, soundReady])
 
-  useEffect(() => {
-    if (!notice) return
-    const timeout = window.setTimeout(() => setNotice(null), 9000)
-    return () => window.clearTimeout(timeout)
-  }, [notice])
+  function dismissNotice(id: string) {
+    setNotices((current) => current.filter((notice) => notice.id !== id))
+  }
 
   function toggleSound() {
-    // The first click unlocks audio in browsers without unexpectedly muting the default-on setting.
+    // Browser audio requires a user gesture before it can reliably play.
     if (soundEnabled && !soundReady) {
       setSoundReady(true)
       playAlert()
@@ -105,65 +122,83 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
 
   return (
     <>
-      <div className="mx-auto mb-3 w-full max-w-7xl px-0 sm:px-1" dir="rtl">
-        <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-900/10 bg-white/95 px-3 py-2.5 text-[#183e30] shadow-sm sm:ml-auto sm:w-fit sm:min-w-[19rem] sm:px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${soundEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
-              {soundEnabled ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5" aria-hidden="true" />}
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-extrabold">تنبيهات الطلبات</p>
-              <p className="mt-0.5 text-[11px] text-[#718176]">
-                {!soundEnabled ? 'الصوت مكتوم حاليًا' : soundReady ? 'التنبيه الصوتي جاهز للطلبات الجديدة' : 'فعّل الصوت من الزر لاستقبال التنبيه'}
-              </p>
-            </div>
-          </div>
+      <div className="fixed right-0 top-1/2 z-[100] -translate-y-1/2" dir="rtl">
+        <div className={`flex items-center transition-transform duration-300 ${soundPanelOpen ? 'translate-x-0' : 'translate-x-[calc(100%-12px)]'}`}>
           <button
             type="button"
-            onClick={toggleSound}
-            title={!soundEnabled || soundReady ? (soundEnabled ? 'كتم صوت الطلبات الجديدة' : 'تفعيل صوت الطلبات الجديدة') : 'تفعيل الصوت وتجربته'}
-            aria-label={!soundEnabled || soundReady ? (soundEnabled ? 'كتم صوت التنبيهات' : 'تفعيل صوت التنبيهات') : 'تفعيل الصوت وتجربته'}
-            className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-xs font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 sm:px-4 ${soundEnabled ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'bg-slate-800 text-white hover:bg-slate-700'}`}
+            onClick={() => setSoundPanelOpen((open) => !open)}
+            aria-label={soundPanelOpen ? 'إخفاء إعدادات الصوت' : 'فتح إعدادات الصوت'}
+            title="إعدادات صوت الطلبات"
+            className="flex h-14 w-7 shrink-0 items-center justify-center rounded-r-xl border border-r-0 border-emerald-200/20 bg-emerald-700 text-white shadow-lg"
           >
-            {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
-            <span>{soundEnabled && !soundReady ? 'تفعيل الصوت' : soundEnabled ? 'كتم الصوت' : 'تفعيل الصوت'}</span>
+            {soundPanelOpen ? <ChevronLeft className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
+          <div className="w-60 rounded-l-2xl border border-r-0 border-emerald-200/20 bg-[#fffdf6] p-3 text-[#183e30] shadow-2xl">
+            <div className="flex items-center gap-2">
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${soundEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
+                {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-extrabold">تنبيهات الطلبات</p>
+                <p className="mt-0.5 text-[10px] text-[#718176]">{!soundEnabled ? 'الصوت مكتوم' : soundReady ? 'الصوت مفعّل' : 'اضغط لتفعيل الصوت'}</p>
+              </div>
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-label={!soundEnabled ? 'تفعيل صوت التنبيهات' : soundReady ? 'كتم صوت التنبيهات' : 'تفعيل الصوت وتجربته'}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${soundEnabled ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'bg-slate-800 text-white hover:bg-slate-700'}`}
+              >
+                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </button>
+            </div>
+            {notices.length > 0 && <p className="mt-2 text-[10px] font-bold text-emerald-800">عدد التنبيهات الظاهرة: {notices.length}</p>}
+          </div>
         </div>
       </div>
 
-      {notice && (
-        <div className="order-alert-enter fixed inset-x-3 top-4 z-[110] mx-auto max-w-md touch-pan-y sm:inset-x-4" dir="rtl" role="status" aria-live="assertive" onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)} onTouchEnd={(event) => { if (touchStartX !== null && Math.abs(event.changedTouches[0].clientX - touchStartX) > 65) setNotice(null); setTouchStartX(null) }}>
-          <div className="relative overflow-hidden rounded-2xl border border-amber-200/60 bg-[#fffdf6] text-[#183e30] shadow-2xl shadow-black/25">
+      <div className="pointer-events-none fixed inset-x-2 top-3 z-[110] mx-auto flex max-h-[calc(100dvh-24px)] w-full max-w-md flex-col gap-2 overflow-y-auto px-1 pb-2 sm:inset-x-4" dir="rtl" aria-live="assertive">
+        {notices.map((notice, index) => (
+          <div
+            key={notice.id}
+            className="order-alert-enter pointer-events-auto relative shrink-0 overflow-hidden rounded-2xl border border-amber-200/70 bg-[#fffdf6] text-[#183e30] shadow-2xl shadow-black/25"
+            role="status"
+            onTouchStart={(event) => { touchStart.current = { id: notice.id, x: event.touches[0]?.clientX ?? 0, y: event.touches[0]?.clientY ?? 0 } }}
+            onTouchEnd={(event) => {
+              const start = touchStart.current
+              const end = event.changedTouches[0]
+              if (start?.id === notice.id && end && Math.abs(end.clientX - start.x) > 55) dismissNotice(notice.id)
+              touchStart.current = null
+            }}
+          >
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-emerald-600 via-amber-400 to-orange-500" />
-            <div className="flex items-start gap-3 p-4">
-              <div className="relative mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+            <div className="flex items-start gap-3 p-3.5 sm:p-4">
+              <div className="relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
                 <BellRing className="h-5 w-5" aria-hidden="true" />
-                <span className="absolute -right-1 -top-1 h-3 w-3 animate-ping rounded-full bg-orange-400 opacity-70" />
                 <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-orange-500" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="font-display text-base font-extrabold">وصل طلب جديد!</p>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">طلب جديد</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-display text-sm font-extrabold">وصل طلب جديد!</p>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">تنبيه {notices.length - index}</span>
                 </div>
                 <p className="mt-1 text-sm text-[#52665a]">رقم الطلب <b dir="ltr" className="font-mono text-[#a45e1e]">{notice.code}</b></p>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#64756a]">
                   <span>{new Date(notice.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
                   <span className="font-bold text-[#183e30]">{notice.total} ج.م</span>
                 </div>
-                {!soundReady && soundEnabled && <p className="mt-2 text-[11px] text-[#a45e1e]">اضغط زر الصوت مرة واحدة لتفعيل التنبيه الصوتي في المتصفح.</p>}
+                {!soundReady && soundEnabled && <p className="mt-2 text-[10px] text-[#a45e1e]">اضغط زر الصوت الجانبي لتفعيل التنبيه الصوتي.</p>}
               </div>
-              <button type="button" onClick={() => setNotice(null)} aria-label="إغلاق التنبيه" className="rounded-full p-1.5 text-[#718176] transition hover:bg-black/5 hover:text-[#183e30]">
+              <button type="button" onClick={() => dismissNotice(notice.id)} aria-label={`إغلاق تنبيه الطلب ${notice.code}`} className="rounded-full p-1.5 text-[#718176] transition hover:bg-black/5 hover:text-[#183e30]">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex items-center gap-2 border-t border-[#e8e5d8] bg-[#f7f7ef] px-4 py-2 text-[11px] text-[#64756a]">
+            <div className="flex items-center gap-2 border-t border-[#e8e5d8] bg-[#f7f7ef] px-4 py-2 text-[10px] text-[#64756a]">
               <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-              <span>اسحب الإشعار يمينًا أو يسارًا لإخفائه</span>
+              <span>اسحب التنبيه يمينًا أو يسارًا لإخفائه</span>
             </div>
           </div>
-        </div>
-      )}
+        ))}
+      </div>
       <style>{`@keyframes order-alert-enter { from { opacity: 0; transform: translateY(-12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } } .order-alert-enter { animation: order-alert-enter .28s ease-out both; } @media (prefers-reduced-motion: reduce) { .order-alert-enter { animation: none; } }`}</style>
     </>
   )
