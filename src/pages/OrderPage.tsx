@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Printer } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { getOrderByToken, subscribeToOrder, OrderError } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
@@ -145,8 +145,8 @@ export default function OrderPage() {
               onClick={() => window.print()}
               className="w-full flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#e8e0d2] py-2.5 text-sm font-bold text-[#20352a] active:scale-95"
             >
-              <Printer className="h-4 w-4" />
-              طباعة
+              <Download className="h-4 w-4" />
+              تحميل الفاتورة PDF
             </button>
           </div>
         </div>

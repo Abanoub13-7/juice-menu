@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ClipboardList, Printer } from 'lucide-react'
+import { ClipboardList, Download } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -190,10 +190,10 @@ function OrderCard({ order, onAdvance, onPrint }: { order: OrderWithItems; onAdv
         <button
           type="button"
           onClick={onPrint}
-          aria-label="طباعة الطلب"
+          aria-label="تحميل الفاتورة PDF" title="تحميل الفاتورة PDF"
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-950/60 border border-white/10 text-cream/70 active:scale-95"
         >
-          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
     </div>
