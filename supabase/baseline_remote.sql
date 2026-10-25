@@ -1,3 +1,9 @@
+-- >>> HISTORICAL SNAPSHOT — DO NOT TREAT AS CURRENT. <<<
+-- Captured 2026-09-13, before: order_item_notes, menu_categories, category/admin
+-- functions (2026-09-14) and the 24-hour get_order_by_token expiry (2026-10-24).
+-- The current schema is described by supabase/migrations/ and supabase/schema.sql.
+-- The statements below are kept exactly as captured.
+
 -- Remote schema baseline for juice-menu.
 -- Captured from the linked project with SELECT-only Supabase CLI queries on 2026-09-13.
 -- This is a schema/state document, not a migration and not a data backup.

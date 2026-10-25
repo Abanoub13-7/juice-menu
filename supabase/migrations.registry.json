@@ -1,0 +1,85 @@
+{
+  "note": "md5 of each migration file == md5 of statements stored in supabase_migrations.schema_migrations on project bkzpmislllnjuxlgtbod, verified 2026-10-25. Do not edit applied migrations; add new ones.",
+  "migrations": [
+    {
+      "version": "20260912203741",
+      "name": "city_drink_alharam_schema",
+      "md5": "240b887772603edebc4d307d00326081"
+    },
+    {
+      "version": "20260912204309",
+      "name": "city_drink_alharam_catalog",
+      "md5": "d35f7f60c426a4a546d8c76fc5b7787b"
+    },
+    {
+      "version": "20260912204408",
+      "name": "e2e_test_create_order",
+      "md5": "0e7a02e29c2bfdb6b721053316ab938d"
+    },
+    {
+      "version": "20260912204423",
+      "name": "e2e_test_get_order_by_token",
+      "md5": "f68c83a053c836f0e5980808a261827f"
+    },
+    {
+      "version": "20260912204428",
+      "name": "e2e_test_capture_token_lookup",
+      "md5": "60b257ee6a87c9da0a2349df12e97cae"
+    },
+    {
+      "version": "20260912204436",
+      "name": "e2e_test_scratch_capture",
+      "md5": "9260b09450406f6387589d0f9cd492b7"
+    },
+    {
+      "version": "20260912204458",
+      "name": "e2e_test_valid_progression",
+      "md5": "a30168c4c31c2d1787b89c9d53335512"
+    },
+    {
+      "version": "20260912204508",
+      "name": "e2e_test_recalc_trigger",
+      "md5": "ff6b237c10b0441beea8c9e9ba647485"
+    },
+    {
+      "version": "20260912204517",
+      "name": "e2e_test_cleanup",
+      "md5": "e938dba2919270455b683d49c91fee14"
+    },
+    {
+      "version": "20260912230208",
+      "name": "admin_price_management",
+      "md5": "cc9fa74929f7f01d8c68a9583517f21a"
+    },
+    {
+      "version": "20260912230640",
+      "name": "revoke_anon_update_catalog_price",
+      "md5": "a769a1d531f849ebaaf2f58023377fd8"
+    },
+    {
+      "version": "20260913170102",
+      "name": "live_catalog_management",
+      "md5": "34ee3a99240bdbd3299ee126f4bbca49"
+    },
+    {
+      "version": "20260914211218",
+      "name": "order_item_notes",
+      "md5": "12aad36f7ac3d7fa95a8ac2b82388106"
+    },
+    {
+      "version": "20260914211233",
+      "name": "categories_and_admin_cleanup",
+      "md5": "d5f2607c1146156fef5dc757250e9b51"
+    },
+    {
+      "version": "20260914211241",
+      "name": "category_management",
+      "md5": "7c8f7f275783d036e58414456428a242"
+    },
+    {
+      "version": "20261024221225",
+      "name": "customer_order_tracking_expiry",
+      "md5": "8730b3d5bf4ed7d542d0e2091ba0f509"
+    }
+  ]
+}

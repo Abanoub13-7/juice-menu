@@ -1,6 +1,6 @@
 # Admin Price Management
 
-Apply `migrations/20260913_admin_price_management.sql` in the Supabase SQL editor or through the normal migration workflow.
+This is `migrations/20260912230208_admin_price_management.sql` (already applied on production; do not re-run it). New databases get it through the normal migration workflow.
 
 ## Designating an admin
 

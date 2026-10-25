@@ -1,0 +1,16 @@
+# Minimal Supabase CLI / Branching configuration for juice-menu.
+#
+# Intentionally small. Do NOT add a [remotes.*] block unless you really want the
+# configuration (and seed.sql) to be applied to a persistent branch such as the
+# production project: per the Supabase branching docs, production only receives
+# new migrations, and config/seed are ignored there unless a [remotes] block names it.
+# `npm run check:migrations` fails if a [remotes] block appears.
+
+project_id = "juice-menu"
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]

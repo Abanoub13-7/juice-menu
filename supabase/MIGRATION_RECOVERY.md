@@ -138,3 +138,131 @@ The following operations were not executed:
 `supabase db dump` was not used as a source because it requires Docker or
 Podman in this environment. Remote inspection used `migration list`,
 `gen types --linked`, and SELECT-only `db query --linked` calls.
+
+## Update 2026-10-25 — customer order tracking expiry
+
+Target verified: project `juice-menu` (`bkzpmislllnjuxlgtbod`), confirmed by the owner.
+(A second project, `juice-menu-faisel-st` / `flldegaonlybpenxdhkb`, exists in the
+same org and was NOT modified.)
+
+Read-only comparison found production already matched the local
+`20260913`–`20260916` files in effect (notes column, `menu_categories`,
+category/admin RPCs, grants, triggers, RLS, Realtime on `orders`), under
+different remote version numbers (`20260914211218`, `20260914211233`,
+`20260914211241`). The only gap was `get_order_by_token(uuid)`, which lacked the
+24-hour server-side expiry.
+
+Applied remotely as version `20261024221225` (`customer_order_tracking_expiry`),
+SQL identical to `migrations/20261025_customer_order_tracking_expiry.sql`.
+Same signature and grants (anon, authenticated). No data touched.
+Rollback: `rollback_20261025_customer_order_tracking_expiry.sql`.
+No restorable data backup could be created through the available tools; the
+change is a single function replacement with a saved rollback definition.
+
+Known, intentionally NOT changed (needs separate approval):
+- `advance_order_status` checks authentication only, not a barista/admin role.
+- `admin_delete_completed_orders` permanently deletes completed orders.
+- Advisor warnings: mutable search_path on `set_updated_at` and
+  `enforce_status_progression`; leaked-password protection disabled.
+
+## Update 2026-10-25 (second pass) — Supabase Preview failure and realignment
+
+### Root cause of "Supabase Preview — Failing"
+
+Evidence (Supabase `workflow_run_logs`, project `bkzpmislllnjuxlgtbod`, every run on
+`git_ref=main`, repeated at 21:11, 21:22, 21:46–21:51 UTC and earlier):
+
+```
+INFO  Cloning git repo... git_ref=main
+INFO  Reading project config... project_ref=bkzpmislllnjuxlgtbod
+INFO  Skipping configuration for protected branch...
+INFO  Connecting to database...
+ERROR Remote migration versions not found in local migrations directory.
+```
+
+`list_branches` shows the `main` branch with status `MIGRATIONS_FAILED` since
+2026-10-15 — before the 24-hour-expiry migration, so that change did not cause it.
+
+Why: the database history had 16 versions (`20260912203741` … ), but the repo had
+only six files with different, date-only prefixes (`20260913_…`, two of them
+sharing `20260913`). None of the 16 remote versions existed locally, so the
+Supabase CLI step that the integration runs refuses to continue. Vercel is a
+separate integration and is unaffected (its build passed).
+
+A second, latent problem: even with correct names, the old local chain cannot be
+replayed on an empty database (the first file revokes on `public.menu_catalog`,
+which no local migration created) — this would have failed every preview branch.
+Reproduced on an isolated PostgreSQL: `relation "public.menu_catalog" does not exist`.
+
+### Fix (files only; production database untouched by this change)
+
+`supabase/migrations/` now contains exactly the 16 versions in
+`supabase_migrations.schema_migrations`, each file byte-identical (md5) to the
+statements stored there (see `migrations.registry.json`). The 10 versions that
+were missing locally (initial schema, catalog seed, 8 historical `e2e_test_*`,
+`revoke_anon_update_catalog_price`) were reconstructed from the registry; the
+catalog seed equals lines 1–540 of `catalog.sql`.
+Replaying all 16 on an empty database succeeds and reproduces production:
+21/21 function bodies and EXECUTE grants, 34 columns, 17 constraints, 10 indexes,
+3 triggers, 2 policies, Realtime on `orders`. The replay leaves one test order,
+created by the historical `e2e_test_create_order` migration; this only affects
+fresh/preview databases.
+
+`npm run check:migrations` fails if names/versions drift or an applied file changes.
+
+### Local ↔ database mapping
+
+| Version in DB | File in `migrations/` | Previously named locally | Difference before this pass |
+|---|---|---|---|
+| 20260912203741 city_drink_alharam_schema | same | — (missing) | missing locally |
+| 20260912204309 city_drink_alharam_catalog | same | — (missing; = catalog.sql 1–540) | missing locally |
+| 20260912204408 … 20260912204517 (7 × e2e_test_*) | same | — (missing) | missing locally |
+| 20260912230208 admin_price_management | same | 20260913_admin_price_management | naming only |
+| 20260912230640 revoke_anon_update_catalog_price | same | — (missing) | missing locally |
+| 20260913170102 live_catalog_management | same | 20260913_live_catalog_management | naming only |
+| 20260914211218 order_item_notes | same | 20260914_order_item_notes | naming only |
+| 20260914211233 categories_and_admin_cleanup | same | 20260915_categories_and_admin_cleanup | **content** (DO UPDATE vs DO NOTHING) |
+| 20260914211241 category_management | same | 20260916_category_management | naming only |
+| 20261024221225 customer_order_tracking_expiry | same | 20261025_customer_order_tracking_expiry | naming + 2 comment lines |
+
+No `migration repair`, `db push` or re-application was used; the database
+registry was not modified. Originals are in `history/local-original-migrations/`.
+
+### Corrections to earlier notes in this file
+
+* The statement above that production "already matched the local 20260913–20260916
+  files in effect" was too loose: four matched, `20260915_…` did not (see table).
+* `schema.sql` is now a documented reference snapshot, not an installer.
+* `baseline_remote.sql` is unchanged except for a header marking it historical.
+
+### Not applied (needs separate approval)
+
+`supabase/proposed/20261025_security_hardening.PROPOSED.sql` — role check in
+`advance_order_status`, staff-only read policies, fixed `search_path`. It lives
+outside `migrations/` on purpose so no integration applies it.
+
+## Update 2026-10-25 (third pass) — pre-push review
+
+* **Registry check against the live database** (not only `migrations.registry.json`):
+  all 16 files in the delivered ZIP have the same md5 as
+  `md5(array_to_string(statements, E'\n'))` read from
+  `supabase_migrations.schema_migrations` of project `juice-menu`
+  (`bkzpmislllnjuxlgtbod`), one statement per version, names equal to file names.
+* **Historical e2e migrations on a fresh database.** Replaying the history on an
+  empty database leaves exactly one order: `20260912204408_e2e_test_create_order`
+  calls `create_order()` (random id) while `20260912204517_e2e_test_cleanup` deletes
+  the fixed id `414317e7-aa53-4d72-8644-7674fab47568`, which never matches. The
+  scratch table `_e2e_test_scratch` is dropped correctly. Both migrations are applied
+  on production and are not modified. The leftover is removed by `supabase/seed.sql`
+  (guarded: exactly one order, created in the last hour, with exactly the two e2e
+  items). Seed files run on local `db reset` and on Preview branches, and are ignored
+  by production unless a `[remotes]` block exists — `config.toml` has none and
+  `npm run check:migrations` fails if one is added.
+* **`config.toml`.** The Supabase docs do not require it: without it the configure
+  step only enables Database Webhooks, and the migrations step does not read it. The
+  failing step in the logs is the migrations check, which ran with no `config.toml`.
+  A minimal one was added only to make the seed explicit (`[db.seed]`).
+* **Check the integration's "Supabase directory" setting.** It must be the path from
+  the repository root to the folder that contains `supabase/` (`.` if `supabase/`
+  is at the repo root). A wrong path also yields "Remote migration versions not
+  found in local migrations directory", because no local files are found.

@@ -1,95 +1,421 @@
--- City Drink Alharam — Supabase schema
--- Run this once in the Supabase SQL editor (or via `supabase db push`) on a
--- fresh project. Safe to re-run: guarded with IF NOT EXISTS / DROP POLICY IF
--- EXISTS where practical.
+-- =============================================================================
+-- Juice Menu / City Drink Alharam — FINAL SCHEMA REFERENCE (public schema)
+-- =============================================================================
+-- Status: REFERENCE SNAPSHOT. NOT a migration and NOT for production.
 --
---   - The anon (public) key has no direct INSERT or SELECT policy on either
---     order table. Customers create orders through the catalog-backed
---     `create_order` RPC and read one order through `get_order_by_token`.
---   - The barista dashboard requires a signed-in Supabase Auth session
---     (authenticated role). That role can SELECT orders, while status changes
---     are limited to the `advance_order_status` RPC.
---   - No service-role key is ever used in the frontend. Everything above
---     is enforced by RLS and database functions, not by application code.
--- ---------------------------------------------------------------------------
--- Extensions
--- ---------------------------------------------------------------------------
-create extension if not exists "pgcrypto"; -- gen_random_uuid()
+--  * It is the schema-only pg_dump of an isolated PostgreSQL built by replaying
+--    the 16 files in supabase/migrations/ in order, on 2026-10-25. It was
+--    checked against production project `juice-menu` (bkzpmislllnjuxlgtbod):
+--    all 21 function bodies and their EXECUTE grants, 34 columns, 17 constraints,
+--    10 indexes, 3 triggers, 2 RLS policies and the Realtime table matched.
+--  * To create a NEW database from scratch use the migrations (supabase db reset
+--    locally, or `supabase db push` to a new empty project) — they also load the
+--    catalog data and keep the migration history. Do NOT run this file, or
+--    catalog.sql, against the existing production database.
+--  * Roles anon/authenticated/service_role, the auth schema, the `extensions`
+--    schema and the supabase_realtime publication come from Supabase itself.
+--  * Generated with pg_dump 18 (PGlite) against a Postgres 18 engine; production
+--    runs Postgres 17. Syntax is compatible, but treat it as documentation.
+--  * Known, intentionally unchanged behaviour (see supabase/proposed/): any
+--    authenticated user can read all orders and call advance_order_status.
+-- =============================================================================
 
--- ---------------------------------------------------------------------------
--- Tables
--- ---------------------------------------------------------------------------
-create table if not exists public.orders (
-  id uuid primary key default gen_random_uuid(),
-  public_token uuid not null default gen_random_uuid() unique,
-  display_code text not null unique,
-  status text not null default 'new' check (status in ('new', 'preparing', 'ready', 'completed')),
-  total_amount numeric(10, 2) not null check (total_amount >= 0),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+--
+-- PostgreSQL database dump
+--
+
+
+-- Dumped from database version 18.6
+-- Dumped by pg_dump version 18.6
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- Name: public; Type: SCHEMA; Schema: -; Owner: -
+--
+
+-- (schema "public" already exists on Supabase)
+
+
+--
+-- Name: SCHEMA public; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON SCHEMA public IS 'standard public schema';
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: menu_catalog; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.menu_catalog (
+    product_id text NOT NULL,
+    product_name text NOT NULL,
+    size text NOT NULL,
+    unit_price numeric(10,2) NOT NULL,
+    ingredients text,
+    category_id text NOT NULL,
+    category_name text NOT NULL,
+    subcategory_id text,
+    subcategory_name text,
+    product_sort_order integer NOT NULL,
+    size_sort_order integer NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    product_is_active boolean DEFAULT true NOT NULL,
+    CONSTRAINT menu_catalog_unit_price_check CHECK ((unit_price >= (0)::numeric))
 );
 
-create table if not exists public.order_items (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references public.orders (id) on delete cascade,
-  product_id text not null,
-  product_name_snapshot text not null,
-  size text not null,
-  quantity integer not null check (quantity > 0 and quantity <= 50),
-  unit_price numeric(10, 2) not null check (unit_price >= 0),
-  subtotal numeric(10, 2) not null check (subtotal >= 0),
-  notes text check (notes is null or char_length(notes) <= 500),
-  constraint subtotal_matches_line check (subtotal = quantity * unit_price)
-);
 
-create index if not exists idx_orders_public_token on public.orders (public_token);
-create index if not exists idx_orders_status_created on public.orders (status, created_at desc);
-create index if not exists idx_order_items_order_id on public.order_items (order_id);
+--
+-- Name: admin_add_size(text, text, numeric); Type: FUNCTION; Schema: public; Owner: -
+--
 
--- This table is generated from src/data/menu.ts. Run supabase/catalog.sql after
--- this file whenever the authoritative menu changes.
-create table if not exists public.menu_catalog (
-  product_id text not null,
-  product_name text not null,
-  size text not null,
-  unit_price numeric(10, 2) not null check (unit_price >= 0),
-  ingredients text,
-  category_id text,
-  category_name text,
-  subcategory_id text,
-  subcategory_name text,
-  product_sort_order integer,
-  size_sort_order integer,
-  is_active boolean not null default true,
-  product_is_active boolean not null default true,
-  primary key (product_id, size)
-);
-alter table public.menu_catalog enable row level security;
-
--- Keep updated_at current on every row change.
-create or replace function public.set_updated_at()
-returns trigger
-language plpgsql
-as $$
+CREATE FUNCTION public.admin_add_size(p_product_id text, p_size text, p_unit_price numeric) RETURNS public.menu_catalog
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+declare added public.menu_catalog; next_order integer;
 begin
-  new.updated_at = now();
-  return new;
+  perform public.assert_admin();
+  if nullif(trim(p_product_id), '') is null or not exists (select 1 from public.menu_catalog where product_id = trim(p_product_id)) then raise exception 'Product not found'; end if;
+  if nullif(trim(p_size), '') is null then raise exception 'Size is required'; end if;
+  if p_unit_price is null or p_unit_price::text in ('NaN', 'Infinity', '-Infinity') or p_unit_price <= 0 or p_unit_price <> round(p_unit_price, 2) or p_unit_price > 99999999.99 then raise exception 'Price must be positive with at most two decimal places'; end if;
+  if exists (select 1 from public.menu_catalog where product_id = trim(p_product_id) and size = trim(p_size)) then raise exception 'Duplicate product and size'; end if;
+  select coalesce(max(size_sort_order), 0) + 1 into next_order from public.menu_catalog where product_id = trim(p_product_id);
+  insert into public.menu_catalog (product_id, product_name, size, unit_price, ingredients, category_id, category_name, subcategory_id, subcategory_name, product_sort_order, size_sort_order, is_active, product_is_active)
+  select product_id, product_name, trim(p_size), p_unit_price, ingredients, category_id, category_name, subcategory_id, subcategory_name, product_sort_order, next_order, true, product_is_active from public.menu_catalog where product_id = trim(p_product_id) limit 1 returning * into added;
+  return added;
 end;
 $$;
-revoke all on function public.set_updated_at() from public;
 
-drop trigger if exists trg_orders_updated_at on public.orders;
-create trigger trg_orders_updated_at
-  before update on public.orders
-  for each row execute function public.set_updated_at();
 
--- Only allow status to move forward through the pipeline, never backward or
--- skipped, and never let anything but `status`/`updated_at` change once an
--- order has items (protects historical snapshots).
-create or replace function public.enforce_status_progression()
-returns trigger
-language plpgsql
-as $$
+--
+-- Name: admin_create_product(text, text, text, text, jsonb, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_create_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_sizes jsonb, p_ingredients text DEFAULT NULL::text, p_subcategory_id text DEFAULT NULL::text, p_subcategory_name text DEFAULT NULL::text) RETURNS SETOF public.menu_catalog
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $_$
+declare item jsonb; item_size text; item_price numeric; item_order integer := 0; product_order integer;
+begin
+  perform public.assert_admin();
+  if nullif(trim(p_product_id), '') is null or nullif(trim(p_product_name), '') is null or nullif(trim(p_category_id), '') is null or nullif(trim(p_category_name), '') is null then raise exception 'Product ID, name, and category are required'; end if;
+  if exists (select 1 from public.menu_catalog where product_id = trim(p_product_id)) then raise exception 'Product ID already exists'; end if;
+  if p_sizes is null or jsonb_typeof(p_sizes) <> 'array' or jsonb_array_length(p_sizes) = 0 then raise exception 'At least one size is required'; end if;
+    if jsonb_typeof(p_sizes) <> 'array' then raise exception 'Malformed sizes JSON'; end if;
+  select coalesce(max(product_sort_order), 0) + 1 into product_order from public.menu_catalog;
+  for item in select value from jsonb_array_elements(p_sizes) loop
+    item_order := item_order + 1;
+    if jsonb_typeof(item) <> 'object' or nullif(trim(item->>'size'), '') is null then raise exception 'Invalid size'; end if;
+    if item->>'price' is null or item->>'price' !~ '^[0-9]+(\.[0-9]{1,2})?$' then raise exception 'Invalid price'; end if;
+    item_size := trim(item->>'size'); item_price := (item->>'price')::numeric;
+    if item_price <= 0 or item_price > 99999999.99 then raise exception 'Price must be positive with at most two decimal places'; end if;
+    if (select count(*) from jsonb_array_elements(p_sizes) other where trim(other->>'size') = item_size) > 1 then raise exception 'Duplicate product and size'; end if;
+    insert into public.menu_catalog (product_id, product_name, size, unit_price, ingredients, category_id, category_name, subcategory_id, subcategory_name, product_sort_order, size_sort_order, is_active, product_is_active)
+    values (trim(p_product_id), trim(p_product_name), item_size, item_price, nullif(trim(coalesce(p_ingredients, '')), ''), trim(p_category_id), trim(p_category_name), nullif(trim(coalesce(p_subcategory_id, '')), ''), nullif(trim(coalesce(p_subcategory_name, '')), ''), product_order, item_order, true, true);
+  end loop;
+  return query select * from public.menu_catalog where product_id = trim(p_product_id) order by size_sort_order;
+end;
+$_$;
+
+
+--
+-- Name: admin_delete_completed_orders(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_delete_completed_orders() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $$ declare removed integer; begin perform public.assert_admin(); delete from public.orders where status='completed'; get diagnostics removed=row_count; return removed; end; $$;
+
+
+--
+-- Name: admin_delete_menu_category(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_delete_menu_category(p_id text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+begin perform public.assert_admin(); if exists(select 1 from public.menu_catalog where category_id=trim(p_id)) then raise exception 'Category has products'; end if; delete from public.menu_categories where id=trim(p_id); if not found then raise exception 'Category not found'; end if; end; $$;
+
+
+--
+-- Name: admin_move_menu_category(text, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_move_menu_category(p_id text, p_direction integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+declare a public.menu_categories; b public.menu_categories; begin perform public.assert_admin(); select * into a from public.menu_categories where id=trim(p_id); if not found then raise exception 'Category not found'; end if; if p_direction<0 then select * into b from public.menu_categories where sort_order<a.sort_order order by sort_order desc,id desc limit 1; else select * into b from public.menu_categories where sort_order>a.sort_order order by sort_order,id limit 1; end if; if found then update public.menu_categories set sort_order=-1 where id=a.id; update public.menu_categories set sort_order=a.sort_order where id=b.id; update public.menu_categories set sort_order=b.sort_order where id=a.id; end if; end; $$;
+
+
+--
+-- Name: admin_set_product_active(text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_set_product_active(p_product_id text, p_is_active boolean) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+declare changed integer;
+begin
+  perform public.assert_admin();
+  if nullif(trim(p_product_id), '') is null or not exists (select 1 from public.menu_catalog where product_id = trim(p_product_id)) then raise exception 'Product not found'; end if;
+  update public.menu_catalog set product_is_active = p_is_active where product_id = trim(p_product_id);
+  get diagnostics changed = row_count;
+  return changed;
+end;
+$$;
+
+
+--
+-- Name: admin_set_size_active(text, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_set_size_active(p_product_id text, p_size text, p_is_active boolean) RETURNS public.menu_catalog
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+declare changed public.menu_catalog;
+begin
+  perform public.assert_admin();
+  if nullif(trim(p_product_id), '') is null or nullif(trim(p_size), '') is null then raise exception 'Product and size are required'; end if;
+  update public.menu_catalog set is_active = p_is_active where product_id = trim(p_product_id) and size = trim(p_size) returning * into changed;
+  if not found then raise exception 'Product or size not found'; end if;
+  return changed;
+end;
+$$;
+
+
+--
+-- Name: admin_update_product(text, text, text, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_update_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_ingredients text DEFAULT NULL::text, p_subcategory_id text DEFAULT NULL::text, p_subcategory_name text DEFAULT NULL::text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+declare changed integer;
+begin
+  perform public.assert_admin();
+  if nullif(trim(p_product_id), '') is null or nullif(trim(p_product_name), '') is null or nullif(trim(p_category_id), '') is null or nullif(trim(p_category_name), '') is null then raise exception 'Product name and category are required'; end if;
+  update public.menu_catalog set product_name = trim(p_product_name), category_id = trim(p_category_id), category_name = trim(p_category_name), ingredients = nullif(trim(coalesce(p_ingredients, '')), ''), subcategory_id = nullif(trim(coalesce(p_subcategory_id, '')), ''), subcategory_name = nullif(trim(coalesce(p_subcategory_name, '')), '') where product_id = trim(p_product_id);
+  get diagnostics changed = row_count;
+  if changed = 0 then raise exception 'Product not found'; end if;
+  return changed;
+end;
+$$;
+
+
+--
+-- Name: menu_categories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.menu_categories (
+    id text NOT NULL,
+    name text NOT NULL,
+    image_url text,
+    sort_order integer DEFAULT 0 NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    CONSTRAINT menu_categories_id_check CHECK ((id ~ '^[a-z0-9-]+$'::text)),
+    CONSTRAINT menu_categories_name_check CHECK ((char_length(TRIM(BOTH FROM name)) > 0))
+);
+
+
+--
+-- Name: admin_upsert_menu_category(text, text, text, integer, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_upsert_menu_category(p_id text, p_name text, p_image_url text DEFAULT NULL::text, p_sort_order integer DEFAULT NULL::integer, p_is_active boolean DEFAULT true) RETURNS public.menu_categories
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $_$ declare result public.menu_categories; begin
+  perform public.assert_admin();
+  if nullif(trim(p_id),'') is null or trim(p_id) !~ '^[a-z0-9-]+$' or nullif(trim(p_name),'') is null then raise exception 'Invalid category'; end if;
+  insert into public.menu_categories (id,name,image_url,sort_order,is_active) values (trim(p_id),trim(p_name),nullif(trim(coalesce(p_image_url,'')),''),coalesce(p_sort_order,(select coalesce(max(sort_order),0)+1 from public.menu_categories)),p_is_active)
+  on conflict (id) do update set name=excluded.name,image_url=excluded.image_url,sort_order=excluded.sort_order,is_active=excluded.is_active returning * into result;
+  return result;
+end; $_$;
+
+
+--
+-- Name: orders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.orders (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    public_token uuid DEFAULT gen_random_uuid() NOT NULL,
+    display_code text NOT NULL,
+    status text DEFAULT 'new'::text NOT NULL,
+    total_amount numeric(10,2) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT orders_status_check CHECK ((status = ANY (ARRAY['new'::text, 'preparing'::text, 'ready'::text, 'completed'::text]))),
+    CONSTRAINT orders_total_amount_check CHECK ((total_amount >= (0)::numeric))
+);
+
+
+--
+-- Name: advance_order_status(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.advance_order_status(p_order_id uuid, p_new_status text) RETURNS public.orders
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+declare
+  changed public.orders;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  update public.orders
+  set status = p_new_status, updated_at = now()
+  where id = p_order_id;
+  if not found then raise exception 'Order not found'; end if;
+  select * into changed from public.orders where id = p_order_id;
+  return changed;
+end;
+$$;
+
+
+--
+-- Name: assert_admin(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.assert_admin() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'admin' then raise exception 'Admin role required'; end if;
+end;
+$$;
+
+
+--
+-- Name: create_order(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.create_order(p_items jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+declare
+  item jsonb;
+  catalog_row record;
+  new_order public.orders;
+  item_quantity integer;
+  item_size text;
+  item_product_id text;
+  item_notes text;
+  item_total numeric(10, 2) := 0;
+  item_count integer := 0;
+  generated_code text;
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'Order must contain at least one item';
+  end if;
+
+  for item in select value from jsonb_array_elements(p_items)
+  loop
+    item_count := item_count + 1;
+    if item_count > 100 then raise exception 'Too many order items'; end if;
+    item_product_id := item->>'product_id';
+    item_size := item->>'size';
+    if item_product_id is null or item_size is null
+      or jsonb_typeof(item->'quantity') is distinct from 'number' then
+      raise exception 'Invalid order item';
+    end if;
+    if item ? 'notes' and jsonb_typeof(item->'notes') not in ('string', 'null') then
+      raise exception 'Invalid order item notes';
+    end if;
+    item_notes := nullif(btrim(item->>'notes'), '');
+    if item_notes is not null and char_length(item_notes) > 500 then
+      raise exception 'Order item notes are too long';
+    end if;
+    if (item->>'quantity')::numeric <> trunc((item->>'quantity')::numeric) then
+      raise exception 'Quantity must be an integer';
+    end if;
+    item_quantity := (item->>'quantity')::integer;
+    if item_quantity < 1 or item_quantity > 50 then
+      raise exception 'Invalid quantity';
+    end if;
+    select product_id, product_name, size, unit_price into catalog_row
+    from public.menu_catalog
+    where product_id = item_product_id
+      and size = item_size
+      and is_active
+      and product_is_active;
+    if not found then raise exception 'Invalid or inactive product or size'; end if;
+    item_total := item_total + catalog_row.unit_price * item_quantity;
+  end loop;
+
+  loop
+    generated_code := 'CD-' || upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 5));
+    begin
+      insert into public.orders (display_code, status, total_amount)
+      values (generated_code, 'new', item_total)
+      returning * into new_order;
+      exit;
+    exception when unique_violation then
+    end;
+  end loop;
+
+  for item in select value from jsonb_array_elements(p_items)
+  loop
+    item_product_id := item->>'product_id';
+    item_size := item->>'size';
+    item_quantity := (item->>'quantity')::integer;
+    item_notes := nullif(btrim(item->>'notes'), '');
+    select product_id, product_name, size, unit_price into catalog_row
+    from public.menu_catalog
+    where product_id = item_product_id
+      and size = item_size
+      and is_active
+      and product_is_active;
+    insert into public.order_items (
+      order_id, product_id, product_name_snapshot, size, quantity, unit_price, subtotal, notes
+    ) values (
+      new_order.id, catalog_row.product_id, catalog_row.product_name, catalog_row.size,
+      item_quantity, catalog_row.unit_price, catalog_row.unit_price * item_quantity, item_notes
+    );
+  end loop;
+
+  return jsonb_build_object(
+    'id', new_order.id,
+    'public_token', new_order.public_token,
+    'display_code', new_order.display_code,
+    'total_amount', new_order.total_amount,
+    'created_at', new_order.created_at
+  );
+end;
+$$;
+
+
+--
+-- Name: enforce_status_progression(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enforce_status_progression() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
 declare
   seq text[] := array['new', 'preparing', 'ready', 'completed'];
   old_idx int;
@@ -106,92 +432,77 @@ begin
   return new;
 end;
 $$;
-revoke all on function public.enforce_status_progression() from public;
 
-drop trigger if exists trg_orders_status_progression on public.orders;
-create trigger trg_orders_status_progression
-  before update of status on public.orders
-  for each row execute function public.enforce_status_progression();
 
--- The client sends an initial total_amount when creating the order (see
--- src/lib/orders.ts), but that value is never trusted on its own: this
--- trigger recomputes it from the authoritative order_items rows every time
--- a line is inserted/updated/deleted, so the stored total can never drift
--- from (or be tampered to differ from) the sum of its lines.
-create or replace function public.recalc_order_total()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  affected_order_id uuid := coalesce(new.order_id, old.order_id);
+--
+-- Name: get_menu_catalog(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.get_menu_catalog() RETURNS TABLE(product_id text, product_name text, size text, unit_price numeric, ingredients text, category_id text, category_name text, subcategory_id text, subcategory_name text, product_sort_order integer, size_sort_order integer, is_active boolean, product_is_active boolean)
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+  select c.product_id, c.product_name, c.size, c.unit_price,
+         c.ingredients, c.category_id, c.category_name,
+         c.subcategory_id, c.subcategory_name,
+         c.product_sort_order, c.size_sort_order,
+         c.is_active, c.product_is_active
+  from public.menu_catalog c
+  where c.is_active and c.product_is_active
+  order by c.product_sort_order, c.size_sort_order;
+$$;
+
+
+--
+-- Name: get_menu_catalog_admin(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.get_menu_catalog_admin() RETURNS TABLE(product_id text, product_name text, size text, unit_price numeric, ingredients text, category_id text, category_name text, subcategory_id text, subcategory_name text, product_sort_order integer, size_sort_order integer, is_active boolean, product_is_active boolean)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
 begin
-  update public.orders
-  set total_amount = coalesce(
-    (select sum(subtotal) from public.order_items where order_id = affected_order_id),
-    0
-  )
-  where id = affected_order_id;
-  return null;
+  perform public.assert_admin();
+  return query
+  select c.product_id, c.product_name, c.size, c.unit_price,
+         c.ingredients, c.category_id, c.category_name,
+         c.subcategory_id, c.subcategory_name,
+         c.product_sort_order, c.size_sort_order,
+         c.is_active, c.product_is_active
+  from public.menu_catalog c
+  order by c.product_sort_order, c.size_sort_order;
 end;
 $$;
 
-drop trigger if exists trg_order_items_recalc_total on public.order_items;
-create trigger trg_order_items_recalc_total
-  after insert or update or delete on public.order_items
-  for each row execute function public.recalc_order_total();
 
--- ---------------------------------------------------------------------------
--- Row Level Security
--- ---------------------------------------------------------------------------
-alter table public.orders enable row level security;
-alter table public.order_items enable row level security;
+--
+-- Name: get_menu_categories(); Type: FUNCTION; Schema: public; Owner: -
+--
 
--- Customers cannot write order tables directly. All customer writes happen in
--- create_order(), which validates against menu_catalog and runs atomically.
-drop policy if exists "anon can insert new orders" on public.orders;
+CREATE FUNCTION public.get_menu_categories() RETURNS TABLE(id text, name text, image_url text, sort_order integer)
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $$ select id, name, image_url, sort_order from public.menu_categories where is_active order by sort_order, name; $$;
 
-drop policy if exists "anon can insert order items" on public.order_items;
-drop policy if exists "authenticated can update order status" on public.orders;
 
-drop policy if exists "authenticated can insert orders" on public.orders;
-drop policy if exists "authenticated can insert order items" on public.order_items;
-drop policy if exists "authenticated can update order items" on public.order_items;
+--
+-- Name: get_menu_categories_admin(); Type: FUNCTION; Schema: public; Owner: -
+--
 
--- No SELECT policy for anon on either table — see get_order_by_token below.
+CREATE FUNCTION public.get_menu_categories_admin() RETURNS TABLE(id text, name text, image_url text, sort_order integer, is_active boolean)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $$ begin perform public.assert_admin(); return query select c.id,c.name,c.image_url,c.sort_order,c.is_active from public.menu_categories c order by c.sort_order,c.name; end; $$;
 
--- Make the browser contract explicit even if project-level default grants
--- change later: clients never write these tables directly, and anon has no
--- direct table read path.
-revoke all on public.orders, public.order_items from anon, authenticated;
-grant select on public.orders, public.order_items to authenticated;
 
--- Barista (authenticated) has read access. Status changes use the guarded RPC.
-drop policy if exists "authenticated can read orders" on public.orders;
-create policy "authenticated can read orders" on public.orders
-  for select to authenticated
-  using (true);
+--
+-- Name: get_order_by_token(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
 
-drop policy if exists "authenticated can read order items" on public.order_items;
-create policy "authenticated can read order items" on public.order_items
-  for select to authenticated
-  using (true);
-
--- No client role can modify catalog rows.
-revoke all on public.menu_catalog from anon, authenticated;
-
--- ---------------------------------------------------------------------------
--- Secure token lookup for customers (bypasses RLS deliberately — this is the
--- ONLY sanctioned way the anon role reads order data, and it only ever
--- returns the single order matching p_token).
--- ---------------------------------------------------------------------------
-create or replace function public.get_order_by_token(p_token uuid)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
-as $$
+CREATE FUNCTION public.get_order_by_token(p_token uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
 declare
   result jsonb;
 begin
@@ -221,145 +532,482 @@ begin
   return result;
 end;
 $$;
-revoke all on function public.recalc_order_total() from public;
 
-revoke all on function public.get_order_by_token(uuid) from public;
-grant execute on function public.get_order_by_token(uuid) to anon, authenticated;
 
--- ---------------------------------------------------------------------------
--- Customer order creation and barista status RPCs
--- ---------------------------------------------------------------------------
-create or replace function public.create_order(p_items jsonb)
-returns jsonb
-language plpgsql
-security definer
-set search_path = pg_catalog, public, extensions
-as $$
+--
+-- Name: recalc_order_total(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.recalc_order_total() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
 declare
-  item jsonb;
-  catalog_row record;
-  new_order public.orders;
-  item_quantity integer;
-  item_size text;
-  item_product_id text;
-  item_notes text;
-  item_total numeric(10, 2) := 0;
-  item_count integer := 0;
-  generated_code text;
+  affected_order_id uuid := coalesce(new.order_id, old.order_id);
 begin
-  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
-    raise exception 'Order must contain at least one item';
-  end if;
-
-  for item in select value from jsonb_array_elements(p_items)
-  loop
-    item_count := item_count + 1;
-    if item_count > 100 then raise exception 'Too many order items'; end if;
-    item_product_id := item->>'product_id';
-    item_size := item->>'size';
-    if item ? 'notes' and jsonb_typeof(item->'notes') not in ('string', 'null') then
-      raise exception 'Invalid order item notes';
-    end if;
-    item_notes := nullif(btrim(item->>'notes'), '');
-    if item_notes is not null and char_length(item_notes) > 500 then
-      raise exception 'Order item notes are too long';
-    end if;
-    if item_product_id is null or item_size is null
-      or jsonb_typeof(item->'quantity') is distinct from 'number' then
-      raise exception 'Invalid order item';
-    end if;
-    if (item->>'quantity')::numeric <> trunc((item->>'quantity')::numeric) then
-      raise exception 'Quantity must be an integer';
-    end if;
-    item_quantity := (item->>'quantity')::integer;
-    if item_quantity < 1 or item_quantity > 50 then
-      raise exception 'Invalid quantity';
-    end if;
-    select product_id, product_name, size, unit_price into catalog_row
-    from public.menu_catalog
-    where product_id = item_product_id and size = item_size;
-    if not found then raise exception 'Invalid product or size'; end if;
-    item_total := item_total + catalog_row.unit_price * item_quantity;
-  end loop;
-
-  loop
-    generated_code := 'CD-' || upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 5));
-    begin
-      insert into public.orders (display_code, status, total_amount)
-      values (generated_code, 'new', item_total)
-      returning * into new_order;
-      exit;
-    exception when unique_violation then
-      -- A rare display-code collision is retried without exposing it to the client.
-    end;
-  end loop;
-
-  for item in select value from jsonb_array_elements(p_items)
-  loop
-    item_product_id := item->>'product_id';
-    item_size := item->>'size';
-    item_quantity := (item->>'quantity')::integer;
-    item_notes := nullif(btrim(item->>'notes'), '');
-    select product_id, product_name, size, unit_price into catalog_row
-    from public.menu_catalog
-    where product_id = item_product_id and size = item_size;
-    insert into public.order_items (
-      order_id, product_id, product_name_snapshot, size, quantity, unit_price, subtotal, notes
-    ) values (
-      new_order.id, catalog_row.product_id, catalog_row.product_name, catalog_row.size,
-      item_quantity, catalog_row.unit_price, catalog_row.unit_price * item_quantity, item_notes
-    );
-  end loop;
-
-  return jsonb_build_object(
-    'id', new_order.id, 'public_token', new_order.public_token,
-    'display_code', new_order.display_code, 'total_amount', new_order.total_amount,
-    'created_at', new_order.created_at
-  );
-end;
-$$;
-
-create or replace function public.advance_order_status(p_order_id uuid, p_new_status text)
-returns public.orders
-language plpgsql
-security definer
-set search_path = pg_catalog, public, extensions
-as $$
-declare
-  changed public.orders;
-begin
-  if auth.uid() is null then raise exception 'Authentication required'; end if;
   update public.orders
-  set status = p_new_status, updated_at = now()
-  where id = p_order_id;
-  if not found then raise exception 'Order not found'; end if;
-  select * into changed from public.orders where id = p_order_id;
-  return changed;
+  set total_amount = coalesce(
+    (select sum(subtotal) from public.order_items where order_id = affected_order_id),
+    0
+  )
+  where id = affected_order_id;
+  return null;
 end;
 $$;
 
-revoke all on function public.create_order(jsonb) from public, authenticated;
-grant execute on function public.create_order(jsonb) to anon;
-revoke all on function public.advance_order_status(uuid, text) from public, anon;
-grant execute on function public.advance_order_status(uuid, text) to authenticated;
 
--- ---------------------------------------------------------------------------
--- Realtime
--- ---------------------------------------------------------------------------
--- Only the barista dashboard subscribes to `orders` via postgres_changes,
--- and only after signing in (authenticated role, covered by the SELECT
--- policy above). The customer order page deliberately polls
--- `get_order_by_token` instead — see src/lib/orders.ts for why.
-do $$
+--
+-- Name: set_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_updated_at() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
 begin
-  if not exists (
-    select 1
-    from pg_publication_tables
-    where pubname = 'supabase_realtime'
-      and schemaname = 'public'
-      and tablename = 'orders'
-  ) then
-    alter publication supabase_realtime add table public.orders;
-  end if;
-end
+  new.updated_at = now();
+  return new;
+end;
 $$;
+
+
+--
+-- Name: update_catalog_price(text, text, numeric); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.update_catalog_price(p_product_id text, p_size text, p_unit_price numeric) RETURNS public.menu_catalog
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'extensions'
+    AS $$
+declare updated_row public.menu_catalog;
+begin
+  perform public.assert_admin();
+  if nullif(trim(p_product_id), '') is null or nullif(trim(p_size), '') is null then raise exception 'Product and size are required'; end if;
+  if p_unit_price is null or p_unit_price::text in ('NaN', 'Infinity', '-Infinity') or p_unit_price <= 0 or p_unit_price <> round(p_unit_price, 2) or p_unit_price > 99999999.99 then raise exception 'Price must be positive with at most two decimal places'; end if;
+  update public.menu_catalog set unit_price = p_unit_price where product_id = trim(p_product_id) and size = trim(p_size) returning * into updated_row;
+  if not found then raise exception 'Product or size not found'; end if;
+  return updated_row;
+end;
+$$;
+
+
+--
+-- Name: order_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    order_id uuid NOT NULL,
+    product_id text NOT NULL,
+    product_name_snapshot text NOT NULL,
+    size text NOT NULL,
+    quantity integer NOT NULL,
+    unit_price numeric(10,2) NOT NULL,
+    subtotal numeric(10,2) NOT NULL,
+    notes text,
+    CONSTRAINT order_items_notes_length_check CHECK (((notes IS NULL) OR (char_length(notes) <= 500))),
+    CONSTRAINT order_items_quantity_check CHECK (((quantity > 0) AND (quantity <= 50))),
+    CONSTRAINT order_items_subtotal_check CHECK ((subtotal >= (0)::numeric)),
+    CONSTRAINT order_items_unit_price_check CHECK ((unit_price >= (0)::numeric)),
+    CONSTRAINT subtotal_matches_line CHECK ((subtotal = ((quantity)::numeric * unit_price)))
+);
+
+
+--
+-- Name: menu_catalog menu_catalog_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_catalog
+    ADD CONSTRAINT menu_catalog_pkey PRIMARY KEY (product_id, size);
+
+
+--
+-- Name: menu_categories menu_categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_categories
+    ADD CONSTRAINT menu_categories_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: order_items order_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_items
+    ADD CONSTRAINT order_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: orders orders_display_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_display_code_key UNIQUE (display_code);
+
+
+--
+-- Name: orders orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: orders orders_public_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_public_token_key UNIQUE (public_token);
+
+
+--
+-- Name: idx_menu_catalog_active_order; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_menu_catalog_active_order ON public.menu_catalog USING btree (product_sort_order, size_sort_order) WHERE (is_active AND product_is_active);
+
+
+--
+-- Name: idx_order_items_order_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_order_items_order_id ON public.order_items USING btree (order_id);
+
+
+--
+-- Name: idx_orders_public_token; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_orders_public_token ON public.orders USING btree (public_token);
+
+
+--
+-- Name: idx_orders_status_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_orders_status_created ON public.orders USING btree (status, created_at DESC);
+
+
+--
+-- Name: order_items trg_order_items_recalc_total; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_order_items_recalc_total AFTER INSERT OR DELETE OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.recalc_order_total();
+
+
+--
+-- Name: orders trg_orders_status_progression; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_orders_status_progression BEFORE UPDATE OF status ON public.orders FOR EACH ROW EXECUTE FUNCTION public.enforce_status_progression();
+
+
+--
+-- Name: orders trg_orders_updated_at; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_orders_updated_at BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: order_items order_items_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_items
+    ADD CONSTRAINT order_items_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: order_items authenticated can read order items; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "authenticated can read order items" ON public.order_items FOR SELECT TO authenticated USING (true);
+
+
+--
+-- Name: orders authenticated can read orders; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "authenticated can read orders" ON public.orders FOR SELECT TO authenticated USING (true);
+
+
+--
+-- Name: menu_catalog; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.menu_catalog ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: menu_categories; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.menu_categories ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: order_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: orders; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: SCHEMA public; Type: ACL; Schema: -; Owner: -
+--
+
+GRANT USAGE ON SCHEMA public TO anon;
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT USAGE ON SCHEMA public TO service_role;
+
+
+--
+-- Name: TABLE menu_catalog; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.menu_catalog TO service_role;
+
+
+--
+-- Name: FUNCTION admin_add_size(p_product_id text, p_size text, p_unit_price numeric); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_add_size(p_product_id text, p_size text, p_unit_price numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_add_size(p_product_id text, p_size text, p_unit_price numeric) TO service_role;
+GRANT ALL ON FUNCTION public.admin_add_size(p_product_id text, p_size text, p_unit_price numeric) TO authenticated;
+
+
+--
+-- Name: FUNCTION admin_create_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_sizes jsonb, p_ingredients text, p_subcategory_id text, p_subcategory_name text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_create_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_sizes jsonb, p_ingredients text, p_subcategory_id text, p_subcategory_name text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_create_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_sizes jsonb, p_ingredients text, p_subcategory_id text, p_subcategory_name text) TO service_role;
+GRANT ALL ON FUNCTION public.admin_create_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_sizes jsonb, p_ingredients text, p_subcategory_id text, p_subcategory_name text) TO authenticated;
+
+
+--
+-- Name: FUNCTION admin_delete_completed_orders(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_delete_completed_orders() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_delete_completed_orders() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_delete_completed_orders() TO service_role;
+
+
+--
+-- Name: FUNCTION admin_delete_menu_category(p_id text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_delete_menu_category(p_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_delete_menu_category(p_id text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_delete_menu_category(p_id text) TO service_role;
+
+
+--
+-- Name: FUNCTION admin_move_menu_category(p_id text, p_direction integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_move_menu_category(p_id text, p_direction integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_move_menu_category(p_id text, p_direction integer) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_move_menu_category(p_id text, p_direction integer) TO service_role;
+
+
+--
+-- Name: FUNCTION admin_set_product_active(p_product_id text, p_is_active boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_set_product_active(p_product_id text, p_is_active boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_set_product_active(p_product_id text, p_is_active boolean) TO service_role;
+GRANT ALL ON FUNCTION public.admin_set_product_active(p_product_id text, p_is_active boolean) TO authenticated;
+
+
+--
+-- Name: FUNCTION admin_set_size_active(p_product_id text, p_size text, p_is_active boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_set_size_active(p_product_id text, p_size text, p_is_active boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_set_size_active(p_product_id text, p_size text, p_is_active boolean) TO service_role;
+GRANT ALL ON FUNCTION public.admin_set_size_active(p_product_id text, p_size text, p_is_active boolean) TO authenticated;
+
+
+--
+-- Name: FUNCTION admin_update_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_ingredients text, p_subcategory_id text, p_subcategory_name text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_update_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_ingredients text, p_subcategory_id text, p_subcategory_name text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_update_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_ingredients text, p_subcategory_id text, p_subcategory_name text) TO service_role;
+GRANT ALL ON FUNCTION public.admin_update_product(p_product_id text, p_product_name text, p_category_id text, p_category_name text, p_ingredients text, p_subcategory_id text, p_subcategory_name text) TO authenticated;
+
+
+--
+-- Name: TABLE menu_categories; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.menu_categories TO service_role;
+
+
+--
+-- Name: FUNCTION admin_upsert_menu_category(p_id text, p_name text, p_image_url text, p_sort_order integer, p_is_active boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.admin_upsert_menu_category(p_id text, p_name text, p_image_url text, p_sort_order integer, p_is_active boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_upsert_menu_category(p_id text, p_name text, p_image_url text, p_sort_order integer, p_is_active boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_upsert_menu_category(p_id text, p_name text, p_image_url text, p_sort_order integer, p_is_active boolean) TO service_role;
+
+
+--
+-- Name: TABLE orders; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.orders TO service_role;
+GRANT SELECT ON TABLE public.orders TO authenticated;
+
+
+--
+-- Name: FUNCTION advance_order_status(p_order_id uuid, p_new_status text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.advance_order_status(p_order_id uuid, p_new_status text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.advance_order_status(p_order_id uuid, p_new_status text) TO authenticated;
+GRANT ALL ON FUNCTION public.advance_order_status(p_order_id uuid, p_new_status text) TO service_role;
+
+
+--
+-- Name: FUNCTION assert_admin(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.assert_admin() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.assert_admin() TO service_role;
+
+
+--
+-- Name: FUNCTION create_order(p_items jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.create_order(p_items jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_order(p_items jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.create_order(p_items jsonb) TO anon;
+
+
+--
+-- Name: FUNCTION enforce_status_progression(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enforce_status_progression() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enforce_status_progression() TO anon;
+GRANT ALL ON FUNCTION public.enforce_status_progression() TO authenticated;
+GRANT ALL ON FUNCTION public.enforce_status_progression() TO service_role;
+
+
+--
+-- Name: FUNCTION get_menu_catalog(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.get_menu_catalog() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.get_menu_catalog() TO service_role;
+GRANT ALL ON FUNCTION public.get_menu_catalog() TO anon;
+GRANT ALL ON FUNCTION public.get_menu_catalog() TO authenticated;
+
+
+--
+-- Name: FUNCTION get_menu_catalog_admin(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.get_menu_catalog_admin() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.get_menu_catalog_admin() TO service_role;
+GRANT ALL ON FUNCTION public.get_menu_catalog_admin() TO authenticated;
+
+
+--
+-- Name: FUNCTION get_menu_categories(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.get_menu_categories() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.get_menu_categories() TO anon;
+GRANT ALL ON FUNCTION public.get_menu_categories() TO authenticated;
+GRANT ALL ON FUNCTION public.get_menu_categories() TO service_role;
+
+
+--
+-- Name: FUNCTION get_menu_categories_admin(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.get_menu_categories_admin() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.get_menu_categories_admin() TO authenticated;
+GRANT ALL ON FUNCTION public.get_menu_categories_admin() TO service_role;
+
+
+--
+-- Name: FUNCTION get_order_by_token(p_token uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.get_order_by_token(p_token uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.get_order_by_token(p_token uuid) TO anon;
+GRANT ALL ON FUNCTION public.get_order_by_token(p_token uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.get_order_by_token(p_token uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION recalc_order_total(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.recalc_order_total() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.recalc_order_total() TO anon;
+GRANT ALL ON FUNCTION public.recalc_order_total() TO authenticated;
+GRANT ALL ON FUNCTION public.recalc_order_total() TO service_role;
+
+
+--
+-- Name: FUNCTION set_updated_at(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_updated_at() TO anon;
+GRANT ALL ON FUNCTION public.set_updated_at() TO authenticated;
+GRANT ALL ON FUNCTION public.set_updated_at() TO service_role;
+
+
+--
+-- Name: FUNCTION update_catalog_price(p_product_id text, p_size text, p_unit_price numeric); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.update_catalog_price(p_product_id text, p_size text, p_unit_price numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.update_catalog_price(p_product_id text, p_size text, p_unit_price numeric) TO service_role;
+GRANT ALL ON FUNCTION public.update_catalog_price(p_product_id text, p_size text, p_unit_price numeric) TO authenticated;
+
+
+--
+-- Name: TABLE order_items; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.order_items TO service_role;
+GRANT SELECT ON TABLE public.order_items TO authenticated;
+
+
+--
+-- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: public; Owner: -
+--
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO service_role;
+
+
+--
+-- Name: DEFAULT PRIVILEGES FOR TABLES; Type: DEFAULT ACL; Schema: public; Owner: -
+--
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+
+
+--
+-- PostgreSQL database dump complete
+--
+
+
