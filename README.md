@@ -42,10 +42,13 @@ npm run preview    # معاينة الناتج محليًا
 ## إعداد Supabase
 
 1. افتح مشروع Supabase المرتبط بالتطبيق على [supabase.com](https://supabase.com).
-2. من **SQL Editor** شغّل الملفات بهذا الترتيب، كل ملف كاملًا:
-   1. `supabase/schema.sql` لإنشاء الجداول، الفهارس، الدوال، RLS، الصلاحيات، وRealtime.
-   2. `supabase/catalog.sql` لملء `menu_catalog` من `src/data/menu.ts`.
-   ملف الكتالوج يستخدم `ON CONFLICT` ويمكن تشغيله مجددًا عند تحديث القائمة.
+2. **قاعدة جديدة فارغة فقط:** طبّق ملفات `supabase/migrations/` بالترتيب
+   (`supabase db push` على مشروع جديد فارغ، أو `supabase db reset` محليًا). هي
+   تنشئ الجداول والدوال وRLS وRealtime وتملأ الكتالوج. **لا تشغّلها ولا
+   `schema.sql` ولا `catalog.sql` على قاعدة الإنتاج الحالية**؛ `schema.sql`
+   مرجع للقراءة فقط، و`catalog.sql` يغيّر الأسعار الحية إذا شُغّل.
+   لا تغيّر أسماء ملفات `migrations/` ولا محتواها بعد تطبيقها؛ شغّل
+   `npm run check:migrations` قبل أي دفع.
 3. من **Project Settings → API**، استخدم:
    - `Project URL` → `VITE_SUPABASE_URL`
    - `anon public` key → `VITE_SUPABASE_ANON_KEY`
@@ -101,8 +104,11 @@ src/
   hooks/          useActiveSection.ts
   utils/          search.ts
 supabase/
-  schema.sql      المخطط الكامل + الصلاحيات (RLS) + الدوال والتريجرات
-  catalog.sql      كتالوج الأسعار المولّد من menu.ts
+  migrations/     سلسلة الـmigrations المطابقة لسجل القاعدة (المصدر الفعلي لإنشاء قاعدة جديدة)
+  seed.sql        تنظيف أثر اختبارات e2e التاريخية على قواعد المعاينة/المحلية فقط (محروس، لا يعمل على الإنتاج)
+  config.toml     إعداد مصغّر (لا تضف [remotes])
+  schema.sql      لقطة مرجعية للمخطط النهائي (للقراءة فقط، لا تُشغَّل)
+  catalog.sql      كتالوج الأسعار المولّد من menu.ts (بذرة؛ لا تُشغَّل على الإنتاج)
 ```
 
 ## صور المنتجات
@@ -158,8 +164,8 @@ supabase/
 ## حالة التحقق
 
 - `npm.cmd run lint` و`npm.cmd run build` هما فحوصات النشر المطلوبة.
-- لا يمكن اعتبار قاعدة البيانات متصلة أو اختبار الطلب الحي إلا بعد تنفيذ
-  `schema.sql` ثم `catalog.sql` في SQL Editor على المشروع الصحيح.
+- لا يمكن اعتبار قاعدة البيانات متصلة أو اختبار الطلب الحي إلا بعد تطبيق
+  `supabase/migrations/` على المشروع الصحيح (الإنتاج الحالي مطبّق بالفعل).
 - بعد التنفيذ، اختبر رحلة كاملة: إرسال طلب، فتح رابط `/order/:token`، تسجيل
   دخول الباريستا، تقديم الحالة، وملاحظة التحديث في صفحة العميل.
 - لا توجد صور فوتوغرافية حقيقية (انظر قسم "صور المنتجات" أعلاه).

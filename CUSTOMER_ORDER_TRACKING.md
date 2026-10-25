@@ -4,9 +4,9 @@ The menu stores a list of recent order recovery references in the customer's bro
 
 ## Supabase deployment
 
-Apply `supabase/migrations/20261025_customer_order_tracking_expiry.sql` to the same Supabase project used by the app (for example, paste and run it in Supabase SQL Editor). This updates `get_order_by_token(uuid)` so it returns an order only when `created_at` is within the last 24 hours. Without this migration, the browser UI will expire local entries, but a copied/old URL could still call the previous RPC implementation.
+The 24-hour server-side expiry is `supabase/migrations/20261024221225_customer_order_tracking_expiry.sql`. It is already applied on the production project `juice-menu` (verified from the live function definition). It updates `get_order_by_token(uuid)` so it returns an order only when `created_at` is within the last 24 hours (server time); an expired or unknown token returns `NULL`. Without it, the browser UI would expire local entries but an old URL could still call the previous RPC.
 
-The same expiry condition is included in `supabase/schema.sql` for fresh database setup.
+`supabase/schema.sql` is a reference snapshot that includes the same condition; fresh databases get it from the migrations.
 
 ## Behavior
 
