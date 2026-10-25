@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const sourcePath = path.join(root, 'src', 'data', 'menu.ts')
-const outputPath = path.join(root, 'supabase', 'migrations', '20260913_live_catalog_management.sql')
+const outputPath = path.join(root, 'supabase', 'history', '20260913_live_catalog_management.generated.sql')
 let source = fs.readFileSync(sourcePath, 'utf8')
 
 source = source
