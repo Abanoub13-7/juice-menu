@@ -10,14 +10,18 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { addLine } = useCart()
+  const { addLine, availableAddons } = useCart()
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]?.label ?? '')
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
   const [quantity, setQuantity] = useState(1)
   const [notes, setNotes] = useState('')
   const [expanded, setExpanded] = useState(false)
   const [justAdded, setJustAdded] = useState(false)
 
   const activeSize = product.sizes.find((s) => s.label === selectedSize) ?? product.sizes[0]
+  const selectedAddons = availableAddons.filter((addon) => selectedAddonIds.includes(addon.id))
+  const addonsTotal = selectedAddons.reduce((sum, addon) => sum + addon.price, 0)
+  const unitTotal = (activeSize?.price ?? 0) + addonsTotal
 
   function handleAdd() {
     if (!activeSize) return
@@ -28,9 +32,11 @@ export default function ProductCard({ product }: ProductCardProps) {
       unitPrice: activeSize.price,
       quantity,
       notes,
+      addons: selectedAddons.map(({ id, name, price }) => ({ id, name, price })),
     })
     setQuantity(1)
     setNotes('')
+    setSelectedAddonIds([])
     setJustAdded(true)
     window.setTimeout(() => setJustAdded(false), 1400)
   }
@@ -61,6 +67,25 @@ export default function ProductCard({ product }: ProductCardProps) {
         </div>
       <div className="flex flex-col gap-3">
         <SizeSelector sizes={product.sizes} selectedLabel={activeSize?.label ?? ''} onSelect={setSelectedSize} />
+
+        {availableAddons.length > 0 && (
+          <fieldset className="rounded-xl border border-[#e8e0d2] bg-[#faf8f3] p-3">
+            <legend className="px-1 text-xs font-extrabold text-[#526157]">إضافات اختيارية</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {availableAddons.map((addon) => {
+                const checked = selectedAddonIds.includes(addon.id)
+                return (
+                  <label key={addon.id} className={"flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition " + (checked ? 'border-[#2f805e] bg-[#eaf5ee]' : 'border-[#e8e0d2] bg-white')}>
+                    <input type="checkbox" checked={checked} onChange={() => setSelectedAddonIds((current) => checked ? current.filter((id) => id !== addon.id) : [...current, addon.id])} className="h-4 w-4 shrink-0 accent-[#2f805e]" />
+                    <span className="min-w-0 flex-1 font-bold text-[#20352a]">{addon.name}</span>
+                    <span className="shrink-0 font-extrabold text-[#2f805e]">+{addon.price} ج.م</span>
+                  </label>
+                )
+              })}
+            </div>
+            {addonsTotal > 0 && <p className="mt-2 text-[11px] font-bold text-[#2f805e]">إجمالي الإضافات: {addonsTotal} ج.م</p>}
+          </fieldset>
+        )}
 
         <label className="block">
           <span className="sr-only">ملاحظات على الطلب (اختياري)</span>
@@ -109,6 +134,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             {justAdded ? 'أُضيف' : 'أضف'}
+            {!justAdded && <span className="text-[11px] opacity-80">{unitTotal} ج.م</span>}
           </button>
         </div>
       </div></div></div></div>

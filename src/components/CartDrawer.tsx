@@ -64,8 +64,15 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-bold text-[14px] leading-snug text-[#20352a]">{line.productName}</p>
                   <p className="text-[12px] text-[#a86028]">
-                    {line.sizeLabel} · {line.unitPrice} ج.م
+                    {line.sizeLabel} · السعر الأساسي {line.unitPrice} ج.م
+                    {line.addons.length > 0 && ' + إضافات ' + line.addons.reduce((sum, addon) => sum + addon.price, 0) + ' ج.م'}
                   </p>
+                  {line.addons.length > 0 && (
+                    <p className="mt-1 rounded-lg bg-[#eaf5ee] px-2 py-1 text-[11px] leading-5 text-[#2f805e]">
+                      <span className="font-bold">الإضافات: </span>
+                      {line.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}
+                    </p>
+                  )}
                   {line.notes && (
                     <p className="mt-1.5 rounded-lg bg-[#f7f3eb] px-2 py-1 text-[11px] leading-5 text-[#687268]">
                       <span className="font-bold text-[#526157]">ملاحظات: </span>{line.notes}
@@ -94,7 +101,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
                 </div>
 
                 <p className="w-14 shrink-0 text-end text-sm font-extrabold text-[#20352a]">
-                  {line.unitPrice * line.quantity}
+                  {(line.unitPrice + line.addons.reduce((sum, addon) => sum + addon.price, 0)) * line.quantity}
                 </p>
 
                 <button

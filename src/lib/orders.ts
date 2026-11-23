@@ -46,6 +46,7 @@ export async function createOrder(cartLines: CartLine[]): Promise<CreatedOrder> 
     size: line.sizeLabel,
     quantity: line.quantity,
     notes: line.notes,
+    addon_ids: line.addons.map((addon) => addon.id),
   }))
   const { data, error } = await client.rpc('create_order', { p_items: items })
   if (error || !data) {

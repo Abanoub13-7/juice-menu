@@ -11,6 +11,12 @@ export const ORDER_STATUS_LABELS_AR: Record<OrderStatus, string> = {
  *  and for validating that a status only ever moves forward. */
 export const ORDER_STATUS_SEQUENCE: OrderStatus[] = ['new', 'preparing', 'ready', 'completed']
 
+export interface OrderAddonSnapshot {
+  id: string
+  name: string
+  price: number
+}
+
 export interface OrderItemRecord {
   id: string
   order_id: string
@@ -21,6 +27,8 @@ export interface OrderItemRecord {
   unit_price: number
   subtotal: number
   notes: string | null
+  addons: OrderAddonSnapshot[]
+  addons_total: number
 }
 
 export interface OrderRecord {

@@ -4,6 +4,7 @@ import { Check, ChevronDown, Plus, RefreshCw, SearchX, ShieldAlert, Trash2 } fro
 import StaffNav from '../components/StaffNav'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
+import AdminAddonManager from '../components/AdminAddonManager'
 import CategoryManager from '../components/CategoryManager'
 import { menu } from '../data/menu'
 import {
@@ -149,6 +150,7 @@ export default function AdminMenuPage() {
         </div>
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />
+        <AdminAddonManager onNotice={setNotice} />
         {error && <Alert>{error}</Alert>}
         {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
         {products.length === 0 && <p className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]">لا توجد منتجات في الكتالوج</p>}

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { CartLine } from '../types/cart'
+import type { CartAddonSnapshot, CartLine } from '../types/cart'
 import { lookupProductSize } from '../lib/menuLookup'
+import { DEFAULT_MENU_ADDONS, getMenuAddons, type MenuAddon } from '../lib/addons'
 import { getCatalog } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
 
@@ -13,7 +14,8 @@ interface CartContextValue {
   lines: CartLine[]
   itemCount: number
   subtotal: number
-  addLine: (input: { productId: string; productName: string; sizeLabel: string; unitPrice: number; quantity: number; notes?: string }) => void
+  availableAddons: MenuAddon[]
+  addLine: (input: { productId: string; productName: string; sizeLabel: string; unitPrice: number; quantity: number; notes?: string; addons?: CartAddonSnapshot[] }) => void
   incrementLine: (key: string) => void
   decrementLine: (key: string) => void
   removeLine: (key: string) => void
@@ -28,20 +30,27 @@ function loadInitialLines(): CartLine[] {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((line): line is CartLine => {
+    const valid = parsed.filter((line): line is CartLine => {
       if (!line || typeof line !== 'object') return false
       const candidate = line as Partial<CartLine>
       const trusted = !isSupabaseConfigured && typeof candidate.productId === 'string' && typeof candidate.sizeLabel === 'string'
         ? lookupProductSize(candidate.productId, candidate.sizeLabel)
         : true
+      const validAddons = candidate.addons === undefined || (
+        Array.isArray(candidate.addons) && candidate.addons.every((addon) =>
+          addon && typeof addon.id === 'string' && typeof addon.name === 'string' &&
+          typeof addon.price === 'number' && Number.isFinite(addon.price) && addon.price >= 0
+        )
+      )
       return Boolean(
-        trusted &&
+        trusted && validAddons &&
         Number.isInteger(candidate.quantity) &&
         (candidate.quantity as number) >= 1 &&
         (candidate.quantity as number) <= MAX_QUANTITY &&
         (candidate.notes === undefined || typeof candidate.notes === 'string'),
       )
     })
+    return valid.map((line) => ({ ...line, addons: line.addons ?? [] }))
   } catch {
     // Corrupt/unavailable storage shouldn't crash the app — just start empty.
     return []
@@ -50,6 +59,17 @@ function loadInitialLines(): CartLine[] {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>(loadInitialLines)
+  const [availableAddons, setAvailableAddons] = useState<MenuAddon[]>(DEFAULT_MENU_ADDONS)
+
+  useEffect(() => {
+    let mounted = true
+    void getMenuAddons().then((items) => {
+      if (mounted) setAvailableAddons(items)
+    }).catch(() => {
+      if (mounted) setAvailableAddons(DEFAULT_MENU_ADDONS)
+    })
+    return () => { mounted = false }
+  }, [])
 
   useEffect(() => {
     try {
@@ -79,7 +99,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addLine = useCallback<CartContextValue['addLine']>((input) => {
     const notes = input.notes?.trim().slice(0, 500) || undefined
-    const key = `${input.productId}__${input.sizeLabel}__${encodeURIComponent(notes ?? '')}`
+    const addons = [...(input.addons ?? [])].sort((a, b) => a.id.localeCompare(b.id))
+    const addonKey = addons.map((addon) => addon.id).join(',')
+    const key = input.productId + '__' + input.sizeLabel + '__' + encodeURIComponent(notes ?? '') + '__' + addonKey
     setLines((prev) => {
       const existing = prev.find((l) => l.key === key)
       if (existing) {
@@ -87,7 +109,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           l.key === key ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + input.quantity) } : l,
         )
       }
-      return [...prev, { key, ...input, notes, quantity: Math.min(MAX_QUANTITY, Math.max(1, input.quantity)) }]
+      return [...prev, { ...input, key, addons, notes, quantity: Math.min(MAX_QUANTITY, Math.max(1, input.quantity)) }]
     })
   }, [])
 
@@ -112,14 +134,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const { itemCount, subtotal } = useMemo(
     () => ({
       itemCount: lines.reduce((sum, l) => sum + l.quantity, 0),
-      subtotal: lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0),
+      subtotal: lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice + line.addons.reduce((addonSum, addon) => addonSum + addon.price, 0)), 0),
     }),
     [lines],
   )
 
   const value = useMemo(
-    () => ({ lines, itemCount, subtotal, addLine, incrementLine, decrementLine, removeLine, clearCart }),
-    [lines, itemCount, subtotal, addLine, incrementLine, decrementLine, removeLine, clearCart],
+    () => ({ lines, itemCount, subtotal, availableAddons, addLine, incrementLine, decrementLine, removeLine, clearCart }),
+    [lines, itemCount, subtotal, availableAddons, addLine, incrementLine, decrementLine, removeLine, clearCart],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

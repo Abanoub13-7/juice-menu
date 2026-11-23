@@ -295,9 +295,14 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
                                                     <td className="py-1.5 font-bold [overflow-wrap:anywhere]">{item.product_name_snapshot}</td>
                                                     <td className="py-1.5">{item.size}</td>
                                                     <td className="py-1.5">{formatPlainNumber(item.quantity)}</td>
-                                                    <td className="whitespace-nowrap py-1.5">{formatMoney(Number(item.unit_price))}</td>
+                                                    <td className="whitespace-nowrap py-1.5">{formatMoney(Number(item.unit_price) + Number(item.addons_total ?? 0))}</td>
                                                     <td className="whitespace-nowrap py-1.5 font-bold">{formatMoney(Number(item.subtotal))}</td>
                                                   </tr>
+                                                  {item.addons?.length > 0 && (
+                                                    <tr>
+                                                      <td colSpan={5} className="pb-1.5 text-[11px] text-[#2f805e] [overflow-wrap:anywhere]">الإضافات: {item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</td>
+                                                    </tr>
+                                                  )}
                                                   {item.notes && (
                                                     <tr>
                                                       <td colSpan={5} className="pb-1.5 text-[11px] text-[#a86028] [overflow-wrap:anywhere]">ملاحظات: {item.notes}</td>

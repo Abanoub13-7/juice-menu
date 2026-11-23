@@ -119,10 +119,11 @@ export default function OrderPage() {
               <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
                 <div className="min-w-0 flex-1 break-words text-[#20352a] print:text-black">
                   {item.product_name_snapshot} <span className="text-[#8a9187] print:text-black">({item.size})</span>
+                  {item.addons?.length > 0 && <p className="mt-1 text-xs leading-5 text-[#2f805e] print:text-black"><span className="font-bold">الإضافات: </span>{item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</p>}
                   {item.notes && <p className="mt-1 text-xs leading-5 text-[#687268] print:text-black"><span className="font-bold">ملاحظات: </span>{item.notes}</p>}
                 </div>
                 <span className="shrink-0 text-end text-[#687268] print:text-black">
-                  {item.quantity} × {item.unit_price} = {item.subtotal} ج.م
+                  {item.quantity} × {Number(item.unit_price) + Number(item.addons_total ?? 0)} = {item.subtotal} ج.م
                 </span>
               </div>
             ))}

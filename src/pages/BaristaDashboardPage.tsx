@@ -167,6 +167,7 @@ function OrderCard({ order, onAdvance, onPrint }: { order: OrderWithItems; onAdv
         {order.items.map((item) => (
           <div key={item.id} className="text-[13px] text-cream/90">
             <p>{item.product_name_snapshot} <span className="text-cream/50">({item.size})</span> × {item.quantity}</p>
+            {item.addons?.length > 0 && <p className="mt-1 rounded-md bg-emerald-300/10 px-2 py-1 text-[11px] leading-5 text-emerald-100"><span className="font-bold">الإضافات: </span>{item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</p>}
             {item.notes && <p className="mt-1 rounded-md bg-gold-300/10 px-2 py-1 text-[11px] leading-5 text-gold-200"><span className="font-bold">ملاحظات: </span>{item.notes}</p>}
           </div>
         ))}

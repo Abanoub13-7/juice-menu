@@ -95,6 +95,11 @@
       "version": "20261123152640",
       "name": "seasonal_product_price_badge",
       "md5": "35bde021c006585e587f924fb7e20604"
+    },
+    {
+      "version": "20261123182652",
+      "name": "product_addons_and_order_snapshots",
+      "md5": "828d742f29f17ff0e79277904095ba00"
     }
   ]
 }

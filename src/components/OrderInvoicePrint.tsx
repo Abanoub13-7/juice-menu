@@ -61,10 +61,11 @@ export default function OrderInvoicePrint({ order, onDone }: { order: OrderWithI
                 <td className="invoice-col-name">
                   <span className="invoice-item-name">{item.product_name_snapshot}</span>
                   <span className="invoice-item-size"> ({item.size})</span>
+                  {item.addons?.length > 0 && <span className="invoice-item-notes">الإضافات: {item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</span>}
                   {item.notes && <span className="invoice-item-notes">ملاحظات: {item.notes}</span>}
                 </td>
                 <td className="invoice-num">{formatPlainNumber(item.quantity)}</td>
-                <td className="invoice-num">{formatPlainNumber(Number(item.unit_price))}</td>
+                <td className="invoice-num">{formatPlainNumber(Number(item.unit_price) + Number(item.addons_total ?? 0))}</td>
                 <td className="invoice-num">{formatPlainNumber(Number(item.subtotal))}</td>
               </tr>
             ))}

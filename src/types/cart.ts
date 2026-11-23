@@ -3,15 +3,21 @@
  * size label, and unit price at the moment it was added so that later menu
  * edits never change what's already sitting in someone's cart.
  */
+export interface CartAddonSnapshot {
+  id: string
+  name: string
+  price: number
+}
+
 export interface CartLine {
-  /** Stable key includes the normalized note, so differently customized
-   *  versions of the same product always remain separate lines. */
+  /** Stable key includes notes and add-on IDs, so customized versions remain separate lines. */
   key: string
   productId: string
   productName: string
   sizeLabel: string
   unitPrice: number
   quantity: number
+  addons: CartAddonSnapshot[]
   notes?: string
 }
 
