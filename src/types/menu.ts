@@ -20,6 +20,8 @@ export interface Product {
   sizes: SizeOption[]
   /** Set for products flagged in DATA_REVIEW.md as needing manual price confirmation. */
   needsReview?: boolean
+  /** Product price can vary with seasonal availability. */
+  seasonalPrice?: boolean
 }
 
 export interface Subcategory {
