@@ -38,7 +38,11 @@ export default function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="min-w-0 rounded-[16px] border border-[#e8e0d2] bg-white shadow-[0_5px_16px_rgba(56,44,24,0.05)] transition-shadow duration-200 hover:shadow-[0_8px_20px_rgba(56,44,24,0.09)]">
       <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex w-full items-center justify-between gap-3 p-3.5 text-right">
-        <span className="flex min-w-0 items-center gap-2"><span className="block min-w-0 truncate font-bold text-[15px] leading-snug text-[#20352a]">{product.name}</span>{product.seasonalPrice && <span className="shrink-0 rounded-full border border-[#f1dfbd] bg-[#fff8e9] px-2 py-0.5 text-[10px] font-bold text-[#956322]">حسب الموسم</span>}</span>
+        <span className="min-w-0">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="block min-w-0 truncate font-bold text-[15px] leading-snug text-[#20352a]">{product.name}</span>
+            {product.seasonalPrice && <span className="shrink-0 rounded-full border border-[#f1dfbd] bg-[#fff8e9] px-2 py-0.5 text-[10px] font-bold text-[#956322]">حسب الموسم</span>}
+          </span>
           {product.ingredients && <span className="mt-0.5 block truncate text-[11px] text-[#7c847b]">{product.ingredients}</span>}
         </span>
         <span className="shrink-0 rounded-full bg-[#f4efe5] px-2.5 py-1 text-xs font-extrabold text-[#2f805e]">{activeSize?.price} ج.م</span>
