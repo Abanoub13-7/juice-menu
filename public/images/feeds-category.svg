@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+<title id="title">الرضعات — عصائر الفاكهة بطابع الحيوانات</title><desc id="desc">أكواب عصير فاكهة ملونة برسومات مرحة لقرد وأسد وفيل وغزال.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1d8"/><stop offset="1" stop-color="#ffd9c5"/></linearGradient>
+ <linearGradient id="juice1" x2="0" y2="1"><stop stop-color="#ffca58"/><stop offset="1" stop-color="#f28b32"/></linearGradient>
+ <linearGradient id="juice2" x2="0" y2="1"><stop stop-color="#f79b55"/><stop offset="1" stop-color="#dc4b55"/></linearGradient>
+ <linearGradient id="juice3" x2="0" y2="1"><stop stop-color="#ffe27b"/><stop offset="1" stop-color="#f3ad35"/></linearGradient>
+ <linearGradient id="juice4" x2="0" y2="1"><stop stop-color="#d6e77a"/><stop offset="1" stop-color="#65a95c"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="13" flood-color="#9c6244" flood-opacity=".18"/></filter>
+</defs>
+<rect width="1200" height="520" rx="34" fill="url(#bg)"/>
+<circle cx="100" cy="80" r="55" fill="#fff" opacity=".35"/><circle cx="1090" cy="420" r="95" fill="#fff" opacity=".28"/>
+<g opacity=".55" fill="#e89a65"><path d="M75 360c42-78 83-92 126-70-39 17-66 51-79 102z"/><path d="M1030 85c44-43 89-46 127-12-45 4-75 27-98 66z"/></g>
+<g filter="url(#shadow)" stroke="#fff" stroke-width="9" stroke-linejoin="round">
+ <g transform="translate(170 125)"><path d="M12 60h190l-18 260q-4 38-40 38H70q-36 0-40-38z" fill="url(#juice1)"/><path d="M90 55 112-12" stroke="#7eae62" stroke-width="12" stroke-linecap="round"/><path d="M104 205c-28-40-80-25-73 14 5 29 42 34 55 11 13 23 50 18 54-11 5-39-47-54-74-14z" fill="#8b573d"/><circle cx="83" cy="214" r="7" fill="#fff" stroke="none"/><circle cx="119" cy="214" r="7" fill="#fff" stroke="none"/><path d="M91 240q11 12 22 0" fill="none" stroke="#fff" stroke-width="5"/></g>
+ <g transform="translate(405 105)"><path d="M12 80h190l-18 260q-4 38-40 38H70q-36 0-40-38z" fill="url(#juice2)"/><path d="M91 73 120 4" stroke="#76a85a" stroke-width="12" stroke-linecap="round"/><path d="M73 208q-28-40-47-7l17 24-15 23q25 28 48-8 25 36 50 8l-15-23 17-24q-20-33-48 7z" fill="#f5c65c"/><path d="M72 209h8m34 0h8" stroke="#654332" stroke-width="7" stroke-linecap="round"/><path d="M83 241q16 15 31 0" fill="none" stroke="#654332" stroke-width="5"/></g>
+ <g transform="translate(650 125)"><path d="M12 60h190l-18 260q-4 38-40 38H70q-36 0-40-38z" fill="url(#juice3)"/><path d="M90 55 110-12" stroke="#7eae62" stroke-width="12" stroke-linecap="round"/><path d="M55 205q-18-35-38-8v36q20 27 38-8m91-20q18-35 38-8v36q-20 27-38-8" fill="#9ca8ad"/><ellipse cx="101" cy="220" rx="48" ry="42" fill="#aebbc0"/><path d="M99 239q-2 34 22 39" fill="none" stroke="#aebbc0" stroke-width="14" stroke-linecap="round"/><circle cx="82" cy="211" r="5" fill="#38454b" stroke="none"/><circle cx="119" cy="211" r="5" fill="#38454b" stroke="none"/></g>
+ <g transform="translate(890 105)"><path d="M12 80h190l-18 260q-4 38-40 38H70q-36 0-40-38z" fill="url(#juice4)"/><path d="M91 73 120 4" stroke="#76a85a" stroke-width="12" stroke-linecap="round"/><path d="M61 178 43 125l36 27 22-37 20 37 37-27-18 53" fill="#9a714b"/><path d="M64 215q37-43 74 0v31q-37 35-74 0z" fill="#d7a36d"/><circle cx="84" cy="222" r="5" fill="#49372d" stroke="none"/><circle cx="118" cy="222" r="5" fill="#49372d" stroke="none"/><path d="M92 244q10 10 20 0" fill="none" stroke="#49372d" stroke-width="5"/></g>
+</g>
+<g fill="#a45d3e" font-family="Arial,sans-serif" font-size="25" font-weight="700" text-anchor="middle"><text x="270" y="480">Monkey</text><text x="505" y="480">Lion</text><text x="750" y="480">Elephant</text><text x="990" y="480">Deer</text></g>
+<g fill="#fff" opacity=".8"><path d="M310 65l9 19 20 9-20 9-9 20-9-20-20-9 20-9z"/><path d="M830 55l7 14 15 7-15 7-7 15-7-15-15-7 15-7z"/></g>
+</svg>
