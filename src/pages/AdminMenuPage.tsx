@@ -4,6 +4,7 @@ import { Check, ChevronDown, Plus, RefreshCw, SearchX, ShieldAlert, Trash2 } fro
 import StaffNav from '../components/StaffNav'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
+import CategoryManager from '../components/CategoryManager'
 import { menu } from '../data/menu'
 import {
   addCatalogSize,
@@ -27,7 +28,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 type SizeDraft = { id: number; size: string; price: string }
 type CategoryChoice = { id: string; name: string; subcategories: { id: string; name: string }[] }
 
-const categories: CategoryChoice[] = menu.map((category) => ({ id: category.id, name: category.name, subcategories: category.subcategories ?? [] }))
+const fallbackCategories: CategoryChoice[] = menu.map((category) => ({ id: category.id, name: category.name, subcategories: category.subcategories ?? [] }))
 
 function friendlyCatalogError(error: unknown, fallback: string) {
   if (!(error instanceof CatalogError)) return fallback
@@ -51,6 +52,14 @@ export default function AdminMenuPage() {
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState(ALL)
   const [subcategoryId, setSubcategoryId] = useState(ALL)
+  const productCategories = useMemo<CategoryChoice[]>(() => {
+    const source = managedCategories.length > 0 ? managedCategories : fallbackCategories
+    return source.map((category) => ({
+      id: category.id,
+      name: category.name,
+      subcategories: menu.find((item) => item.id === category.id)?.subcategories ?? [],
+    }))
+  }, [managedCategories])
   const navigate = useNavigate()
 
   async function refreshCatalog() {
@@ -134,9 +143,10 @@ export default function AdminMenuPage() {
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div><p className="text-xs font-bold text-[#a86028]">لوحة الإدارة</p><h1 className="font-display text-2xl font-bold">إدارة المنتجات</h1><p className="mt-1 text-sm text-[#7c847b]">{products.length} منتج من الكتالوج المباشر</p></div>
-          <div className="flex items-center gap-2"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e5ded1] bg-white px-4 text-sm font-bold text-[#526157] disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={categories} onCreated={async () => { await refreshCatalog(); setNotice('تمت إضافة المنتج بنجاح') }} /></div>
+          <div className="flex items-center gap-2"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e5ded1] bg-white px-4 text-sm font-bold text-[#526157] disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async () => { await refreshCatalog(); setNotice('تمت إضافة المنتج بنجاح') }} /></div>
         </div>
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
+        <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />
         {error && <Alert>{error}</Alert>}
         {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
         {products.length === 0 && <p className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]">لا توجد منتجات في الكتالوج</p>}
