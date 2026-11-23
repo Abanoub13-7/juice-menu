@@ -42,7 +42,8 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   const [fetchedOrders, setFetchedOrders] = useState<OrderWithItems[]>([])
   const [notices, setNotices] = useState<Notice[]>([])
   const [soundPanelOpen, setSoundPanelOpen] = useState(false)
-  const [touchStartX, setTouchStartX] = useState<number | null>(null)
+  const [activeSwipe, setActiveSwipe] = useState<{ id: string; startX: number; deltaX: number; pointerId: number } | null>(null)
+  const [dismissedNotices, setDismissedNotices] = useState<Record<string, number>>({})
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try { return window.localStorage.getItem(SOUND_KEY) !== 'off' } catch { return true }
   })
@@ -209,7 +210,43 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       {notices.length > 0 && (
         <div className="fixed inset-x-3 top-4 z-[110] mx-auto flex max-h-[80vh] max-w-md flex-col gap-3 overflow-y-auto touch-pan-y sm:inset-x-4" dir="rtl" aria-live="assertive">
           {notices.map((notice) => (
-            <div key={notice.id} className="order-alert-enter relative shrink-0 overflow-hidden rounded-2xl border border-amber-200/60 bg-[#fffdf6] text-[#183e30] shadow-2xl shadow-black/25" role="status" onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)} onTouchEnd={(event) => { if (touchStartX !== null && Math.abs(event.changedTouches[0].clientX - touchStartX) > 65) dismissNotice(notice.id); setTouchStartX(null) }}>
+            <div
+              key={notice.id}
+              className="order-alert-enter relative shrink-0 select-none overflow-hidden rounded-2xl border border-amber-200/60 bg-[#fffdf6] text-[#183e30] shadow-2xl shadow-black/25 touch-pan-y"
+              role="status"
+              style={{
+                transform: dismissedNotices[notice.id]
+                  ? `translate3d(${dismissedNotices[notice.id] * 120}%, 0, 0)`
+                  : activeSwipe?.id === notice.id
+                    ? `translate3d(${activeSwipe.deltaX}px, 0, 0)`
+                    : undefined,
+                opacity: dismissedNotices[notice.id] ? 0 : activeSwipe?.id === notice.id ? Math.max(0.55, 1 - Math.abs(activeSwipe.deltaX) / 260) : 1,
+                transition: activeSwipe?.id === notice.id ? 'none' : 'transform 190ms ease, opacity 190ms ease',
+              }}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return
+                event.currentTarget.setPointerCapture(event.pointerId)
+                setActiveSwipe({ id: notice.id, startX: event.clientX, deltaX: 0, pointerId: event.pointerId })
+              }}
+              onPointerMove={(event) => {
+                setActiveSwipe((current) => current?.id === notice.id && current.pointerId === event.pointerId
+                  ? { ...current, deltaX: event.clientX - current.startX }
+                  : current)
+              }}
+              onPointerUp={(event) => {
+                if (activeSwipe?.id !== notice.id || activeSwipe.pointerId !== event.pointerId) return
+                const deltaX = event.clientX - activeSwipe.startX
+                setActiveSwipe(null)
+                if (Math.abs(deltaX) > 72) {
+                  setDismissedNotices((current) => ({ ...current, [notice.id]: deltaX > 0 ? 1 : -1 }))
+                  window.setTimeout(() => {
+                    dismissNotice(notice.id)
+                    setDismissedNotices((current) => { const next = { ...current }; delete next[notice.id]; return next })
+                  }, 190)
+                }
+              }}
+              onPointerCancel={() => setActiveSwipe((current) => current?.id === notice.id ? null : current)}
+            >
               <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-emerald-600 via-amber-400 to-orange-500" />
               <div className="flex items-start gap-3 p-4">
                 <div className="relative mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
@@ -228,7 +265,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
                     <span className="font-bold text-[#183e30]">{notice.total} ج.م</span>
                   </div>
                 </div>
-                <button type="button" onClick={() => dismissNotice(notice.id)} aria-label="إغلاق التنبيه" className="rounded-full p-1.5 text-[#718176] transition hover:bg-black/5 hover:text-[#183e30]"><X className="h-4 w-4" aria-hidden="true" /></button>
+                <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => dismissNotice(notice.id)} aria-label="إغلاق التنبيه" className="rounded-full p-2 text-[#718176] transition hover:bg-black/5 hover:text-[#183e30]"><X className="h-4 w-4" aria-hidden="true" /></button>
               </div>
               <div className="flex items-center gap-2 border-t border-[#e8e5d8] bg-[#f7f7ef] px-4 py-2 text-[11px] text-[#64756a]">
                 <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />

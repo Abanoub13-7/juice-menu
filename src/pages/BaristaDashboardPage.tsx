@@ -95,7 +95,7 @@ export default function BaristaDashboardPage() {
   const columns: OrderStatus[] = ['new', 'preparing', 'ready', 'completed']
 
   return (
-    <div className="min-h-screen bg-teal-950 text-cream p-4">
+    <div className="min-h-screen bg-teal-950 p-3 text-cream sm:p-4">
       <StaffNav admin={admin} />
       <OrderNotificationCenter orders={orders} />
 
@@ -105,8 +105,8 @@ export default function BaristaDashboardPage() {
         <div className="mx-auto mt-4 max-w-6xl"><DailyOrderReport onClose={() => setShowReport(false)} /></div>
       ) : (
       <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={() => setShowReport(true)} className="inline-flex items-center gap-2 rounded-full bg-gold-400 px-4 py-2 text-xs font-bold text-teal-950 active:scale-95"><ClipboardList className="h-4 w-4" aria-hidden="true" />تقرير الطلبات اليومي</button>
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <button type="button" onClick={() => setShowReport(true)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-gold-400 px-4 py-2 text-xs font-bold text-teal-950 active:scale-95 sm:w-auto"><ClipboardList className="h-4 w-4" aria-hidden="true" />تقرير الطلبات اليومي</button>
         {admin && <button type="button" onClick={() => void handleDeleteCompleted()} className="rounded-full border border-clay-500/50 px-4 py-2 text-xs font-bold text-clay-500 hover:bg-clay-500/10">حذف كل الطلبات المكتملة</button>}
       </div>
 

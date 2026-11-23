@@ -42,10 +42,10 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
       </div>
       {error && <p className="mb-3 rounded-xl bg-[#fff0e7] px-3 py-2 text-xs font-bold text-[#c5683e]">{error}</p>}
       {categories.length === 0 ? <p className="rounded-xl bg-[#faf8f3] p-3 text-sm text-[#7c847b]">لا توجد فئات بعد.</p> : <div className="grid gap-2 sm:grid-cols-2">
-        {categories.map((category, index) => <div key={category.id} className="flex items-center gap-3 rounded-xl bg-[#faf8f3] p-2">
+        {categories.map((category, index) => <div key={category.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-[#faf8f3] p-2">
           <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#e9efe8]">{category.image_url ? <img src={category.image_url} alt="" className="h-full w-full object-contain" onError={(event) => { event.currentTarget.style.display = 'none' }} /> : '—'}</div>
-          <div className="min-w-0 flex-1"><p className="truncate font-bold">{category.name}</p><p className="text-[11px] text-[#7c847b]">ترتيب {category.sort_order} · {category.is_active ? 'نشطة' : 'متوقفة'}</p></div>
-          <div className="flex shrink-0 gap-1">
+          <div className="min-w-0 flex-1 basis-32"><p className="truncate font-bold">{category.name}</p><p className="text-[11px] text-[#7c847b]">ترتيب {category.sort_order} · {category.is_active ? 'نشطة' : 'متوقفة'}</p></div>
+          <div className="flex w-full shrink-0 justify-end gap-1 sm:w-auto">
             <button type="button" title="تحريك لأعلى" aria-label={`تحريك ${category.name} لأعلى`} onClick={() => void run(() => moveMenuCategory(category.id, -1), 'تم تغيير ترتيب الفئة', 'تعذر تغيير ترتيب الفئة')} disabled={saving || index === 0} className="rounded-lg p-1.5 disabled:opacity-35"><ArrowUp className="h-4 w-4" /></button>
             <button type="button" title="تحريك لأسفل" aria-label={`تحريك ${category.name} لأسفل`} onClick={() => void run(() => moveMenuCategory(category.id, 1), 'تم تغيير ترتيب الفئة', 'تعذر تغيير ترتيب الفئة')} disabled={saving || index === categories.length - 1} className="rounded-lg p-1.5 disabled:opacity-35"><ArrowDown className="h-4 w-4" /></button>
             <button type="button" title={category.is_active ? 'تعطيل' : 'تفعيل'} aria-label={`${category.is_active ? 'تعطيل' : 'تفعيل'} ${category.name}`} onClick={() => void run(() => saveMenuCategory({ ...category, is_active: !category.is_active }), category.is_active ? 'تم تعطيل الفئة' : 'تم تفعيل الفئة', 'تعذر تغيير حالة الفئة')} disabled={saving} className={`rounded-lg p-1.5 ${category.is_active ? 'text-[#c5683e]' : 'text-[#2f805e]'}`}><Power className="h-4 w-4" /></button>
@@ -55,7 +55,7 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
         </div>)}
       </div>}
       {draft && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" role="dialog" aria-modal="true" aria-label={editing ? 'تعديل الفئة' : 'إضافة فئة'}>
-        <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"><h3 className="font-bold">{editing ? 'تعديل الفئة' : 'إضافة فئة'}</h3><div className="mt-3 space-y-3">
+        <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:p-5"><h3 className="font-bold">{editing ? 'تعديل الفئة' : 'إضافة فئة'}</h3><div className="mt-3 space-y-3">
           <label className="block text-xs font-bold text-[#687268]">معرف الفئة<input disabled={editing || saving} value={draft.id} onChange={(event) => setDraft({ ...draft, id: event.target.value })} placeholder="مثال: hot-drinks" dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm disabled:bg-[#faf8f3]" /></label>
           <label className="block text-xs font-bold text-[#687268]">اسم الفئة<input disabled={saving} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm" /></label>
           <label className="block text-xs font-bold text-[#687268]">رابط الصورة (اختياري)<input disabled={saving} value={draft.image_url ?? ''} onChange={(event) => setDraft({ ...draft, image_url: event.target.value })} type="url" dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm" /></label>

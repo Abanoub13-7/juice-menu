@@ -142,10 +142,10 @@ export default function AdminMenuPage() {
     <div dir="rtl" className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
       <StaffNav admin />
       <OrderNotificationCenter />
-      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div><p className="text-xs font-bold text-[#a86028]">لوحة الإدارة</p><h1 className="font-display text-2xl font-bold">إدارة المنتجات</h1><p className="mt-1 text-sm text-[#7c847b]">{products.length} منتج من الكتالوج المباشر</p></div>
-          <div className="flex items-center gap-2"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e5ded1] bg-white px-4 text-sm font-bold text-[#526157] disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>
+      <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-8">
+        <div className="mb-5 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0"><p className="text-xs font-bold text-[#a86028]">لوحة الإدارة</p><h1 className="font-display text-2xl font-bold">إدارة المنتجات</h1><p className="mt-1 text-sm text-[#7c847b]">{products.length} منتج من الكتالوج المباشر</p></div>
+          <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#e5ded1] bg-white px-3 text-sm font-bold text-[#526157] disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>
         </div>
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />
@@ -153,7 +153,7 @@ export default function AdminMenuPage() {
         {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
         {products.length === 0 && <p className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]">لا توجد منتجات في الكتالوج</p>}
         {products.length > 0 && visibleProducts.length === 0 && <div className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]"><SearchX className="mx-auto mb-3 h-8 w-8 text-[#a86028]" aria-hidden="true" /><p className="font-bold text-[#526157]">لا توجد منتجات مطابقة</p><p className="mt-1">جرّب كلمة أخرى{activeCategory !== ALL ? ' أو اعرض كل المنتجات' : ''}.</p><div className="mt-4 flex flex-wrap justify-center gap-2">{query.trim() && <button type="button" onClick={() => setQuery('')} className="rounded-full border border-[#e5ded1] px-4 py-2 text-xs font-bold text-[#526157]">مسح البحث</button>}{activeCategory !== ALL && <button type="button" onClick={() => { setCategoryId(ALL); setSubcategoryId(ALL) }} className="rounded-full bg-[#2f805e] px-4 py-2 text-xs font-bold text-white">عرض كل المنتجات</button>}</div></div>}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((product) => <ProductManager key={product.product_id} product={product} onRefresh={refreshCatalog} onNotice={setNotice} />)}</div>
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{visibleProducts.map((product) => <ProductManager key={product.product_id} product={product} onRefresh={refreshCatalog} onNotice={setNotice} />)}</div>
       </main>
     </div>
   )
