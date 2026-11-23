@@ -15,6 +15,7 @@ export interface CatalogRow {
   size_sort_order: number
   is_active: boolean
   product_is_active: boolean
+  seasonal_price: boolean
 }
 export interface MenuCategory { id: string; name: string; image_url: string | null; sort_order: number; is_active: boolean }
 
@@ -41,6 +42,7 @@ export interface CatalogProduct {
   sizes: CatalogRow[]
   is_active: boolean
   product_is_active: boolean
+  seasonal_price: boolean
 }
 
 export class CatalogError extends Error {
@@ -60,7 +62,7 @@ function requireClient() {
 }
 
 export async function getCatalog(): Promise<CatalogRow[]> {
-  const { data, error } = await requireClient().rpc('get_menu_catalog')
+  const { data, error } = await requireClient().rpc('get_menu_catalog_v2')
   return parseCatalogResponse(data, error)
 }
 /**
@@ -98,7 +100,7 @@ export async function moveMenuCategory(id:string,direction:number): Promise<void
 export async function deleteMenuCategory(id:string): Promise<void> { const {error}=await requireClient().rpc('admin_delete_menu_category',{p_id:id}); if(error) throw new CatalogError('تعذر حذف الفئة',error.message) }
 
 export async function getAdminCatalog(): Promise<CatalogRow[]> {
-  const { data, error } = await requireClient().rpc('get_menu_catalog_admin')
+  const { data, error } = await requireClient().rpc('get_menu_catalog_admin_v2')
   return parseCatalogResponse(data, error)
 }
 
@@ -121,6 +123,7 @@ function parseCatalogResponse(data: unknown, error: { message?: string } | null)
     size_sort_order: Number(row.size_sort_order),
     is_active: Boolean(row.is_active),
     product_is_active: Boolean(row.product_is_active),
+    seasonal_price: Boolean(row.seasonal_price),
   }))
 }
 
@@ -152,6 +155,7 @@ export async function updateCatalogPrice(productId: string, size: string, unitPr
     size_sort_order: Number(data.size_sort_order),
     is_active: Boolean(data.is_active),
     product_is_active: Boolean(data.product_is_active),
+    seasonal_price: Boolean(data.seasonal_price),
   }
 }
 
@@ -160,6 +164,11 @@ async function catalogMutation(name: string, args: Record<string, unknown>): Pro
   if (error || !data) throw new CatalogError('تعذر تحديث الكتالوج', error?.message)
   if (Array.isArray(data)) return parseCatalogResponse(data, null)
   return parseCatalogResponse([data], null)[0]
+}
+
+export async function setProductSeasonalPrice(productId: string, seasonalPrice: boolean): Promise<void> {
+  const { error } = await requireClient().rpc('admin_set_product_seasonal_price', { p_product_id: productId, p_seasonal_price: seasonalPrice })
+  if (error) throw new CatalogError('تعذر تحديث حالة السعر الموسمي', error.message)
 }
 
 export async function setProductActive(productId: string, isActive: boolean): Promise<void> {
@@ -246,6 +255,7 @@ export function buildLiveCategories(rows: CatalogRow[], fallback: Category[], ma
     liveProducts.set(row.product_id, target)
     target.name = row.product_name
     target.ingredients = row.ingredients ?? undefined
+    target.seasonalPrice = row.seasonal_price
     const size = { label: row.size, price: row.unit_price }
     const existing = target.sizes.find((item) => item.label === row.size)
     if (existing) existing.price = row.unit_price
@@ -281,8 +291,10 @@ export function groupCatalogProducts(rows: CatalogRow[]): CatalogProduct[] {
       sizes: [],
       is_active: false,
       product_is_active: row.product_is_active,
+      seasonal_price: row.seasonal_price,
     }
     product.sizes.push(row)
+    product.seasonal_price ||= row.seasonal_price
     product.is_active ||= row.is_active && row.product_is_active
     products.set(row.product_id, product)
   }
