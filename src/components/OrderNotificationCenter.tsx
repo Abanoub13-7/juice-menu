@@ -51,6 +51,41 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   const pendingSounds = useRef(0)
   const orders = suppliedOrders ?? fetchedOrders
 
+  // The preference survives page reloads; browsers still require a user gesture
+  // after each page load before Web Audio can play. Unlock silently on the
+  // administrator's first interaction instead of asking them to toggle sound again.
+  useEffect(() => {
+    if (!soundEnabled || soundReady) return
+
+    const unlockOnInteraction = () => {
+      const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (AudioContextClass) {
+        try {
+          const context = new AudioContextClass()
+          void context.resume().finally(() => { void context.close() })
+        } catch {
+          // The browser may not support or allow Web Audio in this context.
+        }
+      }
+
+      setSoundReady(true)
+      const count = pendingSounds.current
+      pendingSounds.current = 0
+      for (let i = 0; i < Math.min(count, 8); i += 1) {
+        window.setTimeout(playAlert, (i + 1) * 450)
+      }
+      window.removeEventListener('pointerdown', unlockOnInteraction)
+      window.removeEventListener('keydown', unlockOnInteraction)
+    }
+
+    window.addEventListener('pointerdown', unlockOnInteraction)
+    window.addEventListener('keydown', unlockOnInteraction)
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnInteraction)
+      window.removeEventListener('keydown', unlockOnInteraction)
+    }
+  }, [soundEnabled, soundReady])
+
   const refresh = useCallback(async () => {
     try { setFetchedOrders(await listOrders()) } catch { /* Keep the current screen usable during brief network errors. */ }
   }, [])
@@ -119,7 +154,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       return
     }
     if (!soundReady) {
-      // User gesture unlocks audio; play a test tone and announce any missed orders in sequence.
+      // The explicit sound-control click unlocks audio and plays a test tone.
       setSoundReady(true)
       playAlert()
       const count = pendingSounds.current
@@ -160,7 +195,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
               <button type="button" onClick={() => setSoundPanelOpen(false)} aria-label="إغلاق إعدادات الصوت" className="rounded-lg p-1 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
             <p className="mb-3 text-xs leading-5 text-slate-600">
-              {soundEnabled ? soundReady ? 'الصوت مفعّل. الطلبات الجديدة التي تصل أثناء غيابك ستصدر تنبيهًا عند فتح اللوحة.' : 'اضغط الزر لتجربة الصوت وتفعيله في هذا المتصفح.' : 'الصوت مكتوم. فعّله لسماع تنبيهات الطلبات.'}
+              {soundEnabled ? soundReady ? 'الصوت مفعّل وسيظل اختيارك محفوظًا عند مغادرة الصفحة والعودة إليها.' : 'الصوت مفعّل ومحفوظ. سيبدأ التشغيل تلقائيًا بعد أول تفاعل لك مع الصفحة.' : 'الصوت مكتوم. فعّله لسماع تنبيهات الطلبات.'}
             </p>
             <button type="button" onClick={toggleSound} className={`flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-white ${soundEnabled && soundReady ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-700 hover:bg-emerald-800'}`}>
               {soundEnabled && soundReady ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
