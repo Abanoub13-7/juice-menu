@@ -15,6 +15,7 @@ import {
   getAdminMenuCategories,
   groupCatalogProducts,
   setProductActive,
+  setProductSeasonalPrice,
   setSizeActive,
   updateCatalogPrice,
   updateCatalogProduct,
@@ -177,6 +178,20 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
     finally { setSaving(false) }
   }
 
+  async function toggleSeasonalPrice(next: boolean) {
+    setSaving(true)
+    try {
+      await setProductSeasonalPrice(product.product_id, next)
+      await onRefresh()
+      onNotice(next ? 'تم تفعيل تنبيه السعر الموسمي' : 'تم إلغاء تنبيه السعر الموسمي')
+      setError(null)
+    } catch (seasonalError) {
+      setError(friendlyCatalogError(seasonalError, 'تعذر تحديث حالة السعر الموسمي'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function toggleProduct() {
     const next = !product.product_is_active
     if (!next && !window.confirm(`هل تريد تعطيل المنتج «${product.product_name}»؟`)) return
@@ -186,7 +201,7 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
     finally { setSaving(false) }
   }
 
-  return <article className="overflow-hidden rounded-2xl border border-[#e8e0d2] bg-white shadow-[0_8px_24px_rgba(56,44,24,0.05)]"><div className="border-b border-[#eee8dd] p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-[11px] font-bold text-[#a86028]">{product.category_name}{product.subcategory_name ? ` · ${product.subcategory_name}` : ''}</p><h2 className="mt-1 truncate font-bold">{product.product_name}</h2><p className="mt-1 truncate text-[11px] text-[#7c847b]" dir="ltr">{product.product_id}</p></div><button type="button" onClick={() => void toggleProduct()} disabled={saving} className={`shrink-0 rounded-full px-3 py-2 text-xs font-bold disabled:opacity-50 ${product.product_is_active ? 'bg-[#e3f2e8] text-[#2f805e]' : 'bg-[#fff0e7] text-[#c5683e]'}`}>{product.product_is_active ? 'نشط' : 'متوقف'}</button></div><button type="button" onClick={() => setOpen((value) => !value)} className="mt-4 flex w-full items-center justify-between text-xs font-bold text-[#526157]"><span>بيانات المنتج والمقاسات</span><ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" /></button></div>{open && <div className="space-y-3 border-b border-[#eee8dd] bg-[#fffdfa] p-4"><label className="block text-xs font-bold text-[#687268]">اسم المنتج<input value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm font-bold outline-none focus:border-[#2f805e]" /></label><label className="block text-xs font-bold text-[#687268]">المكونات<input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm outline-none focus:border-[#2f805e]" /></label><button type="button" onClick={() => void saveProduct()} disabled={saving} className="min-h-10 rounded-xl bg-[#2f805e] px-4 text-xs font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ بيانات المنتج'}</button></div>}<div className="space-y-2 p-4">{product.sizes.map((row) => <SizeRow key={row.size} row={row} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />)}<AddSizeForm product={product} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />{error && <p className="rounded-xl bg-[#fff0e7] px-3 py-2 text-xs font-bold text-[#c5683e]">{error}</p>}</div></article>
+  return <article className="overflow-hidden rounded-2xl border border-[#e8e0d2] bg-white shadow-[0_8px_24px_rgba(56,44,24,0.05)]"><div className="border-b border-[#eee8dd] p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-[11px] font-bold text-[#a86028]">{product.category_name}{product.subcategory_name ? ` · ${product.subcategory_name}` : ''}</p><h2 className="mt-1 truncate font-bold">{product.product_name}</h2><p className="mt-1 truncate text-[11px] text-[#7c847b]" dir="ltr">{product.product_id}</p></div><button type="button" onClick={() => void toggleProduct()} disabled={saving} className={`shrink-0 rounded-full px-3 py-2 text-xs font-bold disabled:opacity-50 ${product.product_is_active ? 'bg-[#e3f2e8] text-[#2f805e]' : 'bg-[#fff0e7] text-[#c5683e]'}`}>{product.product_is_active ? 'نشط' : 'متوقف'}</button></div><button type="button" onClick={() => setOpen((value) => !value)} className="mt-4 flex w-full items-center justify-between text-xs font-bold text-[#526157]"><span>بيانات المنتج والمقاسات</span><ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" /></button></div>{open && <div className="space-y-3 border-b border-[#eee8dd] bg-[#fffdfa] p-4"><label className="block text-xs font-bold text-[#687268]">اسم المنتج<input value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm font-bold outline-none focus:border-[#2f805e]" /></label><label className="block text-xs font-bold text-[#687268]">المكونات<input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm outline-none focus:border-[#2f805e]" /></label><label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#f1dfbd] bg-[#fffaf0] px-3 py-3 text-xs text-[#72552d]"><input type="checkbox" checked={product.seasonal_price} onChange={(event) => void toggleSeasonalPrice(event.target.checked)} disabled={saving} className="mt-0.5 h-4 w-4 accent-[#b98236]" /><span><span className="block font-bold">السعر يتغير حسب الموسم</span><span className="mt-1 block text-[11px] text-[#9a8057]">إظهار شارة «حسب الموسم» للعميل بجوار اسم المنتج</span></span></label><button type="button" onClick={() => void saveProduct()} disabled={saving} className="min-h-10 rounded-xl bg-[#2f805e] px-4 text-xs font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ بيانات المنتج'}</button></div>}<div className="space-y-2 p-4">{product.sizes.map((row) => <SizeRow key={row.size} row={row} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />)}<AddSizeForm product={product} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />{error && <p className="rounded-xl bg-[#fff0e7] px-3 py-2 text-xs font-bold text-[#c5683e]">{error}</p>}</div></article>
 }
 
 function SizeRow({ row, disabled, onRefresh, onNotice, onError }: { row: CatalogRow; disabled: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onError: (message: string | null) => void }) {
@@ -235,6 +250,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
   const [nextProductId, setNextProductId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [ingredients, setIngredients] = useState('')
+  const [seasonalPrice, setSeasonalPrice] = useState(false)
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '')
   const [subcategoryId, setSubcategoryId] = useState('')
   const [sizes, setSizes] = useState<SizeDraft[]>([{ id: 1, size: '', price: '' }])
@@ -273,7 +289,8 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
       const createdRows = await createCatalogProduct({ productName: name.trim(), categoryId: category.id, categoryName: category.name, ingredients: ingredients.trim(), subcategoryId: subcategoryId || undefined, subcategoryName: subcategories.find((item) => item.id === subcategoryId)?.name, sizes: normalizedSizes })
       const generatedId = createdRows[0]?.product_id
       if (!generatedId) throw new Error('لم يتم إرجاع معرف المنتج من قاعدة البيانات')
-      setName(''); setIngredients(''); setSizes([{ id: 1, size: '', price: '' }]); setOpen(false); setError(null); await onCreated(generatedId)
+      if (seasonalPrice) await setProductSeasonalPrice(generatedId, true)
+      setName(''); setIngredients(''); setSeasonalPrice(false); setSizes([{ id: 1, size: '', price: '' }]); setOpen(false); setError(null); await onCreated(generatedId)
     }
     catch (createError) { setError(friendlyCatalogError(createError, 'تعذر إضافة المنتج')) }
     finally { setSaving(false) }
@@ -291,6 +308,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
         <label className="text-xs font-bold text-[#687268]">الفئة<select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId('') }} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm">{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {subcategories.length > 0 && <label className="text-xs font-bold text-[#687268]">التصنيف الفرعي<select value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm"><option value="">بدون تصنيف فرعي</option>{subcategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
         <label className="text-xs font-bold text-[#687268] sm:col-span-2">المكونات<input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#f1dfbd] bg-[#fffaf0] px-3 py-3 text-xs text-[#72552d] sm:col-span-2"><input type="checkbox" checked={seasonalPrice} onChange={(event) => setSeasonalPrice(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[#b98236]" /><span><span className="block font-bold">السعر يتغير حسب الموسم</span><span className="mt-1 block text-[11px] text-[#9a8057]">سيظهر للعميل تنبيه صغير بجوار اسم المنتج</span></span></label>
         <div className="sm:col-span-2"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold text-[#687268]">المقاسات والأسعار</p><button type="button" onClick={addSize} className="text-xs font-bold text-[#2f805e]">+ إضافة مقاس</button></div><div className="space-y-2">{sizes.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2"><input required value={item.size} onChange={(event) => updateSize(item.id, 'size', event.target.value)} placeholder="المقاس" className="min-w-0 rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /><input required type="number" min="0.01" step="0.01" value={item.price} onChange={(event) => updateSize(item.id, 'price', event.target.value)} placeholder="السعر" className="min-w-0 rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" />{sizes.length > 1 ? <button type="button" onClick={() => removeSize(item.id)} aria-label="حذف المقاس" className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#f2d4c5] text-[#c5683e]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button> : <span />}</div>)}</div></div>
         {error && <p className="rounded-xl bg-[#fff0e7] px-3 py-2 text-xs font-bold text-[#c5683e] sm:col-span-2">{error}</p>}
         <button type="submit" disabled={!canSubmit || saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2f805e] px-5 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">{saving ? 'جارِ الإضافة...' : <><Check className="h-4 w-4" aria-hidden="true" /> حفظ المنتج</>}</button>
