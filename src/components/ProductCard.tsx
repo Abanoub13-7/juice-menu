@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Minus, Plus, ShoppingBag } from 'lucide-react'
+import { ChevronDown, Minus, Plus, ShoppingBag } from 'lucide-react'
 import type { Product } from '../types/menu'
 import { useCart } from '../context/CartContext'
 import SizeSelector from './SizeSelector'
@@ -13,6 +13,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   const { addLine, availableAddons } = useCart()
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]?.label ?? '')
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
+  const [addonsExpanded, setAddonsExpanded] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [notes, setNotes] = useState('')
   const [expanded, setExpanded] = useState(false)
@@ -37,6 +38,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     setQuantity(1)
     setNotes('')
     setSelectedAddonIds([])
+    setAddonsExpanded(false)
     setJustAdded(true)
     window.setTimeout(() => setJustAdded(false), 1400)
   }
@@ -69,22 +71,28 @@ export default function ProductCard({ product }: ProductCardProps) {
         <SizeSelector sizes={product.sizes} selectedLabel={activeSize?.label ?? ''} onSelect={setSelectedSize} />
 
         {availableAddons.length > 0 && (
-          <fieldset className="rounded-xl border border-[#e8e0d2] bg-[#faf8f3] p-3">
-            <legend className="px-1 text-xs font-extrabold text-[#526157]">إضافات اختيارية</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {availableAddons.map((addon) => {
-                const checked = selectedAddonIds.includes(addon.id)
-                return (
-                  <label key={addon.id} className={"flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition " + (checked ? 'border-[#2f805e] bg-[#eaf5ee]' : 'border-[#e8e0d2] bg-white')}>
-                    <input type="checkbox" checked={checked} onChange={() => setSelectedAddonIds((current) => checked ? current.filter((id) => id !== addon.id) : [...current, addon.id])} className="h-4 w-4 shrink-0 accent-[#2f805e]" />
-                    <span className="min-w-0 flex-1 font-bold text-[#20352a]">{addon.name}</span>
-                    <span className="shrink-0 font-extrabold text-[#2f805e]">+{addon.price} ج.م</span>
-                  </label>
-                )
-              })}
-            </div>
-            {addonsTotal > 0 && <p className="mt-2 text-[11px] font-bold text-[#2f805e]">إجمالي الإضافات: {addonsTotal} ج.م</p>}
-          </fieldset>
+          <section className="overflow-hidden rounded-xl border border-[#e8e0d2] bg-[#faf8f3]">
+            <button type="button" onClick={() => setAddonsExpanded((value) => !value)} aria-expanded={addonsExpanded} className="flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2.5 text-right">
+              <span className="min-w-0"><span className="block text-xs font-extrabold text-[#526157]">إضافات اختيارية</span><span className="mt-0.5 block text-[10px] text-[#7c847b]">{selectedAddons.length ? `تم اختيار ${selectedAddons.length} إضافة · ${addonsTotal} ج.م` : 'اضغط لاختيار إضافات للمنتج'}</span></span>
+              <span className="flex shrink-0 items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-[#2f805e]"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> {addonsExpanded ? 'إغلاق' : 'اختيار'} <ChevronDown className={`h-4 w-4 transition-transform ${addonsExpanded ? 'rotate-180' : ''}`} aria-hidden="true" /></span>
+            </button>
+            {addonsExpanded && <fieldset className="border-t border-[#e8e0d2] p-3">
+              <legend className="sr-only">اختر الإضافات الاختيارية</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {availableAddons.map((addon) => {
+                  const checked = selectedAddonIds.includes(addon.id)
+                  return (
+                    <label key={addon.id} className={"flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition " + (checked ? 'border-[#2f805e] bg-[#eaf5ee]' : 'border-[#e8e0d2] bg-white')}>
+                      <input type="checkbox" checked={checked} onChange={() => setSelectedAddonIds((current) => checked ? current.filter((id) => id !== addon.id) : [...current, addon.id])} className="h-4 w-4 shrink-0 accent-[#2f805e]" />
+                      <span className="min-w-0 flex-1 font-bold text-[#20352a]">{addon.name}</span>
+                      <span className="shrink-0 font-extrabold text-[#2f805e]">+{addon.price} ج.م</span>
+                    </label>
+                  )
+                })}
+              </div>
+              {addonsTotal > 0 && <p className="mt-2 text-[11px] font-bold text-[#2f805e]">إجمالي الإضافات: {addonsTotal} ج.م</p>}
+            </fieldset>}
+          </section>
         )}
 
         <label className="block">
