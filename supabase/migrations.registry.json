@@ -80,6 +80,16 @@
       "version": "20261024221225",
       "name": "customer_order_tracking_expiry",
       "md5": "8730b3d5bf4ed7d542d0e2091ba0f509"
+    },
+    {
+      "version": "20261123144152",
+      "name": "add_new_sweet_drink_category",
+      "md5": "d313682d58e2e421cf1f971caced2d17"
+    },
+    {
+      "version": "20261123145347",
+      "name": "auto_product_ids_and_new_categories",
+      "md5": "edbe4efa4b5b8258ddbf450dfe1bca19"
     }
   ]
 }
