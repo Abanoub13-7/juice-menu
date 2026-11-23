@@ -90,6 +90,11 @@
       "version": "20261123145347",
       "name": "auto_product_ids_and_new_categories",
       "md5": "edbe4efa4b5b8258ddbf450dfe1bca19"
+    },
+    {
+      "version": "20261123152640",
+      "name": "seasonal_product_price_badge",
+      "md5": "35bde021c006585e587f924fb7e20604"
     }
   ]
 }
