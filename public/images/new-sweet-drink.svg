@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 525" role="img" aria-labelledby="title desc">
+  <title id="title">Dragon fruit and passion fruit</title>
+  <desc id="desc">Fresh dragon fruit and cut passion fruit arranged on a warm tropical background.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fce7e8"/><stop offset=".52" stop-color="#f9d9c5"/><stop offset="1" stop-color="#f4c98b"/></linearGradient>
+    <linearGradient id="pitaya" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff4d91"/><stop offset=".55" stop-color="#e51d72"/><stop offset="1" stop-color="#ad155d"/></linearGradient>
+    <linearGradient id="pulp" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffef8"/><stop offset="1" stop-color="#f4eee7"/></linearGradient>
+    <linearGradient id="passion" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffc94b"/><stop offset="1" stop-color="#e97819"/></linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8ecb75"/><stop offset="1" stop-color="#267b53"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="15"/></filter>
+    <pattern id="seeds" width="34" height="29" patternUnits="userSpaceOnUse"><ellipse cx="8" cy="8" rx="2.5" ry="4" fill="#27302d"/><ellipse cx="25" cy="20" rx="2.4" ry="3.8" fill="#27302d"/></pattern>
+  </defs>
+  <rect width="1200" height="525" rx="34" fill="url(#bg)"/>
+  <circle cx="1040" cy="78" r="185" fill="#fff" opacity=".18"/>
+  <circle cx="160" cy="440" r="180" fill="#fff" opacity=".14"/>
+  <ellipse cx="605" cy="435" rx="390" ry="40" fill="#8a4b42" opacity=".18" filter="url(#shadow)"/>
+  <!-- whole dragon fruit -->
+  <g transform="translate(280 45) rotate(-13 210 190)">
+    <path d="M192 67 C130 8 72 16 54 48 C88 51 110 80 124 117 C60 89 21 108 13 145 C62 134 103 151 132 183 C63 168 20 205 28 242 C82 213 127 230 154 259 C111 277 96 319 121 344 C160 297 197 300 221 316 C241 282 274 268 311 286 C331 249 366 232 405 246 C407 205 382 171 339 157 C380 139 392 104 373 78 C340 112 300 116 265 107 C307 72 300 32 270 13 C253 58 222 74 192 67Z" fill="url(#leaf)"/>
+    <path d="M210 72 C130 56 73 115 66 190 C59 270 118 339 207 351 C299 362 370 305 374 222 C378 140 300 81 210 72Z" fill="url(#pitaya)"/>
+    <path d="M160 91 C115 119 97 162 105 205 C113 248 145 283 188 300 C163 257 160 220 174 188 C187 153 183 120 160 91Z" fill="#ff8eb5" opacity=".5"/>
+    <path d="M120 132 C83 112 59 119 42 144 C79 146 97 161 115 186 C95 149 104 137 120 132Z" fill="#a9d77a"/>
+    <path d="M317 118 C360 96 385 109 397 139 C360 137 341 155 322 179 C341 143 333 129 317 118Z" fill="#a9d77a"/>
+    <path d="M126 276 C95 303 97 329 121 350 C130 316 151 300 176 290Z" fill="#9acb70"/>
+    <path d="M317 278 C353 281 375 304 368 337 C342 314 319 310 291 315Z" fill="#9acb70"/>
+  </g>
+  <!-- cut dragon fruit -->
+  <g transform="translate(565 220) rotate(12)">
+    <ellipse cx="0" cy="10" rx="155" ry="135" fill="#bd175d"/>
+    <ellipse cx="0" cy="0" rx="142" ry="122" fill="url(#pitaya)"/>
+    <ellipse cx="0" cy="-2" rx="113" ry="94" fill="url(#pulp)"/>
+    <ellipse cx="0" cy="-2" rx="108" ry="89" fill="url(#seeds)" opacity=".95"/>
+    <path d="M-94 -37 C-60 -91 8 -110 63 -77" fill="none" stroke="#fff" stroke-width="9" opacity=".35" stroke-linecap="round"/>
+  </g>
+  <!-- passion fruit half -->
+  <g transform="translate(900 270) rotate(-9)">
+    <circle r="143" fill="#66372c"/>
+    <circle r="129" fill="#8d3f2b"/>
+    <circle r="112" fill="#f6e8b7"/>
+    <circle r="99" fill="url(#passion)"/>
+    <path d="M-70 -38 C-35 -90 35 -83 72 -30 C96 7 62 65 13 77 C-36 87 -91 35 -70 -38Z" fill="#ffd85c" opacity=".5"/>
+    <g fill="#54362a">
+      <ellipse cx="-54" cy="-34" rx="6" ry="9"/><ellipse cx="-20" cy="-58" rx="6" ry="9"/><ellipse cx="20" cy="-52" rx="6" ry="9"/><ellipse cx="56" cy="-23" rx="6" ry="9"/><ellipse cx="59" cy="20" rx="6" ry="9"/><ellipse cx="25" cy="54" rx="6" ry="9"/><ellipse cx="-17" cy="57" rx="6" ry="9"/><ellipse cx="-55" cy="25" rx="6" ry="9"/><ellipse cx="-7" cy="-7" rx="6" ry="9"/><ellipse cx="27" cy="5" rx="6" ry="9"/><ellipse cx="-31" cy="8" rx="6" ry="9"/>
+    </g>
+    <path d="M-65 -67 C-26 -111 33 -104 67 -67" fill="none" stroke="#fff5d6" stroke-width="8" opacity=".55" stroke-linecap="round"/>
+  </g>
+  <!-- whole passion fruit -->
+  <g transform="translate(1030 88)">
+    <circle r="62" fill="#6e3155"/>
+    <circle cx="-14" cy="-18" r="18" fill="#c477a0" opacity=".5"/>
+    <path d="M-35 -42 C-10 -65 25 -54 42 -28 C62 2 44 41 9 52 C-26 64 -59 37 -57 4 C-55 -16 -48 -30 -35 -42Z" fill="#542548"/>
+  </g>
+  <g fill="#fff" opacity=".55"><circle cx="84" cy="95" r="5"/><circle cx="150" cy="150" r="3"/><circle cx="1102" cy="400" r="6"/><circle cx="1040" cy="445" r="3"/></g>
+</svg>
