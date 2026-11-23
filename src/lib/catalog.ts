@@ -187,9 +187,16 @@ export async function updateCatalogProduct(input: { productId: string; productNa
   })
 }
 
-export async function createCatalogProduct(input: { productId: string; productName: string; categoryId: string; categoryName: string; sizes: Array<{ size: string; price: number }>; ingredients?: string; subcategoryId?: string; subcategoryName?: string }): Promise<CatalogRow[]> {
-  return await catalogMutation('admin_create_product', {
-    p_product_id: input.productId,
+export async function getNextProductId(): Promise<string> {
+  const { data, error } = await requireClient().rpc('admin_get_next_product_id')
+  if (error || typeof data !== 'string' || !/^p[0-9]+$/.test(data)) {
+    throw new CatalogError('تعذر معرفة معرف المنتج التالي', error?.message)
+  }
+  return data
+}
+
+export async function createCatalogProduct(input: { productName: string; categoryId: string; categoryName: string; sizes: Array<{ size: string; price: number }>; ingredients?: string; subcategoryId?: string; subcategoryName?: string }): Promise<CatalogRow[]> {
+  return await catalogMutation('admin_create_product_auto', {
     p_product_name: input.productName,
     p_category_id: input.categoryId,
     p_category_name: input.categoryName,
