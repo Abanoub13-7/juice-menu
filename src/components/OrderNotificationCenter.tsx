@@ -43,6 +43,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   const [notices, setNotices] = useState<Notice[]>([])
   const [soundPanelOpen, setSoundPanelOpen] = useState(false)
   const [activeSwipe, setActiveSwipe] = useState<{ id: string; startX: number; deltaX: number; pointerId: number } | null>(null)
+  const activeSwipeRef = useRef<{ id: string; startX: number; deltaX: number; pointerId: number } | null>(null)
   const [dismissedNotices, setDismissedNotices] = useState<Record<string, number>>({})
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try { return window.localStorage.getItem(SOUND_KEY) !== 'off' } catch { return true }
@@ -220,32 +221,50 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
                   : activeSwipe?.id === notice.id
                     ? `translate3d(${activeSwipe.deltaX}px, 0, 0)`
                     : undefined,
-                opacity: dismissedNotices[notice.id] ? 0 : activeSwipe?.id === notice.id ? Math.max(0.55, 1 - Math.abs(activeSwipe.deltaX) / 260) : 1,
-                transition: activeSwipe?.id === notice.id ? 'none' : 'transform 190ms ease, opacity 190ms ease',
+                opacity: dismissedNotices[notice.id] ? 0 : activeSwipe?.id === notice.id ? Math.max(0.45, 1 - Math.abs(activeSwipe.deltaX) / 320) : 1,
+                transition: activeSwipe?.id === notice.id ? 'none' : 'transform 220ms cubic-bezier(.2,.8,.2,1), opacity 220ms ease',
+                willChange: activeSwipe?.id === notice.id || Boolean(dismissedNotices[notice.id]) ? 'transform, opacity' : undefined,
               }}
               onPointerDown={(event) => {
                 if (event.button !== 0) return
+                const swipe = { id: notice.id, startX: event.clientX, deltaX: 0, pointerId: event.pointerId }
+                activeSwipeRef.current = swipe
                 event.currentTarget.setPointerCapture(event.pointerId)
-                setActiveSwipe({ id: notice.id, startX: event.clientX, deltaX: 0, pointerId: event.pointerId })
+                setActiveSwipe(swipe)
               }}
               onPointerMove={(event) => {
-                setActiveSwipe((current) => current?.id === notice.id && current.pointerId === event.pointerId
-                  ? { ...current, deltaX: event.clientX - current.startX }
-                  : current)
+                const current = activeSwipeRef.current
+                if (!current || current.id !== notice.id || current.pointerId !== event.pointerId) return
+                const next = { ...current, deltaX: event.clientX - current.startX }
+                activeSwipeRef.current = next
+                setActiveSwipe(next)
               }}
               onPointerUp={(event) => {
-                if (activeSwipe?.id !== notice.id || activeSwipe.pointerId !== event.pointerId) return
-                const deltaX = event.clientX - activeSwipe.startX
+                const current = activeSwipeRef.current
+                if (!current || current.id !== notice.id || current.pointerId !== event.pointerId) return
+                const deltaX = event.clientX - current.startX
+                activeSwipeRef.current = null
                 setActiveSwipe(null)
-                if (Math.abs(deltaX) > 72) {
-                  setDismissedNotices((current) => ({ ...current, [notice.id]: deltaX > 0 ? 1 : -1 }))
+                if (Math.abs(deltaX) > 64) {
+                  setDismissedNotices((items) => ({ ...items, [notice.id]: deltaX > 0 ? 1 : -1 }))
                   window.setTimeout(() => {
                     dismissNotice(notice.id)
-                    setDismissedNotices((current) => { const next = { ...current }; delete next[notice.id]; return next })
-                  }, 190)
+                    setDismissedNotices((items) => { const next = { ...items }; delete next[notice.id]; return next })
+                  }, 220)
                 }
               }}
-              onPointerCancel={() => setActiveSwipe((current) => current?.id === notice.id ? null : current)}
+              onPointerCancel={(event) => {
+                if (activeSwipeRef.current?.id === notice.id && activeSwipeRef.current.pointerId === event.pointerId) {
+                  activeSwipeRef.current = null
+                  setActiveSwipe(null)
+                }
+              }}
+              onLostPointerCapture={(event) => {
+                if (activeSwipeRef.current?.id === notice.id && activeSwipeRef.current.pointerId === event.pointerId) {
+                  activeSwipeRef.current = null
+                  setActiveSwipe(null)
+                }
+              }}
             >
               <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-emerald-600 via-amber-400 to-orange-500" />
               <div className="flex items-start gap-3 p-4">
