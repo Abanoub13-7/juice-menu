@@ -10,6 +10,7 @@ import {
   addCatalogSize,
   CatalogError,
   createCatalogProduct,
+  getNextProductId,
   getAdminCatalog,
   getAdminMenuCategories,
   groupCatalogProducts,
@@ -143,7 +144,7 @@ export default function AdminMenuPage() {
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div><p className="text-xs font-bold text-[#a86028]">لوحة الإدارة</p><h1 className="font-display text-2xl font-bold">إدارة المنتجات</h1><p className="mt-1 text-sm text-[#7c847b]">{products.length} منتج من الكتالوج المباشر</p></div>
-          <div className="flex items-center gap-2"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e5ded1] bg-white px-4 text-sm font-bold text-[#526157] disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async () => { await refreshCatalog(); setNotice('تمت إضافة المنتج بنجاح') }} /></div>
+          <div className="flex items-center gap-2"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e5ded1] bg-white px-4 text-sm font-bold text-[#526157] disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>
         </div>
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />
@@ -229,9 +230,9 @@ function AddSizeForm({ product, disabled, onRefresh, onNotice, onError }: { prod
   return <form onSubmit={(event) => void submit(event)} className="border-t border-dashed border-[#ded5c7] pt-3"><p className="mb-2 text-xs font-bold text-[#687268]">إضافة مقاس</p><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2"><input value={size} onChange={(event) => setSize(event.target.value)} placeholder="المقاس" className="min-w-0 rounded-lg border border-[#e5ded1] px-2 py-2 text-sm" /><input value={price} onChange={(event) => setPrice(event.target.value)} placeholder="السعر" inputMode="decimal" className="min-w-0 rounded-lg border border-[#e5ded1] px-2 py-2 text-sm" /><button type="submit" disabled={disabled || saving} className="flex min-h-10 items-center justify-center gap-1 rounded-lg bg-[#f29a4a] px-3 text-xs font-bold text-[#392313] disabled:opacity-50"><Plus className="h-4 w-4" aria-hidden="true" /> إضافة</button></div></form>
 }
 
-function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[]; onCreated: () => Promise<void> }) {
+function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[]; onCreated: (productId: string) => Promise<void> }) {
   const [open, setOpen] = useState(false)
-  const [id, setId] = useState('')
+  const [nextProductId, setNextProductId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [ingredients, setIngredients] = useState('')
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '')
@@ -241,7 +242,22 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
   const [saving, setSaving] = useState(false)
   const category = categories.find((item) => item.id === categoryId)
   const subcategories = category?.subcategories ?? []
-  const canSubmit = Boolean(id.trim() && name.trim() && category && sizes.every((item) => item.size.trim() && Number(item.price) > 0))
+  const canSubmit = Boolean(name.trim() && category && sizes.every((item) => item.size.trim() && Number(item.price) > 0))
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    setNextProductId(null)
+    void getNextProductId().then((value) => { if (active) setNextProductId(value) }).catch(() => {
+      if (active) setNextProductId(null)
+    })
+    return () => { active = false }
+  }, [open])
+  useEffect(() => {
+    if (categories.length > 0 && !categories.some((item) => item.id === categoryId)) {
+      setCategoryId(categories[0].id)
+      setSubcategoryId('')
+    }
+  }, [categories, categoryId])
   function close() { if (saving) return; setOpen(false); setError(null) }
   function addSize() { setSizes((current) => [...current, { id: Date.now(), size: '', price: '' }]) }
   function updateSize(idToUpdate: number, field: 'size' | 'price', value: string) { setSizes((current) => current.map((item) => item.id === idToUpdate ? { ...item, [field]: value } : item)) }
@@ -249,11 +265,16 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
   async function submit(event: FormEvent) {
     event.preventDefault()
     const normalizedSizes = sizes.map((item) => ({ size: item.size.trim(), price: Number(item.price) }))
-    if (!id.trim() || !name.trim() || !category) { setError('أكمل بيانات المنتج والفئة'); return }
+    if (!name.trim() || !category) { setError('أكمل اسم المنتج واختيار الفئة'); return }
     if (normalizedSizes.some((item) => !item.size || !Number.isFinite(item.price) || item.price <= 0 || Math.round(item.price * 100) !== item.price * 100)) { setError('تحقق من المقاسات والأسعار، ويجب أن يكون السعر موجبًا'); return }
     if (new Set(normalizedSizes.map((item) => item.size)).size !== normalizedSizes.length) { setError('لا يمكن تكرار المقاس داخل المنتج'); return }
     setSaving(true)
-    try { await createCatalogProduct({ productId: id.trim(), productName: name.trim(), categoryId: category.id, categoryName: category.name, ingredients: ingredients.trim(), subcategoryId: subcategoryId || undefined, subcategoryName: subcategories.find((item) => item.id === subcategoryId)?.name, sizes: normalizedSizes }); setId(''); setName(''); setIngredients(''); setSizes([{ id: 1, size: '', price: '' }]); setOpen(false); setError(null); await onCreated() }
+    try {
+      const createdRows = await createCatalogProduct({ productName: name.trim(), categoryId: category.id, categoryName: category.name, ingredients: ingredients.trim(), subcategoryId: subcategoryId || undefined, subcategoryName: subcategories.find((item) => item.id === subcategoryId)?.name, sizes: normalizedSizes })
+      const generatedId = createdRows[0]?.product_id
+      if (!generatedId) throw new Error('لم يتم إرجاع معرف المنتج من قاعدة البيانات')
+      setName(''); setIngredients(''); setSizes([{ id: 1, size: '', price: '' }]); setOpen(false); setError(null); await onCreated(generatedId)
+    }
     catch (createError) { setError(friendlyCatalogError(createError, 'تعذر إضافة المنتج')) }
     finally { setSaving(false) }
   }
@@ -265,7 +286,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
         <button type="button" onClick={close} disabled={saving} className="text-sm font-bold text-[#687268]">إلغاء</button>
       </div>
       <form onSubmit={(event) => void submit(event)} className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-bold text-[#687268]">معرف المنتج<input required value={id} onChange={(event) => setId(event.target.value)} placeholder="مثال: p181-new" dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
+        <div className="rounded-xl border border-[#dce9df] bg-[#f4faf5] px-3 py-2"><p className="text-xs font-bold text-[#687268]">معرف المنتج التلقائي</p><p className="mt-1 text-lg font-extrabold tracking-wide text-[#2f805e]" dir="ltr">{nextProductId ?? 'سيُنشأ عند الحفظ'}</p><p className="mt-1 text-[10px] text-[#7c847b]">يتم تثبيت الرقم النهائي داخل قاعدة البيانات عند الحفظ.</p></div>
         <label className="text-xs font-bold text-[#687268]">اسم المنتج<input required value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
         <label className="text-xs font-bold text-[#687268]">الفئة<select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId('') }} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm">{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {subcategories.length > 0 && <label className="text-xs font-bold text-[#687268]">التصنيف الفرعي<select value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm"><option value="">بدون تصنيف فرعي</option>{subcategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
