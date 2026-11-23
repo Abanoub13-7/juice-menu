@@ -46,6 +46,8 @@ const VISUALS: Record<string, CategoryVisual> = {
   milkshake: { icon: Milk, gradient: 'from-gold-300 to-amber-600' },
   cocktails: { icon: CupSoda, gradient: 'from-fuchsia-600 to-purple-900' },
   'new-sweet-drink': { icon: Sparkles, gradient: 'from-fuchsia-600 via-rose-700 to-orange-600' },
+  feeds: { icon: Milk, gradient: 'from-amber-500 via-orange-600 to-rose-700' },
+  duo: { icon: Citrus, gradient: 'from-orange-500 via-rose-600 to-amber-700' },
   'city-crash': { icon: Sparkles, gradient: 'from-cyan-600 to-teal-900' },
   'diet-zone': { icon: Leaf, gradient: 'from-emerald-600 to-teal-900' },
   desserts: { icon: Candy, gradient: 'from-pink-500 to-purple-800' },
