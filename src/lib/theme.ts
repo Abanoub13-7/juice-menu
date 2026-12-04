@@ -201,6 +201,11 @@ export function paletteFromBrand(hex: string): ThemeVars {
   const vars: ThemeVars = {}
 
   for (const token of TOKENS) {
+    // the colour he picked is used exactly as picked, never re-derived
+    if (token.key === 'brand') {
+      vars.brand = triple(hexToRgb(hex))
+      continue
+    }
     const [tokenHue, tokenSat, tokenLight] = rgbToHsl(hexToRgb(token.hex))
     let hue = h
     let sat = tokenSat
