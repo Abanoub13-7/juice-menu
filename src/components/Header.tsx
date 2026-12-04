@@ -22,7 +22,9 @@ export default function Header({ onSearchOpen, onStoreInfoOpen }: HeaderProps) {
           />
           <div className="min-w-0">
             <h1 className="truncate font-display text-lg leading-tight text-[#20352a]">{storeConfig.nameAr}</h1>
-            <p className="truncate text-[11px] leading-tight tracking-wide text-[#8a9187]">{storeConfig.nameEn}</p>
+            {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
+              <p className="truncate text-[11px] leading-tight tracking-wide text-[#8a9187]">{storeConfig.nameEn}</p>
+            )}
           </div>
         </div>
 

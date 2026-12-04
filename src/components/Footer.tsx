@@ -16,7 +16,9 @@ export default function Footer() {
           loading="lazy"
         />
         <p className="font-display text-lg font-bold text-[#2f805e]">{storeConfig.nameAr}</p>
-        <p className="mb-2 text-[11px] tracking-wide text-[#8a9187]">{storeConfig.nameEn}</p>
+        {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
+          <p className="mb-2 text-[11px] tracking-wide text-[#8a9187]">{storeConfig.nameEn}</p>
+        )}
         <p className="mx-auto mb-4 max-w-md text-xs leading-6 text-[#7c847b]">{storeConfig.description}</p>
 
         <div className="flex flex-col items-center gap-4 text-sm text-[#687268]">
