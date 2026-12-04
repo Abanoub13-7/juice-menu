@@ -73,28 +73,28 @@ async function drawCard(input: QrPdfInput): Promise<string> {
 
   // the QR itself
   const qr = await loadSvg(input.qrSvg)
-  const qrSize = 760
+  const qrSize = 820
   ctx.drawImage(qr, (CANVAS_W - qrSize) / 2, 380, qrSize, qrSize)
 
   // call to action
   ctx.direction = 'rtl'
   ctx.fillStyle = '#20352a'
   fitFont(ctx, 'امسح الكود لعرض المنيو', CANVAS_W - 240, 60, 'bold', sans)
-  ctx.fillText('امسح الكود لعرض المنيو', CANVAS_W / 2, 1250)
+  ctx.fillText('امسح الكود لعرض المنيو', CANVAS_W / 2, 1315)
 
   // the address, so the page still works if the QR is damaged
   ctx.direction = 'ltr'
   ctx.fillStyle = '#2f805e'
   fitFont(ctx, input.url, CANVAS_W - 240, 40, 'bold', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-  ctx.fillText(input.url, CANVAS_W / 2, 1330)
+  ctx.fillText(input.url, CANVAS_W / 2, 1400)
 
   ctx.fillStyle = '#8a9187'
   ctx.font = `30px ${sans}`
-  ctx.fillText(input.slug, CANVAS_W / 2, 1400)
+  ctx.fillText(input.slug, CANVAS_W / 2, 1470)
 
   ctx.fillStyle = '#c9c2b3'
   ctx.font = `26px ${sans}`
-  ctx.fillText('juice-menu', CANVAS_W / 2, CANVAS_H - 130)
+  ctx.fillText('juice-menu', CANVAS_W / 2, CANVAS_H - 120)
 
   return canvas.toDataURL('image/jpeg', 0.95)
 }
