@@ -177,15 +177,15 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   return (
     <>
       {/* Always-visible slim side handle; opens the sound controls on demand. */}
-      <div className="fixed right-0 top-[30%] z-[120] -translate-y-1/2" dir="rtl">
+      <div className="fixed right-0 top-[52%] z-[120] -translate-y-1/2 sm:top-[30%]" dir="rtl">
         <button
           type="button"
           onClick={() => setSoundPanelOpen((open) => !open)}
           aria-label="إعدادات صوت إشعارات الطلبات"
           title="صوت إشعارات الطلبات"
-          className={`group flex h-16 w-9 items-center justify-center rounded-l-xl border border-r-0 border-white/20 shadow-md backdrop-blur-sm transition-all duration-200 hover:w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${soundEnabled ? 'bg-emerald-800/55 text-white' : 'bg-slate-700/55 text-white'}`}
+          className={`group flex h-12 w-7 items-center justify-center rounded-l-xl sm:h-16 sm:w-9 border border-r-0 border-white/20 shadow-md backdrop-blur-sm transition-all duration-200 hover:w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${soundEnabled ? 'bg-emerald-800/55 text-white' : 'bg-slate-700/55 text-white'}`}
         >
-          {soundEnabled ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5" aria-hidden="true" />}
+          {soundEnabled ? <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" /> : <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />}
           <span className="absolute -left-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-amber-400" />
         </button>
         {soundPanelOpen && (

@@ -19,6 +19,7 @@ export default function CategoryHeader({ category }: { category: Category }) {
         onError={(event) => { event.currentTarget.style.display = 'none' }}
       />
       <div className={`absolute inset-0 bg-gradient-to-l ${visual.gradient} opacity-70`} />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
       <div className="absolute inset-0 flex items-end justify-between gap-4 p-4 sm:p-5">
         <div className="min-w-0 text-white">
           <p className="mb-1 text-[11px] font-bold tracking-[0.16em] text-white/70">المنيو</p>
