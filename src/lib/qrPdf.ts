@@ -45,7 +45,7 @@ const QUIET_MODULES = 4
  * 400 px block on the frame's centre line sits in empty background.
  */
 const FRAME_CX = FRAME.x + FRAME.w / 2
-const LOGO = { cx: FRAME_CX, cy: 256, size: 130 }
+const LOGO = { cx: FRAME_CX, cy: 258, size: 132 }
 /**
  * The name rides a circular arc over the frame rather than a straight line. The arc spans a
  * fixed angle, so a short name and a long one both curve by the same amount and the curve
@@ -153,7 +153,41 @@ function trimLightRim(canvas: HTMLCanvasElement, passes: number): void {
   ctx.putImageData(image, 0, 0)
 }
 
-/** The mark with its light rim gone, or the plain image if its pixels cannot be read. */
+/**
+ * Trims a mark to its own ink. Logo files differ in how much empty canvas they carry around
+ * the drawing, so without this the same box size gives one shop a mark twice the size of
+ * another's; cropping first means every shop's mark lands at the same visual size.
+ */
+function cropToMark(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return canvas
+  const { width, height } = canvas
+  const d = ctx.getImageData(0, 0, width, height).data
+  let l = width
+  let r = -1
+  let t = height
+  let b = -1
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (d[(y * width + x) * 4 + 3] < 40) continue
+      if (x < l) l = x
+      if (x > r) r = x
+      if (y < t) t = y
+      if (y > b) b = y
+    }
+  }
+  if (r < l || b < t) return canvas
+  const out = document.createElement('canvas')
+  out.width = r - l + 1
+  out.height = b - t + 1
+  const octx = out.getContext('2d')
+  if (!octx) return canvas
+  octx.drawImage(canvas, l, t, out.width, out.height, 0, 0, out.width, out.height)
+  return out
+}
+
+/** The mark with its light rim gone and its empty canvas trimmed, or the plain image if its
+ * pixels cannot be read. */
 function logoSource(logo: HTMLImageElement): CanvasImageSource {
   try {
     const canvas = document.createElement('canvas')
@@ -163,7 +197,7 @@ function logoSource(logo: HTMLImageElement): CanvasImageSource {
     if (!ctx) return logo
     ctx.drawImage(logo, 0, 0)
     trimLightRim(canvas, 16)
-    return canvas
+    return cropToMark(canvas)
   } catch {
     return logo
   }
@@ -171,10 +205,13 @@ function logoSource(logo: HTMLImageElement): CanvasImageSource {
 
 function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
   const { cx, cy, size } = LOGO
-  const ratio = logo.width && logo.height ? logo.width / logo.height : 1
+  const src = logoSource(logo)
+  const sw = (src as HTMLCanvasElement).width || logo.width
+  const sh = (src as HTMLCanvasElement).height || logo.height
+  const ratio = sw && sh ? sw / sh : 1
   const w = ratio > 1 ? size : size * ratio
   const h = ratio > 1 ? size / ratio : size
-  ctx.drawImage(logoSource(logo), cx - w / 2, cy - h / 2, w, h)
+  ctx.drawImage(src, cx - w / 2, cy - h / 2, w, h)
 }
 
 /**
