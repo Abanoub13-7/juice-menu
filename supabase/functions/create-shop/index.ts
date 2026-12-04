@@ -85,8 +85,15 @@ const deps: Deps = {
   async deleteUser(userId) {
     await service.auth.admin.deleteUser(userId)
   },
-  async shopCreate(input: ShopInput) {
-    const { data, error } = await service.rpc('shop_create', {
+  async shopCreate(input: ShopInput, jwt: string) {
+    // shop_create starts with assert_platform_admin(), which reads auth.uid(). The service
+    // client has no user identity (its key carries no `sub`), so the call goes through a
+    // client that carries the caller's own token and the guard sees the real person.
+    const asUser = createClient(url, anonKey, {
+      auth: { persistSession: false },
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+    })
+    const { data, error } = await asUser.rpc('shop_create', {
       p_shop_id: input.shop_id,
       p_name_ar: input.name_ar,
       p_name_en: input.name_en ?? null,

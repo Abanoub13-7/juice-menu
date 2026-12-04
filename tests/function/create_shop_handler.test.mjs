@@ -7,7 +7,7 @@ const PLATFORM_ADMIN = 'platform-admin-id'
 const OTHER_USER = 'some-owner-id'
 
 function makeDeps(overrides = {}) {
-  const calls = { getUser: [], isPlatformAdmin: [], createUser: [], deleteUser: [], shopCreate: [] }
+  const calls = { getUser: [], isPlatformAdmin: [], createUser: [], deleteUser: [], shopCreate: [], shopCreateJwt: [] }
   const deps = {
     async getUser(jwt) {
       calls.getUser.push(jwt)
@@ -25,8 +25,9 @@ function makeDeps(overrides = {}) {
     async deleteUser(uid) {
       calls.deleteUser.push(uid)
     },
-    async shopCreate(input) {
+    async shopCreate(input, jwt) {
       calls.shopCreate.push(input)
+      calls.shopCreateJwt.push(jwt)
       return { ok: true, data: { shop_id: input.shop_id, categories: 15, products: 609, addons: 4 } }
     },
     makePassword() {
@@ -159,6 +160,26 @@ test('the password never appears in an error response', async () => {
   })
   const r = await handleCreateShop(good, 'good-admin', deps)
   assert.equal(JSON.stringify(r.body).includes('Generated-Pass-1234567'), false)
+})
+
+test('the shop is created with the caller own token, not the service role', async () => {
+  const { deps, calls } = makeDeps()
+  const r = await handleCreateShop(good, 'good-admin', deps)
+  assert.equal(r.status, 200)
+  assert.deepEqual(calls.shopCreateJwt, ['good-admin'])
+})
+
+test('a shop_create that lost the caller identity comes back as 401, not a shop failure', async () => {
+  const { deps, calls } = makeDeps({
+    async shopCreate() {
+      return { ok: false, error: 'Authentication required' }
+    },
+  })
+  const r = await handleCreateShop(good, 'good-admin', deps)
+  assert.equal(r.status, 401)
+  assert.equal(r.body.error, 'unauthorized')
+  assert.match(String(r.body.message), /sign in again/i)
+  assert.deepEqual(calls.deleteUser, ['new-user-id'])
 })
 
 let failed = 0

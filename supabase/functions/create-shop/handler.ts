@@ -21,8 +21,8 @@ export type Deps = {
   /** creates an already-confirmed login; returns its id or a message */
   createUser(email: string, password: string): Promise<{ id: string } | { error: string }>
   deleteUser(userId: string): Promise<void>
-  /** public.shop_create(...) through the service client */
-  shopCreate(input: ShopInput): Promise<{ ok: true; data: unknown } | { ok: false; error: string }>
+  /** public.shop_create(...) called with the caller's own token, so its guard sees them */
+  shopCreate(input: ShopInput, jwt: string): Promise<{ ok: true; data: unknown } | { ok: false; error: string }>
   makePassword(): string
 }
 
@@ -90,10 +90,18 @@ export async function handleCreateShop(rawBody: unknown, jwt: string | null, dep
     }
   }
 
-  const result = await deps.shopCreate(shop)
+  const result = await deps.shopCreate(shop, jwt)
   if (result.ok === false) {
     // nothing half-created: the login we just made goes away with the failed shop
     await deps.deleteUser(created.id)
+    // shop_create refuses with this when the call reached it without the caller's identity.
+    // That is our bug, not theirs, so say "sign in again" rather than "the shop failed".
+    if (/authentication required/i.test(result.error)) {
+      return {
+        status: 401,
+        body: { error: 'unauthorized', message: 'The server could not confirm who is calling. Sign in again.' },
+      }
+    }
     return { status: 400, body: { error: 'shop_failed', message: result.error } }
   }
 
