@@ -283,16 +283,20 @@ function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
       if (artWhite(px, y)) { floor = y; break }
     }
     if (floor < 0) return -1
+    // The artwork draws a thin shadow line inside the band, with breaks in it, a few
+    // pixels above the outline. Ink that still has white under it is that shadow, so the
+    // fill goes through it; the outline is the run with no white under it, and stops the
+    // fill there.
     let z = floor + 1
     while (z <= 702) {
-      // a couple of white pixels and then more ink is still the same shadow, drawn with a
-      // break in it; the outline below is a thick run and is where the fill has to stop
       let gap = 0
-      while (z <= 702 && !artInk(px, z) && gap <= 3) { z += 1; gap += 1 }
-      if (z > 702 || gap > 3) break
+      while (z <= 702 && !artInk(px, z) && gap <= 4) { z += 1; gap += 1 }
+      if (z > 702 || gap > 4) break
       let end = z
       while (end <= 702 && artInk(px, end)) end += 1
-      if (end - z > 2) break
+      let below = end
+      while (below <= 704 && !artWhite(px, below)) below += 1
+      if (below > 703) break
       floor = end - 1
       z = end
     }
