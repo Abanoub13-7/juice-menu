@@ -174,6 +174,36 @@ export default function PlatformPage() {
           {live ? 'بيتحدّث لوحده مع كل طلب جديد' : 'التحديث التلقائي مش شغال'}
         </p>
 
+        {rows.length > 0 && (
+          <section className="mb-5 rounded-2xl border border-[#e8e0d2] bg-white p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-bold">كل المحلات وإيميلاتها</p>
+              <span className="text-xs text-[#687268]">{count(rows.length)} محل</span>
+            </div>
+            <ul className="mt-2 divide-y divide-[#f0ece2]">
+              {rows.map((row) => (
+                <li key={row.shop_id} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-bold">{row.name_ar}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-[#687268]" dir="ltr">
+                      {row.owner_emails || 'مفيش إيميل لصاحب المحل'}
+                    </span>
+                  </span>
+                  {row.owner_emails && (
+                    <button
+                      type="button"
+                      onClick={() => void copy(row.owner_emails as string, 'owner-' + row.shop_id)}
+                      className="shrink-0 rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]"
+                    >
+                      {copied === 'owner-' + row.shop_id ? 'اتنسخ' : 'نسخ الإيميل'}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {me && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8e0d2] bg-white px-4 py-3">
             <div className="min-w-0">

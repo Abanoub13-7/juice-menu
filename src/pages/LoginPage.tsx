@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signInBarista } from '../lib/baristaAuth'
-import { myShops } from '../lib/staff'
+import { amIPlatformAdmin, myShops } from '../lib/staff'
 import { OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { shopPath } from '../lib/shopPath'
@@ -20,6 +20,11 @@ export default function LoginPage() {
     setLoading(true)
     try {
       await signInBarista(email.trim(), password)
+      const isPlatform = await amIPlatformAdmin().catch(() => false)
+      if (isPlatform) {
+        navigate('/platform', { replace: true })
+        return
+      }
       const shops = await myShops().catch(() => [])
       if (shops.length === 1) navigate(shopPath(shops[0].shop_id, 'barista'), { replace: true })
       else if (shops.length === 0) {
