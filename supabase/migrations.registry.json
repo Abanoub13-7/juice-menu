@@ -115,6 +115,11 @@
       "version": "20261204211500",
       "name": "staff_list_email_cast",
       "md5": "d5f76948f643672cb152a16d0d6a1e73"
+    },
+    {
+      "version": "20261204220000",
+      "name": "create_order_authenticated_grant",
+      "md5": "b0c4491ec1ab074a04e1bad08230da81"
     }
   ]
 }
