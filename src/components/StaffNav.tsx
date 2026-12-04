@@ -3,7 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { LogOut, ReceiptText, Store, Users } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
-import { useShopPath, useShopSubscription, useStoreConfig } from '../context/ShopContext'
+import { useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
+import { addDays, cairoToday, dayMonth, duePhase, shopBilling, type ShopBilling } from '../lib/platform'
 import type { ShopRole } from '../lib/staff'
 
 type Props = { admin?: boolean; role?: ShopRole | null }
@@ -16,6 +17,40 @@ export default function StaffNav({ admin, role }: Props) {
   const storeConfig = useStoreConfig()
   const subscription = useShopSubscription()
   const suspended = subscription?.subscription_status === 'suspended'
+  const shop = useShopIfReady()
+  const shopId = shop?.id
+  const [billing, setBilling] = useState<ShopBilling | null>(null)
+
+  // The billing date is staff-only, so it is read here rather than on the customer page.
+  useEffect(() => {
+    if (!shopId) return
+    let cancelled = false
+    void shopBilling(shopId)
+      .then((value) => {
+        if (!cancelled) setBilling(value)
+      })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [shopId])
+
+  // A shop inside its due day or its grace day keeps working, so warn it before it stops.
+  const warning = (() => {
+    if (suspended || !billing?.due_on) return null
+    const today = cairoToday()
+    const phase = duePhase(billing.due_on, billing.grace_days, today)
+    if (phase === 'none' || phase === 'upcoming') return null
+    const lastOpen = addDays(billing.due_on, billing.grace_days)
+    const stops = dayMonth(addDays(lastOpen, 1))
+    if (phase === 'due-today') {
+      return `الاشتراك مستحق النهارده ولسه ما اتسجلش دفع. آخر يوم للاشتراك ${dayMonth(lastOpen)}، وبعده هيتوقف تلقائي.`
+    }
+    if (phase === 'grace') {
+      return today === lastOpen
+        ? `آخر يوم قبل الإيقاف: الاشتراك هيتوقف بكرة الصبح (${stops}) لو ما اتسجلش دفع.`
+        : `الاشتراك في فترة السماح: هيتوقف تلقائي ${stops} لو ما اتسجلش دفع.`
+    }
+    return `الاشتراك المفروض يكون وقف خلاص — كلم صاحب المنصة يسجّل الدفعة.`
+  })()
   const p = useShopPath()
   const location = useLocation()
   const [platformAdmin, setPlatformAdmin] = useState(false)
@@ -75,6 +110,11 @@ export default function StaffNav({ admin, role }: Props) {
           })}
         </nav>
       </div>
+      {warning && (
+        <div dir="rtl" className="border-t border-[#f0e0c0] bg-[#fdf5e7] px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#8a5a13]">
+          {warning}
+        </div>
+      )}
       {suspended && (
         <div dir="rtl" className="border-t border-[#f3d9d9] bg-[#fdecec] px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#9b2c2c]">
           اشتراك المحل موقوف مؤقتًا: الطلبات الجديدة متوقفة، والمنيو مش ظاهر للعملاء. كل بياناتك ومكانها زي ما هي.

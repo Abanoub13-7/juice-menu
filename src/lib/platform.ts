@@ -173,12 +173,18 @@ export async function platformStats(): Promise<PlatformStats> {
 
 export type SubscriptionStatus = 'active' | 'suspended'
 
+/** Why the state changed: the admin did it, a payment came in, or the nightly run suspended it. */
+export type SubscriptionReason = 'manual' | 'payment' | 'auto_due'
+
 export interface ShopSubscriptionState {
   shop_id: string
   status: SubscriptionStatus
   changed_at: string | null
   changed_by_email: string | null
   note: string | null
+  due_on: string | null
+  grace_days: number
+  last_reason: SubscriptionReason | null
 }
 
 export interface SubscriptionEvent {
@@ -187,6 +193,18 @@ export interface SubscriptionEvent {
   note: string | null
   changed_by_email: string | null
   changed_at: string
+  reason: SubscriptionReason | null
+  due_on: string | null
+}
+
+export interface MarkPaidResult {
+  shop_id: string
+  status: SubscriptionStatus
+  previous_status: SubscriptionStatus | null
+  previous_due_on: string | null
+  paid_on: string
+  due_on: string
+  changed_by_email: string | null
 }
 
 /** The subscription state of every shop, for the dashboard. */
@@ -211,11 +229,65 @@ export async function setShopSubscription(
   return data as { shop_id: string; status: SubscriptionStatus; previous_status: SubscriptionStatus | null; changed_at: string }
 }
 
+/** Records a payment: reactivates the shop and moves the due date one month on. */
+export async function markShopPaid(shopId: string): Promise<MarkPaidResult> {
+  const { data, error } = await client().rpc('platform_mark_shop_paid', { p_shop_id: shopId })
+  if (error) throw error
+  return data as MarkPaidResult
+}
+
 /** Every change of one shop's state, newest first. */
 export async function shopSubscriptionHistory(shopId: string): Promise<SubscriptionEvent[]> {
   const { data, error } = await client().rpc('platform_shop_subscription_history', { p_shop_id: shopId })
   if (error) throw error
   return (data ?? []) as SubscriptionEvent[]
+}
+
+/** A plain YYYY-MM-DD date, plus a number of days. No timezone maths. */
+export function addDays(day: string, days: number): string {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10)
+}
+
+/** A date column (YYYY-MM-DD) as day/month/year. */
+export function dayMonth(day: string): string {
+  const [year, month, date] = day.split('-')
+  return `${Number(date)}/${Number(month)}/${year}`
+}
+
+/** Today in Cairo, so the app agrees with the nightly run about what is late. */
+export function cairoToday(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
+/** Where a shop sits in its billing cycle. The due day and every grace day are still open. */
+export type DuePhase = 'none' | 'upcoming' | 'due-today' | 'grace' | 'late'
+
+export function duePhase(due: string | null, graceDays: number, today: string): DuePhase {
+  if (!due) return 'none'
+  if (today < due) return 'upcoming'
+  if (today === due) return 'due-today'
+  if (today <= addDays(due, Math.max(graceDays, 0))) return 'grace'
+  return 'late'
+}
+
+export interface ShopBilling {
+  shop_id: string
+  status: SubscriptionStatus
+  due_on: string | null
+  grace_days: number
+}
+
+/** The billing state of the shop the staff board belongs to. Staff only, enforced in the database. */
+export async function shopBilling(shopId: string): Promise<ShopBilling | null> {
+  const { data, error } = await client().rpc('get_shop_billing', { p_shop_id: shopId })
+  if (error) return null
+  return (data ?? null) as ShopBilling | null
 }
 
 export interface ShopSubscriptionSnapshot {

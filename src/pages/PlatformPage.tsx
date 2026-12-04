@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ChevronLeft, Copy, ExternalLink, FileDown, KeyRound, LogIn, RefreshCw, Share2, Trash2 } from 'lucide-react'
+import { ChevronLeft, Check, Copy, ExternalLink, FileDown, KeyRound, LogIn, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
+  addDays,
+  cairoToday,
+  dayMonth,
+  duePhase,
+  markShopPaid,
   platformOverview,
   platformStats,
   resetAccountPassword,
@@ -17,6 +22,7 @@ import {
   type ResetResult,
   type ShopSubscriptionState,
   type SubscriptionEvent,
+  type SubscriptionReason,
   type SubscriptionStatus,
 } from '../lib/platform'
 import { exportShopQrPdf, serializeQrSvg } from '../lib/qrPdf'
@@ -38,6 +44,13 @@ function lastOrderLabel(iso: string | null) {
 
 function stamp(iso: string) {
   return new Date(iso).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+/** Today in Cairo, so the dashboard agrees with the nightly run about what is late. */
+function reasonText(reason: SubscriptionReason | null, status: SubscriptionStatus) {
+  if (reason === 'auto_due') return 'إيقاف تلقائي'
+  if (reason === 'payment') return 'دفعة'
+  return status === 'suspended' ? 'إيقاف يدوي' : 'تفعيل يدوي'
 }
 
 function dayLabel(day: string) {
@@ -63,6 +76,8 @@ export default function PlatformPage() {
   const [subs, setSubs] = useState<Record<string, ShopSubscriptionState>>({})
   const [subsReady, setSubsReady] = useState(false)
   const [busySub, setBusySub] = useState<string | null>(null)
+  const [payBusy, setPayBusy] = useState<string | null>(null)
+  const [payNotice, setPayNotice] = useState<Record<string, string>>({})
   const [historyFor, setHistoryFor] = useState<string | null>(null)
   const [history, setHistory] = useState<SubscriptionEvent[]>([])
   const refreshRef = useRef<() => void>(() => {})
@@ -208,6 +223,26 @@ export default function PlatformPage() {
       setError('تعذر تغيير حالة الاشتراك، جرّب تاني')
     } finally {
       setBusySub(null)
+    }
+  }
+
+  async function markPaid(row: PlatformShopRow) {
+    const state = subs[row.shop_id]
+    const from = state?.due_on ? `من ${dayMonth(state.due_on)}` : 'من النهارده'
+    const question = `هنسجّل دفعة لـ «${row.name_ar}» والاستحقاق هيتحرّك شهر لقدام ${from}.\n\nالاشتراك هيفضل شغال، والمنيو والطلبات مش هيتأثروا.\n\nتكمل؟`
+    if (!window.confirm(question)) return
+    setPayBusy(row.shop_id)
+    setError(null)
+    try {
+      const result = await markShopPaid(row.shop_id)
+      const states = await shopSubscriptionStates()
+      setSubs(Object.fromEntries(states.map((item) => [item.shop_id, item])))
+      setPayNotice((current) => ({ ...current, [row.shop_id]: result.due_on }))
+      if (historyFor === row.shop_id) setHistory(await shopSubscriptionHistory(row.shop_id))
+    } catch {
+      setError('تعذر تسجيل الدفعة، جرّب تاني')
+    } finally {
+      setPayBusy(null)
     }
   }
 
@@ -495,6 +530,22 @@ export default function PlatformPage() {
                   const state = subs[row.shop_id]
                   const status: SubscriptionStatus = state?.status ?? 'active'
                   const suspended = status === 'suspended'
+                  const grace = state?.grace_days ?? 0
+                  const phase = duePhase(state?.due_on ?? null, grace, cairoToday())
+                  const late = !suspended && (phase === 'due-today' || phase === 'grace' || phase === 'late')
+                  const dueLine = (() => {
+                    if (!state?.due_on || phase === 'none') return 'مفيش استحقاق مسجّل'
+                    const due = dayMonth(state.due_on)
+                    const lastOpen = addDays(state.due_on, grace)
+                    if (phase === 'upcoming') return `الاستحقاق الجاي: ${due}${grace > 0 ? ` · سماح ${count(grace)} يوم` : ''}`
+                    if (phase === 'due-today') return `الاستحقاق النهارده · آخر يوم ${dayMonth(lastOpen)}`
+                    if (phase === 'grace') {
+                      return cairoToday() === lastOpen
+                        ? 'آخر يوم سماح · هيتوقف تلقائي بكرة'
+                        : `في فترة السماح · هيتوقف ${dayMonth(addDays(lastOpen, 1))}`
+                    }
+                    return 'متأخر · هيتوقف في التشغيل الجاي'
+                  })()
                   return (
                     <div className={`mb-3 rounded-2xl border px-3 py-2 ${suspended ? 'border-[#f3d9d9] bg-[#fdecec]' : 'border-[#d8e7de] bg-[#f1f7f3]'}`}>
                       <div className="flex items-center justify-between gap-2">
@@ -512,9 +563,28 @@ export default function PlatformPage() {
                       </div>
                       {suspended && state?.changed_at && (
                         <p className="mt-1 text-[10px] leading-relaxed text-[#9b2c2c]">
-                          موقوف من {stamp(state.changed_at)}
-                          {state.changed_by_email ? ` · ${state.changed_by_email}` : ''}
-                          {state.note ? ` · ${state.note}` : ''}
+                          {reasonText(state.last_reason ?? null, status)} — {state.last_reason === 'auto_due'
+                            ? `الاستحقاق كان ${state.due_on ? dayMonth(state.due_on) : '—'}`
+                            : `${stamp(state.changed_at)}${state.changed_by_email ? ` · ${state.changed_by_email}` : ''}${state.note ? ` · ${state.note}` : ''}`}
+                        </p>
+                      )}
+                      {!suspended && (
+                        <p className={`mt-1 text-[10px] leading-relaxed ${late ? 'text-[#9b6b1f]' : 'text-[#687268]'}`}>
+                          {dueLine}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        disabled={payBusy === row.shop_id}
+                        onClick={() => void markPaid(row)}
+                        className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#2f805e] px-3 text-[11px] font-bold text-white disabled:opacity-50"
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        {payBusy === row.shop_id ? 'بنسجّل الدفعة...' : 'تم الدفع'}
+                      </button>
+                      {payNotice[row.shop_id] && (
+                        <p className="mt-1 text-[10px] font-bold text-[#2f805e]">
+                          اتسجّلت · الاستحقاق الجاي {dayMonth(payNotice[row.shop_id])}
                         </p>
                       )}
                       <button
@@ -529,7 +599,8 @@ export default function PlatformPage() {
                           {history.length === 0 && <li className="text-[10px] text-[#687268]">مفيش تغييرات مسجّلة</li>}
                           {history.map((event, index) => (
                             <li key={`${event.changed_at}-${index}`} className="text-[10px] text-[#687268]">
-                              {event.status === 'suspended' ? 'إيقاف' : 'تفعيل'} · {stamp(event.changed_at)}
+                              {reasonText(event.reason, event.status)} · {stamp(event.changed_at)}
+                              {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
                               {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
                               {event.note ? ` · ${event.note}` : ''}
                             </li>
