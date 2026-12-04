@@ -15,7 +15,7 @@ export default function CategoryHeader({ category }: { category: Category }) {
         loading="lazy"
         width={960}
         height={320}
-        className="absolute inset-0 -z-10 h-full w-full object-contain object-center opacity-85"
+        className="absolute inset-0 -z-10 h-full w-full object-cover object-center opacity-90"
         onError={(event) => { event.currentTarget.style.display = 'none' }}
       />
       {/* the shop's own colour over the photo, so every category belongs to the same palette */}
