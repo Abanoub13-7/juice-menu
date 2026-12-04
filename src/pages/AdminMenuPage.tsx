@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, ChevronDown, Plus, RefreshCw, SearchX, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
@@ -28,7 +28,7 @@ import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCAT
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { amIPlatformAdmin, myRoleForShop, type ShopRole } from '../lib/staff'
+import { shopAccess, type ShopRole } from '../lib/staff'
 
 type SizeDraft = { id: number; size: string; price: string }
 type CategoryChoice = { id: string; name: string; subcategories: { id: string; name: string }[] }
@@ -88,29 +88,53 @@ export default function AdminMenuPage() {
     }
   }
 
+  const refreshCatalogRef = useRef(refreshCatalog)
+  refreshCatalogRef.current = refreshCatalog
+
   useEffect(() => {
     let mounted = true
-    void (async () => {
+    let loadedOnce = false
+
+    // The one place that decides whether this page opens. It is re-run on every
+    // auth event and every time the tab comes back, so a token refresh (or a phone
+    // waking the tab up) can never leave a platform admin on the "admins only"
+    // screen: the answer always comes from the database, not from one stale flag.
+    async function evaluate() {
       const session = await getBaristaSession()
       if (!mounted) return
-      const mine = await myRoleForShop(shop.id)
-      const platform = await amIPlatformAdmin().catch(() => false)
-      const allowed = isAdminSession(session) || mine === 'owner' || mine === 'admin' || platform
-      setRole(mine)
+      if (!session) {
+        setAdmin(false)
+        navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
+        return
+      }
+      const access = await shopAccess(shop.id)
+      if (!mounted) return
+      const allowed = isAdminSession(session) || access.canManage
+      setRole(access.role)
       setAdmin(allowed)
       setReady(true)
-      if (allowed) void refreshCatalog()
-      else navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
-    })()
-    const unsubscribe = onBaristaAuthChange((session) => {
-      if (!session) navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
-      setAdmin(isAdminSession(session))
-    })
+      if (!allowed) {
+        setLoading(false)
+        return
+      }
+      if (!loadedOnce) {
+        loadedOnce = true
+        void refreshCatalogRef.current()
+      }
+    }
+
+    void evaluate()
+    const unsubscribe = onBaristaAuthChange(() => { void evaluate() })
+    function onVisible() {
+      if (document.visibilityState === 'visible') void evaluate()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       mounted = false
       unsubscribe()
+      document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [navigate, p])
+  }, [navigate, p, shop.id])
 
   const allProducts = useMemo(() => groupCatalogProducts(rows), [rows])
   const searchIndex = useMemo(() => buildSearchIndex(allProducts), [allProducts])

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
-import { amIPlatformAdmin, friendlyStaffError, myRoleForShop, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
+import { friendlyStaffError, shopAccess, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -37,7 +37,7 @@ export default function StaffPage() {
 
   useEffect(() => {
     let cancelled = false
-    async function init() {
+    async function evaluate() {
       if (!isSupabaseConfigured) {
         setChecking(false)
         setLoading(false)
@@ -48,18 +48,21 @@ export default function StaffPage() {
         navigate(`/s/${shop.id}/barista/login`, { replace: true })
         return
       }
-      const mine = await myRoleForShop(shop.id)
-      const platform = await amIPlatformAdmin().catch(() => false)
+      const access = await shopAccess(shop.id)
       if (cancelled) return
       // A platform admin manages every shop, so it gets the owner view of this page.
-      const effective: ShopRole | null = mine ?? (platform ? 'owner' : null)
+      const effective: ShopRole | null = access.role ?? (access.platformAdmin ? 'owner' : null)
       setRole(effective)
       setChecking(false)
       if (effective === 'owner' || effective === 'admin') await refresh()
       else setLoading(false)
     }
-    void init()
-    return () => { cancelled = true }
+    void evaluate()
+    function onVisible() {
+      if (document.visibilityState === 'visible') void evaluate()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible) }
   }, [navigate, refresh, shop.id])
 
   async function handleAdd(e: FormEvent) {

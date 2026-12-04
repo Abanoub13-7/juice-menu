@@ -13,7 +13,7 @@ import DailyOrderReport from '../components/DailyOrderReport'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { myRoleForShop, type ShopRole } from '../lib/staff'
+import { shopAccess, type ShopRole } from '../lib/staff'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -48,27 +48,40 @@ export default function BaristaDashboardPage() {
   useEffect(() => {
     let unsubscribeFeed: (() => void) | undefined
 
-    async function init() {
+    // Same rule as every other shop page: the shop's own role, or a platform
+    // admin, which opens any shop. Re-checked on auth events and when the tab
+    // comes back, so a token refresh cannot leave the board on a refusal.
+    async function evaluate(initial: boolean) {
       const session = await getBaristaSession()
       setAuthed(Boolean(session))
-      setAdmin(isAdminSession(session))
-      setRole(session ? await myRoleForShop(shop.id) : null)
+      if (!session) {
+        setAdmin(false)
+        setRole(null)
+        setCheckingAuth(false)
+        navigate(p('barista/login'))
+        return
+      }
+      const access = await shopAccess(shop.id)
+      setRole(access.role)
+      setAdmin(isAdminSession(session) || access.canManage)
       setCheckingAuth(false)
-      if (session) {
+      if (initial) {
         await refresh()
         unsubscribeFeed = subscribeToOrderFeed(refresh)
       }
     }
-    init()
+    void evaluate(true)
 
-    const unsubscribeAuth = onBaristaAuthChange((session) => {
-      setAuthed(Boolean(session))
-      if (!session) navigate(p('barista/login'))
-    })
+    const unsubscribeAuth = onBaristaAuthChange(() => { void evaluate(false) })
+    function onVisible() {
+      if (document.visibilityState === 'visible') void evaluate(false)
+    }
+    document.addEventListener('visibilitychange', onVisible)
 
     return () => {
       unsubscribeFeed?.()
       unsubscribeAuth()
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [navigate, refresh, p])
 

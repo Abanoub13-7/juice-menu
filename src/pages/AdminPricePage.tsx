@@ -7,10 +7,12 @@ import { getAdminCatalog, groupCatalogProducts, updateCatalogPrice, type Catalog
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
-import { useShopPath } from '../context/ShopContext'
+import { useShop, useShopPath } from '../context/ShopContext'
+import { shopAccess } from '../lib/staff'
 
 export default function AdminPricePage() {
   const p = useShopPath()
+  const shop = useShop()
   const [sessionReady, setSessionReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [rows, setRows] = useState<CatalogRow[]>([])
@@ -37,22 +39,40 @@ export default function AdminPricePage() {
     async function checkAccess() {
       const current = await getBaristaSession()
       if (!mounted) return
-      setIsAdmin(isAdminSession(current))
+      if (!current) {
+        setIsAdmin(false)
+        setSessionReady(true)
+        setLoading(false)
+        return
+      }
+      const access = await shopAccess(shop.id)
+      if (!mounted) return
+      const allowed = isAdminSession(current) || access.canManage
+      setIsAdmin(allowed)
       setSessionReady(true)
-      if (current && isAdminSession(current)) void loadCatalog()
+      if (allowed) void loadCatalog()
       else setLoading(false)
     }
 
     void checkAccess()
     const unsubscribe = onBaristaAuthChange((current) => {
-      setIsAdmin(isAdminSession(current))
-      if (!current) navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
+      if (!current) {
+        setIsAdmin(false)
+        navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
+        return
+      }
+      void checkAccess()
     })
+    function onVisible() {
+      if (document.visibilityState === 'visible') void checkAccess()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       mounted = false
       unsubscribe()
+      document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [navigate, p])
+  }, [navigate, p, shop.id])
 
   if (!isSupabaseConfigured) return <Message>إدارة الأسعار غير متاحة — لم يتم ربط قاعدة البيانات بعد</Message>
   if (!sessionReady || loading) return <Message>جارِ تحميل إدارة الأسعار...</Message>

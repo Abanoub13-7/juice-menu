@@ -89,6 +89,28 @@ export async function amIPlatformAdmin(): Promise<boolean> {
   return Boolean(data)
 }
 
+export interface ShopAccess {
+  /** The role this login holds inside the shop, or null when it holds none. */
+  role: ShopRole | null
+  /** True when the login is a platform admin, which manages every shop. */
+  platformAdmin: boolean
+  /** True when the login may use this shop's manager sections. */
+  canManage: boolean
+}
+
+/**
+ * The single answer to "what may this login do inside this shop". Every shop page
+ * calls this instead of testing the role itself, so a platform admin is treated
+ * the same everywhere and no page keeps its own older rule.
+ */
+export async function shopAccess(shopId: string): Promise<ShopAccess> {
+  const [role, platformAdmin] = await Promise.all([
+    myRoleForShop(shopId),
+    amIPlatformAdmin().catch(() => false),
+  ])
+  return { role, platformAdmin, canManage: platformAdmin || role === 'owner' || role === 'admin' }
+}
+
 export async function staffList(shopId: string): Promise<StaffMember[]> {
   const { data, error } = await client().rpc('staff_list', { p_shop_id: shopId })
   if (error) throwRpc(error)
