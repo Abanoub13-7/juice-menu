@@ -16,8 +16,10 @@ export default function StaffNav({ admin, role }: Props) {
   const storeConfig = useStoreConfig()
   const p = useShopPath()
   const location = useLocation()
-  const manager = role === 'owner' || role === 'admin' || Boolean(admin && !role)
   const [platformAdmin, setPlatformAdmin] = useState(false)
+  // A platform admin opens every shop as if it were its manager; a shop login sees
+  // the manager sections only with the role it holds inside that shop.
+  const manager = role === 'owner' || role === 'admin' || Boolean(admin && !role) || platformAdmin
 
   useEffect(() => {
     let cancelled = false

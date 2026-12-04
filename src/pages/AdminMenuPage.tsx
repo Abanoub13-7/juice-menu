@@ -28,7 +28,7 @@ import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCAT
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { myRoleForShop, type ShopRole } from '../lib/staff'
+import { amIPlatformAdmin, myRoleForShop, type ShopRole } from '../lib/staff'
 
 type SizeDraft = { id: number; size: string; price: string }
 type CategoryChoice = { id: string; name: string; subcategories: { id: string; name: string }[] }
@@ -94,7 +94,8 @@ export default function AdminMenuPage() {
       const session = await getBaristaSession()
       if (!mounted) return
       const mine = await myRoleForShop(shop.id)
-      const allowed = isAdminSession(session) || mine === 'owner' || mine === 'admin'
+      const platform = await amIPlatformAdmin().catch(() => false)
+      const allowed = isAdminSession(session) || mine === 'owner' || mine === 'admin' || platform
       setRole(mine)
       setAdmin(allowed)
       setReady(true)

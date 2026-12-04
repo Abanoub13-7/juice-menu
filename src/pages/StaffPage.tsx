@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
-import { friendlyStaffError, myRoleForShop, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
+import { amIPlatformAdmin, friendlyStaffError, myRoleForShop, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -49,10 +49,13 @@ export default function StaffPage() {
         return
       }
       const mine = await myRoleForShop(shop.id)
+      const platform = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
-      setRole(mine)
+      // A platform admin manages every shop, so it gets the owner view of this page.
+      const effective: ShopRole | null = mine ?? (platform ? 'owner' : null)
+      setRole(effective)
       setChecking(false)
-      if (mine === 'owner' || mine === 'admin') await refresh()
+      if (effective === 'owner' || effective === 'admin') await refresh()
       else setLoading(false)
     }
     void init()
