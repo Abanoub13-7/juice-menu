@@ -1,7 +1,11 @@
 /**
- * A printable A4 page for one shop's QR code, built in the browser with no
- * dependency: the whole card (Arabic text included, drawn by the browser so it is
- * shaped correctly) is painted on a canvas, and the PDF page is that one image.
+ * The printable QR poster for one shop.
+ *
+ * The artwork is the poster the shop owner approved (public/images/qr-poster.png, an A4
+ * page rendered at 150 dpi so 1 canvas pixel is 1 page pixel). It is drawn unchanged;
+ * the only things painted on top are the shop's own name on the ribbon and its own code
+ * inside the white card, both where the artwork already put them. Everything else -
+ * colours, logo, product photography, the SCAN TO VIEW MENU line - is the artwork.
  */
 
 export interface QrPdfInput {
@@ -18,6 +22,34 @@ const PAGE_H = 841.89
 const CANVAS_W = 1240
 const CANVAS_H = 1754
 
+const POSTER_URL = '/images/qr-poster.png'
+
+// Measured on the artwork, in page pixels.
+const CARD_INNER = { x: 386, y: 724, w: 470, h: 441 }
+const QR_BOX = { x: 421, y: 744, size: 400 }
+const NAME_BAND = { x: 432, y: 622, w: 374, h: 84 }
+const NAME_CENTRE = { x: 619, y: 664 }
+const NAME_MAX_WIDTH = 350
+const NAME_RED = '#e80000'
+const SANS = '"Tajawal", "Reem Kufi", "Segoe UI", "Noto Naskh Arabic", sans-serif'
+
+let posterPromise: Promise<HTMLImageElement> | null = null
+
+function loadPoster(): Promise<HTMLImageElement> {
+  if (!posterPromise) {
+    posterPromise = new Promise((resolve, reject) => {
+      const image = new Image()
+      image.onload = () => resolve(image)
+      image.onerror = () => {
+        posterPromise = null
+        reject(new Error('poster-image'))
+      }
+      image.src = POSTER_URL
+    })
+  }
+  return posterPromise
+}
+
 function loadSvg(svg: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
@@ -27,81 +59,104 @@ function loadSvg(svg: string): Promise<HTMLImageElement> {
   })
 }
 
-function fitFont(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, start: number, weight: string, family: string) {
+/** Module count of the code, so it lands on whole pixels and stays crisp in print. */
+function svgModules(svg: string): number {
+  const viewBox = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)
+  if (!viewBox) return 0
+  const size = Math.round(Number(viewBox[1]))
+  return Number.isFinite(size) && size > 0 && size < 200 ? size : 0
+}
+
+function fitFont(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, start: number) {
   let size = start
   do {
-    ctx.font = `${weight} ${size}px ${family}`
+    ctx.font = `800 ${size}px ${SANS}`
     if (ctx.measureText(text).width <= maxWidth) break
     size -= 2
-  } while (size > 14)
+  } while (size > 20)
   return size
 }
 
-async function drawCard(input: QrPdfInput): Promise<string> {
+/** Paints the artwork's own code out of the card, leaving the card and its border alone. */
+function clearArtworkCode(ctx: CanvasRenderingContext2D) {
+  const { x, y, w, h } = CARD_INNER
+  const image = ctx.getImageData(x, y, w, h)
+  const data = image.data
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] < 235 || data[i + 1] < 235 || data[i + 2] < 235) {
+      data[i] = 255
+      data[i + 1] = 255
+      data[i + 2] = 255
+      data[i + 3] = 255
+    }
+  }
+  ctx.putImageData(image, x, y)
+}
+
+/** Paints the artwork's own shop name out of the ribbon; the green outline stays. */
+function clearArtworkName(ctx: CanvasRenderingContext2D) {
+  const { x, y, w, h } = NAME_BAND
+  const image = ctx.getImageData(x, y, w, h)
+  const data = image.data
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i]
+    const g = data[i + 1]
+    const b = data[i + 2]
+    // the name is red ink on white; the ribbon's own outline is green (g well above r)
+    if (r > 120 && g < 110 && b < 110 && r - g > 55 && r - b > 55) {
+      data[i] = 255
+      data[i + 1] = 255
+      data[i + 2] = 255
+      data[i + 3] = 255
+    }
+  }
+  ctx.putImageData(image, x, y)
+}
+
+async function drawPoster(input: QrPdfInput): Promise<string> {
   const canvas = document.createElement('canvas')
   canvas.width = CANVAS_W
   canvas.height = CANVAS_H
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('no-canvas')
 
-  const sans = '"Tajawal", "Reem Kufi", "Segoe UI", "Noto Naskh Arabic", sans-serif'
+  const poster = await loadPoster()
+  ctx.drawImage(poster, 0, 0, CANVAS_W, CANVAS_H)
 
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+  clearArtworkCode(ctx)
+  clearArtworkName(ctx)
 
-  // outer frame
-  ctx.strokeStyle = '#e8e0d2'
-  ctx.lineWidth = 6
-  ctx.strokeRect(60, 60, CANVAS_W - 120, CANVAS_H - 120)
-
-  // header band
-  ctx.fillStyle = '#062822'
-  ctx.fillRect(60, 60, CANVAS_W - 120, 230)
-
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.direction = 'rtl'
-  ctx.fillStyle = '#f5f0e4'
-  fitFont(ctx, input.nameAr, CANVAS_W - 240, 74, 'bold', sans)
-  ctx.fillText(input.nameAr, CANVAS_W / 2, 170)
-  if (input.nameEn) {
-    ctx.direction = 'ltr'
-    ctx.fillStyle = '#d4a94f'
-    fitFont(ctx, input.nameEn, CANVAS_W - 260, 44, 'normal', sans)
-    ctx.fillText(input.nameEn, CANVAS_W / 2, 232)
+  // the shop's name, where the artwork has the ribbon
+  try {
+    await document.fonts?.ready
+  } catch {
+    // a font that never resolves still leaves a usable page
   }
-
-  // the QR itself
-  const qr = await loadSvg(input.qrSvg)
-  const qrSize = 820
-  ctx.drawImage(qr, (CANVAS_W - qrSize) / 2, 380, qrSize, qrSize)
-
-  // call to action
+  const size = fitFont(ctx, input.nameAr, NAME_MAX_WIDTH, 72)
+  ctx.font = `800 ${size}px ${SANS}`
   ctx.direction = 'rtl'
-  ctx.fillStyle = '#20352a'
-  fitFont(ctx, 'امسح الكود لعرض المنيو', CANVAS_W - 240, 60, 'bold', sans)
-  ctx.fillText('امسح الكود لعرض المنيو', CANVAS_W / 2, 1315)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 12
+  ctx.strokeText(input.nameAr, NAME_CENTRE.x, NAME_CENTRE.y)
+  ctx.fillStyle = NAME_RED
+  ctx.fillText(input.nameAr, NAME_CENTRE.x, NAME_CENTRE.y)
 
-  // the address, so the page still works if the QR is damaged
-  ctx.direction = 'ltr'
-  ctx.fillStyle = '#2f805e'
-  fitFont(ctx, input.url, CANVAS_W - 240, 40, 'bold', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-  ctx.fillText(input.url, CANVAS_W / 2, 1400)
-
-  ctx.fillStyle = '#8a9187'
-  ctx.font = `30px ${sans}`
-  ctx.fillText(input.slug, CANVAS_W / 2, 1470)
-
-  ctx.fillStyle = '#c9c2b3'
-  ctx.font = `26px ${sans}`
-  ctx.fillText('juice-menu', CANVAS_W / 2, CANVAS_H - 120)
+  // the shop's own code, inside the white card, on whole modules
+  const qr = await loadSvg(input.qrSvg)
+  const modules = svgModules(input.qrSvg)
+  const side = modules > 0 ? Math.floor(QR_BOX.size / modules) * modules : QR_BOX.size
+  const left = QR_BOX.x + Math.round((QR_BOX.size - side) / 2)
+  const top = QR_BOX.y + Math.round((QR_BOX.size - side) / 2)
+  ctx.drawImage(qr, left, top, side, side)
 
   return canvas.toDataURL('image/jpeg', 0.95)
 }
 
 function jpegBytes(dataUrl: string): Uint8Array {
-  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
-  const binary = atob(base64)
+  const binary = atob(dataUrl.slice(dataUrl.indexOf(',') + 1))
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
   return bytes
@@ -131,7 +186,7 @@ function buildPdf(jpeg: Uint8Array, width: number, height: number): Blob {
   offsets[3] = position
   write(
     `3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PAGE_W} ${PAGE_H}]` +
-      `/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>\nendobj\n`,
+      '/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>\nendobj\n',
   )
 
   offsets[4] = position
@@ -158,9 +213,9 @@ function buildPdf(jpeg: Uint8Array, width: number, height: number): Blob {
   return new Blob(parts as unknown as BlobPart[], { type: 'application/pdf' })
 }
 
-/** Draws the card, wraps it in a PDF and hands the file to the browser. */
+/** Draws the poster and hands the PDF to the browser as qr-<slug>.pdf. */
 export async function exportShopQrPdf(input: QrPdfInput): Promise<void> {
-  const dataUrl = await drawCard(input)
+  const dataUrl = await drawPoster(input)
   const blob = buildPdf(jpegBytes(dataUrl), CANVAS_W, CANVAS_H)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -169,16 +224,16 @@ export async function exportShopQrPdf(input: QrPdfInput): Promise<void> {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000)
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
-/** The markup of the QR code rendered on the page, ready to be drawn on a canvas. */
+/** The rendered <svg> of the QR on the page, ready to be drawn into the poster. */
 export function serializeQrSvg(host: HTMLElement | null): string | null {
   const svg = host?.querySelector('svg')
   if (!svg) return null
-  const clone = svg.cloneNode(true) as SVGElement
+  const clone = svg.cloneNode(true) as SVGSVGElement
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-  if (!clone.getAttribute('width')) clone.setAttribute('width', '256')
-  if (!clone.getAttribute('height')) clone.setAttribute('height', '256')
+  if (!clone.getAttribute('width')) clone.setAttribute('width', '512')
+  if (!clone.getAttribute('height')) clone.setAttribute('height', '512')
   return new XMLSerializer().serializeToString(clone)
 }
