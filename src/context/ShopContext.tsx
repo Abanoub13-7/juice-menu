@@ -54,11 +54,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (state.status !== 'ready') return
     const { shop, config } = state
-    const title = `${shop.name_ar} | ${shop.name_en} - المنيو`
+    // A shop without its own English name carries the Arabic one here, so do not repeat it.
+    const nameEn = shop.name_en && shop.name_en !== shop.name_ar ? shop.name_en : ''
+    const title = nameEn ? `${shop.name_ar} | ${nameEn} - المنيو` : `${shop.name_ar} - المنيو`
     document.title = title
     setMeta('meta[name="description"]', 'content', config.description)
-    setMeta('meta[name="keywords"]', 'content', `${shop.name_en}, ${shop.name_ar}, عصائر, منيو`)
-    setMeta('meta[property="og:title"]', 'content', `${shop.name_ar} | ${shop.name_en}`)
+    setMeta('meta[name="keywords"]', 'content', `${nameEn ? `${nameEn}, ` : ''}${shop.name_ar}, عصائر, منيو`)
+    setMeta('meta[property="og:title"]', 'content', title)
     setMeta('meta[property="og:description"]', 'content', config.description)
     setMeta('link[rel="canonical"]', 'href', `${window.location.origin}${shopPath(shop.id)}`)
   }, [state])

@@ -48,12 +48,16 @@ export default function CreateShopPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!form.name_en.trim()) {
+      setError('اكتب الاسم الإنجليزي للمحل، ده اللي بيظهر في صفحة المحل وفي المنشور.')
+      return
+    }
     setBusy(true)
     try {
       const created = await createShop({
         shop_id: form.shop_id.trim().toLowerCase(),
         name_ar: form.name_ar.trim(),
-        name_en: form.name_en.trim() || undefined,
+        name_en: form.name_en.trim(),
         phone: form.phone.trim() || undefined,
         address: form.address.trim() || undefined,
         copy_from: form.copy_from.trim() || undefined,
@@ -146,7 +150,7 @@ export default function CreateShopPage() {
             <input required value={form.name_ar} onChange={(e) => set('name_ar', e.target.value)} placeholder="سويت درينك الجيزة" className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-[#687268]">الاسم الإنجليزي (اختياري)</span>
+            <span className="mb-1 block text-xs text-[#687268]">الاسم الإنجليزي</span>
             <input dir="ltr" value={form.name_en} onChange={(e) => set('name_en', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
           </label>
           <label className="block">

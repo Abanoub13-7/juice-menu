@@ -30,11 +30,14 @@ function asShop(data: unknown): Shop | null {
   const row = Array.isArray(data) ? data[0] : data
   if (!row || typeof row !== 'object') return null
   const shop = row as Partial<Shop>
-  if (typeof shop.id !== 'string' || typeof shop.name_ar !== 'string' || typeof shop.name_en !== 'string') return null
+  if (typeof shop.id !== 'string' || typeof shop.name_ar !== 'string') return null
+  // The English name is optional in the database. Requiring it here made every /s/<slug>
+  // page of a shop without one render "المحل ده مش موجود" for a shop that exists.
+  const nameEn = typeof shop.name_en === 'string' && shop.name_en.trim() ? shop.name_en : shop.name_ar
   return {
     id: shop.id,
     name_ar: shop.name_ar,
-    name_en: shop.name_en,
+    name_en: nameEn,
     description: shop.description ?? null,
     phone: shop.phone ?? null,
     whatsapp: shop.whatsapp ?? null,
