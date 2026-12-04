@@ -115,24 +115,32 @@ export default function MenuPage() {
         </section>
       )}
 
-      <section className="mx-auto grid w-full max-w-6xl gap-5 px-4 pb-2 pt-6 sm:px-6 md:grid-cols-[1.1fr_.9fr] md:items-center md:pt-10">
-        <div className="rounded-[28px] bg-hero px-6 py-8 text-on-brand shadow-[0_18px_45px_var(--brand-glow)] sm:px-10 sm:py-10">
-          <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-accent-74"><Leaf className="h-3.5 w-3.5" /> طازة كل يوم</span>
-          <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">طعم الفاكهة على أصوله</h2>
-          <p className="mt-3 max-w-md text-sm leading-7 text-on-brand/75">اختار عصيرك المفضل، حدد الحجم، وخلّي طلبك علينا.</p>
-          <button type="button" onClick={() => scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
-            تصفح المنيو <ArrowDown className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] bg-paper-93 md:aspect-auto md:min-h-[230px]">
-          <img
-            src={cover ?? '/cover-default.jpg'}
-            alt={shop?.name_ar ?? 'عصير طازج'}
-            width="1200"
-            height="800"
-            className="h-full w-full object-cover"
-          />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/15 via-transparent to-transparent" />
+      {/* One composed block: the shop's own cover sits inside the palette instead of beside it,
+          so whatever photo a shop uploads takes the shop's tone and the copy stays readable. */}
+      <section className="mx-auto w-full max-w-6xl px-4 pb-2 pt-6 sm:px-6 md:pt-10">
+        <div className="overflow-hidden rounded-[28px] bg-hero text-on-brand shadow-[0_18px_45px_var(--brand-glow)]">
+          {/* the shop's cover is the top of this card, not a tile beside it. Kept whole and laid
+              under the shop's own colour, it belongs to the palette whether it is a photo or a
+              logo, and it fades into the copy instead of competing with it. */}
+          <div className="relative h-32 sm:h-44">
+            <img
+              src={cover ?? '/cover-default.jpg'}
+              alt={shop?.name_ar ?? ''}
+              width="1200"
+              height="800"
+              className="absolute inset-0 h-full w-full object-contain object-center"
+            />
+            <div className="absolute inset-0 bg-brand/45 mix-blend-multiply" aria-hidden="true" />
+            <div className="absolute inset-0 bg-gradient-to-t from-hero via-hero/20 to-transparent" aria-hidden="true" />
+          </div>
+          <div className="px-6 pb-9 pt-1 sm:px-10 sm:pb-11 md:max-w-[70%]">
+            <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-accent-74 backdrop-blur-sm"><Leaf className="h-3.5 w-3.5" /> طازة كل يوم</span>
+            <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">طعم الفاكهة على أصوله</h2>
+            <p className="mt-3 max-w-md text-sm leading-7 text-on-brand/80">اختار عصيرك المفضل، حدد الحجم، وخلّي طلبك علينا.</p>
+            <button type="button" onClick={() => scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
+              تصفح المنيو <ArrowDown className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </section>
 

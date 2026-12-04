@@ -8,18 +8,19 @@ export default function CategoryHeader({ category }: { category: Category }) {
   const image = category.imageUrl ? { url: category.imageUrl } : getCategoryImage(category.id)
 
   return (
-    <header className="relative mb-4 aspect-[16/7] max-h-52 min-h-32 overflow-hidden rounded-[22px] bg-teal-900 shadow-[0_10px_28px_rgba(56,44,24,0.12)]">
+    <header className="relative isolate mb-4 aspect-[16/7] max-h-52 min-h-32 overflow-hidden rounded-[22px] bg-hero shadow-[0_10px_28px_rgba(56,44,24,0.12)]">
       <img
         src={image.url}
         alt={category.name}
         loading="lazy"
         width={960}
         height={320}
-        className="h-full w-full object-contain object-center opacity-90"
+        className="absolute inset-0 -z-10 h-full w-full object-contain object-center opacity-85"
         onError={(event) => { event.currentTarget.style.display = 'none' }}
       />
-      <div className={`absolute inset-0 bg-gradient-to-l ${visual.gradient} opacity-70`} />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
+      {/* the shop's own colour over the photo, so every category belongs to the same palette */}
+      <div className="absolute inset-0 -z-10 bg-brand/35 mix-blend-multiply" aria-hidden="true" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/65 via-black/20 to-transparent" aria-hidden="true" />
       <div className="absolute inset-0 flex items-end justify-between gap-4 p-4 sm:p-5">
         <div className="min-w-0 text-white">
           <p className="mb-1 text-[11px] font-bold tracking-[0.16em] text-white/70">المنيو</p>
