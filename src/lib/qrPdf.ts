@@ -260,15 +260,10 @@ async function drawPoster(input: QrPdfInput): Promise<string> {
   if (modules > 0) {
     const module = Math.floor(frame.h / (modules + QUIET_MODULES * 2))
     side = module * modules
-    const quiet = module * QUIET_MODULES
-    void quiet
+    void QUIET_MODULES
     const left = Math.round(frame.x + (frame.w - side) / 2)
     const top = Math.round(frame.y + (frame.h - side) / 2)
     ctx.drawImage(qr, left, top, side, side)
-    // a hairline keeps the frame from looking like the code bleeds into it
-    ctx.strokeStyle = 'rgba(23, 99, 47, 0.14)'
-    ctx.lineWidth = 1
-    ctx.strokeRect(left - quiet + 0.5, top - quiet + 0.5, side + quiet * 2 - 1, side + quiet * 2 - 1)
   } else {
     const left = Math.round(frame.x + (frame.w - side) / 2)
     const top = Math.round(frame.y + (frame.h - side) / 2)
