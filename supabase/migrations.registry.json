@@ -165,6 +165,11 @@
       "version": "20261204270000",
       "name": "platform_keepalive",
       "md5": "55233b59b39890ede52b6c42b952e60b"
+    },
+    {
+      "version": "20261204280000",
+      "name": "keepalive_evening_schedule",
+      "md5": "8b41bcc3b26c82939d468850e30acfa6"
     }
   ]
 }
