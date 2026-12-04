@@ -296,9 +296,46 @@ export function paletteFromBrand(hex: string): ThemeVars {
   return vars
 }
 
-/** The palette a shop should render with: its own colour, or the built-in one. */
-export function themeVarsFor(brandColor: string | null | undefined): ThemeVars {
-  return isHexColor(brandColor) ? paletteFromBrand(brandColor) : DEFAULT_VARS
+/**
+ * The tokens the platform admin may set by hand, in the order the panel shows them. These
+ * are the swatches he sees; everything else keeps following the seed colour.
+ */
+export const EDITABLE_TOKENS: { key: string; label: string }[] = [
+  { key: 'brand-29', label: 'أغمق' },
+  { key: 'brand-17', label: 'غامق جدًا' },
+  { key: 'brand-94', label: 'فاتح' },
+  { key: 'brand-82', label: 'حدود' },
+  { key: 'ink', label: 'النص' },
+  { key: 'accent', label: 'التمييز' },
+  { key: 'accent-74', label: 'تمييز فاتح' },
+  { key: 'paper', label: 'الخلفية' },
+  { key: 'line', label: 'الفواصل' },
+  { key: 'frame', label: 'الإطار' },
+]
+
+const EDITABLE_KEYS = new Set(EDITABLE_TOKENS.map((token) => token.key))
+
+export type ThemeOverrides = Record<string, string> | null | undefined
+
+/**
+ * The palette with the admin's own colours laid over the derived ones. Only known tokens
+ * with a real hex value are taken, so a stale or hand-edited row can never break the menu,
+ * and the tokens left out keep following the seed colour.
+ */
+export function withOverrides(vars: ThemeVars, overrides: ThemeOverrides): ThemeVars {
+  if (!overrides) return vars
+  const next: ThemeVars = { ...vars }
+  for (const [key, value] of Object.entries(overrides)) {
+    if (!EDITABLE_KEYS.has(key) || !isHexColor(value)) continue
+    next[key] = triple(hexToRgb(value))
+  }
+  return next
+}
+
+/** The palette a shop should render with: its own colour, its own tokens, or the built-in one. */
+export function themeVarsFor(brandColor: string | null | undefined, overrides?: ThemeOverrides): ThemeVars {
+  const base = isHexColor(brandColor) ? paletteFromBrand(brandColor) : DEFAULT_VARS
+  return withOverrides(base, overrides)
 }
 
 /** The variables as inline style, for a wrapper element. */

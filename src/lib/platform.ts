@@ -318,6 +318,8 @@ export interface ShopThemeState {
   brand_color: string | null
   logo_url: string | null
   cover_url: string | null
+  /** Colour tokens set by hand; null = every token follows brand_color. */
+  theme_overrides?: Record<string, string> | null
 }
 
 /** Every shop's look, for the dashboard. Platform admin only, enforced in the database. */
@@ -333,12 +335,14 @@ export async function setShopTheme(
   brandColor: string | null,
   logoUrl: string | null,
   coverUrl: string | null,
+  themeOverrides: Record<string, string> | null = null,
 ): Promise<ShopThemeState> {
   const { data, error } = await client().rpc('platform_set_shop_theme', {
     p_shop_id: shopId,
     p_brand_color: brandColor,
     p_logo_url: logoUrl,
     p_cover_url: coverUrl,
+    p_theme_overrides: themeOverrides,
   })
   if (error) throw error
   return data as ShopThemeState

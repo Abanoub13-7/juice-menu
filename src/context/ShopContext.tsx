@@ -74,7 +74,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       applyThemeToDocument(DEFAULT_VARS)
       return
     }
-    applyThemeToDocument(themeVarsFor(state.shop.brand_color))
+    applyThemeToDocument(themeVarsFor(state.shop.brand_color, state.shop.theme_overrides))
     return () => { applyThemeToDocument(DEFAULT_VARS) }
   }, [state, boardRoute, platformRoute])
 
@@ -93,7 +93,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     // The tab icon, the home-screen icon and the link preview are the platform's own, so
     // they keep the platform badge declared in index.html. Only the colour follows the shop
     // into the browser bar, where it reads as the shop's accent rather than another logo.
-    setMeta('meta[name="theme-color"]', 'content', varsToHex(themeVarsFor(shop.brand_color).brand))
+    setMeta('meta[name="theme-color"]', 'content', varsToHex(themeVarsFor(shop.brand_color, shop.theme_overrides).brand))
   }, [state, platformRoute])
 
   const value = useMemo<ShopContextValue>(() => ({ state, subscription, retry: () => setAttempt((n) => n + 1) }), [state, subscription])

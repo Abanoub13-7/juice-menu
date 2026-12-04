@@ -7,13 +7,22 @@ import {
   uploadShopAsset,
   type ShopThemeState,
 } from '../lib/platform'
-import { isHexColor, paletteFromBrand, paletteSwatches, themeStyle, themeVarsFor } from '../lib/theme'
+import { EDITABLE_TOKENS, isHexColor, themeStyle, themeVarsFor, varsToHex, withOverrides } from '../lib/theme'
 
 interface ShopThemePanelProps {
   shopId: string
   nameAr: string
   theme: ShopThemeState | null
   onSaved: (theme: ShopThemeState) => void
+}
+
+/** The overrides as one comparable string, so "unsaved" is exact and order does not matter. */
+function overrideKey(map: Record<string, string> | null | undefined): string {
+  if (!map) return ''
+  return Object.keys(map)
+    .sort()
+    .map((key) => `${key}=${map[key].toLowerCase()}`)
+    .join(',')
 }
 
 const MAX_BYTES = 3 * 1024 * 1024
@@ -28,6 +37,7 @@ const ACCEPT = 'image/png,image/svg+xml,image/webp,image/jpeg'
  */
 export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopThemePanelProps) {
   const [color, setColor] = useState(theme?.brand_color ?? '')
+  const [overrides, setOverrides] = useState<Record<string, string>>(() => ({ ...(theme?.theme_overrides ?? {}) }))
   const [logo, setLogo] = useState<string | null>(theme?.logo_url ?? null)
   const [cover, setCover] = useState<string | null>(theme?.cover_url ?? null)
   const [saving, setSaving] = useState(false)
@@ -37,12 +47,14 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
   const logoInput = useRef<HTMLInputElement | null>(null)
   const coverInput = useRef<HTMLInputElement | null>(null)
 
-  const palette = useMemo(() => (isHexColor(color) ? paletteFromBrand(color) : themeVarsFor(null)), [color])
-  const swatches = useMemo(() => paletteSwatches(palette), [palette])
+  // the colour he picked fills every token in; the tokens he set himself sit on top of it
+  const derived = useMemo(() => themeVarsFor(isHexColor(color) ? color : null), [color])
+  const palette = useMemo(() => withOverrides(derived, overrides), [derived, overrides])
   const dirty =
     (isHexColor(color) ? color.toLowerCase() : null) !== (theme?.brand_color ?? null) ||
     logo !== (theme?.logo_url ?? null) ||
-    cover !== (theme?.cover_url ?? null)
+    cover !== (theme?.cover_url ?? null) ||
+    overrideKey(overrides) !== overrideKey(theme?.theme_overrides)
 
   async function pick(kind: 'logo' | 'cover', event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -73,7 +85,13 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
     const previousLogo = theme?.logo_url ?? null
     const previousCover = theme?.cover_url ?? null
     try {
-      const saved = await setShopTheme(shopId, isHexColor(color) ? color : null, logo, cover)
+      const saved = await setShopTheme(
+        shopId,
+        isHexColor(color) ? color : null,
+        logo,
+        cover,
+        Object.keys(overrides).length ? overrides : null,
+      )
       onSaved(saved)
       setNotice('اتحفظ. المنيو بقى بالشكل ده.')
       if (previousLogo && previousLogo !== saved.logo_url) void deleteShopAsset(previousLogo)
@@ -89,6 +107,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
     setColor('')
     setLogo(null)
     setCover(null)
+    setOverrides({})
     setNotice(null)
     setError(null)
   }
@@ -129,14 +148,42 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
         <p className="mt-1 text-[10px] font-bold text-[#9b2c2c]">اللون لازم يكون ٦ حروف زي ‎#2f805e</p>
       )}
 
-      {/* what the pick actually produces */}
-      <div className="mt-2 grid grid-cols-5 gap-1">
-        {swatches.map((swatch) => (
-          <div key={swatch.key} className="text-center">
-            <span className="block h-6 w-full rounded-md border border-black/5" style={{ backgroundColor: swatch.hex }} />
-            <span className="mt-0.5 block truncate text-[9px] text-[#8a9187]">{swatch.label}</span>
-          </div>
-        ))}
+      {/* every swatch is his to set. The picked colour fills them in; a swatch he changes keeps
+          his colour until he taps المشتق on it, which hands it back to the derived palette. */}
+      <p className="mt-2 text-[9px] font-bold text-[#8a9187]">أي لون تحت تقدر تغيره لوحده</p>
+      <div className="mt-1 grid grid-cols-2 gap-1">
+        {EDITABLE_TOKENS.map((token) => {
+          const own = overrides[token.key]
+          return (
+            <div key={token.key} className="flex items-center gap-1.5 rounded-lg border border-[#e5ded1] bg-white px-1.5 py-1">
+              <input
+                type="color"
+                aria-label={token.label}
+                value={own ?? varsToHex(derived[token.key])}
+                onChange={(event) => setOverrides((prev) => ({ ...prev, [token.key]: event.target.value }))}
+                className="h-6 w-7 shrink-0 cursor-pointer rounded border border-[#e5ded1] bg-white p-0.5"
+              />
+              <span className="min-w-0 flex-1 truncate text-[10px] font-bold text-[#20352a]">{token.label}</span>
+              {own ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOverrides((prev) => {
+                      const next = { ...prev }
+                      delete next[token.key]
+                      return next
+                    })
+                  }
+                  className="shrink-0 text-[9px] font-bold text-[#2f805e] underline"
+                >
+                  المشتق
+                </button>
+              ) : (
+                <span className="shrink-0 text-[9px] text-[#a0a69e]">مشتق</span>
+              )}
+            </div>
+          )
+        })}
       </div>
 
       {/* a small piece of the real menu, in the picked palette */}

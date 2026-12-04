@@ -23,6 +23,8 @@ export interface Shop {
   logo_url: string | null
   /** The shop's cover image, or null for the built-in hero photo. */
   cover_url: string | null
+  /** Colour tokens the admin set by hand. Empty or null = derive them from brand_color. */
+  theme_overrides: Record<string, string> | null
 }
 
 export type ShopLookup =
@@ -57,7 +59,18 @@ function asShop(data: unknown): Shop | null {
     brand_color: shop.brand_color ?? null,
     logo_url: shop.logo_url ?? null,
     cover_url: shop.cover_url ?? null,
+    theme_overrides: asOverrides(shop.theme_overrides),
   }
+}
+
+/** Only a plain object of string -> string is kept; anything else means "derive it". */
+function asOverrides(value: unknown): Record<string, string> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const out: Record<string, string> = {}
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof raw === 'string') out[key] = raw
+  }
+  return Object.keys(out).length ? out : null
 }
 
 /** The built-in details of the original shop, used only when the lookup cannot reach the database. */
@@ -79,6 +92,7 @@ export function fallbackShop(): Shop {
     brand_color: null,
     logo_url: null,
     cover_url: null,
+    theme_overrides: null,
   }
 }
 
