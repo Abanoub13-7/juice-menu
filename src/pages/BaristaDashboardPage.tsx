@@ -12,7 +12,8 @@ import StaffNav from '../components/StaffNav'
 import DailyOrderReport from '../components/DailyOrderReport'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
-import { useShopPath } from '../context/ShopContext'
+import { useShop, useShopPath } from '../context/ShopContext'
+import { myRoleForShop, type ShopRole } from '../lib/staff'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -23,6 +24,8 @@ const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
 
 export default function BaristaDashboardPage() {
   const p = useShopPath()
+  const shop = useShop()
+  const [role, setRole] = useState<ShopRole | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [authed, setAuthed] = useState(false)
   const [admin, setAdmin] = useState(false)
@@ -49,6 +52,7 @@ export default function BaristaDashboardPage() {
       const session = await getBaristaSession()
       setAuthed(Boolean(session))
       setAdmin(isAdminSession(session))
+      setRole(session ? await myRoleForShop(shop.id) : null)
       setCheckingAuth(false)
       if (session) {
         await refresh()
@@ -98,7 +102,7 @@ export default function BaristaDashboardPage() {
 
   return (
     <div className="min-h-screen bg-teal-950 p-3 text-cream sm:p-4">
-      <StaffNav admin={admin} />
+      <StaffNav admin={admin} role={role} />
       <OrderNotificationCenter orders={orders} />
 
       {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} onDone={() => setPrintJob(null)} />}

@@ -9,6 +9,11 @@ import OrderPage from './pages/OrderPage'
 import BaristaLoginPage from './pages/BaristaLoginPage'
 import BaristaDashboardPage from './pages/BaristaDashboardPage'
 import AdminMenuPage from './pages/AdminMenuPage'
+import StaffPage from './pages/StaffPage'
+import LoginPage from './pages/LoginPage'
+import ShopsPage from './pages/ShopsPage'
+import CreateShopPage from './pages/CreateShopPage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
 
 export default function App() {
   return (
@@ -25,8 +30,15 @@ export default function App() {
             <Route path="admin" element={<ShopRedirect to="admin/menu" />} />
             <Route path="admin/prices" element={<ShopRedirect to="admin/menu" />} />
             <Route path="admin/menu" element={<AdminMenuPage />} />
+            <Route path="admin/staff" element={<StaffPage />} />
             <Route path="*" element={<ShopRedirect />} />
           </Route>
+
+          {/* Account pages: one login, then the shop (or the list of shops). */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/shops" element={<ShopsPage />} />
+          <Route path="/shops/new" element={<CreateShopPage />} />
+          <Route path="/account/password" element={<ChangePasswordPage />} />
 
           {/* Old addresses: redirect to the same page of the original shop (alharam). */}
           <Route path="/" element={<LegacyRedirect />} />

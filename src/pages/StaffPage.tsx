@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, RefreshCw, Trash2, UserPlus } from 'lucide-react'
+import { getBaristaSession } from '../lib/baristaAuth'
+import { friendlyStaffError, myRoleForShop, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
+import { useShop } from '../context/ShopContext'
+import { isSupabaseConfigured } from '../lib/supabase'
+
+const ROLE_AR: Record<ShopRole, string> = { owner: 'صاحب المحل', admin: 'مدير', barista: 'باريستا' }
+
+/** /s/<slug>/admin/staff: the people of one shop. Owners change, admins look. */
+export default function StaffPage() {
+  const shop = useShop()
+  const navigate = useNavigate()
+  const [checking, setChecking] = useState(true)
+  const [role, setRole] = useState<ShopRole | null>(null)
+  const [members, setMembers] = useState<StaffMember[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [email, setEmail] = useState('')
+  const [newRole, setNewRole] = useState<ShopRole>('barista')
+  const [busy, setBusy] = useState(false)
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    try {
+      setMembers(await staffList(shop.id))
+      setError(null)
+    } catch (err) {
+      setError(friendlyStaffError(err, 'تعذر تحميل الموظفين'))
+    } finally {
+      setLoading(false)
+    }
+  }, [shop.id])
+
+  useEffect(() => {
+    let cancelled = false
+    async function init() {
+      if (!isSupabaseConfigured) {
+        setChecking(false)
+        setLoading(false)
+        return
+      }
+      const session = await getBaristaSession()
+      if (!session) {
+        navigate(`/s/${shop.id}/barista/login`, { replace: true })
+        return
+      }
+      const mine = await myRoleForShop(shop.id)
+      if (cancelled) return
+      setRole(mine)
+      setChecking(false)
+      if (mine === 'owner' || mine === 'admin') await refresh()
+      else setLoading(false)
+    }
+    void init()
+    return () => { cancelled = true }
+  }, [navigate, refresh, shop.id])
+
+  async function handleAdd(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await staffAdd(shop.id, email.trim(), newRole)
+      setEmail('')
+      setNotice('اتضاف. لو الإيميل مالوش حساب، الحساب لازم يتعمل الأول.')
+      await refresh()
+    } catch (err) {
+      setError(friendlyStaffError(err, 'تعذر إضافة الشخص'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleRole(member: StaffMember, next: ShopRole) {
+    setError(null)
+    setNotice(null)
+    try {
+      await staffSetRole(shop.id, member.user_id, next)
+      await refresh()
+    } catch (err) {
+      setError(friendlyStaffError(err, 'تعذر تغيير الدور'))
+    }
+  }
+
+  async function handleRemove(member: StaffMember) {
+    setError(null)
+    setNotice(null)
+    try {
+      await staffRemove(shop.id, member.user_id)
+      await refresh()
+    } catch (err) {
+      setError(friendlyStaffError(err, 'تعذر مسح الشخص'))
+    }
+  }
+
+  if (checking) return <div className="min-h-[60vh] bg-[#fbfaf6] px-4 py-10 text-sm text-[#687268]">جارٍ التحميل...</div>
+
+  if (role !== 'owner' && role !== 'admin') {
+    return (
+      <div className="min-h-[60vh] bg-[#fbfaf6] px-4 py-10 text-center text-[#20352a]">
+        <p className="font-display text-xl font-bold">الصفحة دي لصاحب المحل أو المدير</p>
+        <Link to={`/s/${shop.id}/barista`} className="mt-4 inline-block rounded-full bg-[#2f805e] px-4 py-2 text-sm font-bold text-white">رجوع للطلبات</Link>
+      </div>
+    )
+  }
+
+  const canChange = role === 'owner'
+
+  return (
+    <div className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
+      <div className="mx-auto w-full max-w-2xl px-4 py-6">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold">الموظفين</h1>
+          <p className="mt-1 text-sm text-[#687268]">{shop.name_ar}</p>
+        </div>
+        <button type="button" onClick={() => void refresh()} aria-label="تحديث" className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]">
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
+
+      {error && <p className="mb-3 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
+      {notice && <p className="mb-3 rounded-xl bg-[#eef5f1] px-4 py-3 text-sm text-[#2f805e]">{notice}</p>}
+
+      <ul className="space-y-2">
+        {members.map((member) => (
+          <li key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8e0d2] bg-white px-4 py-3">
+            <div className="min-w-0">
+              <p dir="ltr" className="truncate text-sm font-bold">{member.email ?? member.user_id}</p>
+              {!canChange && <p className="mt-0.5 text-xs text-[#687268]">{ROLE_AR[member.role] ?? member.role}</p>}
+            </div>
+            {canChange ? (
+              <div className="flex items-center gap-2">
+                <select
+                  value={member.role}
+                  onChange={(e) => void handleRole(member, e.target.value as ShopRole)}
+                  className="rounded-lg border border-[#e5ded1] bg-white px-2 py-2 text-xs"
+                  aria-label={`دور ${member.email ?? member.user_id}`}
+                >
+                  <option value="owner">صاحب المحل</option>
+                  <option value="admin">مدير</option>
+                  <option value="barista">باريستا</option>
+                </select>
+                <button type="button" onClick={() => void handleRemove(member)} aria-label="مسح من المحل" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f3d6d6] text-[#9b2c2c]">
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <span className="rounded-full bg-[#f6f2ea] px-3 py-1 text-xs font-bold text-[#667367]">{ROLE_AR[member.role] ?? member.role}</span>
+            )}
+          </li>
+        ))}
+        {!loading && members.length === 0 && <li className="rounded-2xl border border-[#e8e0d2] bg-white px-4 py-6 text-center text-sm text-[#687268]">مفيش موظفين لسه.</li>}
+      </ul>
+
+      {canChange && (
+        <form onSubmit={handleAdd} className="mt-6 rounded-2xl border border-[#e8e0d2] bg-white p-4">
+          <p className="flex items-center gap-2 font-bold"><UserPlus className="h-4 w-4" aria-hidden="true" /> إضافة شخص</p>
+          <p className="mt-1 text-xs text-[#687268]">الحساب لازم يكون موجود في Supabase Authentication الأول (بإيميل مؤكد).</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input
+              required
+              type="email"
+              dir="ltr"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="person@example.com"
+              className="min-w-0 flex-1 rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]"
+            />
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value as ShopRole)} className="rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-sm" aria-label="الدور">
+              <option value="barista">باريستا</option>
+              <option value="admin">مدير</option>
+              <option value="owner">صاحب المحل</option>
+            </select>
+            <button type="submit" disabled={busy} className="rounded-full bg-[#2f805e] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">
+              {busy ? '...' : 'إضافة'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <Link to="/shops" className="mt-6 inline-flex items-center gap-1 text-sm font-bold text-[#667367]"><ArrowRight className="h-4 w-4" aria-hidden="true" /> محلاتي</Link>
+      </div>
+    </div>
+  )
+}

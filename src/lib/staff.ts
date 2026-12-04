@@ -1,0 +1,144 @@
+import { supabase } from './supabase'
+import { OrderError } from './orders'
+
+/** The three roles a person can have inside one shop. */
+export type ShopRole = 'owner' | 'admin' | 'barista'
+
+export type MyShop = {
+  shop_id: string
+  name_ar: string
+  name_en: string | null
+  role: ShopRole
+  is_active: boolean
+}
+
+export type StaffMember = {
+  user_id: string
+  email: string | null
+  role: ShopRole
+  member_since: string
+}
+
+export type CreateShopInput = {
+  shop_id: string
+  name_ar: string
+  name_en?: string
+  phone?: string
+  address?: string
+  copy_from?: string
+  owner_email: string
+}
+
+export type CreateShopResult = {
+  shop_id: string
+  owner_email: string
+  password: string
+  password_notice?: string
+  shop?: { categories?: number; products?: number; addons?: number }
+}
+
+function client() {
+  if (!supabase) {
+    throw new OrderError('قاعدة البيانات مش متوصّلة حاليًا', 'Supabase is not configured')
+  }
+  return supabase
+}
+
+/** The database speaks English; the screen speaks Egyptian Arabic. */
+export function friendlyStaffError(error: unknown, fallback = 'حصلت مشكلة، حاول تاني'): string {
+  const raw = error instanceof OrderError ? error.message : error instanceof Error ? error.message : String(error ?? '')
+  const message = raw.toLowerCase()
+  if (message.includes('authentication required')) return 'لازم تسجّل دخول الأول'
+  if (message.includes('not allowed for this shop')) return 'الإجراء ده مش متاح لحسابك في المحل ده'
+  if (message.includes('not allowed')) return 'الإجراء ده لصاحب المنصة بس'
+  if (message.includes('at least one owner')) return 'لازم يفضل صاحب محل واحد على الأقل'
+  if (message.includes('not a member of this shop')) return 'الشخص ده مش عضو في المحل ده'
+  if (message.includes('no login with the email')) return 'مفيش حساب بالإيميل ده. اعمل الحساب الأول أو راجع الإيميل'
+  if (message.includes('has not confirmed its email')) return 'الحساب ده لسه مأكدش إيميله، فمش هيعرف يسجّل دخول'
+  if (message.includes('already exists')) return 'في محل بالاسم ده بالفعل'
+  if (message.includes('role')) return 'الدور غير صحيح'
+  if (message.includes('email')) return 'راجع الإيميل'
+  if (error instanceof OrderError) return error.userMessage || fallback
+  return fallback
+}
+
+function throwRpc(error: { message: string } | null, fallback?: string): never {
+  throw new OrderError(error?.message ?? fallback ?? 'request failed', error?.message)
+}
+
+/** The shops this login belongs to, with its role in each. */
+export async function myShops(): Promise<MyShop[]> {
+  const { data, error } = await client().rpc('my_shops')
+  if (error) throwRpc(error)
+  return (data ?? []) as MyShop[]
+}
+
+/** The role of the signed-in login inside one shop, or null. */
+export async function myRoleForShop(shopId: string): Promise<ShopRole | null> {
+  try {
+    const shops = await myShops()
+    return shops.find((shop) => shop.shop_id === shopId)?.role ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function amIPlatformAdmin(): Promise<boolean> {
+  const { data, error } = await client().rpc('am_i_platform_admin')
+  if (error) return false
+  return Boolean(data)
+}
+
+export async function staffList(shopId: string): Promise<StaffMember[]> {
+  const { data, error } = await client().rpc('staff_list', { p_shop_id: shopId })
+  if (error) throwRpc(error)
+  return (data ?? []) as StaffMember[]
+}
+
+export async function staffAdd(shopId: string, email: string, role: ShopRole): Promise<void> {
+  const { error } = await client().rpc('staff_add', { p_shop_id: shopId, p_email: email, p_role: role })
+  if (error) throwRpc(error)
+}
+
+export async function staffSetRole(shopId: string, userId: string, role: ShopRole): Promise<void> {
+  const { error } = await client().rpc('staff_set_role', { p_shop_id: shopId, p_user_id: userId, p_role: role })
+  if (error) throwRpc(error)
+}
+
+export async function staffRemove(shopId: string, userId: string): Promise<void> {
+  const { error } = await client().rpc('staff_remove', { p_shop_id: shopId, p_user_id: userId })
+  if (error) throwRpc(error)
+}
+
+/**
+ * Creates a shop, its owner login and a copy of another shop's menu.
+ * Runs in the create-shop Edge Function, which holds the secret key; the
+ * browser never sees it. The password comes back exactly once.
+ */
+export async function createShop(input: CreateShopInput): Promise<CreateShopResult> {
+  const { data, error } = await client().functions.invoke('create-shop', { body: input })
+  if (error) {
+    // the function answers with JSON; read the message out of the body when we can
+    let message = error.message
+    try {
+      const context = (error as { context?: { json?: () => Promise<{ message?: string }> } }).context
+      const body = await context?.json?.()
+      if (body?.message) message = body.message
+    } catch {
+      // keep the original message
+    }
+    throw new OrderError(message, message)
+  }
+  return data as CreateShopResult
+}
+
+/** Change the signed-in account's own password. */
+export async function changeMyPassword(password: string): Promise<void> {
+  const { error } = await client().auth.updateUser({ password })
+  if (error) {
+    const message = error.message.toLowerCase()
+    if (message.includes('at least')) throw new OrderError('كلمة المرور لازم تكون 10 حروف على الأقل', error.message)
+    if (message.includes('same')) throw new OrderError('كلمة المرور الجديدة لازم تختلف عن القديمة', error.message)
+    throw new OrderError('تعذر تغيير كلمة المرور', error.message)
+  }
+}

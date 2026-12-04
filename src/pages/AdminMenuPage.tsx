@@ -27,7 +27,8 @@ import {
 import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { useShopPath } from '../context/ShopContext'
+import { useShop, useShopPath } from '../context/ShopContext'
+import { myRoleForShop, type ShopRole } from '../lib/staff'
 
 type SizeDraft = { id: number; size: string; price: string }
 type CategoryChoice = { id: string; name: string; subcategories: { id: string; name: string }[] }
@@ -46,6 +47,8 @@ function friendlyCatalogError(error: unknown, fallback: string) {
 
 export default function AdminMenuPage() {
   const p = useShopPath()
+  const shop = useShop()
+  const [role, setRole] = useState<ShopRole | null>(null)
   const [rows, setRows] = useState<CatalogRow[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -87,14 +90,17 @@ export default function AdminMenuPage() {
 
   useEffect(() => {
     let mounted = true
-    void getBaristaSession().then((session) => {
+    void (async () => {
+      const session = await getBaristaSession()
       if (!mounted) return
-      const allowed = isAdminSession(session)
+      const mine = await myRoleForShop(shop.id)
+      const allowed = isAdminSession(session) || mine === 'owner' || mine === 'admin'
+      setRole(mine)
       setAdmin(allowed)
       setReady(true)
       if (allowed) void refreshCatalog()
       else navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
-    })
+    })()
     const unsubscribe = onBaristaAuthChange((session) => {
       if (!session) navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
       setAdmin(isAdminSession(session))
@@ -144,7 +150,7 @@ export default function AdminMenuPage() {
   const products = allProducts
   return (
     <div dir="rtl" className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
-      <StaffNav admin />
+      <StaffNav admin role={role} />
       <OrderNotificationCenter />
       <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-8">
         <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
