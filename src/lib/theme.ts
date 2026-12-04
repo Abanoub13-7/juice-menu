@@ -19,7 +19,7 @@ interface TokenSpec {
   key: string
   hex: string
   /** how the token moves when the shop picks its own colour */
-  family: 'brand' | 'brandstrong' | 'onbrand' | 'frame' | 'ink' | 'muted' | 'accent' | 'accentink' | 'paper' | 'hero'
+  family: 'brand' | 'brandstrong' | 'onbrand' | 'onhero' | 'frame' | 'ink' | 'muted' | 'accent' | 'accentink' | 'paper' | 'hero'
 }
 
 const TOKENS: TokenSpec[] = [
@@ -48,6 +48,9 @@ const TOKENS: TokenSpec[] = [
   // the hero panel is a surface: it is the brand colour in the built-in design, and a neutral
   // panel once a shop picks its own colour
   { key: 'hero', hex: '#2f805e', family: 'hero' },
+  // text that sits on the hero panel. The panel is always the dark end of the palette, so this
+  // is white even when the brand colour itself is light enough to need dark text on it.
+  { key: 'on-hero', hex: '#ffffff', family: 'onhero' },
   { key: 'brand-17', hex: '#183e30', family: 'brand' },
   { key: 'brand-19', hex: '#174b38', family: 'brand' },
   { key: 'brand-24', hex: '#205a41', family: 'brand' },
@@ -266,6 +269,7 @@ export function paletteFromBrand(hex: string): ThemeVars {
         break
       case 'brandstrong':
       case 'onbrand':
+      case 'onhero':
         continue
     }
     vars[token.key] = triple(hslToRgb(hue, sat, light))
@@ -277,6 +281,12 @@ export function paletteFromBrand(hex: string): ThemeVars {
     strongLight -= 1.5
   }
   vars['brand-strong'] = triple(hslToRgb(h, s, strongLight))
+
+  // the text that goes on the hero panel: judged against the panel's own darkness, not the
+  // brand colour's, because the panel is the darkened shade and a mid-light brand would
+  // otherwise put dark text on a dark panel
+  const heroSurface = hslToRgb(h, Math.min(s, 12), 18)
+  vars['on-hero'] = triple(contrastRatio(heroSurface, WHITE) >= 4.5 ? WHITE : hslToRgb(h, clamp(s, 0, 30), 12))
 
   // the text that goes on top of the brand colour
   vars['on-brand'] = triple(

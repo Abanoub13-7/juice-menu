@@ -118,28 +118,54 @@ export default function MenuPage() {
       {/* One composed block: the shop's own cover sits inside the palette instead of beside it,
           so whatever photo a shop uploads takes the shop's tone and the copy stays readable. */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-2 pt-6 sm:px-6 md:pt-10">
-        <div className="overflow-hidden rounded-[28px] bg-hero text-on-brand shadow-[0_18px_45px_var(--brand-glow)]">
+        <div className="overflow-hidden rounded-[28px] bg-hero text-on-hero shadow-[0_18px_45px_var(--brand-glow)]">
           {/* the shop's cover is the top of this card, not a tile beside it. Kept whole and laid
               under the shop's own colour, it belongs to the palette whether it is a photo or a
               logo, and it fades into the copy instead of competing with it. */}
-          <div className="relative h-32 sm:h-44">
-            <img
-              src={cover ?? '/cover-default.jpg'}
-              alt={shop?.name_ar ?? ''}
-              width="1200"
-              height="800"
-              className="absolute inset-0 h-full w-full object-contain object-center"
-            />
-            <div className="absolute inset-0 bg-brand/45 mix-blend-multiply" aria-hidden="true" />
-            <div className="absolute inset-0 bg-gradient-to-t from-hero via-hero/20 to-transparent" aria-hidden="true" />
-          </div>
-          <div className="px-6 pb-9 pt-1 sm:px-10 sm:pb-11 md:max-w-[70%]">
-            <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-accent-74 backdrop-blur-sm"><Leaf className="h-3.5 w-3.5" /> طازة كل يوم</span>
-            <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">طعم الفاكهة على أصوله</h2>
-            <p className="mt-3 max-w-md text-sm leading-7 text-on-brand/80">اختار عصيرك المفضل، حدد الحجم، وخلّي طلبك علينا.</p>
-            <button type="button" onClick={() => scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
-              تصفح المنيو <ArrowDown className="h-4 w-4" />
-            </button>
+          {cover ? (
+            <div className="relative h-32 sm:h-44">
+              <img
+                src={cover}
+                alt={shop?.name_ar ?? ''}
+                width="1200"
+                height="800"
+                className="absolute inset-0 h-full w-full object-contain object-center"
+              />
+              <div className="absolute inset-0 bg-brand/45 mix-blend-multiply" aria-hidden="true" />
+              <div className="absolute inset-0 bg-gradient-to-t from-hero via-hero/20 to-transparent" aria-hidden="true" />
+            </div>
+          ) : null}
+          <div
+            className={
+              cover
+                ? 'px-6 pb-9 pt-1 sm:px-10 sm:pb-11 md:max-w-[70%]'
+                : 'grid items-center gap-5 px-6 pb-9 pt-7 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:gap-10 sm:px-10 sm:pb-12 sm:pt-10'
+            }
+          >
+            {cover ? null : (
+              /* A shop with no cover of its own gets the platform art, cut out of its black
+                 background and set on a soft dark bed: it takes the shop's palette instead of
+                 sitting in a black band, and on a wide screen it shares the card with the copy
+                 rather than floating alone in the middle of it. */
+              <div className="relative flex items-center justify-center">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(0,0,0,0.4),transparent_72%)]" aria-hidden="true" />
+                <img
+                  src="/cover-default.png"
+                  alt={shop?.name_ar ?? ''}
+                  width="880"
+                  height="538"
+                  className="relative h-28 w-auto sm:h-40"
+                />
+              </div>
+            )}
+            <div>
+              <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-accent-74 backdrop-blur-sm"><Leaf className="h-3.5 w-3.5" /> طازة كل يوم</span>
+              <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">طعم الفاكهة على أصوله</h2>
+              <p className="mt-3 max-w-md text-sm leading-7 text-on-hero/80">اختار عصيرك المفضل، حدد الحجم، وخلّي طلبك علينا.</p>
+              <button type="button" onClick={() => scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
+                تصفح المنيو <ArrowDown className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       </section>

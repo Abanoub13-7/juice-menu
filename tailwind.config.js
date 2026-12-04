@@ -38,6 +38,7 @@ export default {
         'accent-ink-44': v('accent-ink-44'),
         'on-accent': v('on-accent'),
         'hero': v('hero'),
+        'on-hero': v('on-hero'),
         'brand': v('brand'),
         'brand-17': v('brand-17'),
         'brand-19': v('brand-19'),
