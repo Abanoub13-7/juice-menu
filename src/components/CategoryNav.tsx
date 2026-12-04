@@ -34,7 +34,7 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
     <nav
       aria-label="فئات المنيو"
       style={{ top: headerH }}
-      className="sticky z-20 border-b border-[#e8e0d2] bg-[#fbfaf6]/95 backdrop-blur"
+      className="sticky z-20 border-b border-line bg-paper/95 backdrop-blur"
     >
       <div
         ref={containerRef}
@@ -52,8 +52,8 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
               className={
                 'shrink-0 rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap transition-colors ' +
                 (isActive
-                  ? 'bg-[#2f805e] text-white shadow-sm'
-                  : 'border border-[#e5ded1] bg-white text-[#667367] hover:border-[#2f805e]/40')
+                  ? 'bg-brand text-on-brand shadow-sm'
+                  : 'border border-line-86 bg-white text-muted-43 hover:border-brand/40')
               }
             >
               {cat.name}

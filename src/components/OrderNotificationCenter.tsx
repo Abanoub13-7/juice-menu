@@ -189,7 +189,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
           <span className="absolute -left-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-amber-400" />
         </button>
         {soundPanelOpen && (
-          <div className="absolute right-0 top-[4.5rem] w-64 rounded-l-2xl border border-emerald-900/15 bg-white p-4 text-right text-[#183e30] shadow-2xl" dir="rtl">
+          <div className="absolute right-0 top-[4.5rem] w-64 rounded-l-2xl border border-emerald-900/15 bg-white p-4 text-right text-brand-17 shadow-2xl" dir="rtl">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {soundEnabled ? <Volume2 className="h-5 w-5 text-emerald-700" /> : <VolumeX className="h-5 w-5 text-slate-500" />}
@@ -214,7 +214,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
           {notices.map((notice) => (
             <div
               key={notice.id}
-              className="order-alert-enter relative shrink-0 select-none overflow-hidden rounded-2xl border border-amber-200/60 bg-[#fffdf6] text-[#183e30] shadow-2xl shadow-black/25 touch-pan-y"
+              className="order-alert-enter relative shrink-0 select-none overflow-hidden rounded-2xl border border-amber-200/60 bg-accent-98 text-brand-17 shadow-2xl shadow-black/25 touch-pan-y"
               role="status"
               style={{
                 transform: dismissedNotices[notice.id]
@@ -279,15 +279,15 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
                     <p className="font-display text-base font-extrabold">وصل طلب جديد!</p>
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">طلب جديد</span>
                   </div>
-                  <p className="mt-1 text-sm text-[#52665a]">رقم الطلب <b dir="ltr" className="font-mono text-[#a45e1e]">{notice.code}</b></p>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#64756a]">
+                  <p className="mt-1 text-sm text-muted-36">رقم الطلب <b dir="ltr" className="font-mono text-accent-ink-38">{notice.code}</b></p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-43b">
                     <span>{new Date(notice.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
-                    <span className="font-bold text-[#183e30]">{notice.total} ج.م</span>
+                    <span className="font-bold text-brand-17">{notice.total} ج.م</span>
                   </div>
                 </div>
-                <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => dismissNotice(notice.id)} aria-label="إغلاق التنبيه" className="rounded-full p-2 text-[#718176] transition hover:bg-black/5 hover:text-[#183e30]"><X className="h-4 w-4" aria-hidden="true" /></button>
+                <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => dismissNotice(notice.id)} aria-label="إغلاق التنبيه" className="rounded-full p-2 text-muted-47 transition hover:bg-black/5 hover:text-brand-17"><X className="h-4 w-4" aria-hidden="true" /></button>
               </div>
-              <div className="flex items-center gap-2 border-t border-[#e8e5d8] bg-[#f7f7ef] px-4 py-2 text-[11px] text-[#64756a]">
+              <div className="flex items-center gap-2 border-t border-line-88 bg-paper-95b px-4 py-2 text-[11px] text-muted-43b">
                 <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                 <span>اسحب الإشعار يمينًا أو يسارًا لإخفائه</span>
                 <span className="mr-auto flex items-center gap-1 text-emerald-800"><ChevronLeft className="h-3 w-3" /> {notices.length} إشعار</span>

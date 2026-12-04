@@ -170,6 +170,11 @@
       "version": "20261204280000",
       "name": "keepalive_evening_schedule",
       "md5": "8b41bcc3b26c82939d468850e30acfa6"
+    },
+    {
+      "version": "20261204290000",
+      "name": "shop_theme",
+      "md5": "3e22a829cfa15358e40bbaeb5aae7a1e"
     }
   ]
 }

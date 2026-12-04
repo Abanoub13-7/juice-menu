@@ -311,3 +311,70 @@ export async function shopSubscriptionBySlug(slug: string): Promise<ShopSubscrip
   if (!row || typeof row.subscription_status !== 'string') return null
   return row
 }
+
+/** One shop's look: its own colour, logo and cover. Null means the built-in design. */
+export interface ShopThemeState {
+  shop_id: string
+  brand_color: string | null
+  logo_url: string | null
+  cover_url: string | null
+}
+
+/** Every shop's look, for the dashboard. Platform admin only, enforced in the database. */
+export async function shopThemeStates(): Promise<ShopThemeState[]> {
+  const { data, error } = await client().rpc('platform_shop_theme_state')
+  if (error) throw error
+  return (data ?? []) as ShopThemeState[]
+}
+
+/** Sets or clears a shop's colour, logo and cover in one call. Null clears that value. */
+export async function setShopTheme(
+  shopId: string,
+  brandColor: string | null,
+  logoUrl: string | null,
+  coverUrl: string | null,
+): Promise<ShopThemeState> {
+  const { data, error } = await client().rpc('platform_set_shop_theme', {
+    p_shop_id: shopId,
+    p_brand_color: brandColor,
+    p_logo_url: logoUrl,
+    p_cover_url: coverUrl,
+  })
+  if (error) throw error
+  return data as ShopThemeState
+}
+
+const ASSET_BUCKET = 'shop-assets'
+
+/**
+ * Uploads a logo or a cover and returns its public URL. The name carries the time, so a
+ * replaced image is never served from a cache.
+ */
+export async function uploadShopAsset(shopId: string, kind: 'logo' | 'cover', file: File): Promise<string> {
+  const sb = client()
+  const extension = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+  const path = `${shopId}/${kind}-${Date.now()}.${extension}`
+  const { error } = await sb.storage.from(ASSET_BUCKET).upload(path, file, {
+    upsert: false,
+    cacheControl: '3600',
+    contentType: file.type || undefined,
+  })
+  if (error) throw error
+  const { data } = sb.storage.from(ASSET_BUCKET).getPublicUrl(path)
+  return data.publicUrl
+}
+
+/** Removes an uploaded file we no longer point at. Best effort: a leftover file is harmless. */
+export async function deleteShopAsset(url: string | null): Promise<void> {
+  if (!url) return
+  const marker = `/${ASSET_BUCKET}/`
+  const index = url.indexOf(marker)
+  if (index === -1) return
+  const path = decodeURIComponent(url.slice(index + marker.length).split('?')[0])
+  if (!path) return
+  try {
+    await client().storage.from(ASSET_BUCKET).remove([path])
+  } catch {
+    // the new value is already saved; a stale file left in the bucket is not worth a failure
+  }
+}

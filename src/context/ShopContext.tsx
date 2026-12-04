@@ -1,11 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useMatch } from 'react-router-dom'
+import { useLocation, useMatch } from 'react-router-dom'
 import { DEFAULT_SHOP_ID, setActiveShopId } from '../lib/shop'
 import { isValidSlug, shopPath } from '../lib/shopPath'
 import { loadShop, shopToConfig, type Shop } from '../lib/shopRecord'
 import { shopSubscriptionBySlug, type ShopSubscriptionSnapshot } from '../lib/platform'
 import type { StoreConfig } from '../config/store'
+import { applyThemeToDocument, DEFAULT_VARS, themeVarsFor, varsToHex } from '../lib/theme'
+
+/** The built-in logo, used by every shop that has not uploaded its own. */
+export const BUILT_IN_LOGO = '/store-logo.png'
 
 type ShopState =
   | { status: 'loading'; slug: string }
@@ -29,6 +33,10 @@ function setMeta(selector: string, attr: string, value: string) {
 /** Reads the shop from the URL (/s/<slug>/...), loads its record, and sets the page title and meta tags. */
 export function ShopProvider({ children }: { children: ReactNode }) {
   const match = useMatch('/s/:slug/*')
+  const location = useLocation()
+  // The shop board (admin and barista pages) keeps the built-in look on purpose: it is a
+  // work tool, and theming it would double the work for no benefit to the shop.
+  const boardRoute = /\/(admin|barista)(\/|$)/.test(location.pathname)
   const urlSlug = match?.params.slug
   // Old paths (/, /order, /barista, ...) belong to the original shop and are redirected by the router.
   const slug = urlSlug ?? DEFAULT_SHOP_ID
@@ -56,6 +64,17 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true }
   }, [slug, attempt])
 
+  // The shop's palette goes on <html>, so the page background, the modals and the splash
+  // inherit it. Leaving a shop - or opening its board - puts the built-in palette back.
+  useEffect(() => {
+    if (state.status !== 'ready' || boardRoute) {
+      applyThemeToDocument(DEFAULT_VARS)
+      return
+    }
+    applyThemeToDocument(themeVarsFor(state.shop.brand_color))
+    return () => { applyThemeToDocument(DEFAULT_VARS) }
+  }, [state, boardRoute])
+
   useEffect(() => {
     if (state.status !== 'ready') return
     const { shop, config } = state
@@ -68,6 +87,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setMeta('meta[property="og:title"]', 'content', title)
     setMeta('meta[property="og:description"]', 'content', config.description)
     setMeta('link[rel="canonical"]', 'href', `${window.location.origin}${shopPath(shop.id)}`)
+    // The shop's own logo and colour follow it into the tab, the phone's home screen and
+    // the browser bar, so the page never shows another shop's mark.
+    const logo = shop.logo_url || BUILT_IN_LOGO
+    setMeta('link[rel="icon"]', 'href', logo)
+    setMeta('link[rel="apple-touch-icon"]', 'href', logo)
+    setMeta('meta[property="og:image"]', 'content', logo)
+    setMeta('meta[name="theme-color"]', 'content', varsToHex(themeVarsFor(shop.brand_color).brand))
   }, [state])
 
   const value = useMemo<ShopContextValue>(() => ({ state, subscription, retry: () => setAttempt((n) => n + 1) }), [state, subscription])
@@ -103,6 +129,12 @@ export function useStoreConfig(): StoreConfig {
   const { state } = useShopContext()
   if (state.status !== 'ready') throw new Error('useStoreConfig called before the shop was loaded')
   return state.config
+}
+
+/** The logo to draw for the current shop: its own, or the built-in one. */
+export function useShopLogo(): string {
+  const { state } = useShopContext()
+  return state.status === 'ready' ? state.shop.logo_url || BUILT_IN_LOGO : BUILT_IN_LOGO
 }
 
 /** The shop if it is loaded, otherwise null. For components outside the gate, like the splash screen. */

@@ -16,11 +16,13 @@ import {
   setShopSubscription,
   shopSubscriptionHistory,
   shopSubscriptionStates,
+  shopThemeStates,
   subscribeToOrders,
   type PlatformShopRow,
   type PlatformStats,
   type ResetResult,
   type ShopSubscriptionState,
+  type ShopThemeState,
   type SubscriptionEvent,
   type SubscriptionReason,
   type SubscriptionStatus,
@@ -28,6 +30,7 @@ import {
 import { exportShopQrPdf, serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured } from '../lib/supabase'
 import DeleteShopDialog from '../components/DeleteShopDialog'
+import ShopThemePanel from '../components/ShopThemePanel'
 
 function money(value: number) {
   return `${Number(value).toLocaleString('ar-EG', { maximumFractionDigits: 2 })} ج.م`
@@ -94,6 +97,7 @@ export default function PlatformPage() {
   const [exporting, setExporting] = useState<string | null>(null)
   const [subs, setSubs] = useState<Record<string, ShopSubscriptionState>>({})
   const [subsReady, setSubsReady] = useState(false)
+  const [themes, setThemes] = useState<Record<string, ShopThemeState>>({})
   const [busySub, setBusySub] = useState<string | null>(null)
   const [payBusy, setPayBusy] = useState<string | null>(null)
   const [payNotice, setPayNotice] = useState<Record<string, string>>({})
@@ -106,7 +110,7 @@ export default function PlatformPage() {
   const load = useCallback(async () => {
     try {
       let statesOk = true
-      const [list, figures, states] = await Promise.all([
+      const [list, figures, states, looks] = await Promise.all([
         platformOverview(),
         platformStats().catch(() => null),
         shopSubscriptionStates().catch(() => {
@@ -114,10 +118,13 @@ export default function PlatformPage() {
           statesOk = false
           return [] as ShopSubscriptionState[]
         }),
+        // the theme feature is not installed yet: the panel then shows the built-in look
+        shopThemeStates().catch(() => [] as ShopThemeState[]),
       ])
       setRows(list)
       if (figures) setStats(figures)
       setSubs(Object.fromEntries(states.map((state) => [state.shop_id, state])))
+      setThemes(Object.fromEntries(looks.map((look) => [look.shop_id, look])))
       setSubsReady(statesOk)
       setError(null)
     } catch {
@@ -658,6 +665,13 @@ export default function PlatformPage() {
                       )}
                     </div>
                   )}
+
+                  <ShopThemePanel
+                    shopId={row.shop_id}
+                    nameAr={row.name_ar}
+                    theme={themes[row.shop_id] ?? null}
+                    onSaved={(saved) => setThemes((current) => ({ ...current, [row.shop_id]: saved }))}
+                  />
 
                   <div className="flex flex-wrap gap-2">
                     <Link

@@ -14,7 +14,7 @@ export default function CategoryTile({ size = 'sm', product }: CategoryTileProps
 
   return (
     <div
-      className={`${dims} relative shrink-0 overflow-hidden rounded-[18px] bg-[#f4efe5]`}
+      className={`${dims} relative shrink-0 overflow-hidden rounded-[18px] bg-paper-93b`}
     >
       <img
         src={source.url}

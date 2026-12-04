@@ -9,8 +9,8 @@ interface SizeSelectorProps {
 export default function SizeSelector({ sizes, selectedLabel, onSelect }: SizeSelectorProps) {
   if (sizes.length === 1) {
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-[#fff3dd] px-3 py-1 border border-[#f7d4a0] self-start">
-        <span className="text-sm font-bold text-[#a86028]">{sizes[0].price} ج.م</span>
+      <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-93 px-3 py-1 border border-accent-80 self-start">
+        <span className="text-sm font-bold text-accent-ink">{sizes[0].price} ج.م</span>
       </div>
     )
   }
@@ -29,11 +29,11 @@ export default function SizeSelector({ sizes, selectedLabel, onSelect }: SizeSel
             className={
               'flex min-h-11 min-w-[2.7rem] flex-col items-center rounded-lg border px-1.5 py-1 transition-colors ' +
               (isSelected
-                ? 'bg-[#2f805e] border-[#2f805e] text-white'
-                : 'bg-[#faf8f3] border-[#e6dfd3] text-[#687268] hover:border-[#2f805e]/50')
+                ? 'bg-brand border-brand text-white'
+                : 'bg-paper-97 border-line-86b text-muted hover:border-brand/50')
             }
           >
-            <span className={'text-[11px] leading-none font-semibold ' + (isSelected ? 'text-white/80' : 'text-[#9b6a3c]')}>
+            <span className={'text-[11px] leading-none font-semibold ' + (isSelected ? 'text-on-brand/80' : 'text-accent-ink-42')}>
               {s.label}
             </span>
             <span className="text-sm font-extrabold leading-tight mt-0.5">{s.price}</span>

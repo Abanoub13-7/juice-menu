@@ -17,6 +17,12 @@ export interface Shop {
   timezone: string | null
   currency: string | null
   currency_label: string | null
+  /** The shop's own colour, or null for the built-in palette. */
+  brand_color: string | null
+  /** The shop's logo (transparent PNG/SVG/WebP), or null for the built-in logo. */
+  logo_url: string | null
+  /** The shop's cover image, or null for the built-in hero photo. */
+  cover_url: string | null
 }
 
 export type ShopLookup =
@@ -48,6 +54,9 @@ function asShop(data: unknown): Shop | null {
     timezone: shop.timezone ?? null,
     currency: shop.currency ?? null,
     currency_label: shop.currency_label ?? null,
+    brand_color: shop.brand_color ?? null,
+    logo_url: shop.logo_url ?? null,
+    cover_url: shop.cover_url ?? null,
   }
 }
 
@@ -67,6 +76,9 @@ export function fallbackShop(): Shop {
     timezone: null,
     currency: null,
     currency_label: null,
+    brand_color: null,
+    logo_url: null,
+    cover_url: null,
   }
 }
 

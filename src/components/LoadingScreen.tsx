@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useShopIfReady } from '../context/ShopContext'
+import { BUILT_IN_LOGO, useShopIfReady } from '../context/ShopContext'
 
 /** Brief branded splash screen shown during the initial page startup. */
 export default function LoadingScreen() {
@@ -32,11 +32,9 @@ export default function LoadingScreen() {
           <span className="brand-splash__orbit brand-splash__orbit--one" />
           <span className="brand-splash__orbit brand-splash__orbit--two" />
           <img
-            src="/store-logo.png"
+            src={shop?.logo_url || BUILT_IN_LOGO}
             alt={shop ? `لوجو ${shop.name_ar}` : 'لوجو المحل'}
             className="brand-splash__logo"
-            width={180}
-            height={180}
             fetchPriority="high"
           />
         </div>

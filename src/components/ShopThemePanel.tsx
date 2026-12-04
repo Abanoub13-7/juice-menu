@@ -1,0 +1,248 @@
+import { useMemo, useRef, useState } from 'react'
+import type { CSSProperties, ChangeEvent } from 'react'
+import { Check, Palette, Trash2, Upload } from 'lucide-react'
+import {
+  deleteShopAsset,
+  setShopTheme,
+  uploadShopAsset,
+  type ShopThemeState,
+} from '../lib/platform'
+import { isHexColor, paletteFromBrand, paletteSwatches, themeStyle, themeVarsFor } from '../lib/theme'
+
+interface ShopThemePanelProps {
+  shopId: string
+  nameAr: string
+  theme: ShopThemeState | null
+  onSaved: (theme: ShopThemeState) => void
+}
+
+const MAX_BYTES = 3 * 1024 * 1024
+const ACCEPT = 'image/png,image/svg+xml,image/webp,image/jpeg'
+
+/**
+ * The look of one shop, set from the dashboard: one colour, a logo and a cover.
+ *
+ * The colour is any colour he picks - there is no fixed set. The rest of the palette is
+ * derived from it (see src/lib/theme.ts) and shown below the picker, so what he sees here
+ * is what the customer menu will use.
+ */
+export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopThemePanelProps) {
+  const [color, setColor] = useState(theme?.brand_color ?? '')
+  const [logo, setLogo] = useState<string | null>(theme?.logo_url ?? null)
+  const [cover, setCover] = useState<string | null>(theme?.cover_url ?? null)
+  const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState<'logo' | 'cover' | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const logoInput = useRef<HTMLInputElement | null>(null)
+  const coverInput = useRef<HTMLInputElement | null>(null)
+
+  const palette = useMemo(() => (isHexColor(color) ? paletteFromBrand(color) : themeVarsFor(null)), [color])
+  const swatches = useMemo(() => paletteSwatches(palette), [palette])
+  const dirty =
+    (isHexColor(color) ? color.toLowerCase() : null) !== (theme?.brand_color ?? null) ||
+    logo !== (theme?.logo_url ?? null) ||
+    cover !== (theme?.cover_url ?? null)
+
+  async function pick(kind: 'logo' | 'cover', event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setError(null)
+    setNotice(null)
+    if (file.size > MAX_BYTES) {
+      setError('الصورة أكبر من 3 ميجا. صغّرها وجرب تاني.')
+      return
+    }
+    setUploading(kind)
+    try {
+      const url = await uploadShopAsset(shopId, kind, file)
+      if (kind === 'logo') setLogo(url)
+      else setCover(url)
+    } catch (uploadError) {
+      setError(`الرفع فشل: ${(uploadError as Error).message}`)
+    } finally {
+      setUploading(null)
+    }
+  }
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    setNotice(null)
+    const previousLogo = theme?.logo_url ?? null
+    const previousCover = theme?.cover_url ?? null
+    try {
+      const saved = await setShopTheme(shopId, isHexColor(color) ? color : null, logo, cover)
+      onSaved(saved)
+      setNotice('اتحفظ. المنيو بقى بالشكل ده.')
+      if (previousLogo && previousLogo !== saved.logo_url) void deleteShopAsset(previousLogo)
+      if (previousCover && previousCover !== saved.cover_url) void deleteShopAsset(previousCover)
+    } catch (saveError) {
+      setError(`الحفظ فشل: ${(saveError as Error).message}`)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function resetAll() {
+    setColor('')
+    setLogo(null)
+    setCover(null)
+    setNotice(null)
+    setError(null)
+  }
+
+  return (
+    <div className="rounded-2xl border border-[#e8e0d2] px-3 py-3">
+      <div className="mb-2 flex items-center gap-1.5">
+        <Palette className="h-3.5 w-3.5 text-[#2f805e]" aria-hidden="true" />
+        <p className="text-[11px] font-bold text-[#20352a]">شكل منيو {nameAr}</p>
+      </div>
+
+      {/* the colour */}
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label="لون المحل"
+          value={isHexColor(color) ? color : '#2f805e'}
+          onChange={(event) => setColor(event.target.value)}
+          className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-[#e5ded1] bg-white p-1"
+        />
+        <input
+          dir="ltr"
+          aria-label="كود اللون"
+          value={color}
+          placeholder="#2f805e"
+          onChange={(event) => setColor(event.target.value.trim())}
+          className="min-w-0 flex-1 rounded-lg border border-[#e5ded1] px-2 py-2 text-xs"
+        />
+        <button
+          type="button"
+          onClick={() => setColor('')}
+          className="shrink-0 rounded-lg border border-[#e5ded1] px-2 py-2 text-[10px] font-bold text-[#687268]"
+        >
+          الافتراضي
+        </button>
+      </div>
+      {color && !isHexColor(color) && (
+        <p className="mt-1 text-[10px] font-bold text-[#9b2c2c]">اللون لازم يكون ٦ حروف زي ‎#2f805e</p>
+      )}
+
+      {/* what the pick actually produces */}
+      <div className="mt-2 grid grid-cols-5 gap-1">
+        {swatches.map((swatch) => (
+          <div key={swatch.key} className="text-center">
+            <span className="block h-6 w-full rounded-md border border-black/5" style={{ backgroundColor: swatch.hex }} />
+            <span className="mt-0.5 block truncate text-[9px] text-[#8a9187]">{swatch.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* a small piece of the real menu, in the picked palette */}
+      <div style={themeStyle(palette) as CSSProperties} className="mt-2 overflow-hidden rounded-xl border border-black/5">
+        <div className="bg-brand px-3 py-2.5 text-on-brand">
+          <p className="font-display text-xs font-bold">طعم الفاكهة على أصوله</p>
+          <span className="mt-1.5 inline-block rounded-full bg-accent px-2 py-0.5 text-[9px] font-extrabold text-on-accent">
+            تصفح المنيو
+          </span>
+        </div>
+        <div className="bg-paper px-3 py-2">
+          <p className="text-[10px] text-ink">عصير مانجا</p>
+          <p className="text-[10px] font-bold text-brand-strong">٢٥ ج.م</p>
+        </div>
+      </div>
+
+      {/* the logo */}
+      <div className="mt-3 flex items-center gap-2">
+        <div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-lg border border-dashed border-[#ded5c7] bg-[#f7f3eb] px-1">
+          {logo ? (
+            <img src={logo} alt={`لوجو ${nameAr}`} className="max-h-10 w-auto max-w-full object-contain" />
+          ) : (
+            <span className="text-[9px] text-[#8a9187]">اللوجو الأصلي</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => logoInput.current?.click()}
+            disabled={uploading !== null}
+            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[#e5ded1] px-2.5 text-[10px] font-bold text-[#2f805e] disabled:opacity-50"
+          >
+            <Upload className="h-3 w-3" aria-hidden="true" />
+            {uploading === 'logo' ? 'بيرفع...' : logo ? 'تغيير اللوجو' : 'رفع لوجو'}
+          </button>
+          {logo && (
+            <button
+              type="button"
+              onClick={() => setLogo(null)}
+              className="ms-1 inline-flex min-h-8 items-center gap-1 rounded-full border border-[#e5ded1] px-2 text-[10px] font-bold text-[#9b2c2c]"
+            >
+              <Trash2 className="h-3 w-3" aria-hidden="true" />
+              شيل
+            </button>
+          )}
+          <p className="mt-1 text-[9px] leading-relaxed text-[#8a9187]">PNG أو SVG من غير خلفية، لحد ٣ ميجا</p>
+        </div>
+        <input ref={logoInput} type="file" accept={ACCEPT} className="hidden" onChange={(event) => void pick('logo', event)} />
+      </div>
+
+      {/* the cover */}
+      <div className="mt-2 flex items-center gap-2">
+        <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#ded5c7] bg-[#f7f3eb]">
+          {cover ? (
+            <img src={cover} alt={`غلاف ${nameAr}`} className="h-full w-full object-cover" />
+          ) : (
+            <span className="text-[9px] text-[#8a9187]">مفيش غلاف</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => coverInput.current?.click()}
+            disabled={uploading !== null}
+            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[#e5ded1] px-2.5 text-[10px] font-bold text-[#2f805e] disabled:opacity-50"
+          >
+            <Upload className="h-3 w-3" aria-hidden="true" />
+            {uploading === 'cover' ? 'بيرفع...' : cover ? 'تغيير الغلاف' : 'رفع غلاف'}
+          </button>
+          {cover && (
+            <button
+              type="button"
+              onClick={() => setCover(null)}
+              className="ms-1 inline-flex min-h-8 items-center gap-1 rounded-full border border-[#e5ded1] px-2 text-[10px] font-bold text-[#9b2c2c]"
+            >
+              <Trash2 className="h-3 w-3" aria-hidden="true" />
+              شيل
+            </button>
+          )}
+          <p className="mt-1 text-[9px] leading-relaxed text-[#8a9187]">صورة عرضية، بتظهر على الموبايل والكمبيوتر</p>
+        </div>
+        <input ref={coverInput} type="file" accept={ACCEPT} className="hidden" onChange={(event) => void pick('cover', event)} />
+      </div>
+
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving || uploading !== null || !dirty}
+          className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2f805e] px-3 text-[11px] font-bold text-white disabled:opacity-50"
+        >
+          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          {saving ? 'بيحفظ...' : 'احفظ المظهر'}
+        </button>
+        <button
+          type="button"
+          onClick={resetAll}
+          disabled={saving}
+          className="rounded-full border border-[#e5ded1] px-3 py-2 text-[10px] font-bold text-[#687268] disabled:opacity-50"
+        >
+          رجّع الأصلي
+        </button>
+      </div>
+
+      {notice && <p className="mt-1 text-[10px] font-bold text-[#2f805e]">{notice}</p>}
+      {error && <p className="mt-1 text-[10px] font-bold text-[#9b2c2c]">{error}</p>}
+    </div>
+  )
+}

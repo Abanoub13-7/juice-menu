@@ -1,9 +1,99 @@
-/** @type {import('tailwindcss').Config} */
+/**
+ * The customer menu's colours are CSS variables, so one shop can look different from the
+ * other. Each token below is `rgb(var(--token) / <alpha-value>)`: the variables hold the
+ * built-in palette by default (generated into :root in src/index.css) and are replaced at
+ * runtime from the shop's own colour by src/lib/theme.ts. Only the picked colour is stored.
+ *
+ * The shop board (admin, barista, the platform dashboard) is deliberately not themed and
+ * keeps the teal/gold/clay tokens below.
+ *
+ * @type {import('tailwindcss').Config}
+ */
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`
+
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
+        'accent': v('accent'),
+        'accent-51': v('accent-51'),
+        'accent-67': v('accent-67'),
+        'accent-73': v('accent-73'),
+        'accent-74': v('accent-74'),
+        'accent-80': v('accent-80'),
+        'accent-84': v('accent-84'),
+        'accent-93': v('accent-93'),
+        'accent-94': v('accent-94'),
+        'accent-95': v('accent-95'),
+        'accent-96': v('accent-96'),
+        'accent-98': v('accent-98'),
+        'accent-98b': v('accent-98b'),
+        'accent-98bb': v('accent-98bb'),
+        'accent-99': v('accent-99'),
+        'accent-ink': v('accent-ink'),
+        'accent-ink-36': v('accent-ink-36'),
+        'accent-ink-38': v('accent-ink-38'),
+        'accent-ink-42': v('accent-ink-42'),
+        'accent-ink-44': v('accent-ink-44'),
+        'on-accent': v('on-accent'),
+        'brand': v('brand'),
+        'brand-17': v('brand-17'),
+        'brand-19': v('brand-19'),
+        'brand-24': v('brand-24'),
+        'brand-29': v('brand-29'),
+        'brand-34': v('brand-34'),
+        'brand-78': v('brand-78'),
+        'brand-82': v('brand-82'),
+        'brand-88': v('brand-88'),
+        'brand-89': v('brand-89'),
+        'brand-92': v('brand-92'),
+        'brand-92b': v('brand-92b'),
+        'brand-92bb': v('brand-92bb'),
+        'brand-93': v('brand-93'),
+        'brand-93b': v('brand-93b'),
+        'brand-94': v('brand-94'),
+        'brand-94b': v('brand-94b'),
+        'brand-96': v('brand-96'),
+        'brand-98': v('brand-98'),
+        'brand-strong': v('brand-strong'),
+        'frame': v('frame'),
+        'ink': v('ink'),
+        'muted': v('muted'),
+        'muted-35': v('muted-35'),
+        'muted-36': v('muted-36'),
+        'muted-40': v('muted-40'),
+        'muted-42': v('muted-42'),
+        'muted-43': v('muted-43'),
+        'muted-43b': v('muted-43b'),
+        'muted-43bb': v('muted-43bb'),
+        'muted-47': v('muted-47'),
+        'muted-50': v('muted-50'),
+        'muted-55': v('muted-55'),
+        'muted-55b': v('muted-55b'),
+        'muted-61': v('muted-61'),
+        'muted-64': v('muted-64'),
+        'on-brand': v('on-brand'),
+        'line': v('line'),
+        'line-81': v('line-81'),
+        'line-83': v('line-83'),
+        'line-85': v('line-85'),
+        'line-86': v('line-86'),
+        'line-86b': v('line-86b'),
+        'line-88': v('line-88'),
+        'paper': v('paper'),
+        'paper-90': v('paper-90'),
+        'paper-91': v('paper-91'),
+        'paper-92': v('paper-92'),
+        'paper-92b': v('paper-92b'),
+        'paper-93': v('paper-93'),
+        'paper-93b': v('paper-93b'),
+        'paper-93bb': v('paper-93bb'),
+        'paper-95': v('paper-95'),
+        'paper-95b': v('paper-95b'),
+        'paper-95bb': v('paper-95bb'),
+        'paper-97': v('paper-97'),
+
         teal: {
           950: '#062822',
           900: '#0a3d33',
