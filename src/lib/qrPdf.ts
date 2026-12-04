@@ -45,14 +45,14 @@ const QUIET_MODULES = 4
  * 400 px block on the frame's centre line sits in empty background.
  */
 const FRAME_CX = FRAME.x + FRAME.w / 2
-const LOGO = { cx: FRAME_CX, cy: 258, size: 132 }
+const LOGO = { cx: FRAME_CX, cy: 232, size: 172 }
 /**
  * The name rides a circular arc over the frame rather than a straight line. The arc spans a
  * fixed angle, so a short name and a long one both curve by the same amount and the curve
  * reads as deliberate instead of as a slightly bent line; the apex sits high enough to clear
  * the mark above it and the ends land clear of the frame's top border.
  */
-const NAME = { cx: FRAME_CX, apex: 390, halfAngle: 26, maxWidth: 560, maxSize: 66 }
+const NAME = { cx: FRAME_CX, apex: 382, halfAngle: 58, maxWidth: 560, maxSize: 66 }
 
 /** The green the artwork itself draws its frame and its SCAN TO VIEW line in. */
 const DESIGN_GREEN = '#06660f'
