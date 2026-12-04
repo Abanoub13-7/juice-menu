@@ -45,14 +45,14 @@ const QUIET_MODULES = 4
  * 400 px block on the frame's centre line sits in empty background.
  */
 const FRAME_CX = FRAME.x + FRAME.w / 2
-const LOGO = { cx: FRAME_CX, cy: 232, size: 172 }
+const LOGO = { cx: FRAME_CX, cy: 215, size: 210 }
 /**
  * The name rides a circular arc over the frame rather than a straight line. The arc spans a
  * fixed angle, so a short name and a long one both curve by the same amount and the curve
  * reads as deliberate instead of as a slightly bent line; the apex sits high enough to clear
  * the mark above it and the ends land clear of the frame's top border.
  */
-const NAME = { cx: FRAME_CX, apex: 382, halfAngle: 58, maxWidth: 560, maxSize: 66 }
+const NAME = { cx: FRAME_CX, apex: 420, halfAngle: 50, maxWidth: 560, maxSize: 66 }
 
 /** The green the artwork itself draws its frame and its SCAN TO VIEW line in. */
 const DESIGN_GREEN = '#06660f'
@@ -327,20 +327,43 @@ function drawName(ctx: CanvasRenderingContext2D, name: string) {
   const baselineY = line.height / 2 + size * 0.35
   lineCtx.fillText(name, line.width / 2, baselineY)
 
-  const half = width / 2
+  // the shaped line carries padding and an advance wider than the ink, so the arc is laid
+  // over the ink box itself; otherwise the lettering only ever uses the middle of the angle
+  // and the curve comes out far shallower than the one asked for
+  const ink = line.getContext('2d', { willReadFrequently: true })
+  if (!ink) throw new Error('no-canvas')
+  const pixels = ink.getImageData(0, 0, line.width, line.height).data
+  let left = line.width
+  let right = -1
+  let top = line.height
+  let bottom = -1
+  for (let y = 0; y < line.height; y += 1) {
+    for (let x = 0; x < line.width; x += 1) {
+      if (pixels[(y * line.width + x) * 4 + 3] < 24) continue
+      if (x < left) left = x
+      if (x > right) right = x
+      if (y < top) top = y
+      if (y > bottom) bottom = y
+    }
+  }
+  if (right < left || bottom < top) return
+  const inkW = right - left + 1
+  const inkH = bottom - top + 1
+
+  const half = inkW / 2
   const maxAngle = (NAME.halfAngle * Math.PI) / 180
   const R = half / Math.sin(maxAngle)
-  const centreY = NAME.apex + R
+  const centreY = NAME.apex - R
 
   ctx.save()
-  for (let i = 0; i < line.width; i += 1) {
-    const angle = ((i - line.width / 2) / width) * maxAngle
+  for (let i = 0; i < inkW; i += 1) {
+    const angle = ((i - inkW / 2) / inkW) * maxAngle
     const px = NAME.cx + R * Math.sin(angle)
-    const py = centreY - R * Math.cos(angle)
+    const py = centreY + R * Math.cos(angle)
     ctx.save()
     ctx.translate(px, py)
-    ctx.rotate(angle)
-    ctx.drawImage(line, i, 0, 1, line.height, -0.7, -baselineY, 1.5, line.height)
+    ctx.rotate(-angle)
+    ctx.drawImage(line, left + i, top, 1, inkH, -0.7, top - baselineY, 1.5, inkH)
     ctx.restore()
   }
   ctx.restore()
