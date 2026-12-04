@@ -285,7 +285,11 @@ function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
     if (floor < 0) return -1
     let z = floor + 1
     while (z <= 702) {
-      if (!artInk(px, z)) break
+      // a couple of white pixels and then more ink is still the same shadow, drawn with a
+      // break in it; the outline below is a thick run and is where the fill has to stop
+      let gap = 0
+      while (z <= 702 && !artInk(px, z) && gap <= 3) { z += 1; gap += 1 }
+      if (z > 702 || gap > 3) break
       let end = z
       while (end <= 702 && artInk(px, end)) end += 1
       if (end - z > 2) break
