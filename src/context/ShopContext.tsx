@@ -39,6 +39,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   // The shop board (admin and barista pages) keeps the built-in look on purpose: it is a
   // work tool, and theming it would double the work for no benefit to the shop.
   const boardRoute = /\/(admin|barista)(\/|$)/.test(location.pathname)
+  // The platform's own pages - login, the dashboard, the shop list - are not a shop. They
+  // keep the platform's title, description and palette instead of the default shop's.
+  const platformRoute = /^\/(login|platform|shops|create-shop|change-password)(\/|$)/.test(location.pathname)
   const urlSlug = match?.params.slug
   // Old paths (/, /order, /barista, ...) belong to the original shop and are redirected by the router.
   const slug = urlSlug ?? DEFAULT_SHOP_ID
@@ -69,16 +72,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   // The shop's palette goes on <html>, so the page background, the modals and the splash
   // inherit it. Leaving a shop - or opening its board - puts the built-in palette back.
   useEffect(() => {
-    if (state.status !== 'ready' || boardRoute) {
+    if (state.status !== 'ready' || boardRoute || platformRoute) {
       applyThemeToDocument(DEFAULT_VARS)
       return
     }
     applyThemeToDocument(themeVarsFor(state.shop.brand_color))
     return () => { applyThemeToDocument(DEFAULT_VARS) }
-  }, [state, boardRoute])
+  }, [state, boardRoute, platformRoute])
 
   useEffect(() => {
-    if (state.status !== 'ready') return
+    if (state.status !== 'ready' || platformRoute) return
     const { shop, config } = state
     // A shop without its own English name carries the Arabic one here, so do not repeat it.
     const nameEn = shop.name_en && shop.name_en !== shop.name_ar ? shop.name_en : ''
@@ -97,7 +100,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     // a shop with its own logo shares that; otherwise the link preview carries the platform card
     setMeta('meta[property="og:image"]', 'content', shop.logo_url || '/og-image.png')
     setMeta('meta[name="theme-color"]', 'content', varsToHex(themeVarsFor(shop.brand_color).brand))
-  }, [state])
+  }, [state, platformRoute])
 
   const value = useMemo<ShopContextValue>(() => ({ state, subscription, retry: () => setAttempt((n) => n + 1) }), [state, subscription])
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>
