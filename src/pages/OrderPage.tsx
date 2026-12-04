@@ -101,10 +101,12 @@ export default function OrderPage() {
                 {order.display_code}
               </p>
             </div>
-            <StatusBadge status={order.status} large />
+            <div className="print:hidden">
+              <StatusBadge status={order.status} large />
+            </div>
           </div>
 
-          <div className="mb-4 grid grid-cols-4 gap-1" aria-label="مراحل الطلب">
+          <div className="mb-4 grid grid-cols-4 gap-1 print:hidden" aria-label="مراحل الطلب">
             {ORDER_STATUS_SEQUENCE.map((status, index) => {
               const currentIndex = ORDER_STATUS_SEQUENCE.indexOf(order.status)
               const complete = index <= currentIndex
@@ -151,7 +153,7 @@ export default function OrderPage() {
               className="w-full flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#e8e0d2] py-2.5 text-sm font-bold text-[#20352a] active:scale-95"
             >
               <Download className="h-4 w-4" />
-              تحميل الفاتورة PDF
+              طباعة / حفظ PDF
             </button>
           </div>
         </div>
