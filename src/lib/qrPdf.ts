@@ -45,8 +45,14 @@ const QUIET_MODULES = 4
  * 400 px block on the frame's centre line sits in empty background.
  */
 const FRAME_CX = FRAME.x + FRAME.w / 2
-const LOGO = { cx: FRAME_CX, cy: 278, size: 150, pad: 20 }
-const NAME = { cx: FRAME_CX, top: 383, bottom: 456, maxWidth: 660 }
+const LOGO = { cx: FRAME_CX, cy: 256, size: 130 }
+/**
+ * The name rides a circular arc over the frame rather than a straight line. The arc spans a
+ * fixed angle, so a short name and a long one both curve by the same amount and the curve
+ * reads as deliberate instead of as a slightly bent line; the apex sits high enough to clear
+ * the mark above it and the ends land clear of the frame's top border.
+ */
+const NAME = { cx: FRAME_CX, apex: 390, halfAngle: 26, maxWidth: 560, maxSize: 66 }
 
 /** The green the artwork itself draws its frame and its SCAN TO VIEW line in. */
 const DESIGN_GREEN = '#06660f'
@@ -97,66 +103,124 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-function rounded(
-  ctx: CanvasRenderingContext2D,
-  rx: number,
-  ry: number,
-  rw: number,
-  rh: number,
-  radius: number,
-) {
-  const r = Math.min(radius, rh / 2, rw / 2)
-  ctx.beginPath()
-  ctx.moveTo(rx + r, ry)
-  ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, r)
-  ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, r)
-  ctx.arcTo(rx, ry + rh, rx, ry, r)
-  ctx.arcTo(rx, ry, rx + rw, ry, r)
-  ctx.closePath()
+/**
+ * The shop's mark in the clear space above the frame. Both logo files are already cut out
+ * with transparency, so it is drawn straight onto the artwork: no plate, no box, nothing
+ * around it that would read as pasted on.
+ */
+/**
+ * Peels the light rim off a logo's own edge, so a mark that was cut out with a white
+ * sticker outline sits on the artwork without a pale edge around it. Only light pixels that
+ * touch the transparent outside are removed, so white inside the mark - lettering, the
+ * ribbon's own paper - stays where it is.
+ */
+function trimLightRim(canvas: HTMLCanvasElement, passes: number): void {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return
+  const { width, height } = canvas
+  const image = ctx.getImageData(0, 0, width, height)
+  const d = image.data
+  // the sticker border these marks were cut out with is neutral - white paper plus the grey
+  // shadow line inside it - so neutral and not dark is what gets peeled, and the mark's own
+  // colours (the green, the orange, the red ribbon) stay
+  const light = (i: number) => {
+    const r = d[i]
+    const g = d[i + 1]
+    const b = d[i + 2]
+    const hi = Math.max(r, g, b)
+    const lo = Math.min(r, g, b)
+    return hi - lo < 30 && lo > 90
+  }
+  const gone = new Uint8Array(width * height)
+  for (let pass = 0; pass < passes; pass += 1) {
+    const kill: number[] = []
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const p = y * width + x
+        if (gone[p] || d[p * 4 + 3] < 24 || !light(p * 4)) continue
+        const outside =
+          (x > 0 && (gone[p - 1] || d[(p - 1) * 4 + 3] < 24)) ||
+          (x < width - 1 && (gone[p + 1] || d[(p + 1) * 4 + 3] < 24)) ||
+          (y > 0 && (gone[p - width] || d[(p - width) * 4 + 3] < 24)) ||
+          (y < height - 1 && (gone[p + width] || d[(p + width) * 4 + 3] < 24))
+        if (outside) kill.push(p)
+      }
+    }
+    if (!kill.length) break
+    for (const p of kill) gone[p] = 1
+  }
+  for (let p = 0; p < gone.length; p += 1) if (gone[p]) d[p * 4 + 3] = 0
+  ctx.putImageData(image, 0, 0)
 }
 
-/**
- * The shop's mark in the clear space above the frame, on a soft white plate so a logo with
- * its own background still reads as the shop's mark and not as a pasted rectangle.
- */
-function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
-  const { cx, cy, size, pad } = LOGO
-  ctx.save()
-  ctx.shadowColor = 'rgba(24, 66, 44, 0.16)'
-  ctx.shadowBlur = 26
-  ctx.shadowOffsetY = 7
-  rounded(ctx, cx - size / 2 - pad, cy - size / 2 - pad, size + pad * 2, size + pad * 2, 34)
-  ctx.fillStyle = '#ffffff'
-  ctx.fill()
-  ctx.restore()
+/** The mark with its light rim gone, or the plain image if its pixels cannot be read. */
+function logoSource(logo: HTMLImageElement): CanvasImageSource {
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = logo.naturalWidth || logo.width
+    canvas.height = logo.naturalHeight || logo.height
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return logo
+    ctx.drawImage(logo, 0, 0)
+    trimLightRim(canvas, 16)
+    return canvas
+  } catch {
+    return logo
+  }
+}
 
-  // keep the mark's own proportions inside the square box
+function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
+  const { cx, cy, size } = LOGO
   const ratio = logo.width && logo.height ? logo.width / logo.height : 1
   const w = ratio > 1 ? size : size * ratio
   const h = ratio > 1 ? size / ratio : size
-  ctx.drawImage(logo, cx - w / 2, cy - h / 2, w, h)
+  ctx.drawImage(logoSource(logo), cx - w / 2, cy - h / 2, w, h)
 }
 
 /**
- * The shop's name between the mark and the frame, in the artwork's own green, on one clean
- * line: the size is measured against the band, so a long name shrinks instead of spilling
- * into the decorations or onto the frame.
+ * The shop's name along a circular arc above the frame, in the artwork's own green, plain
+ * lettering with nothing around it. The shaped line is drawn once and then laid on the arc
+ * column by column, so the Arabic joins survive and the letters keep even spacing along the
+ * curve with the baseline following it.
  */
 function drawName(ctx: CanvasRenderingContext2D, name: string) {
-  const maxH = NAME.bottom - NAME.top
-  let size = Math.round(maxH * 0.92)
+  let size = NAME.maxSize
   ctx.font = `700 ${size}px ${SANS}`
   const wide = ctx.measureText(name).width || 1
-  if (wide > NAME.maxWidth) size = Math.max(14, Math.floor((size * NAME.maxWidth) / wide))
+  if (wide > NAME.maxWidth) size = Math.max(12, Math.floor((size * NAME.maxWidth) / wide))
+
+  ctx.font = `700 ${size}px ${SANS}`
+  const width = Math.ceil(ctx.measureText(name).width) || 1
+  const pad = 24
+  const line = document.createElement('canvas')
+  line.width = width + pad * 2
+  line.height = Math.ceil(size * 2.4)
+  const lineCtx = line.getContext('2d')
+  if (!lineCtx) throw new Error('no-canvas')
+  lineCtx.font = `700 ${size}px ${SANS}`
+  lineCtx.direction = 'rtl'
+  lineCtx.textAlign = 'center'
+  lineCtx.textBaseline = 'alphabetic'
+  lineCtx.fillStyle = DESIGN_GREEN
+  const baselineY = line.height / 2 + size * 0.35
+  lineCtx.fillText(name, line.width / 2, baselineY)
+
+  const half = width / 2
+  const maxAngle = (NAME.halfAngle * Math.PI) / 180
+  const R = half / Math.sin(maxAngle)
+  const centreY = NAME.apex + R
 
   ctx.save()
-  ctx.font = `700 ${size}px ${SANS}`
-  ctx.direction = 'rtl'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = DESIGN_GREEN
-  // sit the descenders inside the band instead of letting the baseline float
-  ctx.fillText(name, NAME.cx, NAME.bottom - size * 0.22)
+  for (let i = 0; i < line.width; i += 1) {
+    const angle = ((i - line.width / 2) / width) * maxAngle
+    const px = NAME.cx + R * Math.sin(angle)
+    const py = centreY - R * Math.cos(angle)
+    ctx.save()
+    ctx.translate(px, py)
+    ctx.rotate(angle)
+    ctx.drawImage(line, i, 0, 1, line.height, -0.7, -baselineY, 1.5, line.height)
+    ctx.restore()
+  }
   ctx.restore()
 }
 
