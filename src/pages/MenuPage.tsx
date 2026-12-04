@@ -152,8 +152,8 @@ export default function MenuPage() {
                 <img
                   src="/cover-default.png"
                   alt={shop?.name_ar ?? ''}
-                  width="880"
-                  height="538"
+                  width="560"
+                  height="342"
                   className="relative h-28 w-auto sm:h-40"
                 />
               </div>
