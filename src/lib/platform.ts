@@ -55,3 +55,45 @@ export async function resetAccountPassword(email: string): Promise<ResetResult> 
   if (!data || typeof data.password !== 'string') throw new Error('reset_failed')
   return data as ResetResult
 }
+
+export interface ShopImpact {
+  shop_id: string
+  name_ar: string
+  products: number
+  categories: number
+  addons: number
+  staff: number
+  orders: number
+}
+
+/** What would disappear with this shop. Read-only, shown before the delete. */
+export async function shopImpact(shopId: string): Promise<ShopImpact> {
+  const { data, error } = await client().rpc('platform_shop_impact', { p_shop_id: shopId })
+  if (error) throw error
+  const row = (data ?? [])[0]
+  if (!row) throw new Error('shop_not_found')
+  return row as ShopImpact
+}
+
+export interface ShopDeleteResult {
+  shop_id: string
+  name_ar: string
+  deleted_products: number
+  deleted_categories: number
+  deleted_addons: number
+  deleted_staff: number
+  deleted_orders: number
+  deleted_order_items: number
+}
+
+/**
+ * Removes the shop and everything scoped to it in one transaction. The owner's
+ * login survives; only the membership row goes.
+ */
+export async function deleteShop(shopId: string, confirm: string): Promise<ShopDeleteResult> {
+  const { data, error } = await client().rpc('platform_delete_shop', { p_shop_id: shopId, p_confirm: confirm })
+  if (error) throw error
+  const row = (data ?? [])[0]
+  if (!row) throw new Error('delete_failed')
+  return row as ShopDeleteResult
+}

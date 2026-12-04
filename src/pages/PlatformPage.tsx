@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ChevronLeft, Copy, ExternalLink, RefreshCw, Share2 } from 'lucide-react'
+import { ChevronLeft, Copy, ExternalLink, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
-import { platformOverview, resetAccountPassword, subscribeToOrders, type PlatformShopRow, type ResetResult } from '../lib/platform'
+import { platformOverview, resetAccountPassword, subscribeToOrders, type PlatformShopRow, type ResetResult, type ShopDeleteResult } from '../lib/platform'
+import DeleteShopDialog from '../components/DeleteShopDialog'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 function money(value: number) {
@@ -32,6 +33,8 @@ export default function PlatformPage() {
   const [me, setMe] = useState<string | null>(null)
   const [resetting, setResetting] = useState<string | null>(null)
   const [reset, setReset] = useState<ResetResult | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<PlatformShopRow | null>(null)
+  const [deleted, setDeleted] = useState<string | null>(null)
   const refreshRef = useRef<() => void>(() => {})
 
   const load = useCallback(async () => {
@@ -244,6 +247,13 @@ export default function PlatformPage() {
           </div>
         )}
 
+        {deleted && (
+          <div className="mb-4 rounded-2xl border border-[#cfe3d8] bg-[#f1f7f3] px-4 py-3">
+            <p className="text-sm font-bold text-[#20352a]">{deleted}</p>
+            <button type="button" onClick={() => setDeleted(null)} className="mt-1 text-[11px] font-bold text-[#2f805e]">تمام</button>
+          </div>
+        )}
+
         {error && <p className="mb-4 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -334,6 +344,14 @@ export default function PlatformPage() {
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     دخول الباريستا
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(row)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#f0c9c9] px-3 py-1.5 text-[11px] font-bold text-[#9b2c2c]"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    حذف المحل
+                  </button>
                 </div>
               </article>
             )
@@ -346,6 +364,21 @@ export default function PlatformPage() {
           </Link>
         </div>
       </div>
+
+      {deleteTarget && (
+        <DeleteShopDialog
+          shop={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={(result: ShopDeleteResult) => {
+            setDeleteTarget(null)
+            setDeleted(
+              `اتحذف «${result.name_ar}»: ${count(result.deleted_products)} منتج، ${count(result.deleted_categories)} فئة، ` +
+              `${count(result.deleted_addons)} إضافة، ${count(result.deleted_staff)} حساب، ${count(result.deleted_orders)} طلب.`,
+            )
+            void load()
+          }}
+        />
+      )}
     </div>
   )
 }
