@@ -223,6 +223,7 @@ export default function PlatformPage() {
         nameAr: row.name_ar,
         nameEn: row.name_en,
         slug: row.shop_id,
+        logoUrl: themes[row.shop_id]?.logo_url ?? null,
         url: `${window.location.origin}/s/${row.shop_id}`,
         qrSvg: svg,
       })

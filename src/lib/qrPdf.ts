@@ -15,6 +15,8 @@ export interface QrPdfInput {
   url: string
   /** The serialized <svg> of the QR code as it appears on the page. */
   qrSvg: string
+  /** The shop's own logo. Without one the poster carries the platform's. */
+  logoUrl?: string | null
 }
 
 const PAGE_W = 595.28
@@ -25,17 +27,26 @@ const CANVAS_H = 1754
 const POSTER_URL = '/images/qr-poster.png'
 
 // Measured on the artwork, in page pixels.
-const CARD_INNER = { x: 386, y: 724, w: 470, h: 441 }
-const QR_BOX = { x: 421, y: 744, size: 400 }
+const CARD_WHITE = { x: 382, y: 719, w: 478, h: 448 }
 const NAME_BAND = { x: 424, y: 634, w: 388, h: 72 }
-const NAME_RED = '#e80000'
+const NAME_RED = '#d8231f'
+
+/**
+ * Where the artwork has the orange tree. The tree comes out and the shop's own logo goes
+ * in its place, on the cream the tree was standing on, so the poster carries the shop's
+ * mark instead of ours. Quiet zone: the code keeps four modules of white on every side,
+ * measured from its own module size, so it prints and scans cleanly.
+ */
+const LOGO_AREA = { x: 420, y: 296, w: 400, h: 306 }
+const QUIET_MODULES = 4
+const PLATFORM_LOGO = '/store-logo.png'
 
 /**
  * The ribbon's own curve, measured on the artwork: its bottom edge is a parabola with the
  * lowest point at x=620, and the white band narrows towards the ends. The name rides that
  * curve instead of sitting on a straight line.
  */
-const RIBBON = { cx: 620, bottom: 708, curve: 0.0009, usable: 378, fill: 0.95 }
+const RIBBON = { cx: 620, bottom: 706, curve: 0.00034, usable: 378, fill: 0.92 }
 const SANS = '"Tajawal", "Reem Kufi", "Segoe UI", "Noto Naskh Arabic", sans-serif'
 
 let posterPromise: Promise<HTMLImageElement> | null = null
@@ -83,11 +94,11 @@ function ribbonBottom(x: number) {
  * is measured against the ribbon, not fixed, so a long name shrinks instead of spilling.
  */
 function drawName(ctx: CanvasRenderingContext2D, name: string) {
-  ctx.font = `800 100px ${SANS}`
+  ctx.font = `700 100px ${SANS}`
   const at100 = ctx.measureText(name).width || 1
-  const size = Math.max(16, Math.min(66, Math.round((RIBBON.usable * RIBBON.fill * 100) / at100)))
+  const size = Math.max(16, Math.min(62, Math.round((RIBBON.usable * RIBBON.fill * 100) / at100)))
 
-  ctx.font = `800 ${size}px ${SANS}`
+  ctx.font = `700 ${size}px ${SANS}`
   const width = Math.ceil(ctx.measureText(name).width)
   const height = Math.ceil(size * 2)
   const pad = 24
@@ -96,7 +107,7 @@ function drawName(ctx: CanvasRenderingContext2D, name: string) {
   line.height = height
   const lineCtx = line.getContext('2d')
   if (!lineCtx) throw new Error('no-canvas')
-  lineCtx.font = `800 ${size}px ${SANS}`
+  lineCtx.font = `700 ${size}px ${SANS}`
   lineCtx.direction = 'rtl'
   lineCtx.textAlign = 'center'
   lineCtx.textBaseline = 'alphabetic'
@@ -109,13 +120,13 @@ function drawName(ctx: CanvasRenderingContext2D, name: string) {
   for (let i = 0; i < line.width; i += 1) {
     const destX = left + i
     const baseline = ribbonBottom(destX) - descender
-    ctx.drawImage(line, i, 0, 1, height, destX, baseline - height / 2, 1.6, height)
+    ctx.drawImage(line, i, 0, 1, height, destX, baseline - height / 2, 1.25, height)
   }
 }
 
 /** Paints the artwork's own code out of the card, leaving the card and its border alone. */
 function clearArtworkCode(ctx: CanvasRenderingContext2D) {
-  const { x, y, w, h } = CARD_INNER
+  const { x, y, w, h } = CARD_WHITE
   const image = ctx.getImageData(x, y, w, h)
   const data = image.data
   for (let i = 0; i < data.length; i += 4) {
@@ -149,6 +160,70 @@ function clearArtworkName(ctx: CanvasRenderingContext2D) {
   ctx.putImageData(image, x, y)
 }
 
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    image.onload = () => resolve(image)
+    image.onerror = () => reject(new Error('logo-image'))
+    image.src = src
+  })
+}
+
+/**
+ * Takes the artwork's tree out and puts the shop's logo where it stood: the cream it stood
+ * on is repainted, then the logo sits on a soft white plate so a logo with its own
+ * background still reads as the shop's mark and not as a pasted rectangle.
+ */
+function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
+  const { x, y, w, h } = LOGO_AREA
+  const box = { x: x + 12, y: y + 10, w: w - 24, h: h - 20 }
+  const scale = Math.min(box.w / logo.naturalWidth, box.h / logo.naturalHeight)
+  const lw = Math.max(1, Math.round(logo.naturalWidth * scale))
+  const lh = Math.max(1, Math.round(logo.naturalHeight * scale))
+  const lx = Math.round(box.x + (box.w - lw) / 2)
+  const ly = Math.round(box.y + (box.h - lh) / 2)
+
+  const pad = 14
+
+  const rounded = (rx: number, ry: number, rw: number, rh: number, radius: number) => {
+    const r = Math.min(radius, rh / 2, rw / 2)
+    ctx.beginPath()
+    ctx.moveTo(rx + r, ry)
+    ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, r)
+    ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, r)
+    ctx.arcTo(rx, ry + rh, rx, ry, r)
+    ctx.arcTo(rx, ry, rx + rw, ry, r)
+    ctx.closePath()
+  }
+
+  // the tree comes out first, in the poster's own cream: the fill is repeated in growing,
+  // fading passes so its edge feathers into the artwork instead of showing as a rectangle
+  const wash = ctx.createLinearGradient(0, y, 0, y + h)
+  wash.addColorStop(0, '#fafaef')
+  wash.addColorStop(1, '#f6f6e8')
+  for (let pass = 7; pass >= 0; pass -= 1) {
+    const grow = pass * 5
+    ctx.globalAlpha = pass === 0 ? 1 : 0.14
+    rounded(x - grow, y - grow, w + grow * 2, h + grow * 2, 40 + grow)
+    ctx.fillStyle = wash
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+
+  // the shop's mark on a soft white plate, so a logo with its own background still reads
+  ctx.save()
+  ctx.shadowColor = 'rgba(24, 66, 44, 0.14)'
+  ctx.shadowBlur = 20
+  ctx.shadowOffsetY = 6
+  rounded(lx - pad, ly - pad, lw + pad * 2, lh + pad * 2, 30)
+  ctx.fillStyle = '#ffffff'
+  ctx.fill()
+  ctx.restore()
+
+  ctx.drawImage(logo, lx, ly, lw, lh)
+}
+
 async function drawPoster(input: QrPdfInput): Promise<string> {
   const canvas = document.createElement('canvas')
   canvas.width = CANVAS_W
@@ -162,6 +237,13 @@ async function drawPoster(input: QrPdfInput): Promise<string> {
   clearArtworkCode(ctx)
   clearArtworkName(ctx)
 
+  // the shop's own mark where the artwork had ours
+  try {
+    drawLogo(ctx, await loadImage(input.logoUrl || PLATFORM_LOGO))
+  } catch {
+    // a logo that will not load leaves the clean cream it was going to stand on
+  }
+
   // the shop's name, where the artwork has the ribbon
   try {
     await document.fonts?.ready
@@ -170,13 +252,28 @@ async function drawPoster(input: QrPdfInput): Promise<string> {
   }
   drawName(ctx, input.nameAr)
 
-  // the shop's own code, inside the white card, on whole modules
+  // the shop's own code, on whole modules, with a real quiet zone around it
   const qr = await loadSvg(input.qrSvg)
   const modules = svgModules(input.qrSvg)
-  const side = modules > 0 ? Math.floor(QR_BOX.size / modules) * modules : QR_BOX.size
-  const left = QR_BOX.x + Math.round((QR_BOX.size - side) / 2)
-  const top = QR_BOX.y + Math.round((QR_BOX.size - side) / 2)
-  ctx.drawImage(qr, left, top, side, side)
+  const frame = { x: CARD_WHITE.x + 8, y: CARD_WHITE.y + 8, w: CARD_WHITE.w - 16, h: CARD_WHITE.h - 16 }
+  let side = frame.w
+  if (modules > 0) {
+    const module = Math.floor(frame.h / (modules + QUIET_MODULES * 2))
+    side = module * modules
+    const quiet = module * QUIET_MODULES
+    void quiet
+    const left = Math.round(frame.x + (frame.w - side) / 2)
+    const top = Math.round(frame.y + (frame.h - side) / 2)
+    ctx.drawImage(qr, left, top, side, side)
+    // a hairline keeps the frame from looking like the code bleeds into it
+    ctx.strokeStyle = 'rgba(23, 99, 47, 0.14)'
+    ctx.lineWidth = 1
+    ctx.strokeRect(left - quiet + 0.5, top - quiet + 0.5, side + quiet * 2 - 1, side + quiet * 2 - 1)
+  } else {
+    const left = Math.round(frame.x + (frame.w - side) / 2)
+    const top = Math.round(frame.y + (frame.h - side) / 2)
+    ctx.drawImage(qr, left, top, side, side)
+  }
 
   return canvas.toDataURL('image/jpeg', 0.95)
 }
