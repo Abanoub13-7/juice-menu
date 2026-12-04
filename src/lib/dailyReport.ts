@@ -1,17 +1,16 @@
 import { supabase } from './supabase'
 import { OrderError } from './orders'
-import type { OrderItemRecord, OrderRecord, OrderWithItems } from '../types/order'
+import type { OrderWithItems } from '../types/order'
 import { BUSINESS_TIME_ZONE } from '../utils/format'
+import { DEFAULT_SHOP_ID } from './shop'
 
 /**
  * Read-only data access for the daily order report.
- * It only SELECTs from the existing `orders` / `order_items` tables through the
- * signed-in (authenticated) session, so the existing RLS policies decide what is
- * visible. Nothing here writes, and no new database objects are required.
+ * It goes through the `list_orders_for_day_shop` function, which checks that the
+ * signed-in user is a member of the shop and returns that shop's orders for the
+ * requested window in one call. Nothing here writes, and the browser never reads
+ * `orders` / `order_items` directly.
  */
-
-const PAGE_SIZE = 1000
-const ID_CHUNK = 100
 
 function requireClient() {
   if (!supabase) {
@@ -61,8 +60,6 @@ export function isValidDateString(value: string): boolean {
 
 /**
  * Fetches EVERY order created on `dateStr` (business-local day) with its items.
- * Pages through results until the server returns an empty page, so it stays
- * correct even if the project's max-rows setting is lower than PAGE_SIZE.
  * No status filter is applied: all statuses are included.
  */
 export async function listOrdersForDay(dateStr: string): Promise<OrderWithItems[]> {
@@ -71,49 +68,11 @@ export async function listOrdersForDay(dateStr: string): Promise<OrderWithItems[
   const startIso = startOfZonedDay(dateStr).toISOString()
   const endIso = startOfZonedDay(addDaysToDateString(dateStr, 1)).toISOString()
 
-  const orders = new Map<string, OrderRecord>()
-  for (let from = 0; ; ) {
-    const { data, error } = await client
-      .from('orders')
-      .select('*')
-      .gte('created_at', startIso)
-      .lt('created_at', endIso)
-      .order('created_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, from + PAGE_SIZE - 1)
-    if (error) throw new OrderError('تعذر تحميل طلبات اليوم', error.message)
-    const rows = (data ?? []) as OrderRecord[]
-    if (rows.length === 0) break
-    for (const row of rows) orders.set(row.id, row)
-    from += rows.length
-  }
-
-  const orderList = Array.from(orders.values())
-  const itemsByOrder = new Map<string, OrderItemRecord[]>()
-  for (let index = 0; index < orderList.length; index += ID_CHUNK) {
-    const ids = orderList.slice(index, index + ID_CHUNK).map((order) => order.id)
-    const seen = new Set<string>()
-    for (let from = 0; ; ) {
-      const { data, error } = await client
-        .from('order_items')
-        .select('*')
-        .in('order_id', ids)
-        .order('order_id', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, from + PAGE_SIZE - 1)
-      if (error) throw new OrderError('تعذر تحميل عناصر الطلبات', error.message)
-      const rows = (data ?? []) as OrderItemRecord[]
-      if (rows.length === 0) break
-      for (const row of rows) {
-        if (seen.has(row.id)) continue
-        seen.add(row.id)
-        const list = itemsByOrder.get(row.order_id) ?? []
-        list.push(row)
-        itemsByOrder.set(row.order_id, list)
-      }
-      from += rows.length
-    }
-  }
-
-  return orderList.map((order) => ({ ...order, items: itemsByOrder.get(order.id) ?? [] }))
+  const { data, error } = await client.rpc('list_orders_for_day_shop', {
+    p_shop_id: DEFAULT_SHOP_ID,
+    p_from: startIso,
+    p_to: endIso,
+  })
+  if (error) throw new OrderError('تعذر تحميل طلبات اليوم', error.message)
+  return (data ?? []) as OrderWithItems[]
 }

@@ -33,6 +33,8 @@ export interface OrderItemRecord {
 
 export interface OrderRecord {
   id: string
+  /** Which shop the order belongs to. Returned by the shop-scoped functions. */
+  shop_id?: string
   public_token: string
   display_code: string
   status: OrderStatus
@@ -41,8 +43,20 @@ export interface OrderRecord {
   updated_at: string
 }
 
+/** The shop's public details, as returned with a single order for the
+ *  customer's order page (name shown on screen and on the printed invoice). */
+export interface OrderShop {
+  id: string
+  name_ar: string
+  name_en: string
+  phone: string | null
+  address: string | null
+  currency_label: string | null
+}
+
 export interface OrderWithItems extends OrderRecord {
   items: OrderItemRecord[]
+  shop?: OrderShop
 }
 
 /** Shape sent from the client when creating an order — the server/DB layer

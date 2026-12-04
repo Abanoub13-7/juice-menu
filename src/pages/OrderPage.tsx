@@ -85,8 +85,8 @@ export default function OrderPage() {
     <div className="min-h-screen flex flex-col items-center bg-[#fbfaf6] px-4 py-8 text-[#20352a] print:py-2">
       <div className="w-full max-w-md">
         <div className="text-center mb-6 print:mb-3">
-          <p className="font-display text-2xl font-bold text-[#2f805e]">{storeConfig.nameAr}</p>
-          <p className="text-[11px] text-[#8a9187] print:text-black">{storeConfig.nameEn}</p>
+          <p className="font-display text-2xl font-bold text-[#2f805e]">{order.shop?.name_ar ?? storeConfig.nameAr}</p>
+          <p className="text-[11px] text-[#8a9187] print:text-black">{order.shop?.name_en ?? storeConfig.nameEn}</p>
         </div>
 
         <div className="rounded-[24px] bg-white border border-[#e8e0d2] p-5 mb-4 shadow-sm print:border-black print:bg-white print:text-black">

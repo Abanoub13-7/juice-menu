@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import type { CartLine } from '../types/cart'
 import type { OrderStatus, OrderWithItems } from '../types/order'
 import { ORDER_STATUS_SEQUENCE } from '../types/order'
+import { DEFAULT_SHOP_ID } from './shop'
 
 export class OrderError extends Error {
   /** Arabic message safe to show directly to a customer. */
@@ -48,7 +49,10 @@ export async function createOrder(cartLines: CartLine[]): Promise<CreatedOrder> 
     notes: line.notes,
     addon_ids: line.addons.map((addon) => addon.id),
   }))
-  const { data, error } = await client.rpc('create_order', { p_items: items })
+  const { data, error } = await client.rpc('create_order', {
+    p_items: items,
+    p_shop_id: DEFAULT_SHOP_ID,
+  })
   if (error || !data) {
     throw new OrderError('تعذر إرسال الطلب، برجاء المحاولة مرة أخرى', error?.message)
   }
@@ -98,46 +102,29 @@ export function subscribeToOrder(token: string, onChange: (order: OrderWithItems
   }
 }
 
-/** Fetches the most recent orders (all statuses), newest first — the barista dashboard's main feed.
- *  Requires a signed-in (authenticated) session: the anon role has no SELECT
- *  policy on this table (see supabase/schema.sql), so this call fails for a
- *  logged-out visitor rather than silently exposing every order. */
+/** Fetches the most recent orders (all statuses) for this shop, newest first — the barista dashboard's main feed.
+ *  Requires a signed-in session that is a member of the shop: `list_orders_shop`
+ *  checks `shop_members` server-side, so a logged-out visitor gets an error
+ *  instead of someone else's orders. The browser never reads the tables directly. */
 export async function listOrders(limit = 100): Promise<OrderWithItems[]> {
   const client = requireClient()
-  const { data: orders, error } = await client
-    .from('orders')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(limit)
+  const { data, error } = await client.rpc('list_orders_shop', {
+    p_shop_id: DEFAULT_SHOP_ID,
+    p_limit: limit,
+  })
 
   if (error) throw new OrderError('تعذر تحميل الطلبات', error.message)
-  if (!orders || orders.length === 0) return []
-
-  const { data: items, error: itemsError } = await client
-    .from('order_items')
-    .select('*')
-    .in(
-      'order_id',
-      orders.map((o) => o.id),
-    )
-
-  if (itemsError) throw new OrderError('تعذر تحميل عناصر الطلبات', itemsError.message)
-
-  return orders.map((o) => ({ ...o, items: (items ?? []).filter((i) => i.order_id === o.id) }))
+  return (data ?? []) as OrderWithItems[]
 }
 
-/** Subscribes to any insert/update on orders — refreshes the barista dashboard live. */
+/** Keeps the barista dashboard live by polling. Realtime `postgres_changes` is gone:
+ *  it needs direct table SELECT, and the browser no longer has it. Polling hits
+ *  `list_orders_shop`, so it keeps working under the locked-down permissions. */
 export function subscribeToOrderFeed(onChange: () => void) {
-  const client = requireClient()
-  const poll = window.setInterval(onChange, 10000)
-  const channel = client
-    .channel('orders-feed')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => onChange())
-    .subscribe()
+  const poll = window.setInterval(onChange, 5000)
 
   return () => {
     window.clearInterval(poll)
-    client.removeChannel(channel)
   }
 }
 
@@ -157,7 +144,9 @@ export async function advanceOrderStatus(orderId: string, currentStatus: OrderSt
 }
 
 export async function deleteCompletedOrders(): Promise<number> {
-  const { data, error } = await requireClient().rpc('admin_delete_completed_orders')
+  const { data, error } = await requireClient().rpc('admin_delete_completed_orders', {
+    p_shop_id: DEFAULT_SHOP_ID,
+  })
   if (error) throw new OrderError('تعذر حذف الطلبات المكتملة', error.message)
   return Number(data ?? 0)
 }
