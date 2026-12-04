@@ -170,3 +170,72 @@ export async function platformStats(): Promise<PlatformStats> {
   if (!error && data) return { ...(data as PlatformStats), full: true }
   return todayOnlyStats()
 }
+
+export type SubscriptionStatus = 'active' | 'suspended'
+
+export interface ShopSubscriptionState {
+  shop_id: string
+  status: SubscriptionStatus
+  changed_at: string | null
+  changed_by_email: string | null
+  note: string | null
+}
+
+export interface SubscriptionEvent {
+  status: SubscriptionStatus
+  previous_status: SubscriptionStatus | null
+  note: string | null
+  changed_by_email: string | null
+  changed_at: string
+}
+
+/** The subscription state of every shop, for the dashboard. */
+export async function shopSubscriptionStates(): Promise<ShopSubscriptionState[]> {
+  const { data, error } = await client().rpc('platform_shop_subscription_state')
+  if (error) throw error
+  return (data ?? []) as ShopSubscriptionState[]
+}
+
+/** Turns a shop's subscription on or off. Platform admin only, enforced in the database. */
+export async function setShopSubscription(
+  shopId: string,
+  status: SubscriptionStatus,
+  note?: string | null,
+): Promise<{ shop_id: string; status: SubscriptionStatus; previous_status: SubscriptionStatus | null; changed_at: string }> {
+  const { data, error } = await client().rpc('platform_set_shop_subscription', {
+    p_shop_id: shopId,
+    p_status: status,
+    p_note: note ?? null,
+  })
+  if (error) throw error
+  return data as { shop_id: string; status: SubscriptionStatus; previous_status: SubscriptionStatus | null; changed_at: string }
+}
+
+/** Every change of one shop's state, newest first. */
+export async function shopSubscriptionHistory(shopId: string): Promise<SubscriptionEvent[]> {
+  const { data, error } = await client().rpc('platform_shop_subscription_history', { p_shop_id: shopId })
+  if (error) throw error
+  return (data ?? []) as SubscriptionEvent[]
+}
+
+export interface ShopSubscriptionSnapshot {
+  shop_id: string
+  subscription_status: SubscriptionStatus
+  subscription_changed_at: string | null
+  subscription_note: string | null
+  is_active: boolean
+}
+
+/**
+ * The state a customer page may read. Returns null when the function is not installed yet,
+ * so a shop keeps working normally until the subscription feature is live.
+ */
+export async function shopSubscriptionBySlug(slug: string): Promise<ShopSubscriptionSnapshot | null> {
+  const sb = supabase
+  if (!sb) return null
+  const { data, error } = await sb.rpc('get_shop_state_by_slug', { p_slug: slug })
+  if (error) return null
+  const row = (Array.isArray(data) ? data[0] : data) as ShopSubscriptionSnapshot | null
+  if (!row || typeof row.subscription_status !== 'string') return null
+  return row
+}

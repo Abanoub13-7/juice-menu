@@ -4,6 +4,7 @@ import { useMatch } from 'react-router-dom'
 import { DEFAULT_SHOP_ID, setActiveShopId } from '../lib/shop'
 import { isValidSlug, shopPath } from '../lib/shopPath'
 import { loadShop, shopToConfig, type Shop } from '../lib/shopRecord'
+import { shopSubscriptionBySlug, type ShopSubscriptionSnapshot } from '../lib/platform'
 import type { StoreConfig } from '../config/store'
 
 type ShopState =
@@ -14,6 +15,8 @@ type ShopState =
 
 interface ShopContextValue {
   state: ShopState
+  /** The shop's subscription state, or null when the platform has not installed it. */
+  subscription: ShopSubscriptionSnapshot | null
   retry: () => void
 }
 
@@ -30,6 +33,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   // Old paths (/, /order, /barista, ...) belong to the original shop and are redirected by the router.
   const slug = urlSlug ?? DEFAULT_SHOP_ID
   const [state, setState] = useState<ShopState>({ status: 'loading', slug })
+  const [subscription, setSubscription] = useState<ShopSubscriptionSnapshot | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -39,8 +43,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       return
     }
     setState({ status: 'loading', slug })
-    void loadShop(slug).then((result) => {
+    void Promise.all([loadShop(slug), shopSubscriptionBySlug(slug).catch(() => null)]).then(([result, sub]) => {
       if (cancelled) return
+      setSubscription(sub)
       if (result.status === 'found') {
         setActiveShopId(result.shop.id)
         setState({ status: 'ready', slug, shop: result.shop, config: shopToConfig(result.shop) })
@@ -65,7 +70,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setMeta('link[rel="canonical"]', 'href', `${window.location.origin}${shopPath(shop.id)}`)
   }, [state])
 
-  const value = useMemo<ShopContextValue>(() => ({ state, retry: () => setAttempt((n) => n + 1) }), [state])
+  const value = useMemo<ShopContextValue>(() => ({ state, subscription, retry: () => setAttempt((n) => n + 1) }), [state, subscription])
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>
 }
 
@@ -73,6 +78,11 @@ function useShopContext(): ShopContextValue {
   const ctx = useContext(ShopContext)
   if (!ctx) throw new Error('Shop hooks must be used inside ShopProvider')
   return ctx
+}
+
+/** The shop's subscription state: active, suspended, or null when the feature is not installed. */
+export function useShopSubscription(): ShopSubscriptionSnapshot | null {
+  return useShopContext().subscription
 }
 
 /** Loading / ready / missing / error state of the current shop. */

@@ -8,10 +8,16 @@ import {
   platformOverview,
   platformStats,
   resetAccountPassword,
+  setShopSubscription,
+  shopSubscriptionHistory,
+  shopSubscriptionStates,
   subscribeToOrders,
   type PlatformShopRow,
   type PlatformStats,
   type ResetResult,
+  type ShopSubscriptionState,
+  type SubscriptionEvent,
+  type SubscriptionStatus,
 } from '../lib/platform'
 import { exportShopQrPdf, serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -28,6 +34,10 @@ function count(value: number) {
 function lastOrderLabel(iso: string | null) {
   if (!iso) return 'لسه مفيش طلبات'
   return new Date(iso).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+}
+
+function stamp(iso: string) {
+  return new Date(iso).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
 function dayLabel(day: string) {
@@ -50,14 +60,30 @@ export default function PlatformPage() {
   const [deleteTarget, setDeleteTarget] = useState<PlatformShopRow | null>(null)
   const [deleted, setDeleted] = useState<string | null>(null)
   const [exporting, setExporting] = useState<string | null>(null)
+  const [subs, setSubs] = useState<Record<string, ShopSubscriptionState>>({})
+  const [subsReady, setSubsReady] = useState(false)
+  const [busySub, setBusySub] = useState<string | null>(null)
+  const [historyFor, setHistoryFor] = useState<string | null>(null)
+  const [history, setHistory] = useState<SubscriptionEvent[]>([])
   const refreshRef = useRef<() => void>(() => {})
   const qrRefs = useRef<Record<string, HTMLDivElement | null>>({})
 
   const load = useCallback(async () => {
     try {
-      const [list, figures] = await Promise.all([platformOverview(), platformStats().catch(() => null)])
+      let statesOk = true
+      const [list, figures, states] = await Promise.all([
+        platformOverview(),
+        platformStats().catch(() => null),
+        shopSubscriptionStates().catch(() => {
+          // the subscription feature is not installed yet: show no state rather than a guess
+          statesOk = false
+          return [] as ShopSubscriptionState[]
+        }),
+      ])
       setRows(list)
       if (figures) setStats(figures)
+      setSubs(Object.fromEntries(states.map((state) => [state.shop_id, state])))
+      setSubsReady(statesOk)
       setError(null)
     } catch {
       setError('تعذر تحميل بيانات المحلات')
@@ -162,6 +188,39 @@ export default function PlatformPage() {
       setError('تعذر تجهيز ملف الـ PDF')
     } finally {
       setExporting(null)
+    }
+  }
+
+  async function toggleSubscription(row: PlatformShopRow) {
+    const current: SubscriptionStatus = subs[row.shop_id]?.status ?? 'active'
+    const next: SubscriptionStatus = current === 'active' ? 'suspended' : 'active'
+    const question = next === 'suspended'
+      ? `هيتوقف اشتراك «${row.name_ar}».\n\nالمنيو بتاعه مش هيظهر للعملاء، وأي طلب جديد هيترفض من السيرفر. مفيش أي بيانات هتتحذف، وتقدر تفعله تاني في أي وقت.\n\nتكمل؟`
+      : `هيتفعل اشتراك «${row.name_ar}» تاني، والمنيو والطلبات هيرجعوا زي ما كانوا.\n\nتكمل؟`
+    if (!window.confirm(question)) return
+    setBusySub(row.shop_id)
+    setError(null)
+    try {
+      await setShopSubscription(row.shop_id, next)
+      const states = await shopSubscriptionStates()
+      setSubs(Object.fromEntries(states.map((state) => [state.shop_id, state])))
+    } catch {
+      setError('تعذر تغيير حالة الاشتراك، جرّب تاني')
+    } finally {
+      setBusySub(null)
+    }
+  }
+
+  async function openHistory(shopId: string) {
+    if (historyFor === shopId) {
+      setHistoryFor(null)
+      return
+    }
+    try {
+      setHistory(await shopSubscriptionHistory(shopId))
+      setHistoryFor(shopId)
+    } catch {
+      setError('تعذر تحميل سجل الاشتراك')
     }
   }
 
@@ -428,9 +487,58 @@ export default function PlatformPage() {
                   )}
                 </div>
 
-                <p className="mb-3 text-[11px] text-[#687268]">
+                <p className="mb-2 text-[11px] text-[#687268]">
                   {count(row.staff_count)} حساب · {count(row.catalog_count)} صف سعر
                 </p>
+
+                {subsReady && (() => {
+                  const state = subs[row.shop_id]
+                  const status: SubscriptionStatus = state?.status ?? 'active'
+                  const suspended = status === 'suspended'
+                  return (
+                    <div className={`mb-3 rounded-2xl border px-3 py-2 ${suspended ? 'border-[#f3d9d9] bg-[#fdecec]' : 'border-[#d8e7de] bg-[#f1f7f3]'}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-[11px] font-bold ${suspended ? 'text-[#9b2c2c]' : 'text-[#2f805e]'}`}>
+                          {suspended ? 'الاشتراك موقوف' : 'الاشتراك نشط'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busySub === row.shop_id}
+                          onClick={() => void toggleSubscription(row)}
+                          className={`rounded-full border px-3 py-1.5 text-[11px] font-bold disabled:opacity-50 ${suspended ? 'border-[#2f805e] text-[#2f805e]' : 'border-[#e0a0a0] text-[#9b2c2c]'}`}
+                        >
+                          {busySub === row.shop_id ? 'بيتغيّر...' : suspended ? 'تفعيل الاشتراك' : 'إيقاف مؤقت'}
+                        </button>
+                      </div>
+                      {suspended && state?.changed_at && (
+                        <p className="mt-1 text-[10px] leading-relaxed text-[#9b2c2c]">
+                          موقوف من {stamp(state.changed_at)}
+                          {state.changed_by_email ? ` · ${state.changed_by_email}` : ''}
+                          {state.note ? ` · ${state.note}` : ''}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void openHistory(row.shop_id)}
+                        className="mt-1 text-[10px] font-bold text-[#687268] underline"
+                      >
+                        {historyFor === row.shop_id ? 'إخفاء السجل' : 'سجل الاشتراك'}
+                      </button>
+                      {historyFor === row.shop_id && (
+                        <ul className="mt-1 space-y-0.5">
+                          {history.length === 0 && <li className="text-[10px] text-[#687268]">مفيش تغييرات مسجّلة</li>}
+                          {history.map((event, index) => (
+                            <li key={`${event.changed_at}-${index}`} className="text-[10px] text-[#687268]">
+                              {event.status === 'suspended' ? 'إيقاف' : 'تفعيل'} · {stamp(event.changed_at)}
+                              {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
+                              {event.note ? ` · ${event.note}` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )
+                })()}
 
                 <div className="mb-2 flex flex-wrap gap-2">
                   <Link

@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { LogOut, ReceiptText, Store, Users } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
-import { useShopPath, useStoreConfig } from '../context/ShopContext'
+import { useShopPath, useShopSubscription, useStoreConfig } from '../context/ShopContext'
 import type { ShopRole } from '../lib/staff'
 
 type Props = { admin?: boolean; role?: ShopRole | null }
@@ -14,6 +14,8 @@ type Props = { admin?: boolean; role?: ShopRole | null }
  */
 export default function StaffNav({ admin, role }: Props) {
   const storeConfig = useStoreConfig()
+  const subscription = useShopSubscription()
+  const suspended = subscription?.subscription_status === 'suspended'
   const p = useShopPath()
   const location = useLocation()
   const [platformAdmin, setPlatformAdmin] = useState(false)
@@ -73,6 +75,11 @@ export default function StaffNav({ admin, role }: Props) {
           })}
         </nav>
       </div>
+      {suspended && (
+        <div dir="rtl" className="border-t border-[#f3d9d9] bg-[#fdecec] px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#9b2c2c]">
+          اشتراك المحل موقوف مؤقتًا: الطلبات الجديدة متوقفة، والمنيو مش ظاهر للعملاء. كل بياناتك ومكانها زي ما هي.
+        </div>
+      )}
     </header>
   )
 }

@@ -15,10 +15,13 @@ import { Link } from 'react-router-dom'
 import { getStoredCustomerOrders, forgetCustomerOrder, setActiveCustomerOrderToken, type StoredCustomerOrder } from '../lib/customerOrderStorage'
 import { getOrderByToken } from '../lib/orders'
 import { ORDER_STATUS_LABELS_AR, type OrderStatus } from '../types/order'
-import { useShopPath } from '../context/ShopContext'
+import { useShopIfReady, useShopPath, useShopSubscription } from '../context/ShopContext'
+import ShopUnavailable from '../components/ShopUnavailable'
 
 export default function MenuPage() {
   const p = useShopPath()
+  const subscription = useShopSubscription()
+  const shop = useShopIfReady()
   const [searchOpen, setSearchOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
@@ -62,6 +65,12 @@ export default function MenuPage() {
 
   const scrollToStoreInfo = () => {
     document.getElementById('store-info')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  // A suspended shop shows a message instead of the menu and the order form. The order
+  // itself is refused by the database, so hiding the UI is not what stops it.
+  if (subscription?.subscription_status === 'suspended') {
+    return <ShopUnavailable nameAr={shop?.name_ar ?? ''} nameEn={shop?.name_en ?? null} phone={shop?.phone ?? null} />
   }
 
   if (error) {
