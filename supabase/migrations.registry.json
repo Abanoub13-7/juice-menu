@@ -120,6 +120,11 @@
       "version": "20261204220000",
       "name": "create_order_authenticated_grant",
       "md5": "b0c4491ec1ab074a04e1bad08230da81"
+    },
+    {
+      "version": "20261204230000",
+      "name": "platform_dashboard",
+      "md5": "dd0c91f2558af515881587b5bd98ba8f"
     }
   ]
 }
