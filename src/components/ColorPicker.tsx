@@ -114,7 +114,9 @@ export default function ColorPicker({ open, title, value, onCancel, onConfirm }:
           </span>
         </div>
 
-        {/* the wheel: drag anywhere on it, the angle is the hue */}
+        {/* The wheel: drag anywhere on it and the angle from 3 o'clock, clockwise, is the hue.
+            The gradient starts at 90deg for exactly that reason - red sits at 3 o'clock, cyan at
+            9 - so the marker and the ring always agree. */}
         <div
           ref={wheelRef}
           className="relative mx-auto touch-none select-none"
@@ -133,7 +135,7 @@ export default function ColorPicker({ open, title, value, onCancel, onConfirm }:
           <div
             className="absolute inset-0 rounded-full"
             style={{
-              background: 'conic-gradient(from -90deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)',
+              background: 'conic-gradient(from 90deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)',
               WebkitMask: 'radial-gradient(circle, transparent 57%, #000 59%)',
               mask: 'radial-gradient(circle, transparent 57%, #000 59%)',
             }}
