@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ChevronLeft, Copy, ExternalLink, RefreshCw, Share2, Trash2 } from 'lucide-react'
+import { ChevronLeft, Copy, ExternalLink, FileDown, KeyRound, LogIn, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
-import { platformOverview, resetAccountPassword, subscribeToOrders, type PlatformShopRow, type ResetResult, type ShopDeleteResult } from '../lib/platform'
-import DeleteShopDialog from '../components/DeleteShopDialog'
+import {
+  platformOverview,
+  platformStats,
+  resetAccountPassword,
+  subscribeToOrders,
+  type PlatformShopRow,
+  type PlatformStats,
+  type ResetResult,
+} from '../lib/platform'
+import { exportShopQrPdf, serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured } from '../lib/supabase'
+import DeleteShopDialog from '../components/DeleteShopDialog'
 
 function money(value: number) {
-  return `${Number(value).toLocaleString('ar-EG')} ج.م`
+  return `${Number(value).toLocaleString('ar-EG', { maximumFractionDigits: 2 })} ج.م`
 }
 
 function count(value: number) {
@@ -18,15 +27,20 @@ function count(value: number) {
 
 function lastOrderLabel(iso: string | null) {
   if (!iso) return 'لسه مفيش طلبات'
-  return new Date(iso).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
 }
 
-/** /platform: every shop, what it did today, and the links the platform owner hands out. */
+function dayLabel(day: string) {
+  return new Date(`${day}T00:00:00`).toLocaleDateString('ar-EG', { weekday: 'short' })
+}
+
+/** /platform: the whole platform in one page — the numbers, then each shop. */
 export default function PlatformPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [allowed, setAllowed] = useState(false)
   const [rows, setRows] = useState<PlatformShopRow[]>([])
+  const [stats, setStats] = useState<PlatformStats | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const [live, setLive] = useState(false)
@@ -35,12 +49,15 @@ export default function PlatformPage() {
   const [reset, setReset] = useState<ResetResult | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<PlatformShopRow | null>(null)
   const [deleted, setDeleted] = useState<string | null>(null)
+  const [exporting, setExporting] = useState<string | null>(null)
   const refreshRef = useRef<() => void>(() => {})
+  const qrRefs = useRef<Record<string, HTMLDivElement | null>>({})
 
   const load = useCallback(async () => {
     try {
-      const list = await platformOverview()
+      const [list, figures] = await Promise.all([platformOverview(), platformStats().catch(() => null)])
       setRows(list)
+      if (figures) setStats(figures)
       setError(null)
     } catch {
       setError('تعذر تحميل بيانات المحلات')
@@ -125,11 +142,30 @@ export default function PlatformPage() {
     await copy(text, key)
   }
 
+  async function downloadQr(row: PlatformShopRow) {
+    const svg = serializeQrSvg(qrRefs.current[row.shop_id] ?? null)
+    if (!svg) {
+      setError('مش لاقي كود الـ QR على الصفحة، جرّب تحديثها')
+      return
+    }
+    setExporting(row.shop_id)
+    setError(null)
+    try {
+      await exportShopQrPdf({
+        nameAr: row.name_ar,
+        nameEn: row.name_en,
+        slug: row.shop_id,
+        url: `${window.location.origin}/s/${row.shop_id}`,
+        qrSvg: svg,
+      })
+    } catch {
+      setError('تعذر تجهيز ملف الـ PDF')
+    } finally {
+      setExporting(null)
+    }
+  }
+
   const origin = window.location.origin
-  const totals = rows.reduce(
-    (acc, row) => ({ orders: acc.orders + row.orders_today, revenue: acc.revenue + Number(row.revenue_today) }),
-    { orders: 0, revenue: 0 },
-  )
 
   if (loading) {
     return (
@@ -148,17 +184,41 @@ export default function PlatformPage() {
     )
   }
 
+  const daily = stats?.daily ?? []
+  const maxOrders = Math.max(1, ...daily.map((point) => point.orders))
+  const full = stats?.full ?? false
+  const allTimeTiles: [string, string][] = full
+    ? [
+        ['إجمالي الطلبات', count(stats?.orders_all ?? 0)],
+        ['إجمالي الإيراد', money(stats?.revenue_all ?? 0)],
+        ['المحلات', `${count(stats?.shops ?? 0)} · ${count(stats?.shops_active ?? 0)} نشط`],
+        ['حسابات الموظفين', count(stats?.staff ?? 0)],
+        ['صفوف المنيو', count(stats?.catalog_rows ?? 0)],
+        ['الفئات', count(stats?.categories ?? 0)],
+        ['الإضافات', count(stats?.addons ?? 0)],
+        ['آخر طلب', lastOrderLabel(stats?.last_order_at ?? null)],
+      ]
+    : [
+        ['المحلات', count(stats?.shops ?? 0)],
+        ['حسابات الموظفين', count(stats?.staff ?? 0)],
+        ['صفوف المنيو', count(stats?.catalog_rows ?? 0)],
+        ['آخر طلب', lastOrderLabel(stats?.last_order_at ?? null)],
+      ]
+
   return (
-    <div className="min-h-screen bg-[#fbfaf6] px-4 py-8 text-[#20352a]">
-      <div className="mx-auto w-full max-w-4xl">
-        <header className="mb-6 flex items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold">لوحة المنصة</h1>
+    <div className="min-h-screen bg-[#fbfaf6] px-4 py-6 text-[#20352a] sm:py-8">
+      <div className="mx-auto w-full max-w-6xl">
+        <header className="mb-5 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-bold sm:text-3xl">لوحة المنصة</h1>
             <p className="mt-1 text-sm text-[#687268]">
-              {count(rows.length)} محل · {count(totals.orders)} طلب النهارده · {money(totals.revenue)}
+              {count(rows.length)} محل · {count(stats?.orders_today ?? 0)} طلب النهارده · {money(stats?.revenue_today ?? 0)}
+            </p>
+            <p className="mt-1 text-[11px] text-[#8a9187]">
+              {live ? 'بيتحدّث لوحده مع كل طلب جديد' : 'التحديث التلقائي مش شغال'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => void load()}
@@ -173,39 +233,103 @@ export default function PlatformPage() {
           </div>
         </header>
 
-        <p className="mb-4 text-xs text-[#687268]">
-          {live ? 'بيتحدّث لوحده مع كل طلب جديد' : 'التحديث التلقائي مش شغال'}
-        </p>
-
-        {rows.length > 0 && (
-          <section className="mb-5 rounded-2xl border border-[#e8e0d2] bg-white p-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-bold">كل المحلات وإيميلاتها</p>
-              <span className="text-xs text-[#687268]">{count(rows.length)} محل</span>
-            </div>
-            <ul className="mt-2 divide-y divide-[#f0ece2]">
-              {rows.map((row) => (
-                <li key={row.shop_id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold">{row.name_ar}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-[#687268]" dir="ltr">
-                      {row.owner_emails || 'مفيش إيميل لصاحب المحل'}
-                    </span>
-                  </span>
-                  {row.owner_emails && (
-                    <button
-                      type="button"
-                      onClick={() => void copy(row.owner_emails as string, 'owner-' + row.shop_id)}
-                      className="shrink-0 rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]"
-                    >
-                      {copied === 'owner-' + row.shop_id ? 'اتنسخ' : 'نسخ الإيميل'}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
+        {deleted && (
+          <div className="mb-4 rounded-2xl border border-[#cfe3d8] bg-[#f1f7f3] px-4 py-3">
+            <p className="text-sm font-bold text-[#20352a]">{deleted}</p>
+            <button type="button" onClick={() => setDeleted(null)} className="mt-1 text-[11px] font-bold text-[#2f805e]">تمام</button>
+          </div>
         )}
+
+        {error && <p className="mb-4 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
+
+        {/* today */}
+        <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-base font-bold">النهارده</h2>
+            <span className="text-[11px] text-[#8a9187]">من نص الليل بتوقيت القاهرة</span>
+          </div>
+          <div className={`grid gap-2 text-center ${full ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            <div className="rounded-2xl bg-[#f5f0e4] px-2 py-3">
+              <p className="text-[10px] text-[#687268]">طلبات النهارده</p>
+              <p className="font-display text-xl">{count(stats?.orders_today ?? 0)}</p>
+            </div>
+            <div className="rounded-2xl bg-[#f5f0e4] px-2 py-3">
+              <p className="text-[10px] text-[#687268]">إيراد النهارده</p>
+              <p className="font-display text-base">{money(stats?.revenue_today ?? 0)}</p>
+            </div>
+            {full && (
+              <div className="rounded-2xl bg-[#f5f0e4] px-2 py-3">
+                <p className="text-[10px] text-[#687268]">متوسط الطلب (٣٠ يوم)</p>
+                <p className="font-display text-base">{money(stats?.avg_order_30d ?? 0)}</p>
+              </div>
+            )}
+          </div>
+          {full && (
+          <div className="mt-2 grid grid-cols-4 gap-2 text-center">
+            {([
+              ['جديد', stats?.status_today.new ?? 0],
+              ['قيد التحضير', stats?.status_today.preparing ?? 0],
+              ['جاهز', stats?.status_today.ready ?? 0],
+              ['مكتمل', stats?.status_today.completed ?? 0],
+            ] as [string, number][]).map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-[#eee8dd] px-1 py-2">
+                <p className="text-[10px] text-[#687268]">{label}</p>
+                <p className="font-display text-sm">{count(value)}</p>
+              </div>
+            ))}
+          </div>
+          )}
+        </section>
+
+        {/* last seven days */}
+        {full && (
+        <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-base font-bold">آخر ٧ أيام</h2>
+            <span className="text-[11px] text-[#687268]">
+              {count(stats?.orders_7d ?? 0)} طلب · {money(stats?.revenue_7d ?? 0)}
+            </span>
+          </div>
+          <div className="flex h-28 items-end justify-between gap-1.5">
+            {daily.map((point) => (
+              <div key={point.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                <span className="text-[10px] text-[#687268]">{point.orders > 0 ? count(point.orders) : ''}</span>
+                <div
+                  className={`w-full rounded-t-lg ${point.orders > 0 ? 'bg-[#2f805e]' : 'bg-[#e8e0d2]'}`}
+                  style={{ height: `${Math.max(6, Math.round((point.orders / maxOrders) * 84))}px` }}
+                  title={`${point.day}: ${point.orders}`}
+                />
+                <span className="truncate text-[10px] text-[#8a9187]">{dayLabel(point.day)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+        )}
+
+        {/* all time */}
+        <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-base font-bold">المنصة كلها</h2>
+            <span className="text-[11px] text-[#8a9187]">من أول يوم</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {allTimeTiles.map(([label, value]) => (
+              <div key={label} className="rounded-2xl border border-[#eee8dd] px-2 py-2.5 text-center">
+                <p className="text-[10px] text-[#687268]">{label}</p>
+                <p className="font-display text-sm">{value}</p>
+              </div>
+            ))}
+          </div>
+          {full && (
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#687268]">
+              <span>طلبات ٣٠ يوم: {count(stats?.orders_30d ?? 0)} · {money(stats?.revenue_30d ?? 0)}</span>
+              <span>محلات جديدة في ٣٠ يوم: {count(stats?.shops_new_30d ?? 0)}</span>
+              {stats?.top_shop_30d && (
+                <span>أكتر محل طلبات في ٣٠ يوم: {stats.top_shop_30d.name_ar} ({count(stats.top_shop_30d.orders)})</span>
+              )}
+            </div>
+          )}
+        </section>
 
         {me && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8e0d2] bg-white px-4 py-3">
@@ -247,26 +371,28 @@ export default function PlatformPage() {
           </div>
         )}
 
-        {deleted && (
-          <div className="mb-4 rounded-2xl border border-[#cfe3d8] bg-[#f1f7f3] px-4 py-3">
-            <p className="text-sm font-bold text-[#20352a]">{deleted}</p>
-            <button type="button" onClick={() => setDeleted(null)} className="mt-1 text-[11px] font-bold text-[#2f805e]">تمام</button>
-          </div>
-        )}
-
-        {error && <p className="mb-4 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-lg font-bold">المحلات</h2>
+          <span className="text-[11px] text-[#687268]">{count(rows.length)} محل</span>
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           {rows.map((row) => {
             const menuUrl = `${origin}/s/${row.shop_id}`
+            const loginUrl = `${origin}/s/${row.shop_id}/barista/login`
             return (
-              <article key={row.shop_id} className="rounded-[24px] border border-[#e8e0d2] bg-white p-5 shadow-sm">
+              <article key={row.shop_id} className="flex flex-col rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
                 <div className="mb-3 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="truncate font-display text-lg font-bold">{row.name_ar}</h2>
+                    <Link to={`/s/${row.shop_id}/barista`} className="block truncate font-display text-lg font-bold hover:text-[#2f805e]">
+                      {row.name_ar}
+                    </Link>
                     <p dir="ltr" className="truncate text-xs text-[#8a9187]">{row.name_en} · {row.shop_id}</p>
                   </div>
-                  <div className="shrink-0 rounded-2xl border border-[#e8e0d2] p-1.5">
+                  <div
+                    ref={(element) => { qrRefs.current[row.shop_id] = element }}
+                    className="shrink-0 rounded-2xl border border-[#e8e0d2] p-1.5"
+                  >
                     <QRCodeSVG value={menuUrl} size={64} />
                   </div>
                 </div>
@@ -282,12 +408,12 @@ export default function PlatformPage() {
                   </div>
                   <div className="rounded-xl bg-[#f5f0e4] px-2 py-2">
                     <dt className="text-[10px] text-[#687268]">آخر طلب</dt>
-                    <dd className="font-display text-sm">{lastOrderLabel(row.last_order_at)}</dd>
+                    <dd className="font-display text-[11px]">{lastOrderLabel(row.last_order_at)}</dd>
                   </div>
                 </dl>
 
                 <p className="mb-1 text-[11px] text-[#687268]">إيميل صاحب المحل</p>
-                <div className="mb-3 flex items-center gap-2">
+                <div className="mb-2 flex items-center gap-2">
                   <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-[#e5ded1] px-2 py-1.5 text-xs">
                     {row.owner_emails ?? 'مفيش صاحب محل مسجّل'}
                   </span>
@@ -302,12 +428,62 @@ export default function PlatformPage() {
                   )}
                 </div>
 
-                <p className="mb-2 text-[11px] text-[#687268]">
+                <p className="mb-3 text-[11px] text-[#687268]">
                   {count(row.staff_count)} حساب · {count(row.catalog_count)} صف سعر
                 </p>
 
+                <div className="mb-2 flex flex-wrap gap-2">
+                  <Link
+                    to={`/s/${row.shop_id}/barista`}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2f805e] px-4 text-xs font-bold text-white"
+                  >
+                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    فتح المحل
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void downloadQr(row)}
+                    disabled={exporting === row.shop_id}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+                  >
+                    <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    {exporting === row.shop_id ? 'بيتجهز...' : 'QR كـ PDF'}
+                  </button>
+                  <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]">
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    المنيو
+                  </a>
+                </div>
+
                 <div className="mb-3 flex flex-wrap gap-2">
-                  {(row.owner_emails ?? '').split(',').map((e) => e.trim()).filter(Boolean).map((email) => (
+                  <button
+                    type="button"
+                    onClick={() => void copy(menuUrl, `link-${row.shop_id}`)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    {copied === `link-${row.shop_id}` ? 'اتنسخ' : 'نسخ رابط المنيو'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void share(menuUrl, row.name_ar, `share-${row.shop_id}`)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+                  >
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    إرسال المنيو
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copy(loginUrl, `login-${row.shop_id}`)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    {copied === `login-${row.shop_id}` ? 'اتنسخ' : 'رابط دخول صاحب المحل'}
+                  </button>
+                </div>
+
+                <div className="mt-auto flex flex-wrap gap-2 border-t border-[#f0ece2] pt-3">
+                  {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).map((email) => (
                     <button
                       key={email}
                       type="button"
@@ -318,38 +494,12 @@ export default function PlatformPage() {
                       كلمة مرور جديدة
                     </button>
                   ))}
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <a href={menuUrl} target="_blank" rel="noreferrer" className="rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]">
-                    المنيو
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void copy(menuUrl, `link-${row.shop_id}`)}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]"
-                  >
-                    <Copy className="h-3 w-3" aria-hidden="true" />
-                    {copied === `link-${row.shop_id}` ? 'اتنسخ' : 'نسخ رابط المنيو'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void share(menuUrl, row.name_ar, `link-${row.shop_id}`)}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]"
-                  >
-                    <Share2 className="h-3 w-3" aria-hidden="true" />
-                    إرسال المنيو
-                  </button>
-                  <a href={`${origin}/s/${row.shop_id}/barista/login`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]">
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    دخول الباريستا
-                  </a>
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(row)}
                     className="inline-flex items-center gap-1 rounded-full border border-[#f0c9c9] px-3 py-1.5 text-[11px] font-bold text-[#9b2c2c]"
                   >
-                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     حذف المحل
                   </button>
                 </div>
@@ -369,7 +519,7 @@ export default function PlatformPage() {
         <DeleteShopDialog
           shop={deleteTarget}
           onClose={() => setDeleteTarget(null)}
-          onDeleted={(result: ShopDeleteResult) => {
+          onDeleted={(result) => {
             setDeleteTarget(null)
             setDeleted(
               `اتحذف «${result.name_ar}»: ${count(result.deleted_products)} منتج، ${count(result.deleted_categories)} فئة، ` +

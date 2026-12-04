@@ -97,3 +97,76 @@ export async function deleteShop(shopId: string, confirm: string): Promise<ShopD
   if (!row) throw new Error('delete_failed')
   return row as ShopDeleteResult
 }
+
+export interface PlatformDailyPoint {
+  day: string
+  orders: number
+  revenue: number
+}
+
+export interface PlatformStats {
+  /** true when the figures came from platform_stats(); false when only today's numbers are available. */
+  full: boolean
+  generated_at: string
+  shops: number
+  shops_active: number
+  shops_new_30d: number
+  staff: number
+  catalog_rows: number
+  categories: number
+  addons: number
+  orders_today: number
+  revenue_today: number
+  orders_7d: number
+  revenue_7d: number
+  orders_30d: number
+  revenue_30d: number
+  orders_all: number
+  revenue_all: number
+  avg_order_30d: number
+  last_order_at: string | null
+  status_today: { new: number; preparing: number; ready: number; completed: number }
+  daily: PlatformDailyPoint[]
+  top_shop_30d: { shop_id: string; name_ar: string; orders: number } | null
+}
+
+/** Today's figures read from platform_overview, for when the stats function is not installed. */
+async function todayOnlyStats(): Promise<PlatformStats> {
+  const rows = await platformOverview()
+  const sum = (pick: (row: PlatformShopRow) => number) =>
+    rows.reduce((total, row) => total + Number(pick(row) ?? 0), 0)
+  const stamps = rows
+    .map((row) => row.last_order_at)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+  return {
+    full: false,
+    generated_at: new Date().toISOString(),
+    shops: rows.length,
+    shops_active: 0,
+    shops_new_30d: 0,
+    staff: sum((row) => row.staff_count),
+    catalog_rows: sum((row) => row.catalog_count),
+    categories: 0,
+    addons: 0,
+    orders_today: sum((row) => row.orders_today),
+    revenue_today: sum((row) => row.revenue_today),
+    orders_7d: 0,
+    revenue_7d: 0,
+    orders_30d: 0,
+    revenue_30d: 0,
+    orders_all: 0,
+    revenue_all: 0,
+    avg_order_30d: 0,
+    last_order_at: stamps.length > 0 ? stamps[stamps.length - 1] : null,
+    status_today: { new: 0, preparing: 0, ready: 0, completed: 0 },
+    daily: [],
+    top_shop_30d: null,
+  }
+}
+
+export async function platformStats(): Promise<PlatformStats> {
+  const { data, error } = await client().rpc('platform_stats')
+  if (!error && data) return { ...(data as PlatformStats), full: true }
+  return todayOnlyStats()
+}

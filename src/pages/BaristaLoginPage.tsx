@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { signInBarista } from '../lib/baristaAuth'
+import { getBaristaSession, signInBarista } from '../lib/baristaAuth'
 import { OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShopPath } from '../context/ShopContext'
@@ -13,6 +13,18 @@ export default function BaristaLoginPage() {
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
+
+  // The sign-in link the platform owner hands out: someone who is already signed
+  // in should land on the shop, not on a login form.
+  useEffect(() => {
+    let cancelled = false
+    void getBaristaSession().then((session) => {
+      if (cancelled || !session) return
+      const destination = (location.state as { from?: string } | null)?.from ?? p('barista')
+      navigate(destination, { replace: true })
+    })
+    return () => { cancelled = true }
+  }, [navigate, p, location.state])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
