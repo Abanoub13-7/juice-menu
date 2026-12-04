@@ -130,6 +130,11 @@
       "version": "20261204231500",
       "name": "orders_select_grant",
       "md5": "0fb89d86fe1603577419ecaa50f5bc8c"
+    },
+    {
+      "version": "20261204233000",
+      "name": "platform_revoke_sessions",
+      "md5": "31e2388b5249f8443378705264dd4ee2"
     }
   ]
 }
