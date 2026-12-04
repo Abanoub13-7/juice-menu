@@ -175,6 +175,11 @@
       "version": "20261204290000",
       "name": "shop_theme",
       "md5": "3e22a829cfa15358e40bbaeb5aae7a1e"
+    },
+    {
+      "version": "20261204300000",
+      "name": "shop_theme_overrides",
+      "md5": "28cefa9aaf8ba7ea46a62298738b7d2f"
     }
   ]
 }
