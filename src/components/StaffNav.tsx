@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { LogOut, ReceiptText, Store, Users } from 'lucide-react'
+import { AlertTriangle, LogOut, ReceiptText, Store, Users } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
@@ -20,6 +20,18 @@ export default function StaffNav({ admin, role }: Props) {
   const shop = useShopIfReady()
   const shopId = shop?.id
   const [billing, setBilling] = useState<ShopBilling | null>(null)
+  const [noticeRead, setNoticeRead] = useState(false)
+  const noticeKey = billing?.due_on ? `sub-notice-${shopId}-${billing.due_on}` : ''
+
+  // The notice comes back on every open until it is dismissed for this browser tab.
+  useEffect(() => {
+    setNoticeRead(noticeKey ? window.sessionStorage.getItem(noticeKey) === '1' : false)
+  }, [noticeKey])
+
+  function dismissNotice() {
+    if (noticeKey) window.sessionStorage.setItem(noticeKey, '1')
+    setNoticeRead(true)
+  }
 
   // The billing date is staff-only, so it is read here rather than on the customer page.
   useEffect(() => {
@@ -110,7 +122,29 @@ export default function StaffNav({ admin, role }: Props) {
           })}
         </nav>
       </div>
-      {warning && (
+      {warning && !noticeRead && (
+        <div dir="rtl" className="border-t-2 border-[#e0a63c] bg-[#fdf5e7]">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e0a63c] text-white">
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[13px] font-bold text-[#7a4c0e]">اشتراك المحل هيتوقف تلقائي</p>
+                <p className="mt-0.5 text-[12px] font-bold leading-relaxed text-[#8a5a13]">{warning}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={dismissNotice}
+              className="min-h-9 shrink-0 rounded-full bg-[#7a4c0e] px-4 text-[12px] font-bold text-white"
+            >
+              فهمت، كمّل
+            </button>
+          </div>
+        </div>
+      )}
+      {warning && noticeRead && (
         <div dir="rtl" className="border-t border-[#f0e0c0] bg-[#fdf5e7] px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#8a5a13]">
           {warning}
         </div>
