@@ -52,6 +52,14 @@ export default function ShopsPage() {
             <h1 className="font-display text-2xl font-bold">محلاتي</h1>
             <p className="mt-1 text-sm text-[#687268]">اختار المحل اللي هتشتغل فيه</p>
           </div>
+          {platformAdmin && (
+            <Link
+              to="/platform"
+              className="rounded-full bg-[#2f805e] px-4 py-2 text-xs font-bold text-white"
+            >
+              لوحة المنصة
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => void signOutBarista().then(() => navigate('/login', { replace: true }))}

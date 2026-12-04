@@ -14,6 +14,7 @@ import LoginPage from './pages/LoginPage'
 import ShopsPage from './pages/ShopsPage'
 import CreateShopPage from './pages/CreateShopPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
+import PlatformPage from './pages/PlatformPage'
 
 export default function App() {
   return (
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/shops" element={<ShopsPage />} />
           <Route path="/shops/new" element={<CreateShopPage />} />
           <Route path="/account/password" element={<ChangePasswordPage />} />
+          <Route path="/platform" element={<PlatformPage />} />
 
           {/* Old addresses: redirect to the same page of the original shop (alharam). */}
           <Route path="/" element={<LegacyRedirect />} />
