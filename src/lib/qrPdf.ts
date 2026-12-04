@@ -41,7 +41,47 @@ const LOGO_AREA = { x: 420, y: 296, w: 400, h: 306 }
 const QUIET_MODULES = 4
 
 /** The tree's footprint, and the ribbon's top edge it was standing on. */
-const TREE_EDGE = { x0: 430, x1: 815, top: 296, flat: 609, flatFrom: 468, flatTo: 772, tip: 630 }
+const TREE_TOP = 296
+const TREE_X0 = 430
+const TREE_X1 = 815
+
+/**
+ * The ribbon's top edge, in page pixels. The artwork's own outline is visible at both ends
+ * (the table below), and its dark line still shows through the grass at a few columns,
+ * which puts the middle of the edge near y=626. A parabola through those points keeps the
+ * banner's soft sag instead of flattening it into a tag, and meets the visible ends within
+ * a pixel; outside the hidden span the measured table is used so the curls are untouched.
+ */
+const EDGE_HIDDEN = { from: 466, to: 790 }
+const EDGE_OUTER: [number, number][] = [
+  [418, 651], [422, 639], [426, 633], [430, 627], [434, 622], [438, 618], [442, 615],
+  [446, 612], [450, 610], [454, 609], [458, 608], [466, 608],
+  [770, 616], [774, 614], [778, 613], [782, 612], [786, 611], [790, 611],
+  [794, 612], [798, 614], [802, 616], [806, 619], [810, 624], [814, 631], [818, 639], [822, 649],
+]
+
+function edgeAt(px: number): number {
+  const t = px - 620
+  return 626 + 0.0239 * t - 0.000604 * t * t
+}
+
+function edgeOuter(px: number): number {
+  if (px <= EDGE_OUTER[0][0]) return EDGE_OUTER[0][1]
+  for (let i = 1; i < EDGE_OUTER.length; i += 1) {
+    const [x1, y1] = EDGE_OUTER[i]
+    if (px <= x1) {
+      const [x0, y0] = EDGE_OUTER[i - 1]
+      return y0 + ((y1 - y0) * (px - x0)) / (x1 - x0)
+    }
+  }
+  return EDGE_OUTER[EDGE_OUTER.length - 1][1]
+}
+
+/** Half the outline's thickness: it tapers into the artwork's thinner line at both ends. */
+function edgeHalf(px: number): number {
+  const d = Math.min(px - EDGE_HIDDEN.from, EDGE_HIDDEN.to - px)
+  return d >= 26 ? 2.6 : 1.2 + (1.4 * Math.max(0, d)) / 26
+}
 const POSTER_CREAM = '#f8f8ea'
 const RIBBON_GREEN = '#155215'
 const PLATFORM_LOGO = '/store-logo.png'
@@ -207,33 +247,34 @@ function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
   // poster's cream goes back; below it the band's white; and the ribbon's green outline is
   // redrawn across the span the grass had covered, so nothing of the tree is left between
   // the plate and the name.
-  const edgeAt = (px: number) => {
-    if (px < TREE_EDGE.flatFrom) {
-      return TREE_EDGE.flat + ((TREE_EDGE.flatFrom - px) / (TREE_EDGE.flatFrom - TREE_EDGE.x0)) * (TREE_EDGE.tip - TREE_EDGE.flat)
-    }
-    if (px > TREE_EDGE.flatTo) {
-      return TREE_EDGE.flat + ((px - TREE_EDGE.flatTo) / (TREE_EDGE.x1 - TREE_EDGE.flatTo)) * (TREE_EDGE.tip - TREE_EDGE.flat)
-    }
-    return TREE_EDGE.flat
-  }
-  for (let px = TREE_EDGE.x0; px <= TREE_EDGE.x1; px += 1) {
-    const line = edgeAt(px)
+  for (let px = TREE_X0; px <= TREE_X1; px += 1) {
+    const inner = px >= EDGE_HIDDEN.from && px <= EDGE_HIDDEN.to
+    // inside the hidden span the outline is mine and the cream runs right up to it; outside
+    // it the artwork's own outline is there, so the cream stops just above its top edge
+    const edge = inner ? edgeAt(px) : edgeOuter(px)
+    const thick = inner ? edgeHalf(px) * 2 : 5
     ctx.fillStyle = POSTER_CREAM
-    ctx.fillRect(px, TREE_EDGE.top, 1, line - 3 - TREE_EDGE.top)
-    // the band's own white, all the way down to its lower edge: the grass the tree stood
-    // on was printed over the band, so anything of it inside the white has to go too
-    ctx.fillStyle = '#fdfcfc'
-    ctx.fillRect(px, line + 3, 1, 697 - (line + 3))
+    ctx.fillRect(px, TREE_TOP, 1, edge - 1 - TREE_TOP)
+    // the band's own white, all the way down: the grass the tree stood on was printed over
+    // the band, so anything of it inside the white has to go too
+    if (px >= EDGE_HIDDEN.from && px <= EDGE_HIDDEN.to + 12) {
+      ctx.fillStyle = '#fdfcfc'
+      ctx.fillRect(px, edge + thick + 1, 1, 697 - (edge + thick + 1))
+    }
   }
+  // the outline drawn as a filled shape, so its thickness can taper into the artwork's line
   ctx.beginPath()
-  for (let px = TREE_EDGE.x0; px <= TREE_EDGE.x1; px += 1) {
+  for (let px = EDGE_HIDDEN.from; px <= EDGE_HIDDEN.to; px += 1) {
     const y = edgeAt(px)
-    if (px === TREE_EDGE.x0) ctx.moveTo(px, y)
+    if (px === EDGE_HIDDEN.from) ctx.moveTo(px, y)
     else ctx.lineTo(px, y)
   }
-  ctx.strokeStyle = RIBBON_GREEN
-  ctx.lineWidth = 5
-  ctx.stroke()
+  for (let px = EDGE_HIDDEN.to; px >= EDGE_HIDDEN.from; px -= 1) {
+    ctx.lineTo(px, edgeAt(px) + edgeHalf(px) * 2)
+  }
+  ctx.closePath()
+  ctx.fillStyle = RIBBON_GREEN
+  ctx.fill()
 
   // the shop's mark on a soft white plate, so a logo with its own background still reads
   ctx.save()
