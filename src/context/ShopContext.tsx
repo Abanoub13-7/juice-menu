@@ -10,8 +10,6 @@ import { applyThemeToDocument, DEFAULT_VARS, themeVarsFor, varsToHex } from '../
 
 /** The built-in logo, used by every shop that has not uploaded its own. */
 export const BUILT_IN_LOGO = '/store-logo.png'
-/** The same mark cut for the square slots: the browser tab and the phone's home screen. */
-export const BUILT_IN_ICON = '/icon-512.png'
 
 type ShopState =
   | { status: 'loading'; slug: string }
@@ -92,13 +90,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setMeta('meta[property="og:title"]', 'content', title)
     setMeta('meta[property="og:description"]', 'content', config.description)
     setMeta('link[rel="canonical"]', 'href', `${window.location.origin}${shopPath(shop.id)}`)
-    // The shop's own logo and colour follow it into the tab, the phone's home screen and
-    // the browser bar, so the page never shows another shop's mark.
-    const icon = shop.logo_url || BUILT_IN_ICON
-    setMeta('link[rel="icon"]', 'href', icon)
-    setMeta('link[rel="apple-touch-icon"]', 'href', icon)
-    // a shop with its own logo shares that; otherwise the link preview carries the platform card
-    setMeta('meta[property="og:image"]', 'content', shop.logo_url || '/og-image.png')
+    // The tab icon, the home-screen icon and the link preview are the platform's own, so
+    // they keep the platform badge declared in index.html. Only the colour follows the shop
+    // into the browser bar, where it reads as the shop's accent rather than another logo.
     setMeta('meta[name="theme-color"]', 'content', varsToHex(themeVarsFor(shop.brand_color).brand))
   }, [state, platformRoute])
 

@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { BUILT_IN_LOGO, useShopIfReady } from '../context/ShopContext'
 
 /** Brief branded splash screen shown during the initial page startup. */
 export default function LoadingScreen() {
   const shop = useShopIfReady()
+  // The splash belongs to the platform, not to one shop: it shows the platform badge for the
+  // whole startup. Painting the shop's own logo here made the badge appear and then be
+  // replaced by that logo a moment later, which read as the old logo coming back.
+  const onShopPage = /^\/s\//.test(useLocation().pathname)
   const [visible, setVisible] = useState(true)
   const [fading, setFading] = useState(false)
 
@@ -32,13 +37,13 @@ export default function LoadingScreen() {
           <span className="brand-splash__orbit brand-splash__orbit--one" />
           <span className="brand-splash__orbit brand-splash__orbit--two" />
           <img
-            src={shop?.logo_url || BUILT_IN_LOGO}
-            alt={shop ? `لوجو ${shop.name_ar}` : 'لوجو المحل'}
+            src={BUILT_IN_LOGO}
+            alt="Juice Menu"
             className="brand-splash__logo"
             fetchPriority="high"
           />
         </div>
-        <p className="brand-splash__title">{shop?.name_ar ?? '\u00a0'}</p>
+        <p className="brand-splash__title">{onShopPage ? shop?.name_ar ?? '\u00a0' : 'منصة المنيو الرقمي'}</p>
         <p className="brand-splash__subtitle">بنحضّرلك الطعم اللي تحبه...</p>
         <span className="brand-splash__progress" aria-hidden="true"><span /></span>
       </div>
