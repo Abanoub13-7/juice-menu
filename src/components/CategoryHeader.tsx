@@ -1,6 +1,7 @@
 import type { Category } from '../types/menu'
 import { getCategoryVisual } from '../data/categoryVisuals'
 import { getCategoryImage } from '../data/productImages'
+import PhotoVeil from './PhotoVeil'
 
 export default function CategoryHeader({ category }: { category: Category }) {
   const visual = getCategoryVisual(category.id)
@@ -18,9 +19,10 @@ export default function CategoryHeader({ category }: { category: Category }) {
         className="absolute inset-0 -z-10 h-full w-full object-cover object-center opacity-90"
         onError={(event) => { event.currentTarget.style.display = 'none' }}
       />
-      {/* the shop's own colour over the photo, so every category belongs to the same palette */}
-      <div className="absolute inset-0 -z-10 bg-brand/35 mix-blend-multiply" aria-hidden="true" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/65 via-black/20 to-transparent" aria-hidden="true" />
+      {/* the same colour wash the hero uses, so every category belongs to the same palette */}
+      <div className="absolute inset-0 -z-10">
+        <PhotoVeil />
+      </div>
       <div className="absolute inset-0 flex items-end justify-between gap-4 p-4 sm:p-5">
         <div className="min-w-0 text-white">
           <p className="mb-1 text-[11px] font-bold tracking-[0.16em] text-white/70">المنيو</p>

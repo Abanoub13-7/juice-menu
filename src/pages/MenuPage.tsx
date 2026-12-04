@@ -17,6 +17,7 @@ import { getOrderByToken } from '../lib/orders'
 import { ORDER_STATUS_LABELS_AR, type OrderStatus } from '../types/order'
 import { useShopIfReady, useShopPath, useShopSubscription } from '../context/ShopContext'
 import ShopUnavailable from '../components/ShopUnavailable'
+import PhotoVeil from '../components/PhotoVeil'
 
 export default function MenuPage() {
   const p = useShopPath()
@@ -129,10 +130,9 @@ export default function MenuPage() {
                 alt={shop?.name_ar ?? ''}
                 width="1200"
                 height="800"
-                className="absolute inset-0 h-full w-full object-contain object-center"
+                className="absolute inset-0 h-full w-full rounded-2xl object-contain object-center"
               />
-              <div className="absolute inset-0 bg-brand/45 mix-blend-multiply" aria-hidden="true" />
-              <div className="absolute inset-0 bg-gradient-to-t from-hero via-hero/20 to-transparent" aria-hidden="true" />
+              <PhotoVeil />
             </div>
           ) : null}
           <div
