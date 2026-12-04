@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ChevronLeft, Copy, ExternalLink, RefreshCw } from 'lucide-react'
+import { ChevronLeft, Copy, ExternalLink, RefreshCw, Share2 } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { platformOverview, subscribeToOrders, type PlatformShopRow } from '../lib/platform'
@@ -9,6 +9,10 @@ import { isSupabaseConfigured } from '../lib/supabase'
 
 function money(value: number) {
   return `${Number(value).toLocaleString('ar-EG')} ج.م`
+}
+
+function count(value: number) {
+  return Number(value).toLocaleString('ar-EG')
 }
 
 function lastOrderLabel(iso: string | null) {
@@ -84,6 +88,19 @@ export default function PlatformPage() {
     }
   }
 
+  async function share(url: string, shopName: string, key: string) {
+    const text = `منيو ${shopName}: ${url}`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: shopName, text, url })
+        return
+      }
+    } catch {
+      // the user closed the share sheet: fall back to copying, never to an error
+    }
+    await copy(text, key)
+  }
+
   const origin = window.location.origin
   const totals = rows.reduce(
     (acc, row) => ({ orders: acc.orders + row.orders_today, revenue: acc.revenue + Number(row.revenue_today) }),
@@ -114,7 +131,7 @@ export default function PlatformPage() {
           <div>
             <h1 className="font-display text-2xl font-bold">لوحة المنصة</h1>
             <p className="mt-1 text-sm text-[#687268]">
-              {rows.length} محل · {totals.orders} طلب النهارده · {money(totals.revenue)}
+              {count(rows.length)} محل · {count(totals.orders)} طلب النهارده · {money(totals.revenue)}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -156,7 +173,7 @@ export default function PlatformPage() {
                 <dl className="mb-3 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-[#f5f0e4] px-2 py-2">
                     <dt className="text-[10px] text-[#687268]">طلبات النهارده</dt>
-                    <dd className="font-display text-lg">{row.orders_today}</dd>
+                    <dd className="font-display text-lg">{count(row.orders_today)}</dd>
                   </div>
                   <div className="rounded-xl bg-[#f5f0e4] px-2 py-2">
                     <dt className="text-[10px] text-[#687268]">إجمالي النهارده</dt>
@@ -185,7 +202,7 @@ export default function PlatformPage() {
                 </div>
 
                 <p className="text-[11px] text-[#687268]">
-                  {row.staff_count} حساب · {row.catalog_count} صف سعر
+                  {count(row.staff_count)} حساب · {count(row.catalog_count)} صف سعر
                 </p>
 
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -199,6 +216,14 @@ export default function PlatformPage() {
                   >
                     <Copy className="h-3 w-3" aria-hidden="true" />
                     {copied === `link-${row.shop_id}` ? 'اتنسخ' : 'نسخ رابط المنيو'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void share(menuUrl, row.name_ar, `link-${row.shop_id}`)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]"
+                  >
+                    <Share2 className="h-3 w-3" aria-hidden="true" />
+                    إرسال المنيو
                   </button>
                   <a href={`${origin}/s/${row.shop_id}/barista/login`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]">
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
