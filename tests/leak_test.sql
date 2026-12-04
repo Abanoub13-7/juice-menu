@@ -55,11 +55,13 @@ declare
   ub constant uuid := 'aaaaaaaa-0000-0000-0000-00000000000b';  -- owner of testshop, login role admin
   uc constant uuid := 'aaaaaaaa-0000-0000-0000-00000000000c';  -- barista of testshop
   ud constant uuid := 'aaaaaaaa-0000-0000-0000-00000000000d';  -- belongs to no shop
+  ue constant uuid := 'aaaaaaaa-0000-0000-0000-00000000000e';  -- platform admin (test only)
+  uf constant uuid := 'aaaaaaaa-0000-0000-0000-00000000000f';  -- login that never confirmed its email
   v_prod text; v_size text; v_cat text; v_addon text;
   v_t1 uuid; v_t2 uuid; v_a1 uuid; v_tok uuid;
   v_alh_before text; v_tst_before text;
   tpl text[]; s text; target text; who text; w uuid; i int;
-  v_item jsonb; v_json jsonb; v_msg1 text; v_msg2 text; v_n int;
+  v_item jsonb; v_json jsonb; v_msg1 text; v_msg2 text; v_n int; v_n2 int; v_r text;
 begin
   -- ---------- reset the second shop so this test can be run again and again ----------
   -- Only "testshop" is touched: its orders go, and its menu is copied fresh from
@@ -222,6 +224,148 @@ begin
   -- an order cannot be placed with another shop's product id
   perform public._t_expect_fail('order with a product id that only exists in another shop is refused', null, false,
     format($q$select public.create_order(%L::jsonb, 'testshop')$q$, jsonb_build_array(jsonb_build_object('product_id','zz-only-elsewhere','size',v_size,'quantity',1,'addon_ids','[]'::jsonb))), '.');
+
+  -- ---------- 7. staff management: my_shops, staff_list, staff_set_role, staff_remove ----------
+  -- my_shops: each login sees exactly its own shops with its own role
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role','authenticated')::text, true); perform set_config('role','authenticated',true);
+  select count(*), min(shop_id), min(role) into v_n, v_r, v_msg1 from public.my_shops();
+  perform set_config('role','postgres',true);
+  insert into _t_res values ('my_shops: A sees only alharam as owner', v_n = 1 and v_r = 'alharam' and v_msg1 = 'owner', v_n||' '||coalesce(v_r,'')||' '||coalesce(v_msg1,''));
+  perform set_config('request.jwt.claims', json_build_object('sub', uc, 'role','authenticated')::text, true); perform set_config('role','authenticated',true);
+  select count(*), min(role) into v_n, v_r from public.my_shops();
+  perform set_config('role','postgres',true);
+  insert into _t_res values ('my_shops: C sees only testshop as barista', v_n = 1 and v_r = 'barista', v_n||' '||coalesce(v_r,''));
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role','authenticated')::text, true); perform set_config('role','authenticated',true);
+  select count(*) into v_n from public.my_shops();
+  perform set_config('role','postgres',true);
+  insert into _t_res values ('my_shops: D (no shop) gets nothing', v_n = 0, v_n::text);
+  perform public._t_expect_fail('anon my_shops', null, false, $q$select * from public.my_shops()$q$, 'Authentication required|permission denied');
+
+  -- staff_list: own shop only, never another shop
+  perform public._t_expect_ok('A (owner) can list alharam staff', ua, true, $q$select * from public.staff_list('alharam')$q$);
+  perform public._t_expect_ok('B (owner) can list testshop staff', ub, true, $q$select * from public.staff_list('testshop')$q$);
+  perform public._t_expect_fail('X-shop A -> staff_list(testshop)', ua, true, $q$select * from public.staff_list('testshop')$q$, 'Not allowed for this shop');
+  perform public._t_expect_fail('X-shop B -> staff_list(alharam)', ub, true, $q$select * from public.staff_list('alharam')$q$, 'Not allowed for this shop');
+  perform public._t_expect_fail('C (barista) cannot list staff', uc, false, $q$select * from public.staff_list('testshop')$q$, 'Not allowed for this shop');
+  perform public._t_expect_fail('D (no shop) staff_list testshop', ud, false, $q$select * from public.staff_list('testshop')$q$, 'Not allowed for this shop');
+  perform public._t_expect_fail('anon staff_list', null, false, $q$select * from public.staff_list('testshop')$q$, 'Authentication required|permission denied');
+  perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role','authenticated')::text, true); perform set_config('role','authenticated',true);
+  select count(*), count(email) into v_n, v_n2 from public.staff_list('testshop');
+  perform set_config('role','postgres',true);
+  insert into _t_res values ('staff_list returns both members with their emails', v_n = 2 and v_n2 = 2, v_n||'/'||v_n2);
+
+  -- staff_set_role / staff_remove: owner only, and never across shops
+  perform public._t_expect_fail('X-shop B -> staff_set_role on alharam owner', ub, true, format($q$select public.staff_set_role('alharam', %L::uuid, 'barista')$q$, ua), 'Not allowed for this shop');
+  perform public._t_expect_fail('X-shop B -> staff_remove alharam owner', ub, true, format($q$select public.staff_remove('alharam', %L::uuid)$q$, ua), 'Not allowed for this shop');
+  perform public._t_expect_fail('X-shop A -> staff_set_role on testshop owner', ua, true, format($q$select public.staff_set_role('testshop', %L::uuid, 'barista')$q$, ub), 'Not allowed for this shop');
+  perform public._t_expect_fail('C (barista) cannot change roles', uc, false, format($q$select public.staff_set_role('testshop', %L::uuid, 'owner')$q$, uc), 'Not allowed for this shop');
+  perform public._t_expect_fail('C (barista) cannot remove staff', uc, false, format($q$select public.staff_remove('testshop', %L::uuid)$q$, ub), 'Not allowed for this shop');
+  perform public._t_expect_fail('D (no shop) cannot change roles', ud, false, format($q$select public.staff_set_role('testshop', %L::uuid, 'owner')$q$, ud), 'Not allowed for this shop');
+  perform public._t_expect_fail('anon staff_remove', null, false, format($q$select public.staff_remove('testshop', %L::uuid)$q$, ub), 'Authentication required|permission denied');
+  perform public._t_expect_fail('last owner cannot demote himself', ub, true, format($q$select public.staff_set_role('testshop', %L::uuid, 'barista')$q$, ub), 'at least one owner');
+  perform public._t_expect_fail('last owner cannot remove himself', ub, true, format($q$select public.staff_remove('testshop', %L::uuid)$q$, ub), 'at least one owner');
+  perform public._t_expect_fail('staff_set_role on a non-member', ub, true, format($q$select public.staff_set_role('testshop', %L::uuid, 'barista')$q$, ud), 'not a member');
+
+  -- a real promotion works; an admin may look at the staff list
+  -- (this one check changes if the answer is "only the owner may see the staff list")
+  perform public._t_expect_ok('B promotes C to admin', ub, true, format($q$select public.staff_set_role('testshop', %L::uuid, 'admin')$q$, uc));
+  select m.role into v_r from public.shop_members m where m.shop_id = 'testshop' and m.user_id = uc;
+  insert into _t_res values ('C is admin in testshop now', v_r = 'admin', coalesce(v_r,''));
+  perform public._t_expect_ok('admin C can list staff', uc, false, $q$select * from public.staff_list('testshop')$q$);
+  perform public._t_expect_ok('B removes C from testshop', ub, true, format($q$select public.staff_remove('testshop', %L::uuid)$q$, uc));
+  select count(*) into v_n from public.shop_members where shop_id = 'testshop';
+  insert into _t_res values ('testshop has one member left', v_n = 1, v_n::text);
+  insert into public.shop_members (shop_id, user_id, role) values ('testshop', uc, 'barista')
+    on conflict (shop_id, user_id) do update set role = excluded.role;
+
+  -- alharam membership untouched by everything above
+  select count(*), min(role) into v_n, v_r from public.shop_members where shop_id = 'alharam';
+  insert into _t_res values ('alharam still has exactly one owner', v_n = 1 and v_r = 'owner', v_n||' '||coalesce(v_r,''));
+
+
+  -- ---------- 8. shops and staff: platform_admins, shop_create, staff_add ----------
+  -- The local stand-in for Supabase's auth.users needs the column the real one has,
+  -- and the test logins need to look confirmed (except the one that must not be).
+  alter table auth.users add column if not exists email_confirmed_at timestamptz;
+  update auth.users set email_confirmed_at = now() where email_confirmed_at is null;
+  insert into auth.users (id, email, email_confirmed_at) values (ue, 'admin-e@test.local', now()) on conflict (id) do nothing;
+  insert into auth.users (id, email, email_confirmed_at) values (uf, 'unconfirmed-f@test.local', null) on conflict (id) do nothing;
+  update auth.users set email_confirmed_at = null where id = uf;
+  -- one platform admin for this run; the seeded production row is A, so it goes
+  delete from public.platform_admins;
+  insert into public.platform_admins (user_id, note) values (ue, 'test');
+
+  -- creating a shop is platform-admin only
+  perform public._t_expect_fail('A (shop owner, not platform admin) cannot create a shop', ua, true,
+    $q$select public.shop_create('testshop2','محل تجريبي','Test 2','0100','عنوان','alharam','nobody@test.local')$q$, 'Not allowed');
+  perform public._t_expect_fail('anon cannot create a shop', null, false,
+    $q$select public.shop_create('testshop2','x','x',null,null,'alharam','nobody@test.local')$q$, 'permission denied|Authentication required');
+  perform public._t_expect_ok('E (platform admin) creates testshop2 for D in one call', ue, false,
+    $q$select public.shop_create('testshop2','محل تجريبي','Test 2','0100','عنوان','alharam','nobody@test.local')$q$);
+  select count(*) into v_n from public.shops where id = 'testshop2';
+  select count(*) into v_n2 from public.shop_members where shop_id = 'testshop2' and user_id = ud and role = 'owner';
+  insert into _t_res values ('testshop2 exists with D as its only owner', v_n = 1 and v_n2 = 1, v_n||'/'||v_n2);
+  select count(*) into v_n from public.menu_catalog where shop_id = 'testshop2';
+  select count(*) into v_n2 from public.menu_catalog where shop_id = 'alharam';
+  insert into _t_res values ('testshop2 menu is a copy of alharam', v_n = v_n2 and v_n > 0, v_n||'/'||v_n2);
+
+  perform public._t_expect_fail('the same shop id cannot be created twice', ue, false,
+    format($q$select public.shop_create('testshop2','x','x',null,null,null,%L)$q$, 'nobody@test.local'), 'already exists');
+  perform public._t_expect_fail('shop_create with an email that has no login', ue, false,
+    $q$select public.shop_create('testshop3','x','x',null,null,null,'ghost@test.local')$q$, 'no login');
+  perform public._t_expect_fail('shop_create with an unconfirmed login', ue, false,
+    $q$select public.shop_create('testshop3','x','x',null,null,null,'unconfirmed-f@test.local')$q$, 'not confirmed');
+  perform public._t_expect_fail('shop_create with a source shop that does not exist', ue, false,
+    $q$select public.shop_create('testshop3','x','x',null,null,'nope','nobody@test.local')$q$, 'does not exist');
+  perform public._t_expect_fail('shop_create with a bad shop id', ue, false,
+    $q$select public.shop_create('Bad Id!','x','x',null,null,null,'nobody@test.local')$q$, 'lowercase letters');
+  select count(*) into v_n from public.shops where id in ('testshop3', 'bad id!');
+  insert into _t_res values ('no half-created shop after the refused attempts', v_n = 0, v_n::text);
+  perform public._t_expect_ok('E creates testshop3 with an empty menu', ue, false,
+    $q$select public.shop_create('testshop3','محل تالت','Test 3',null,null,'','nobody@test.local')$q$);
+  select count(*) into v_n from public.menu_catalog where shop_id = 'testshop3';
+  insert into _t_res values ('testshop3 was created with an empty menu', v_n = 0, v_n::text);
+
+  -- the owner of the new shops sees them, and nobody else does
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role','authenticated')::text, true); perform set_config('role','authenticated',true);
+  select count(*), count(*) filter (where role = 'owner') into v_n, v_n2 from public.my_shops();
+  perform set_config('role','postgres',true);
+  insert into _t_res values ('D sees exactly the two shops he owns', v_n = 2 and v_n2 = 2, v_n||'/'||v_n2);
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role','authenticated')::text, true); perform set_config('role','authenticated',true);
+  select count(*) into v_n from public.my_shops();
+  perform set_config('role','postgres',true);
+  insert into _t_res values ('A still sees only alharam', v_n = 1, v_n::text);
+
+  -- staff_add: attach an existing login, owner only (plus the platform admin)
+  perform public._t_expect_ok('B adds D to testshop by email', ub, true, $q$select public.staff_add('testshop','nobody@test.local','barista')$q$);
+  select m.role into v_r from public.shop_members m where m.shop_id = 'testshop' and m.user_id = ud;
+  insert into _t_res values ('D is a barista in testshop now', v_r = 'barista', coalesce(v_r,''));
+  perform public._t_expect_ok('adding the same person again updates the role', ub, true, $q$select public.staff_add('testshop','NOBODY@test.local','admin')$q$);
+  select m.role into v_r from public.shop_members m where m.shop_id = 'testshop' and m.user_id = ud;
+  insert into _t_res values ('the role was updated, not duplicated', v_r = 'admin', coalesce(v_r,''));
+  perform public._t_expect_fail('staff_add with an email that has no login', ub, true, $q$select public.staff_add('testshop','ghost@test.local','barista')$q$, 'no login');
+  perform public._t_expect_fail('staff_add with an unconfirmed login', ub, true, $q$select public.staff_add('testshop','unconfirmed-f@test.local','barista')$q$, 'not confirmed');
+  perform public._t_expect_fail('staff_add with a role that does not exist', ub, true, $q$select public.staff_add('testshop','owner-b@test.local','boss')$q$, 'not allowed');
+  perform public._t_expect_fail('C (barista) cannot add staff', uc, false, $q$select public.staff_add('testshop','nobody@test.local','barista')$q$, 'Not allowed for this shop');
+  perform public._t_expect_fail('A cannot add staff to another shop', ua, true, $q$select public.staff_add('testshop','nobody@test.local','barista')$q$, 'Not allowed for this shop');
+  perform public._t_expect_ok('the platform admin can add staff to any shop', ue, false, $q$select public.staff_add('testshop3','barista-b@test.local','barista')$q$);
+  perform public._t_expect_fail('anon cannot add staff', null, false, $q$select public.staff_add('testshop','nobody@test.local','barista')$q$, 'permission denied|Authentication required');
+
+  -- the app asks this to decide whether to show "create a shop"
+  perform set_config('request.jwt.claims', json_build_object('sub', ue, 'role','authenticated')::text, true); perform set_config('role','authenticated',true);
+  select case when public.am_i_platform_admin() then 1 else 0 end into v_n;
+  perform set_config('role','postgres',true);
+  insert into _t_res values ('am_i_platform_admin: true for E', v_n = 1, v_n::text);
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role','authenticated')::text, true); perform set_config('role','authenticated',true);
+  select case when public.am_i_platform_admin() then 1 else 0 end into v_n;
+  perform set_config('role','postgres',true);
+  insert into _t_res values ('am_i_platform_admin: false for A', v_n = 0, v_n::text);
+
+  -- nothing above touched the real shop
+  select count(*) into v_n from public.shop_members where shop_id = 'alharam';
+  select count(*) into v_n2 from public.menu_catalog where shop_id = 'alharam';
+  insert into _t_res values ('alharam untouched by the shop and staff tests', v_n = 1 and v_n2 > 0, v_n||'/'||v_n2);
+
 end $$;
 
 select case when ok then 'PASS' else 'FAIL' end as result, label, case when ok then '' else detail end as detail

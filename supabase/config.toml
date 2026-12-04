@@ -14,3 +14,13 @@ major_version = 17
 [db.seed]
 enabled = true
 sql_paths = ["./seed.sql"]
+# Add these lines to supabase/config.toml (same file, at the end).
+# Why: the deploy step only deploys the functions the config file declares. If
+# supabase/functions has a function the config does not declare, the step
+# deploys nothing and finishes with a warning.
+# `verify_jwt = true` keeps the platform check on, so a request without a
+# Supabase token never reaches the function code.
+
+[functions.create-shop]
+enabled = true
+verify_jwt = true

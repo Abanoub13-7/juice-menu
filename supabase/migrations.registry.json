@@ -105,6 +105,11 @@
       "version": "20261204200000",
       "name": "admin_requires_shop_membership",
       "md5": "e7129dd5a04a4a20faed63cbb7bb87b2"
+    },
+    {
+      "version": "20261204210000",
+      "name": "staff_management",
+      "md5": "ba97521d51eb92b4b11c56e9e7d30ca3"
     }
   ]
 }
