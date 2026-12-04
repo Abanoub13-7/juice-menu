@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ChevronDown, ChevronLeft, Check, Copy, ExternalLink, FileDown, KeyRound, LogIn, RefreshCw, Share2, Trash2 } from 'lucide-react'
-import { getBaristaSession } from '../lib/baristaAuth'
+import { ChevronDown, Check, Copy, ExternalLink, FileDown, KeyRound, LogIn, LogOut, RefreshCw, Share2, Trash2 } from 'lucide-react'
+import { getBaristaSession, signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
   addDays,
@@ -341,9 +341,15 @@ export default function PlatformPage() {
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </button>
-            <Link to="/shops" aria-label="رجوع" className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]">
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </Link>
+            <button
+              type="button"
+              onClick={() => void signOutBarista().then(() => navigate('/login', { replace: true }))}
+              aria-label="تسجيل الخروج"
+              title="تسجيل الخروج"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </header>
 
