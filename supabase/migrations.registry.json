@@ -110,6 +110,11 @@
       "version": "20261204210000",
       "name": "staff_management",
       "md5": "ba97521d51eb92b4b11c56e9e7d30ca3"
+    },
+    {
+      "version": "20261204211500",
+      "name": "staff_list_email_cast",
+      "md5": "d5f76948f643672cb152a16d0d6a1e73"
     }
   ]
 }
