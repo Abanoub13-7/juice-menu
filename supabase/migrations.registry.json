@@ -100,6 +100,11 @@
       "version": "20261123182652",
       "name": "product_addons_and_order_snapshots",
       "md5": "828d742f29f17ff0e79277904095ba00"
+    },
+    {
+      "version": "20261204200000",
+      "name": "admin_requires_shop_membership",
+      "md5": "e7129dd5a04a4a20faed63cbb7bb87b2"
     }
   ]
 }
