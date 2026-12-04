@@ -125,6 +125,11 @@
       "version": "20261204230000",
       "name": "platform_dashboard",
       "md5": "dd0c91f2558af515881587b5bd98ba8f"
+    },
+    {
+      "version": "20261204231500",
+      "name": "orders_select_grant",
+      "md5": "0fb89d86fe1603577419ecaa50f5bc8c"
     }
   ]
 }
