@@ -154,6 +154,90 @@ function trimLightRim(canvas: HTMLCanvasElement, passes: number): void {
 }
 
 /**
+ * Drops a wordmark strip that sits under the drawing. A supplied logo often carries its own
+ * name on a white band below the mark; at poster size that band reads as a smudge, and it
+ * repeats the name the poster already sets underneath. The band, its outline and its red
+ * lettering are flooded out from the bottom edge of each column and stop at the drawing's own
+ * colours, so a mark with nothing trailing under it comes out untouched. Specks left floating
+ * where the lettering was are cleared afterwards.
+ */
+function dropBottomTagline(canvas: HTMLCanvasElement): void {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return
+  const { width, height } = canvas
+  const image = ctx.getImageData(0, 0, width, height)
+  const d = image.data
+  const MIN_ALPHA = 8
+  const bandLike = (i: number) => {
+    const r = d[i]
+    const g = d[i + 1]
+    const b = d[i + 2]
+    const hi = Math.max(r, g, b)
+    const lo = Math.min(r, g, b)
+    if (hi - lo < 45) return true
+    if (r > 110 && r - g > 60 && r - b > 60) return true
+    if (lo > 150 && r >= g && r >= b) return true
+    return false
+  }
+  const seen = new Uint8Array(width * height)
+  const stack: number[] = []
+  let drawn = 0
+  for (let x = 0; x < width; x += 1) {
+    for (let y = height - 1; y >= 0; y -= 1) {
+      const p = y * width + x
+      if (d[p * 4 + 3] <= MIN_ALPHA) continue
+      drawn += 1
+      if (bandLike(p * 4)) {
+        seen[p] = 1
+        stack.push(p)
+      }
+      break
+    }
+  }
+  // a band runs under most of the mark's own width; a mark whose lower edge is its own
+  // drawing seeds only a few columns, and those few are not worth risking a bite out of it
+  if (!drawn || stack.length < drawn * 0.6) return
+  while (stack.length) {
+    const p = stack.pop() as number
+    d[p * 4 + 3] = 0
+    const x = p % width
+    const y = (p - x) / width
+    const near = [
+      x > 0 ? p - 1 : -1,
+      x < width - 1 ? p + 1 : -1,
+      y > 0 ? p - width : -1,
+      y < height - 1 ? p + width : -1,
+    ]
+    for (const q of near) {
+      if (q < 0 || seen[q] || d[q * 4 + 3] <= MIN_ALPHA) continue
+      if (!bandLike(q * 4)) continue
+      seen[q] = 1
+      stack.push(q)
+    }
+  }
+  const keep = new Uint8Array(width * height)
+  for (let p = 0; p < width * height; p += 1) if (d[p * 4 + 3] > MIN_ALPHA) keep[p] = 1
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = y * width + x
+      if (!keep[p]) continue
+      let around = 0
+      for (let dy = -2; dy <= 2; dy += 1) {
+        for (let dx = -2; dx <= 2; dx += 1) {
+          if (!dx && !dy) continue
+          const nx = x + dx
+          const ny = y + dy
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+          if (keep[ny * width + nx]) around += 1
+        }
+      }
+      if (around < 4) d[p * 4 + 3] = 0
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+}
+
+/**
  * Trims a mark to its own ink. Logo files differ in how much empty canvas they carry around
  * the drawing, so without this the same box size gives one shop a mark twice the size of
  * another's; cropping first means every shop's mark lands at the same visual size.
@@ -197,6 +281,7 @@ function logoSource(logo: HTMLImageElement): CanvasImageSource {
     if (!ctx) return logo
     ctx.drawImage(logo, 0, 0)
     trimLightRim(canvas, 16)
+    dropBottomTagline(canvas)
     return cropToMark(canvas)
   } catch {
     return logo
