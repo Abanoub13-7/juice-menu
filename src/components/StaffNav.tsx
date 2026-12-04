@@ -56,7 +56,7 @@ export default function StaffNav({ admin, role }: Props) {
             <button type="button" onClick={() => void signOutBarista()} aria-label="تسجيل الخروج" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]"><LogOut className="h-4 w-4" aria-hidden="true" /></button>
           </div>
         </div>
-        <nav className="flex w-full min-w-0 flex-wrap items-center gap-2 text-sm font-bold sm:order-2 sm:w-auto sm:flex-none" aria-label="تنقل الموظفين">
+        <nav className="flex w-full min-w-0 flex-nowrap items-center justify-end gap-1.5 text-[13px] font-bold sm:order-2 sm:w-auto sm:flex-none sm:gap-2 sm:text-sm" aria-label="تنقل الموظفين">
           {sections.filter((section) => section.show).map((section) => {
             const Icon = section.icon
             const active = location.pathname === section.to
@@ -65,9 +65,9 @@ export default function StaffNav({ admin, role }: Props) {
                 key={section.to}
                 to={section.to}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 ${active ? section.activeClass : 'text-[#667367]'}`}
+                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 sm:min-h-10 sm:px-3 ${active ? section.activeClass : 'text-[#667367]'}`}
               >
-                {Icon && <Icon className="h-4 w-4" aria-hidden="true" />} {section.label}
+                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />} {section.label}
               </Link>
             )
           })}

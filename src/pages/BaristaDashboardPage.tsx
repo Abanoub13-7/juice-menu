@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ClipboardList, Download } from 'lucide-react'
+import { ChevronLeft, ClipboardList, Download } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -111,9 +111,24 @@ export default function BaristaDashboardPage() {
         <div className="mx-auto mt-4 max-w-6xl"><DailyOrderReport onClose={() => setShowReport(false)} /></div>
       ) : (
       <>
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <button type="button" onClick={() => setShowReport(true)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-gold-400 px-4 py-2 text-xs font-bold text-teal-950 active:scale-95 sm:w-auto"><ClipboardList className="h-4 w-4" aria-hidden="true" />تقرير الطلبات اليومي</button>
-        {admin && <button type="button" onClick={() => void handleDeleteCompleted()} className="rounded-full border border-clay-500/50 px-4 py-2 text-xs font-bold text-clay-500 hover:bg-clay-500/10">حذف كل الطلبات المكتملة</button>}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-stretch sm:justify-between">
+        <button
+          type="button"
+          onClick={() => setShowReport(true)}
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-gold-300/70 bg-gold-400 px-3 py-2 text-right text-teal-950 shadow-[0_6px_16px_rgba(0,0,0,0.22)] transition active:scale-[0.99] sm:w-auto sm:min-w-[19rem]"
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-950/10">
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold leading-tight">تقرير الطلبات اليومي</span>
+              <span className="mt-0.5 block truncate text-[11px] font-normal leading-tight text-teal-950/70">عدد الطلبات والإجمالي لليوم</span>
+            </span>
+          </span>
+          <ChevronLeft className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+        </button>
+        {admin && <button type="button" onClick={() => void handleDeleteCompleted()} className="min-h-12 w-full rounded-2xl border border-clay-500/50 px-4 text-xs font-bold text-clay-500 hover:bg-clay-500/10 sm:w-auto">حذف كل الطلبات المكتملة</button>}
       </div>
 
       {error && (
