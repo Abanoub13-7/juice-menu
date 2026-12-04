@@ -155,6 +155,11 @@
       "version": "20261204250000",
       "name": "shop_subscription",
       "md5": "0c3d38bcc304470f8942867ed349fb1f"
+    },
+    {
+      "version": "20261204260000",
+      "name": "shop_subscription_monthly",
+      "md5": "31e6ff9bb69c2e6f1fc5ac813625283f"
     }
   ]
 }
