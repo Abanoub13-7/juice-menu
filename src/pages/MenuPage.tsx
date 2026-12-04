@@ -15,8 +15,10 @@ import { Link } from 'react-router-dom'
 import { getStoredCustomerOrders, forgetCustomerOrder, setActiveCustomerOrderToken, type StoredCustomerOrder } from '../lib/customerOrderStorage'
 import { getOrderByToken } from '../lib/orders'
 import { ORDER_STATUS_LABELS_AR, type OrderStatus } from '../types/order'
+import { useShopPath } from '../context/ShopContext'
 
 export default function MenuPage() {
+  const p = useShopPath()
   const [searchOpen, setSearchOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
@@ -92,7 +94,7 @@ export default function MenuPage() {
                       <p className="mt-1 flex items-center gap-1 text-[11px] text-[#8a9187]"><Clock3 className="h-3 w-3" />{new Date(entry.createdAt).toLocaleString('ar-EG')}</p>
                       <p className="mt-1 text-xs font-semibold text-[#2f805e]">{status && status !== 'loading' && status !== 'unavailable' ? ORDER_STATUS_LABELS_AR[status] : status === 'unavailable' ? 'تعذر التحقق من الحالة' : 'جارِ تحديث الحالة...'}</p>
                     </div>
-                    <Link to="/order" state={{ token: entry.token }} onClick={() => setActiveCustomerOrderToken(entry.token)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#2f805e] px-3 py-2 text-xs font-bold text-white hover:bg-[#276d4f]">متابعة <ChevronLeft className="h-4 w-4" /></Link>
+                    <Link to={p('order')} state={{ token: entry.token }} onClick={() => setActiveCustomerOrderToken(entry.token)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#2f805e] px-3 py-2 text-xs font-bold text-white hover:bg-[#276d4f]">متابعة <ChevronLeft className="h-4 w-4" /></Link>
                   </div>
                 )
               })}

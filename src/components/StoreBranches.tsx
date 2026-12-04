@@ -1,7 +1,8 @@
 import { MapPin, Phone } from 'lucide-react'
-import { storeConfig } from '../config/store'
+import { useStoreConfig } from '../context/ShopContext'
 
 export default function StoreBranches() {
+  const storeConfig = useStoreConfig()
   return (
     <section aria-labelledby="branches-heading">
       <div className="mb-4">

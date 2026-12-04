@@ -27,6 +27,7 @@ import {
 import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { useShopPath } from '../context/ShopContext'
 
 type SizeDraft = { id: number; size: string; price: string }
 type CategoryChoice = { id: string; name: string; subcategories: { id: string; name: string }[] }
@@ -44,6 +45,7 @@ function friendlyCatalogError(error: unknown, fallback: string) {
 }
 
 export default function AdminMenuPage() {
+  const p = useShopPath()
   const [rows, setRows] = useState<CatalogRow[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -91,17 +93,17 @@ export default function AdminMenuPage() {
       setAdmin(allowed)
       setReady(true)
       if (allowed) void refreshCatalog()
-      else navigate('/barista/login', { replace: true, state: { from: '/admin/menu' } })
+      else navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
     })
     const unsubscribe = onBaristaAuthChange((session) => {
-      if (!session) navigate('/barista/login', { replace: true, state: { from: '/admin/menu' } })
+      if (!session) navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
       setAdmin(isAdminSession(session))
     })
     return () => {
       mounted = false
       unsubscribe()
     }
-  }, [navigate])
+  }, [navigate, p])
 
   const allProducts = useMemo(() => groupCatalogProducts(rows), [rows])
   const searchIndex = useMemo(() => buildSearchIndex(allProducts), [allProducts])
@@ -136,7 +138,7 @@ export default function AdminMenuPage() {
   if (!isSupabaseConfigured) return <Message>إدارة المنيو غير متاحة، لم يتم ربط قاعدة البيانات</Message>
   if (!ready || loading) return <Message>جارِ تحميل إعدادات المنيو...</Message>
   if (!admin) {
-    return <Message><ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" /><p>هذا القسم مخصص لحسابات الإدارة فقط</p><Link to="/barista" className="mt-4 inline-flex rounded-full bg-[#2f805e] px-4 py-2 font-bold text-white">العودة للطلبات</Link></Message>
+    return <Message><ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" /><p>هذا القسم مخصص لحسابات الإدارة فقط</p><Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#2f805e] px-4 py-2 font-bold text-white">العودة للطلبات</Link></Message>
   }
 
   const products = allProducts

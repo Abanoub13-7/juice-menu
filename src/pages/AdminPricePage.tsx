@@ -7,8 +7,10 @@ import { getAdminCatalog, groupCatalogProducts, updateCatalogPrice, type Catalog
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
+import { useShopPath } from '../context/ShopContext'
 
 export default function AdminPricePage() {
+  const p = useShopPath()
   const [sessionReady, setSessionReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [rows, setRows] = useState<CatalogRow[]>([])
@@ -44,13 +46,13 @@ export default function AdminPricePage() {
     void checkAccess()
     const unsubscribe = onBaristaAuthChange((current) => {
       setIsAdmin(isAdminSession(current))
-      if (!current) navigate('/barista/login', { replace: true, state: { from: '/admin/prices' } })
+      if (!current) navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
     })
     return () => {
       mounted = false
       unsubscribe()
     }
-  }, [navigate])
+  }, [navigate, p])
 
   if (!isSupabaseConfigured) return <Message>إدارة الأسعار غير متاحة — لم يتم ربط قاعدة البيانات بعد</Message>
   if (!sessionReady || loading) return <Message>جارِ تحميل إدارة الأسعار...</Message>
@@ -59,7 +61,7 @@ export default function AdminPricePage() {
       <Message>
         <ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" />
         <p>هذا القسم مخصص لحسابات الإدارة فقط</p>
-        <Link to="/barista" className="mt-4 inline-flex rounded-full bg-[#2f805e] px-4 py-2 font-bold text-white">
+        <Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#2f805e] px-4 py-2 font-bold text-white">
           العودة للوحة الطلبات
         </Link>
       </Message>

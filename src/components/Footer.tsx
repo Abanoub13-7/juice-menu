@@ -1,14 +1,15 @@
 import { ExternalLink, MapPin } from 'lucide-react'
-import { storeConfig } from '../config/store'
+import { useStoreConfig } from '../context/ShopContext'
 import StoreContact from './StoreContact'
 
 export default function Footer() {
+  const storeConfig = useStoreConfig()
   return (
     <footer className="border-t border-[#e8e0d2] bg-[#f3f0e8] px-4 py-8">
       <div className="mx-auto max-w-6xl text-center">
         <img
           src="/store-logo.png"
-          alt="لوجو سيتي درينك الهرم"
+          alt={`لوجو ${storeConfig.nameAr}`}
           className="mx-auto mb-3 h-20 w-20 object-contain"
           width={80}
           height={80}

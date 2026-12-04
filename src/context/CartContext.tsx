@@ -5,6 +5,7 @@ import { lookupProductSize } from '../lib/menuLookup'
 import { DEFAULT_MENU_ADDONS, getMenuAddons, type MenuAddon } from '../lib/addons'
 import { getCatalog } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { scopedGet, scopedSet } from '../lib/scopedStorage'
 
 export const MAX_QUANTITY = 50
 
@@ -26,7 +27,7 @@ const CartContext = createContext<CartContextValue | null>(null)
 
 function loadInitialLines(): CartLine[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = scopedGet(STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -73,7 +74,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(lines))
+      scopedSet(STORAGE_KEY, JSON.stringify(lines))
     } catch {
       // Ignore write failures (private browsing / storage full) — cart still
       // works for the current session, it just won't survive a refresh.

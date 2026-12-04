@@ -1,12 +1,21 @@
 /**
- * The shop this build serves.
+ * The shop this page is serving.
  *
- * Right now the app is a single-tenant deployment for one shop, so the id is a
- * constant here instead of being scattered through the data layer. When a
- * second branch opens, this becomes the one place to read the shop from the
- * hostname or a build-time env var (VITE_SHOP_ID) and everything downstream
- * keeps working unchanged.
- *
- * Must match a row in `public.shops` — the server checks membership for it.
+ * The URL decides the shop (/s/<slug>/...). `ShopLayout` sets it here before
+ * any page under that shop renders, and the data layer (orders, catalog,
+ * add-ons, daily report) reads it through `getActiveShopId()`. The id is the
+ * same value as the slug and must match a row in `public.shops`: the server
+ * checks membership for every staff call, so this is never the security
+ * boundary, only the routing of the request.
  */
 export const DEFAULT_SHOP_ID = 'alharam'
+
+let activeShopId = DEFAULT_SHOP_ID
+
+export function setActiveShopId(id: string) {
+  activeShopId = id
+}
+
+export function getActiveShopId(): string {
+  return activeShopId
+}

@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import type { CartLine } from '../types/cart'
 import type { OrderStatus, OrderWithItems } from '../types/order'
 import { ORDER_STATUS_SEQUENCE } from '../types/order'
-import { DEFAULT_SHOP_ID } from './shop'
+import { getActiveShopId } from './shop'
 
 export class OrderError extends Error {
   /** Arabic message safe to show directly to a customer. */
@@ -51,7 +51,7 @@ export async function createOrder(cartLines: CartLine[]): Promise<CreatedOrder> 
   }))
   const { data, error } = await client.rpc('create_order', {
     p_items: items,
-    p_shop_id: DEFAULT_SHOP_ID,
+    p_shop_id: getActiveShopId(),
   })
   if (error || !data) {
     throw new OrderError('تعذر إرسال الطلب، برجاء المحاولة مرة أخرى', error?.message)
@@ -109,7 +109,7 @@ export function subscribeToOrder(token: string, onChange: (order: OrderWithItems
 export async function listOrders(limit = 100): Promise<OrderWithItems[]> {
   const client = requireClient()
   const { data, error } = await client.rpc('list_orders_shop', {
-    p_shop_id: DEFAULT_SHOP_ID,
+    p_shop_id: getActiveShopId(),
     p_limit: limit,
   })
 
@@ -145,7 +145,7 @@ export async function advanceOrderStatus(orderId: string, currentStatus: OrderSt
 
 export async function deleteCompletedOrders(): Promise<number> {
   const { data, error } = await requireClient().rpc('admin_delete_completed_orders', {
-    p_shop_id: DEFAULT_SHOP_ID,
+    p_shop_id: getActiveShopId(),
   })
   if (error) throw new OrderError('تعذر حذف الطلبات المكتملة', error.message)
   return Number(data ?? 0)

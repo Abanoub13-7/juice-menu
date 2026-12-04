@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { OrderError } from './orders'
 import type { OrderWithItems } from '../types/order'
 import { BUSINESS_TIME_ZONE } from '../utils/format'
-import { DEFAULT_SHOP_ID } from './shop'
+import { getActiveShopId } from './shop'
 
 /**
  * Read-only data access for the daily order report.
@@ -69,7 +69,7 @@ export async function listOrdersForDay(dateStr: string): Promise<OrderWithItems[
   const endIso = startOfZonedDay(addDaysToDateString(dateStr, 1)).toISOString()
 
   const { data, error } = await client.rpc('list_orders_for_day_shop', {
-    p_shop_id: DEFAULT_SHOP_ID,
+    p_shop_id: getActiveShopId(),
     p_from: startIso,
     p_to: endIso,
   })

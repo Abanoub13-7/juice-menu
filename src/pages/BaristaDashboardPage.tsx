@@ -12,6 +12,7 @@ import StaffNav from '../components/StaffNav'
 import DailyOrderReport from '../components/DailyOrderReport'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
+import { useShopPath } from '../context/ShopContext'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -21,6 +22,7 @@ const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
 }
 
 export default function BaristaDashboardPage() {
+  const p = useShopPath()
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [authed, setAuthed] = useState(false)
   const [admin, setAdmin] = useState(false)
@@ -57,14 +59,14 @@ export default function BaristaDashboardPage() {
 
     const unsubscribeAuth = onBaristaAuthChange((session) => {
       setAuthed(Boolean(session))
-      if (!session) navigate('/barista/login')
+      if (!session) navigate(p('barista/login'))
     })
 
     return () => {
       unsubscribeFeed?.()
       unsubscribeAuth()
     }
-  }, [navigate, refresh])
+  }, [navigate, refresh, p])
 
   async function handleAdvance(order: OrderWithItems) {
     try {

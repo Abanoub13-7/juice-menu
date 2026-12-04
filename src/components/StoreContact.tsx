@@ -1,7 +1,8 @@
 import { Facebook, Instagram, MessageCircle, Phone } from 'lucide-react'
-import { storeConfig } from '../config/store'
+import { useStoreConfig } from '../context/ShopContext'
 
 export default function StoreContact() {
+  const storeConfig = useStoreConfig()
   const telHref = `tel:${storeConfig.phone.replace(/\s+/g, '')}`
   const whatsappHref = storeConfig.whatsapp
     ? `https://wa.me/${storeConfig.whatsapp.replace(/\D/g, '')}`

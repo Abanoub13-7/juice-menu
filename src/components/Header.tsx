@@ -1,5 +1,5 @@
 import { Search, MapPin } from 'lucide-react'
-import { storeConfig } from '../config/store'
+import { useStoreConfig } from '../context/ShopContext'
 
 interface HeaderProps {
   onSearchOpen: () => void
@@ -7,13 +7,14 @@ interface HeaderProps {
 }
 
 export default function Header({ onSearchOpen, onStoreInfoOpen }: HeaderProps) {
+  const storeConfig = useStoreConfig()
   return (
     <header className="sticky top-0 z-30 border-b border-[#e8e0d2] bg-[#fbfaf6]/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
             src="/store-logo.png"
-            alt="لوجو سيتي درينك الهرم"
+            alt={`لوجو ${storeConfig.nameAr}`}
             className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
             width={56}
             height={56}

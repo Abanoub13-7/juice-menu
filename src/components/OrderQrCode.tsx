@@ -1,11 +1,13 @@
 import { QRCodeSVG } from 'qrcode.react'
+import { useShopPath } from '../context/ShopContext'
 
 export default function OrderQrCode({ token }: { token: string }) {
-  // Encodes only the order URL — the barista/customer's device fetches the
+  // Encodes only the order URL (with the shop slug) — the device fetches the
   // live order from Supabase via the token, so the QR never carries order
   // contents (which could go stale the moment a price or status changes).
+  const p = useShopPath()
   const baseUrl = (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.replace(/\/$/, '') || window.location.origin
-  const url = `${baseUrl}/order/${token}`
+  const url = `${baseUrl}${p(`order/${token}`)}`
 
   return (
     <div className="flex flex-col items-center gap-3 rounded-[22px] border border-[#e8e0d2] bg-white p-5 shadow-sm">

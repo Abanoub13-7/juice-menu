@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Download } from 'lucide-react'
 import { getOrderByToken, subscribeToOrder, OrderError } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
-import { storeConfig } from '../config/store'
+import { useStoreConfig } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
 import { forgetCustomerOrder, getActiveCustomerOrderToken, setActiveCustomerOrderToken } from '../lib/customerOrderStorage'
+import { useShopPath } from '../context/ShopContext'
 
 export default function OrderPage() {
+  const p = useShopPath()
+  const storeConfig = useStoreConfig()
   const location = useLocation()
   const navigate = useNavigate()
+  const { token: urlToken } = useParams()
   const locationToken = (location.state as { token?: string } | null)?.token
-  const token = locationToken ?? getActiveCustomerOrderToken()
+  const token = urlToken ?? locationToken ?? getActiveCustomerOrderToken()
   const [order, setOrder] = useState<OrderWithItems | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -67,7 +71,7 @@ export default function OrderPage() {
     return (
       <CenteredMessage>
         <p>{error ?? 'لم يتم العثور على هذا الطلب'}</p>
-        <button type="button" onClick={() => navigate('/')} className="mt-3 rounded-full border border-[#e8e0d2] px-4 py-2 text-sm font-bold">العودة للمنيو</button>
+        <button type="button" onClick={() => navigate(p())} className="mt-3 rounded-full border border-[#e8e0d2] px-4 py-2 text-sm font-bold">العودة للمنيو</button>
         {error && (
           <button
             type="button"

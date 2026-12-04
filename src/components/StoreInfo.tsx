@@ -1,4 +1,4 @@
-import { storeConfig } from '../config/store'
+import { useStoreConfig } from '../context/ShopContext'
 import StoreBranches from './StoreBranches'
 import StoreContact from './StoreContact'
 import StoreLocation from './StoreLocation'
@@ -8,6 +8,7 @@ import StoreLocation from './StoreLocation'
  * Individual pieces remain reusable in compact contexts such as the footer.
  */
 export default function StoreInfo() {
+  const storeConfig = useStoreConfig()
   return (
     <section id="store-info" className="scroll-mt-36 mx-auto grid max-w-6xl gap-5 px-4 pb-12 sm:px-6 lg:grid-cols-[1.15fr_.85fr] lg:items-start">
       <StoreLocation />

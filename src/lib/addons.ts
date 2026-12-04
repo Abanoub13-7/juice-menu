@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { getActiveShopId } from './shop'
 
 export interface MenuAddon {
   id: string
@@ -24,14 +25,14 @@ function mapAddon(row: Record<string, unknown>): MenuAddon {
 
 export async function getMenuAddons(): Promise<MenuAddon[]> {
   if (!supabase) return DEFAULT_MENU_ADDONS
-  const { data, error } = await supabase.rpc('get_menu_addons')
+  const { data, error } = await supabase.rpc('get_menu_addons', { p_shop_id: getActiveShopId() })
   if (error || !Array.isArray(data)) throw new Error(error?.message ?? 'تعذر تحميل الإضافات')
   return data.map((row: Record<string, unknown>) => mapAddon(row))
 }
 
 export async function getAdminMenuAddons(): Promise<AdminMenuAddon[]> {
   if (!supabase) throw new Error('Supabase is not configured')
-  const { data, error } = await supabase.rpc('get_menu_addons_admin')
+  const { data, error } = await supabase.rpc('get_menu_addons_admin', { p_shop_id: getActiveShopId() })
   if (error || !Array.isArray(data)) throw new Error(error?.message ?? 'تعذر تحميل الإضافات')
   return data.map((row: Record<string, unknown>) => ({ ...mapAddon(row), is_active: Boolean(row.is_active) }))
 }
@@ -39,7 +40,7 @@ export async function getAdminMenuAddons(): Promise<AdminMenuAddon[]> {
 export async function updateMenuAddon(addon: Pick<AdminMenuAddon, 'id' | 'name' | 'price' | 'is_active'>): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured')
   const { error } = await supabase.rpc('admin_update_menu_addon', {
-    p_id: addon.id, p_name: addon.name.trim(), p_price: addon.price, p_is_active: addon.is_active,
+    p_id: addon.id, p_name: addon.name.trim(), p_price: addon.price, p_is_active: addon.is_active, p_shop_id: getActiveShopId(),
   })
   if (error) throw new Error(error.message)
 }

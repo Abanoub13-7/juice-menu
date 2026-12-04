@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BellRing, Check, ChevronLeft, Volume2, VolumeX, X } from 'lucide-react'
 import { listOrders, subscribeToOrderFeed } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
+import { scopedGet, scopedSet } from '../lib/scopedStorage'
 
 type Props = { orders?: OrderWithItems[] }
 type Notice = { id: string; code: string; createdAt: string; total: number }
@@ -10,11 +11,11 @@ const SOUND_KEY = 'juice-menu-order-alert-sound'
 const SEEN_ORDERS_KEY = 'juice-menu-seen-order-ids'
 
 function readSeenOrderIds(): Set<string> {
-  try { return new Set(JSON.parse(window.localStorage.getItem(SEEN_ORDERS_KEY) || '[]') as string[]) } catch { return new Set() }
+  try { return new Set(JSON.parse(scopedGet(SEEN_ORDERS_KEY) || '[]') as string[]) } catch { return new Set() }
 }
 
 function saveSeenOrderIds(ids: Set<string>) {
-  try { window.localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...ids].slice(-500))) } catch { /* Storage is optional. */ }
+  try { scopedSet(SEEN_ORDERS_KEY, JSON.stringify([...ids].slice(-500))) } catch { /* Storage is optional. */ }
 }
 
 function playAlert() {
@@ -46,7 +47,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   const activeSwipeRef = useRef<{ id: string; startX: number; deltaX: number; pointerId: number } | null>(null)
   const [dismissedNotices, setDismissedNotices] = useState<Record<string, number>>({})
   const [soundEnabled, setSoundEnabled] = useState(() => {
-    try { return window.localStorage.getItem(SOUND_KEY) !== 'off' } catch { return true }
+    try { return scopedGet(SOUND_KEY) !== 'off' } catch { return true }
   })
   const [soundReady, setSoundReady] = useState(false)
   const knownIds = useRef<Set<string> | null>(null)
@@ -148,7 +149,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     if (!soundEnabled) {
       setSoundEnabled(true)
       setSoundReady(true)
-      try { window.localStorage.setItem(SOUND_KEY, 'on') } catch { /* Storage is optional. */ }
+      try { scopedSet(SOUND_KEY, 'on') } catch { /* Storage is optional. */ }
       playAlert()
       const count = pendingSounds.current
       pendingSounds.current = 0
@@ -165,7 +166,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       return
     }
     setSoundEnabled(false)
-    try { window.localStorage.setItem(SOUND_KEY, 'off') } catch { /* Storage is optional. */ }
+    try { scopedSet(SOUND_KEY, 'off') } catch { /* Storage is optional. */ }
     pendingSounds.current = 0
   }
 

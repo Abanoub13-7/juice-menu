@@ -1,5 +1,6 @@
 import type { Category, Product } from '../types/menu'
 import { supabase } from './supabase'
+import { getActiveShopId } from './shop'
 
 export interface CatalogRow {
   product_id: string
@@ -62,7 +63,7 @@ function requireClient() {
 }
 
 export async function getCatalog(): Promise<CatalogRow[]> {
-  const { data, error } = await requireClient().rpc('get_menu_catalog_v2')
+  const { data, error } = await requireClient().rpc('get_menu_catalog_v2', { p_shop_id: getActiveShopId() })
   return parseCatalogResponse(data, error)
 }
 /**
@@ -81,26 +82,26 @@ function mapMenuCategory(row: MenuCategoryRow): MenuCategory {
 }
 
 export async function getMenuCategories(): Promise<MenuCategory[]> {
-  const { data, error } = await requireClient().rpc('get_menu_categories')
+  const { data, error } = await requireClient().rpc('get_menu_categories', { p_shop_id: getActiveShopId() })
   if (error || !Array.isArray(data)) throw new CatalogError('تعذر تحميل الفئات', error?.message)
   return (data as MenuCategoryRow[]).map((row) => mapMenuCategory(row))
 }
 export async function getAdminMenuCategories(): Promise<MenuCategory[]> {
-  const { data, error } = await requireClient().rpc('get_menu_categories_admin')
+  const { data, error } = await requireClient().rpc('get_menu_categories_admin', { p_shop_id: getActiveShopId() })
   if (error || !Array.isArray(data)) throw new CatalogError('تعذر تحميل الفئات', error?.message)
   return (data as MenuCategoryRow[]).map((row) => mapMenuCategory(row))
 }
 export async function saveMenuCategory(input: MenuCategory): Promise<void> {
   const id = input.id.trim(); const name = input.name.trim()
   if (!/^[a-z0-9-]+$/.test(id) || !name) throw new CatalogError('بيانات الفئة غير صالحة')
-  const { error } = await requireClient().rpc('admin_upsert_menu_category', { p_id: id, p_name: name, p_image_url: input.image_url?.trim() || null, p_sort_order: input.sort_order, p_is_active: input.is_active })
+  const { error } = await requireClient().rpc('admin_upsert_menu_category', { p_id: id, p_name: name, p_image_url: input.image_url?.trim() || null, p_sort_order: input.sort_order, p_is_active: input.is_active, p_shop_id: getActiveShopId() })
   if (error) throw new CatalogError('تعذر حفظ الفئة', error.message)
 }
-export async function moveMenuCategory(id:string,direction:number): Promise<void> { const {error}=await requireClient().rpc('admin_move_menu_category',{p_id:id,p_direction:direction}); if(error) throw new CatalogError('تعذر ترتيب الفئة',error.message) }
-export async function deleteMenuCategory(id:string): Promise<void> { const {error}=await requireClient().rpc('admin_delete_menu_category',{p_id:id}); if(error) throw new CatalogError('تعذر حذف الفئة',error.message) }
+export async function moveMenuCategory(id:string,direction:number): Promise<void> { const {error}=await requireClient().rpc('admin_move_menu_category',{p_id:id,p_direction:direction,p_shop_id:getActiveShopId()}); if(error) throw new CatalogError('تعذر ترتيب الفئة',error.message) }
+export async function deleteMenuCategory(id:string): Promise<void> { const {error}=await requireClient().rpc('admin_delete_menu_category',{p_id:id,p_shop_id:getActiveShopId()}); if(error) throw new CatalogError('تعذر حذف الفئة',error.message) }
 
 export async function getAdminCatalog(): Promise<CatalogRow[]> {
-  const { data, error } = await requireClient().rpc('get_menu_catalog_admin_v2')
+  const { data, error } = await requireClient().rpc('get_menu_catalog_admin_v2', { p_shop_id: getActiveShopId() })
   return parseCatalogResponse(data, error)
 }
 
@@ -133,6 +134,7 @@ export async function updateCatalogPrice(productId: string, size: string, unitPr
   }
 
   const { data, error } = await requireClient().rpc('update_catalog_price', {
+    p_shop_id: getActiveShopId(),
     p_product_id: productId,
     p_size: size,
     p_unit_price: unitPrice,
@@ -160,19 +162,19 @@ export async function updateCatalogPrice(productId: string, size: string, unitPr
 }
 
 async function catalogMutation(name: string, args: Record<string, unknown>): Promise<CatalogRow | CatalogRow[]> {
-  const { data, error } = await requireClient().rpc(name, args)
+  const { data, error } = await requireClient().rpc(name, { ...args, p_shop_id: getActiveShopId() })
   if (error || !data) throw new CatalogError('تعذر تحديث الكتالوج', error?.message)
   if (Array.isArray(data)) return parseCatalogResponse(data, null)
   return parseCatalogResponse([data], null)[0]
 }
 
 export async function setProductSeasonalPrice(productId: string, seasonalPrice: boolean): Promise<void> {
-  const { error } = await requireClient().rpc('admin_set_product_seasonal_price', { p_product_id: productId, p_seasonal_price: seasonalPrice })
+  const { error } = await requireClient().rpc('admin_set_product_seasonal_price', { p_product_id: productId, p_seasonal_price: seasonalPrice, p_shop_id: getActiveShopId() })
   if (error) throw new CatalogError('تعذر تحديث حالة السعر الموسمي', error.message)
 }
 
 export async function setProductActive(productId: string, isActive: boolean): Promise<void> {
-  const { error } = await requireClient().rpc('admin_set_product_active', { p_product_id: productId, p_is_active: isActive })
+  const { error } = await requireClient().rpc('admin_set_product_active', { p_product_id: productId, p_is_active: isActive, p_shop_id: getActiveShopId() })
   if (error) throw new CatalogError('تعذر تحديث حالة المنتج', error.message)
 }
 
@@ -197,7 +199,7 @@ export async function updateCatalogProduct(input: { productId: string; productNa
 }
 
 export async function getNextProductId(): Promise<string> {
-  const { data, error } = await requireClient().rpc('admin_get_next_product_id')
+  const { data, error } = await requireClient().rpc('admin_get_next_product_id', { p_shop_id: getActiveShopId() })
   if (error || typeof data !== 'string' || !/^p[0-9]+$/.test(data)) {
     throw new CatalogError('تعذر معرفة معرف المنتج التالي', error?.message)
   }

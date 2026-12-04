@@ -1,5 +1,9 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { CartProvider } from './context/CartContext'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { ShopProvider } from './context/ShopContext'
+import ShopLayout from './components/ShopLayout'
+import LegacyRedirect from './components/LegacyRedirect'
+import ShopRedirect from './components/ShopRedirect'
+import LoadingScreen from './components/LoadingScreen'
 import MenuPage from './pages/MenuPage'
 import OrderPage from './pages/OrderPage'
 import BaristaLoginPage from './pages/BaristaLoginPage'
@@ -8,18 +12,35 @@ import AdminMenuPage from './pages/AdminMenuPage'
 
 export default function App() {
   return (
-    <CartProvider>
-      <BrowserRouter>
+    <BrowserRouter>
+      <ShopProvider>
         <Routes>
-          <Route path="/" element={<MenuPage />} />
-          <Route path="/order" element={<OrderPage />} />
-          <Route path="/barista/login" element={<BaristaLoginPage />} />
-          <Route path="/barista" element={<BaristaDashboardPage />} />
-          <Route path="/admin" element={<Navigate to="/admin/menu" replace />} />
-          <Route path="/admin/prices" element={<Navigate to="/admin/menu" replace />} />
-          <Route path="/admin/menu" element={<AdminMenuPage />} />
+          {/* One shop per address: /s/<slug>/... */}
+          <Route path="/s/:slug" element={<ShopLayout />}>
+            <Route index element={<MenuPage />} />
+            <Route path="order" element={<OrderPage />} />
+            <Route path="order/:token" element={<OrderPage />} />
+            <Route path="barista/login" element={<BaristaLoginPage />} />
+            <Route path="barista" element={<BaristaDashboardPage />} />
+            <Route path="admin" element={<ShopRedirect to="admin/menu" />} />
+            <Route path="admin/prices" element={<ShopRedirect to="admin/menu" />} />
+            <Route path="admin/menu" element={<AdminMenuPage />} />
+            <Route path="*" element={<ShopRedirect />} />
+          </Route>
+
+          {/* Old addresses: redirect to the same page of the original shop (alharam). */}
+          <Route path="/" element={<LegacyRedirect />} />
+          <Route path="/order" element={<LegacyRedirect to="order" />} />
+          <Route path="/order/:token" element={<LegacyRedirect to="order" />} />
+          <Route path="/barista/login" element={<LegacyRedirect to="barista/login" />} />
+          <Route path="/barista" element={<LegacyRedirect to="barista" />} />
+          <Route path="/admin" element={<LegacyRedirect to="admin/menu" />} />
+          <Route path="/admin/prices" element={<LegacyRedirect to="admin/menu" />} />
+          <Route path="/admin/menu" element={<LegacyRedirect to="admin/menu" />} />
+          <Route path="*" element={<LegacyRedirect />} />
         </Routes>
-      </BrowserRouter>
-    </CartProvider>
+        <LoadingScreen />
+      </ShopProvider>
+    </BrowserRouter>
   )
 }

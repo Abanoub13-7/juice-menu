@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { storeConfig } from '../config/store'
+import { useStoreConfig } from '../context/ShopContext'
 import type { OrderWithItems } from '../types/order'
 import { formatMoney, formatOrderDateTime, formatPlainNumber } from '../utils/format'
 
@@ -13,6 +13,7 @@ import { formatMoney, formatOrderDateTime, formatPlainNumber } from '../utils/fo
  * filters and buttons can never end up on paper. On screen the portal is hidden.
  */
 export default function OrderInvoicePrint({ order, onDone }: { order: OrderWithItems; onDone: () => void }) {
+  const storeConfig = useStoreConfig()
   useEffect(() => {
     document.body.classList.add('printing-invoice')
     const finish = () => onDone()

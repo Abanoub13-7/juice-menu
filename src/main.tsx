@@ -1,9 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
-import LoadingScreen from './components/LoadingScreen'
 import './index.css'
-import { storeConfig } from './config/store'
 
 // This menu is shown from the shop itself and must stay a plain website:
 // never installable as a PWA or app.
@@ -29,15 +27,10 @@ if ('caches' in window) {
   })
 }
 
-document.title = `${storeConfig.nameAr} | ${storeConfig.nameEn} - المنيو`
-const description = document.querySelector('meta[name="description"]')
-description?.setAttribute('content', storeConfig.description)
+// The page title and meta tags are set per shop by ShopProvider once the shop is loaded.
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <>
-      <App />
-      <LoadingScreen />
-    </>
+    <App />
   </React.StrictMode>,
 )

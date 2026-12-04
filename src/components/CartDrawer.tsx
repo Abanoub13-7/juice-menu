@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useShopPath } from '../context/ShopContext'
 import { Minus, Plus, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { createOrder, OrderError } from '../lib/orders'
@@ -16,6 +17,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
   const [error, setError] = useState<string | null>(null)
   const submitLock = useRef(false)
   const navigate = useNavigate()
+  const p = useShopPath()
 
   async function handleConfirm() {
     if (submitLock.current) return
@@ -28,7 +30,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
       rememberCustomerOrder(order)
       clearCart()
       onClose()
-      navigate('/order', { state: { token: order.public_token } })
+      navigate(p('order'), { state: { token: order.public_token } })
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'حدث خطأ غير متوقع، برجاء المحاولة مرة أخرى')
     } finally {

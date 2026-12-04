@@ -1,0 +1,111 @@
+import { supabase } from './supabase'
+import { storeConfig, type StoreConfig } from '../config/store'
+import { DEFAULT_SHOP_ID } from './shop'
+
+/** One row of `get_shop_by_slug`: the shop's public details. */
+export interface Shop {
+  id: string
+  name_ar: string
+  name_en: string
+  description: string | null
+  phone: string | null
+  whatsapp: string | null
+  address: string | null
+  map_url: string | null
+  latitude: number | null
+  longitude: number | null
+  timezone: string | null
+  currency: string | null
+  currency_label: string | null
+}
+
+export type ShopLookup =
+  | { status: 'found'; shop: Shop }
+  | { status: 'missing' }
+  | { status: 'error' }
+
+const cache = new Map<string, Shop>()
+
+function asShop(data: unknown): Shop | null {
+  const row = Array.isArray(data) ? data[0] : data
+  if (!row || typeof row !== 'object') return null
+  const shop = row as Partial<Shop>
+  if (typeof shop.id !== 'string' || typeof shop.name_ar !== 'string' || typeof shop.name_en !== 'string') return null
+  return {
+    id: shop.id,
+    name_ar: shop.name_ar,
+    name_en: shop.name_en,
+    description: shop.description ?? null,
+    phone: shop.phone ?? null,
+    whatsapp: shop.whatsapp ?? null,
+    address: shop.address ?? null,
+    map_url: shop.map_url ?? null,
+    latitude: shop.latitude ?? null,
+    longitude: shop.longitude ?? null,
+    timezone: shop.timezone ?? null,
+    currency: shop.currency ?? null,
+    currency_label: shop.currency_label ?? null,
+  }
+}
+
+/** The built-in details of the original shop, used only when the lookup cannot reach the database. */
+export function fallbackShop(): Shop {
+  return {
+    id: DEFAULT_SHOP_ID,
+    name_ar: storeConfig.nameAr,
+    name_en: storeConfig.nameEn,
+    description: storeConfig.description,
+    phone: storeConfig.phone,
+    whatsapp: storeConfig.whatsapp ?? null,
+    address: storeConfig.address,
+    map_url: storeConfig.location.mapUrl,
+    latitude: null,
+    longitude: null,
+    timezone: null,
+    currency: null,
+    currency_label: null,
+  }
+}
+
+export async function loadShop(slug: string): Promise<ShopLookup> {
+  const hit = cache.get(slug)
+  if (hit) return { status: 'found', shop: hit }
+  // No database configured (local preview): only the built-in shop exists.
+  if (!supabase) return slug === DEFAULT_SHOP_ID ? { status: 'found', shop: fallbackShop() } : { status: 'missing' }
+  const { data, error } = await supabase.rpc('get_shop_by_slug', { p_slug: slug })
+  if (error) {
+    // A network or server problem is not "this shop does not exist". The
+    // original shop keeps working from its built-in details; others show a retry.
+    return slug === DEFAULT_SHOP_ID ? { status: 'found', shop: fallbackShop() } : { status: 'error' }
+  }
+  const shop = asShop(data)
+  if (!shop) return { status: 'missing' }
+  cache.set(slug, shop)
+  return { status: 'found', shop }
+}
+
+/** Builds the StoreConfig shape the info components already use, from the shop record. */
+export function shopToConfig(shop: Shop): StoreConfig {
+  const isDefault = shop.id === DEFAULT_SHOP_ID
+  const address = shop.address ?? ''
+  const phone = shop.phone ?? ''
+  const mapQuery = encodeURIComponent(address)
+  const mapUrl = shop.map_url || `https://www.google.com/maps/search/?api=1&query=${mapQuery}`
+  return {
+    nameAr: shop.name_ar,
+    nameEn: shop.name_en,
+    description: shop.description || `المنيو الرقمي الرسمي لـ ${shop.name_en}`,
+    branchesHeading: isDefault ? storeConfig.branchesHeading : shop.name_ar,
+    phone,
+    whatsapp: shop.whatsapp ?? undefined,
+    address,
+    location: {
+      latitude: shop.latitude ?? undefined,
+      longitude: shop.longitude ?? undefined,
+      mapUrl,
+      embedUrl: `https://www.google.com/maps?q=${mapQuery}&output=embed`,
+    },
+    branches: [{ name: shop.name_ar, address, phone, mapUrl }],
+    social: isDefault ? storeConfig.social : undefined,
+  }
+}

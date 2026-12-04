@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useShopIfReady } from '../context/ShopContext'
 
 /** Brief branded splash screen shown during the initial page startup. */
 export default function LoadingScreen() {
+  const shop = useShopIfReady()
   const [visible, setVisible] = useState(true)
   const [fading, setFading] = useState(false)
 
@@ -31,14 +33,14 @@ export default function LoadingScreen() {
           <span className="brand-splash__orbit brand-splash__orbit--two" />
           <img
             src="/store-logo.png"
-            alt="لوجو سيتي درينك الهرم"
+            alt={shop ? `لوجو ${shop.name_ar}` : 'لوجو المحل'}
             className="brand-splash__logo"
             width={180}
             height={180}
             fetchPriority="high"
           />
         </div>
-        <p className="brand-splash__title">سويت درينك الهرم</p>
+        <p className="brand-splash__title">{shop?.name_ar ?? '\u00a0'}</p>
         <p className="brand-splash__subtitle">بنحضّرلك الطعم اللي تحبه...</p>
         <span className="brand-splash__progress" aria-hidden="true"><span /></span>
       </div>

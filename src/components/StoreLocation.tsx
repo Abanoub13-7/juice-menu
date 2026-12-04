@@ -1,7 +1,8 @@
 import { ExternalLink, MapPin } from 'lucide-react'
-import { storeConfig } from '../config/store'
+import { useStoreConfig } from '../context/ShopContext'
 
 export default function StoreLocation() {
+  const storeConfig = useStoreConfig()
   return (
     <div className="overflow-hidden rounded-[24px] border border-[#e8e0d2] bg-white shadow-[0_10px_30px_rgba(56,44,24,0.06)]">
       <div className="flex items-start justify-between gap-3 p-5 sm:p-6">

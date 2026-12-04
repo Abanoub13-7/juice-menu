@@ -3,8 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { signInBarista } from '../lib/baristaAuth'
 import { OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { useShopPath } from '../context/ShopContext'
 
 export default function BaristaLoginPage() {
+  const p = useShopPath()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -18,7 +20,7 @@ export default function BaristaLoginPage() {
     setLoading(true)
     try {
       await signInBarista(email, password)
-      const destination = (location.state as { from?: string } | null)?.from ?? '/barista'
+      const destination = (location.state as { from?: string } | null)?.from ?? p('barista')
       navigate(destination, { replace: true })
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تسجيل الدخول')
