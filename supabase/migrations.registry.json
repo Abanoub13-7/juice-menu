@@ -135,6 +135,16 @@
       "version": "20261204233000",
       "name": "platform_revoke_sessions",
       "md5": "31e2388b5249f8443378705264dd4ee2"
+    },
+    {
+      "version": "20261204234500",
+      "name": "platform_admin_shop_access",
+      "md5": "736c855ed6ab15344465b42480e3ea2c"
+    },
+    {
+      "version": "20261204235500",
+      "name": "platform_delete_shop",
+      "md5": "e2cde52c14456a1e670a076b06d11a71"
     }
   ]
 }
