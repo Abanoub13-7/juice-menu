@@ -28,7 +28,9 @@ const POSTER_URL = '/images/qr-poster.png'
 
 // Measured on the artwork, in page pixels.
 const CARD_WHITE = { x: 382, y: 719, w: 478, h: 448 }
-const NAME_BAND = { x: 424, y: 634, w: 388, h: 72 }
+// tall enough to reach the band's top edge: the old name's tall marks and the grass
+// above them sit a little higher than the letters themselves
+const NAME_BAND = { x: 424, y: 616, w: 388, h: 90 }
 const NAME_RED = '#d8231f'
 
 /**
@@ -244,9 +246,55 @@ function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
 
   // The tree comes out whole: the canopy, the grass mound and the soil under it, down to
   // the ribbon's own top edge, which the grass was sitting on top of. Above that edge the
-  // poster's cream goes back; below it the band's white; and the ribbon's green outline is
+  // poster's cream goes back; inside the band its white; and the ribbon's green outline is
   // redrawn across the span the grass had covered, so nothing of the tree is left between
   // the plate and the name.
+  //
+  // The band's white is filled column by column down to the artwork's own lower edge, not
+  // to one flat line: the band rounds up towards both ends, and a flat fill would leave a
+  // square white corner sticking out past the outline where it curls away.
+  const BAND_SCAN_TOP = 596
+  const BAND_SCAN_BOT = 706
+  const bandW = TREE_X1 - TREE_X0 + 1
+  const art = ctx.getImageData(TREE_X0, BAND_SCAN_TOP, bandW, BAND_SCAN_BOT - BAND_SCAN_TOP).data
+  const at = (px: number, py: number) => {
+    const i = ((py - BAND_SCAN_TOP) * bandW + (px - TREE_X0)) * 4
+    return [art[i], art[i + 1], art[i + 2]] as const
+  }
+  /** The artwork's own green ink: the outline, and the shadow it draws inside the band. */
+  const artInk = (px: number, py: number) => {
+    const [r, g, b] = at(px, py)
+    return 0.3 * r + 0.6 * g + 0.1 * b < 165 && g >= r && g >= b
+  }
+  /** The band's white. Its blue is 252; the poster's cream is 234, so cream never counts. */
+  const artWhite = (px: number, py: number) => {
+    const [r, g, b] = at(px, py)
+    return r > 244 && g > 244 && b > 244
+  }
+  /**
+   * How far down this column the band's white runs: the lowest white pixel the artwork has
+   * here, so the fill follows the band as it rounds up towards the ends instead of ending
+   * in a straight vertical edge. A thin dark line hugging the white is the artwork's own
+   * inner shadow and is covered as well; a thick run is the outline and stops the fill.
+   */
+  const bandFloor = (px: number) => {
+    let floor = -1
+    for (let y = 700; y >= BAND_SCAN_TOP; y -= 1) {
+      if (artWhite(px, y)) { floor = y; break }
+    }
+    if (floor < 0) return -1
+    let z = floor + 1
+    while (z <= 702) {
+      if (!artInk(px, z)) break
+      let end = z
+      while (end <= 702 && artInk(px, end)) end += 1
+      if (end - z > 2) break
+      floor = end - 1
+      z = end
+    }
+    return floor
+  }
+
   for (let px = TREE_X0; px <= TREE_X1; px += 1) {
     const inner = px >= EDGE_HIDDEN.from && px <= EDGE_HIDDEN.to
     // inside the hidden span the outline is mine and the cream runs right up to it; outside
@@ -255,11 +303,12 @@ function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
     const thick = inner ? edgeHalf(px) * 2 : 5
     ctx.fillStyle = POSTER_CREAM
     ctx.fillRect(px, TREE_TOP, 1, edge - 1 - TREE_TOP)
-    // the band's own white, all the way down: the grass the tree stood on was printed over
-    // the band, so anything of it inside the white has to go too
-    if (px >= EDGE_HIDDEN.from && px <= EDGE_HIDDEN.to + 12) {
+    // the band's own white, from under the outline down to the artwork's lower edge
+    const top = Math.round(edge + thick + 1)
+    const floor = bandFloor(px)
+    if (floor > top) {
       ctx.fillStyle = '#fdfcfc'
-      ctx.fillRect(px, edge + thick + 1, 1, 697 - (edge + thick + 1))
+      ctx.fillRect(px, top, 1, floor - top + 1)
     }
   }
   // the outline drawn as a filled shape, so its thickness can taper into the artwork's line
