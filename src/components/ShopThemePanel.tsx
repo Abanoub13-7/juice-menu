@@ -7,7 +7,7 @@ import {
   uploadShopAsset,
   type ShopThemeState,
 } from '../lib/platform'
-import { EDITABLE_TOKENS, isHexColor, themeStyle, themeVarsFor, varsToHex, withOverrides } from '../lib/theme'
+import { EDITABLE_TOKENS, THEME_PRESETS, isHexColor, themeStyle, themeVarsFor, varsToHex, withOverrides } from '../lib/theme'
 import ColorPicker from './ColorPicker'
 
 interface ShopThemePanelProps {
@@ -156,6 +156,43 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
       {color && !isHexColor(color) && (
         <p className="mt-1 text-[10px] font-bold text-[#9b2c2c]">اللون لازم يكون ٦ حروف زي ‎#2f805e</p>
       )}
+
+      {/* ready-made palettes. One tap fills the whole panel; after that every swatch below is
+          still his to change, and المشتق gives any of them back to the derived palette. */}
+      <p className="mt-3 text-[9px] font-bold text-[#8a9187]">ألوان جاهزة</p>
+      <div className="mt-1 grid grid-cols-3 gap-1.5">
+        {THEME_PRESETS.map((preset) => {
+          const vars = themeVarsFor(preset.brand, preset.overrides)
+          const active = isHexColor(color) && color.toLowerCase() === preset.brand.toLowerCase()
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => {
+                setColor(preset.brand)
+                setOverrides({ ...(preset.overrides ?? {}) })
+                setNotice(null)
+                setError(null)
+              }}
+              className={
+                'rounded-xl border px-1.5 py-1.5 ' +
+                (active ? 'border-[#2f805e] bg-[#eef6f1]' : 'border-[#e5ded1] bg-white')
+              }
+            >
+              <span className="flex justify-center gap-0.5">
+                {['brand', 'brand-29', 'accent', 'paper'].map((key) => (
+                  <span
+                    key={key}
+                    className="h-3.5 w-3.5 rounded-full border border-black/5"
+                    style={{ backgroundColor: varsToHex(vars[key]) }}
+                  />
+                ))}
+              </span>
+              <span className="mt-1 block text-[9px] font-bold leading-tight text-[#20352a]">{preset.label}</span>
+            </button>
+          )
+        })}
+      </div>
 
       {/* every swatch is his to set. The picked colour fills them in; a swatch he changes keeps
           his colour until he taps المشتق on it, which hands it back to the derived palette. */}

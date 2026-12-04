@@ -315,6 +315,28 @@ export const EDITABLE_TOKENS: { key: string; label: string }[] = [
 
 const EDITABLE_KEYS = new Set(EDITABLE_TOKENS.map((token) => token.key))
 
+/**
+ * Ready-made palettes for the dashboard: one tap fills the whole panel, and every token
+ * stays his to change afterwards. Each is a seed colour, so the rest of the palette is
+ * derived exactly as it is for a hand-picked colour; a preset only carries explicit tokens
+ * when it needs something the derivation cannot express.
+ */
+export interface ThemePreset {
+  id: string
+  label: string
+  brand: string
+  overrides?: Record<string, string>
+}
+
+export const THEME_PRESETS: ThemePreset[] = [
+  { id: 'fresh', label: 'أخضر طازة', brand: '#2f805e' },
+  { id: 'sunset', label: 'برتقالي غروب', brand: '#d2691e' },
+  { id: 'berry', label: 'توت أحمر', brand: '#9b1c31' },
+  { id: 'sea', label: 'أزرق بحر', brand: '#1e5f9e' },
+  { id: 'grape', label: 'عنبي', brand: '#6d3fbf' },
+  { id: 'sand', label: 'رملي دافي', brand: '#a8763e' },
+]
+
 export type ThemeOverrides = Record<string, string> | null | undefined
 
 /**
