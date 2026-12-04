@@ -27,7 +27,7 @@ const POSTER_URL = '/images/qr-poster.png'
 // Measured on the artwork, in page pixels.
 const CARD_INNER = { x: 386, y: 724, w: 470, h: 441 }
 const QR_BOX = { x: 421, y: 744, size: 400 }
-const NAME_BAND = { x: 432, y: 622, w: 374, h: 84 }
+const NAME_BAND = { x: 424, y: 634, w: 388, h: 72 }
 const NAME_CENTRE = { x: 619, y: 664 }
 const NAME_MAX_WIDTH = 350
 const NAME_RED = '#e80000'
@@ -101,9 +101,9 @@ function clearArtworkName(ctx: CanvasRenderingContext2D) {
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i]
     const g = data[i + 1]
-    const b = data[i + 2]
-    // the name is red ink on white; the ribbon's own outline is green (g well above r)
-    if (r > 120 && g < 110 && b < 110 && r - g > 55 && r - b > 55) {
+    // the name is red ink on white, so every red or pink pixel in the band is the old
+    // name; the ribbon's own outline and the cream around it are green-dominant
+    if (r > g + 6) {
       data[i] = 255
       data[i + 1] = 255
       data[i + 2] = 255
