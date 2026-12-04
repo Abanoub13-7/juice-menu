@@ -24,3 +24,7 @@ sql_paths = ["./seed.sql"]
 [functions.create-shop]
 enabled = true
 verify_jwt = true
+
+[functions.platform-reset-password]
+enabled = true
+verify_jwt = true

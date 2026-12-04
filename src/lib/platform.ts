@@ -39,3 +39,19 @@ export function subscribeToOrders(onChange: () => void): () => void {
     void sb.removeChannel(channel)
   }
 }
+
+export interface ResetResult {
+  email: string
+  password: string
+  password_notice: string
+  sessions_revoked: boolean
+  sessions_warning: string | null
+}
+
+/** Sets a new password for one account and ends its sessions. The old one is never shown. */
+export async function resetAccountPassword(email: string): Promise<ResetResult> {
+  const { data, error } = await client().functions.invoke('platform-reset-password', { body: { email } })
+  if (error) throw error
+  if (!data || typeof data.password !== 'string') throw new Error('reset_failed')
+  return data as ResetResult
+}

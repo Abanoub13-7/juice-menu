@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { ChevronLeft, Copy, ExternalLink, RefreshCw, Share2 } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
-import { platformOverview, subscribeToOrders, type PlatformShopRow } from '../lib/platform'
+import { platformOverview, resetAccountPassword, subscribeToOrders, type PlatformShopRow, type ResetResult } from '../lib/platform'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 function money(value: number) {
@@ -29,6 +29,9 @@ export default function PlatformPage() {
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const [live, setLive] = useState(false)
+  const [me, setMe] = useState<string | null>(null)
+  const [resetting, setResetting] = useState<string | null>(null)
+  const [reset, setReset] = useState<ResetResult | null>(null)
   const refreshRef = useRef<() => void>(() => {})
 
   const load = useCallback(async () => {
@@ -58,6 +61,7 @@ export default function PlatformPage() {
         navigate('/login', { replace: true })
         return
       }
+      setMe(session.user?.email ?? null)
       const isAdmin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
       setAllowed(isAdmin)
@@ -85,6 +89,23 @@ export default function PlatformPage() {
       window.setTimeout(() => setCopied(null), 2000)
     } catch {
       setError('مش قادر أنسخ، انسخ الرابط بإيدك')
+    }
+  }
+
+  async function newPassword(email: string) {
+    const ok = window.confirm(
+      `هيتعمل كلمة مرور جديدة لـ ${email}.\n\nكلمة المرور القديمة مش هتشتغل بعدها، والحساب هيتسجّل خروج من كل الأجهزة.\n\nتكمل؟`,
+    )
+    if (!ok) return
+    setResetting(email)
+    setError(null)
+    try {
+      const result = await resetAccountPassword(email)
+      setReset(result)
+    } catch {
+      setError('تعذر تغيير كلمة المرور، جرّب تاني')
+    } finally {
+      setResetting(null)
     }
   }
 
@@ -153,6 +174,46 @@ export default function PlatformPage() {
           {live ? 'بيتحدّث لوحده مع كل طلب جديد' : 'التحديث التلقائي مش شغال'}
         </p>
 
+        {me && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8e0d2] bg-white px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[11px] text-[#687268]">حسابك انت</p>
+              <p dir="ltr" className="truncate text-sm">{me}</p>
+            </div>
+            <button
+              type="button"
+              disabled={resetting === me}
+              onClick={() => void newPassword(me)}
+              className="rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+            >
+              كلمة مرور جديدة
+            </button>
+          </div>
+        )}
+
+        {reset && (
+          <div className="mb-4 rounded-2xl border border-[#cfe3d8] bg-[#f1f7f3] px-4 py-3">
+            <p className="mb-1 text-xs font-bold text-[#20352a]">كلمة المرور الجديدة لـ {reset.email}</p>
+            <div className="flex items-center gap-2">
+              <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-[#cfe3d8] bg-white px-2 py-1.5 text-xs">
+                {reset.password}
+              </code>
+              <button
+                type="button"
+                onClick={() => void copy(reset.password, 'new-pass')}
+                className="rounded-lg border border-[#cfe3d8] bg-white px-2 py-1.5 text-[11px] font-bold text-[#2f805e]"
+              >
+                {copied === 'new-pass' ? 'اتنسخ' : 'انسخ'}
+              </button>
+            </div>
+            <p className="mt-2 text-[11px] text-[#687268]">{reset.password_notice}</p>
+            {reset.sessions_warning && <p className="mt-1 text-[11px] text-[#9b2c2c]">{reset.sessions_warning}</p>}
+            <button type="button" onClick={() => setReset(null)} className="mt-2 text-[11px] font-bold text-[#2f805e]">
+              تمام، قفلتها
+            </button>
+          </div>
+        )}
+
         {error && <p className="mb-4 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -201,9 +262,23 @@ export default function PlatformPage() {
                   )}
                 </div>
 
-                <p className="text-[11px] text-[#687268]">
+                <p className="mb-2 text-[11px] text-[#687268]">
                   {count(row.staff_count)} حساب · {count(row.catalog_count)} صف سعر
                 </p>
+
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {(row.owner_emails ?? '').split(',').map((e) => e.trim()).filter(Boolean).map((email) => (
+                    <button
+                      key={email}
+                      type="button"
+                      disabled={resetting === email}
+                      onClick={() => void newPassword(email)}
+                      className="rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+                    >
+                      كلمة مرور جديدة
+                    </button>
+                  ))}
+                </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <a href={menuUrl} target="_blank" rel="noreferrer" className="rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]">
