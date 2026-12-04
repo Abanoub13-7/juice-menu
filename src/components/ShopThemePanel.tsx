@@ -8,6 +8,7 @@ import {
   type ShopThemeState,
 } from '../lib/platform'
 import { EDITABLE_TOKENS, isHexColor, themeStyle, themeVarsFor, varsToHex, withOverrides } from '../lib/theme'
+import ColorPicker from './ColorPicker'
 
 interface ShopThemePanelProps {
   shopId: string
@@ -38,6 +39,8 @@ const ACCEPT = 'image/png,image/svg+xml,image/webp,image/jpeg'
 export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopThemePanelProps) {
   const [color, setColor] = useState(theme?.brand_color ?? '')
   const [overrides, setOverrides] = useState<Record<string, string>>(() => ({ ...(theme?.theme_overrides ?? {}) }))
+  // which colour the picker is open for: 'seed' for the shop colour, a token key for a swatch
+  const [picker, setPicker] = useState<{ key: string; title: string; value: string } | null>(null)
   const [logo, setLogo] = useState<string | null>(theme?.logo_url ?? null)
   const [cover, setCover] = useState<string | null>(theme?.cover_url ?? null)
   const [saving, setSaving] = useState(false)
@@ -121,13 +124,19 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
 
       {/* the colour */}
       <div className="flex items-center gap-2">
-        <input
-          type="color"
+        <button
+          type="button"
           aria-label="لون المحل"
-          value={isHexColor(color) ? color : '#2f805e'}
-          onChange={(event) => setColor(event.target.value)}
-          className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-[#e5ded1] bg-white p-1"
-        />
+          onClick={() =>
+            setPicker({ key: 'seed', title: 'لون المحل', value: isHexColor(color) ? color : '#2f805e' })
+          }
+          className="h-10 w-12 shrink-0 rounded-lg border border-[#e5ded1] bg-white p-1"
+        >
+          <span
+            className="block h-full w-full rounded"
+            style={{ backgroundColor: isHexColor(color) ? color : '#2f805e' }}
+          />
+        </button>
         <input
           dir="ltr"
           aria-label="كود اللون"
@@ -156,13 +165,19 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
           const own = overrides[token.key]
           return (
             <div key={token.key} className="flex items-center gap-1.5 rounded-lg border border-[#e5ded1] bg-white px-1.5 py-1">
-              <input
-                type="color"
+              <button
+                type="button"
                 aria-label={token.label}
-                value={own ?? varsToHex(derived[token.key])}
-                onChange={(event) => setOverrides((prev) => ({ ...prev, [token.key]: event.target.value }))}
-                className="h-6 w-7 shrink-0 cursor-pointer rounded border border-[#e5ded1] bg-white p-0.5"
-              />
+                onClick={() =>
+                  setPicker({ key: token.key, title: token.label, value: own ?? varsToHex(derived[token.key]) })
+                }
+                className="h-6 w-7 shrink-0 rounded border border-[#e5ded1] bg-white p-0.5"
+              >
+                <span
+                  className="block h-full w-full rounded-sm"
+                  style={{ backgroundColor: own ?? varsToHex(derived[token.key]) }}
+                />
+              </button>
               <span className="min-w-0 flex-1 truncate text-[10px] font-bold text-[#20352a]">{token.label}</span>
               {own ? (
                 <button
@@ -290,6 +305,19 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
 
       {notice && <p className="mt-1 text-[10px] font-bold text-[#2f805e]">{notice}</p>}
       {error && <p className="mt-1 text-[10px] font-bold text-[#9b2c2c]">{error}</p>}
+
+      <ColorPicker
+        open={picker !== null}
+        title={picker ? picker.title : ''}
+        value={picker?.value ?? '#2f805e'}
+        onCancel={() => setPicker(null)}
+        onConfirm={(hex) => {
+          if (!picker) return
+          if (picker.key === 'seed') setColor(hex)
+          else setOverrides((prev) => ({ ...prev, [picker.key]: hex }))
+          setPicker(null)
+        }}
+      />
     </div>
   )
 }
