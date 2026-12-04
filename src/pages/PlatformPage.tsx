@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ChevronLeft, Check, Copy, ExternalLink, FileDown, KeyRound, LogIn, RefreshCw, Share2, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Check, Copy, ExternalLink, FileDown, KeyRound, LogIn, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
@@ -37,9 +37,28 @@ function count(value: number) {
   return Number(value).toLocaleString('ar-EG')
 }
 
-function lastOrderLabel(iso: string | null) {
-  if (!iso) return 'لسه مفيش طلبات'
-  return new Date(iso).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+function cairoDayOf(iso: string) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso))
+}
+
+/**
+ * The last order the way he reads it: today, yesterday, or the date, and a plain line when
+ * the shop has been quiet for days - that is the sign he watches for.
+ */
+function lastOrderFigure(iso: string | null): { text: string; quiet: string | null } {
+  if (!iso) return { text: 'لسه مفيش طلبات', quiet: null }
+  const day = cairoDayOf(iso)
+  const today = cairoToday()
+  const diff = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000)
+  const time = new Date(iso).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })
+  if (diff <= 0) return { text: `النهارده · ${time}`, quiet: null }
+  if (diff === 1) return { text: `امبارح · ${time}`, quiet: null }
+  return { text: `${dayMonth(day)} · ${time}`, quiet: diff >= 5 ? `بقاله ${count(diff)} أيام من غير طلب` : null }
 }
 
 function stamp(iso: string) {
@@ -78,6 +97,7 @@ export default function PlatformPage() {
   const [busySub, setBusySub] = useState<string | null>(null)
   const [payBusy, setPayBusy] = useState<string | null>(null)
   const [payNotice, setPayNotice] = useState<Record<string, string>>({})
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [historyFor, setHistoryFor] = useState<string | null>(null)
   const [history, setHistory] = useState<SubscriptionEvent[]>([])
   const refreshRef = useRef<() => void>(() => {})
@@ -290,13 +310,13 @@ export default function PlatformPage() {
         ['صفوف المنيو', count(stats?.catalog_rows ?? 0)],
         ['الفئات', count(stats?.categories ?? 0)],
         ['الإضافات', count(stats?.addons ?? 0)],
-        ['آخر طلب', lastOrderLabel(stats?.last_order_at ?? null)],
+        ['آخر طلب', lastOrderFigure(stats?.last_order_at ?? null).text],
       ]
     : [
         ['المحلات', count(stats?.shops ?? 0)],
         ['حسابات الموظفين', count(stats?.staff ?? 0)],
         ['صفوف المنيو', count(stats?.catalog_rows ?? 0)],
-        ['آخر طلب', lastOrderLabel(stats?.last_order_at ?? null)],
+        ['آخر طلب', lastOrderFigure(stats?.last_order_at ?? null).text],
       ]
 
   return (
@@ -474,80 +494,103 @@ export default function PlatformPage() {
           {rows.map((row) => {
             const menuUrl = `${origin}/s/${row.shop_id}`
             const loginUrl = `${origin}/s/${row.shop_id}/barista/login`
+            const state = subs[row.shop_id]
+            const status: SubscriptionStatus = state?.status ?? 'active'
+            const suspended = status === 'suspended'
+            const grace = state?.grace_days ?? 0
+            const phase = duePhase(state?.due_on ?? null, grace, cairoToday())
+            const late = !suspended && (phase === 'due-today' || phase === 'grace' || phase === 'late')
+            const open = Boolean(expanded[row.shop_id])
+            const lastOrder = lastOrderFigure(row.last_order_at)
+            const dueLine = (() => {
+              if (!state?.due_on || phase === 'none') return 'مفيش استحقاق مسجّل'
+              const due = dayMonth(state.due_on)
+              const lastOpen = addDays(state.due_on, grace)
+              if (phase === 'upcoming') return `الاستحقاق الجاي: ${due}${grace > 0 ? ` · سماح ${count(grace)} يوم` : ''}`
+              if (phase === 'due-today') return `الاستحقاق النهارده · آخر يوم ${dayMonth(lastOpen)}`
+              if (phase === 'grace') {
+                return cairoToday() === lastOpen
+                  ? 'آخر يوم سماح · هيتوقف تلقائي بكرة'
+                  : `في فترة السماح · هيتوقف ${dayMonth(addDays(lastOpen, 1))}`
+              }
+              return 'متأخر · هيتوقف في التشغيل الجاي'
+            })()
             return (
-              <article key={row.shop_id} className="flex flex-col rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
-                <div className="mb-3 flex items-start justify-between gap-3">
+              <article key={row.shop_id} className="rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
+                {/* who the shop is, and whether it is open */}
+                <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <Link to={`/s/${row.shop_id}/barista`} className="block truncate font-display text-lg font-bold hover:text-[#2f805e]">
+                    <Link to={`/s/${row.shop_id}/barista`} className="block truncate font-display text-base font-bold hover:text-[#2f805e]">
                       {row.name_ar}
                     </Link>
-                    <p dir="ltr" className="truncate text-xs text-[#8a9187]">{row.name_en} · {row.shop_id}</p>
+                    <p dir="ltr" className="truncate text-[11px] text-[#8a9187]">{row.name_en} · {row.shop_id}</p>
                   </div>
-                  <div
-                    ref={(element) => { qrRefs.current[row.shop_id] = element }}
-                    className="shrink-0 rounded-2xl border border-[#e8e0d2] p-1.5"
-                  >
-                    <QRCodeSVG value={menuUrl} size={64} />
-                  </div>
-                </div>
-
-                <dl className="mb-3 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-xl bg-[#f5f0e4] px-2 py-2">
-                    <dt className="text-[10px] text-[#687268]">طلبات النهارده</dt>
-                    <dd className="font-display text-lg">{count(row.orders_today)}</dd>
-                  </div>
-                  <div className="rounded-xl bg-[#f5f0e4] px-2 py-2">
-                    <dt className="text-[10px] text-[#687268]">إجمالي النهارده</dt>
-                    <dd className="font-display text-sm">{money(row.revenue_today)}</dd>
-                  </div>
-                  <div className="rounded-xl bg-[#f5f0e4] px-2 py-2">
-                    <dt className="text-[10px] text-[#687268]">آخر طلب</dt>
-                    <dd className="font-display text-[11px]">{lastOrderLabel(row.last_order_at)}</dd>
-                  </div>
-                </dl>
-
-                <p className="mb-1 text-[11px] text-[#687268]">إيميل صاحب المحل</p>
-                <div className="mb-2 flex items-center gap-2">
-                  <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-[#e5ded1] px-2 py-1.5 text-xs">
-                    {row.owner_emails ?? 'مفيش صاحب محل مسجّل'}
-                  </span>
-                  {row.owner_emails && (
-                    <button
-                      type="button"
-                      onClick={() => void copy(row.owner_emails as string, `mail-${row.shop_id}`)}
-                      className="rounded-lg border border-[#e5ded1] px-2 py-1.5 text-[11px] font-bold text-[#2f805e]"
+                  {subsReady && (
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                        suspended ? 'bg-[#fdecec] text-[#9b2c2c]' : late ? 'bg-[#fdf5e7] text-[#8a5a13]' : 'bg-[#eef5f1] text-[#2f805e]'
+                      }`}
                     >
-                      {copied === `mail-${row.shop_id}` ? 'اتنسخ' : 'نسخ'}
-                    </button>
+                      {suspended ? 'موقوف' : late ? 'متأخر' : 'نشط'}
+                    </span>
                   )}
                 </div>
 
-                <p className="mb-2 text-[11px] text-[#687268]">
-                  {count(row.staff_count)} حساب · {count(row.catalog_count)} صف سعر
-                </p>
+                {/* what he actually reads: when the last order was, and today's count */}
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl bg-[#f5f0e4] px-3 py-2">
+                    <p className="text-[10px] text-[#687268]">آخر طلب</p>
+                    <p className="mt-0.5 font-display text-sm font-bold text-[#20352a]">{lastOrder.text}</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#f5f0e4] px-3 py-2">
+                    <p className="text-[10px] text-[#687268]">طلبات النهارده</p>
+                    <p className="mt-0.5 font-display text-lg font-bold text-[#20352a]">{count(row.orders_today)}</p>
+                  </div>
+                </div>
+                {lastOrder.quiet && <p className="mt-1.5 text-[11px] font-bold text-[#9b6b1f]">{lastOrder.quiet}</p>}
 
-                {subsReady && (() => {
-                  const state = subs[row.shop_id]
-                  const status: SubscriptionStatus = state?.status ?? 'active'
-                  const suspended = status === 'suspended'
-                  const grace = state?.grace_days ?? 0
-                  const phase = duePhase(state?.due_on ?? null, grace, cairoToday())
-                  const late = !suspended && (phase === 'due-today' || phase === 'grace' || phase === 'late')
-                  const dueLine = (() => {
-                    if (!state?.due_on || phase === 'none') return 'مفيش استحقاق مسجّل'
-                    const due = dayMonth(state.due_on)
-                    const lastOpen = addDays(state.due_on, grace)
-                    if (phase === 'upcoming') return `الاستحقاق الجاي: ${due}${grace > 0 ? ` · سماح ${count(grace)} يوم` : ''}`
-                    if (phase === 'due-today') return `الاستحقاق النهارده · آخر يوم ${dayMonth(lastOpen)}`
-                    if (phase === 'grace') {
-                      return cairoToday() === lastOpen
-                        ? 'آخر يوم سماح · هيتوقف تلقائي بكرة'
-                        : `في فترة السماح · هيتوقف ${dayMonth(addDays(lastOpen, 1))}`
-                    }
-                    return 'متأخر · هيتوقف في التشغيل الجاي'
-                  })()
-                  return (
-                    <div className={`mb-3 rounded-2xl border px-3 py-2 ${suspended ? 'border-[#f3d9d9] bg-[#fdecec]' : 'border-[#d8e7de] bg-[#f1f7f3]'}`}>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setExpanded((current) => ({ ...current, [row.shop_id]: !current[row.shop_id] }))}
+                  className="mt-3 flex w-full items-center justify-between rounded-full border border-[#e5ded1] px-3 py-2 text-[12px] font-bold text-[#2f805e]"
+                >
+                  <span>{open ? 'إخفاء التفاصيل' : 'التفاصيل'}</span>
+                  <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+
+                <div className={open ? 'mt-3 space-y-3 border-t border-[#efe7d8] pt-3' : 'hidden'}>
+                  <div className="flex items-start gap-3">
+                    <div
+                      ref={(element) => { qrRefs.current[row.shop_id] = element }}
+                      className="shrink-0 rounded-2xl border border-[#e8e0d2] p-1.5"
+                    >
+                      <QRCodeSVG value={menuUrl} size={64} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="mb-1 text-[11px] text-[#687268]">إيميل صاحب المحل</p>
+                      <div className="flex items-center gap-2">
+                        <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-[#e5ded1] px-2 py-1.5 text-xs">
+                          {row.owner_emails ?? 'مفيش صاحب محل مسجّل'}
+                        </span>
+                        {row.owner_emails && (
+                          <button
+                            type="button"
+                            onClick={() => void copy(row.owner_emails as string, `mail-${row.shop_id}`)}
+                            className="rounded-lg border border-[#e5ded1] px-2 py-1.5 text-[11px] font-bold text-[#2f805e]"
+                          >
+                            {copied === `mail-${row.shop_id}` ? 'اتنسخ' : 'نسخ'}
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-2 text-[11px] text-[#687268]">
+                        {count(row.staff_count)} حساب · {count(row.catalog_count)} صف سعر · {money(row.revenue_today)} النهارده
+                      </p>
+                    </div>
+                  </div>
+
+                  {subsReady && (
+                    <div className={`rounded-2xl border px-3 py-2 ${suspended ? 'border-[#f3d9d9] bg-[#fdecec]' : 'border-[#d8e7de] bg-[#f1f7f3]'}`}>
                       <div className="flex items-center justify-between gap-2">
                         <span className={`text-[11px] font-bold ${suspended ? 'text-[#9b2c2c]' : 'text-[#2f805e]'}`}>
                           {suspended ? 'الاشتراك موقوف' : 'الاشتراك نشط'}
@@ -608,79 +651,79 @@ export default function PlatformPage() {
                         </ul>
                       )}
                     </div>
-                  )
-                })()}
+                  )}
 
-                <div className="mb-2 flex flex-wrap gap-2">
-                  <Link
-                    to={`/s/${row.shop_id}/barista`}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2f805e] px-4 text-xs font-bold text-white"
-                  >
-                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                    فتح المحل
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void downloadQr(row)}
-                    disabled={exporting === row.shop_id}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
-                  >
-                    <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    {exporting === row.shop_id ? 'بيتجهز...' : 'QR كـ PDF'}
-                  </button>
-                  <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]">
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    المنيو
-                  </a>
-                </div>
-
-                <div className="mb-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void copy(menuUrl, `link-${row.shop_id}`)}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
-                  >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    {copied === `link-${row.shop_id}` ? 'اتنسخ' : 'نسخ رابط المنيو'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void share(menuUrl, row.name_ar, `share-${row.shop_id}`)}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
-                  >
-                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    إرسال المنيو
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void copy(loginUrl, `login-${row.shop_id}`)}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
-                  >
-                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                    {copied === `login-${row.shop_id}` ? 'اتنسخ' : 'رابط دخول صاحب المحل'}
-                  </button>
-                </div>
-
-                <div className="mt-auto flex flex-wrap gap-2 border-t border-[#f0ece2] pt-3">
-                  {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).map((email) => (
-                    <button
-                      key={email}
-                      type="button"
-                      disabled={resetting === email}
-                      onClick={() => void newPassword(email)}
-                      className="rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      to={`/s/${row.shop_id}/barista`}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2f805e] px-4 text-xs font-bold text-white"
                     >
-                      كلمة مرور جديدة
+                      <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                      فتح المحل
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void downloadQr(row)}
+                      disabled={exporting === row.shop_id}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+                    >
+                      <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      {exporting === row.shop_id ? 'بيتجهز...' : 'QR كـ PDF'}
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(row)}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#f0c9c9] px-3 py-1.5 text-[11px] font-bold text-[#9b2c2c]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    حذف المحل
-                  </button>
+                    <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]">
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      المنيو
+                    </a>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copy(menuUrl, `link-${row.shop_id}`)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      {copied === `link-${row.shop_id}` ? 'اتنسخ' : 'نسخ رابط المنيو'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void share(menuUrl, row.name_ar, `share-${row.shop_id}`)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+                    >
+                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      إرسال المنيو
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void copy(loginUrl, `login-${row.shop_id}`)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      {copied === `login-${row.shop_id}` ? 'اتنسخ' : 'رابط دخول صاحب المحل'}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 border-t border-[#f0ece2] pt-3">
+                    {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).map((email) => (
+                      <button
+                        key={email}
+                        type="button"
+                        disabled={resetting === email}
+                        onClick={() => void newPassword(email)}
+                        className="rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+                      >
+                        كلمة مرور جديدة
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(row)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#f0c9c9] px-3 py-1.5 text-[11px] font-bold text-[#9b2c2c]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      حذف المحل
+                    </button>
+                  </div>
                 </div>
               </article>
             )
