@@ -28,9 +28,14 @@ const POSTER_URL = '/images/qr-poster.png'
 const CARD_INNER = { x: 386, y: 724, w: 470, h: 441 }
 const QR_BOX = { x: 421, y: 744, size: 400 }
 const NAME_BAND = { x: 424, y: 634, w: 388, h: 72 }
-const NAME_CENTRE = { x: 619, y: 664 }
-const NAME_MAX_WIDTH = 350
 const NAME_RED = '#e80000'
+
+/**
+ * The ribbon's own curve, measured on the artwork: its bottom edge is a parabola with the
+ * lowest point at x=620, and the white band narrows towards the ends. The name rides that
+ * curve instead of sitting on a straight line.
+ */
+const RIBBON = { cx: 620, bottom: 708, curve: 0.0009, usable: 378, fill: 0.95 }
 const SANS = '"Tajawal", "Reem Kufi", "Segoe UI", "Noto Naskh Arabic", sans-serif'
 
 let posterPromise: Promise<HTMLImageElement> | null = null
@@ -67,14 +72,45 @@ function svgModules(svg: string): number {
   return Number.isFinite(size) && size > 0 && size < 200 ? size : 0
 }
 
-function fitFont(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, start: number) {
-  let size = start
-  do {
-    ctx.font = `800 ${size}px ${SANS}`
-    if (ctx.measureText(text).width <= maxWidth) break
-    size -= 2
-  } while (size > 20)
-  return size
+/** The ribbon's lower edge at x, in page pixels. */
+function ribbonBottom(x: number) {
+  return RIBBON.bottom - RIBBON.curve * (x - RIBBON.cx) ** 2
+}
+
+/**
+ * Writes the shop name along the ribbon: the shaped line is drawn once and then bent
+ * column by column onto the ribbon's curve, so Arabic joining survives the bend. The size
+ * is measured against the ribbon, not fixed, so a long name shrinks instead of spilling.
+ */
+function drawName(ctx: CanvasRenderingContext2D, name: string) {
+  ctx.font = `800 100px ${SANS}`
+  const at100 = ctx.measureText(name).width || 1
+  const size = Math.max(16, Math.min(66, Math.round((RIBBON.usable * RIBBON.fill * 100) / at100)))
+
+  ctx.font = `800 ${size}px ${SANS}`
+  const width = Math.ceil(ctx.measureText(name).width)
+  const height = Math.ceil(size * 2)
+  const pad = 24
+  const line = document.createElement('canvas')
+  line.width = width + pad * 2
+  line.height = height
+  const lineCtx = line.getContext('2d')
+  if (!lineCtx) throw new Error('no-canvas')
+  lineCtx.font = `800 ${size}px ${SANS}`
+  lineCtx.direction = 'rtl'
+  lineCtx.textAlign = 'center'
+  lineCtx.textBaseline = 'alphabetic'
+  lineCtx.fillStyle = NAME_RED
+  lineCtx.fillText(name, line.width / 2, height / 2)
+
+  // the baseline rides the ribbon, sitting the descenders inside the white band
+  const descender = size * 0.3
+  const left = RIBBON.cx - width / 2 - pad
+  for (let i = 0; i < line.width; i += 1) {
+    const destX = left + i
+    const baseline = ribbonBottom(destX) - descender
+    ctx.drawImage(line, i, 0, 1, height, destX, baseline - height / 2, 1.6, height)
+  }
 }
 
 /** Paints the artwork's own code out of the card, leaving the card and its border alone. */
@@ -132,17 +168,7 @@ async function drawPoster(input: QrPdfInput): Promise<string> {
   } catch {
     // a font that never resolves still leaves a usable page
   }
-  const size = fitFont(ctx, input.nameAr, NAME_MAX_WIDTH, 72)
-  ctx.font = `800 ${size}px ${SANS}`
-  ctx.direction = 'rtl'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.lineJoin = 'round'
-  ctx.strokeStyle = '#ffffff'
-  ctx.lineWidth = 12
-  ctx.strokeText(input.nameAr, NAME_CENTRE.x, NAME_CENTRE.y)
-  ctx.fillStyle = NAME_RED
-  ctx.fillText(input.nameAr, NAME_CENTRE.x, NAME_CENTRE.y)
+  drawName(ctx, input.nameAr)
 
   // the shop's own code, inside the white card, on whole modules
   const qr = await loadSvg(input.qrSvg)
