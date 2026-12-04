@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, RefreshCw, Trash2, UserPlus } from 'lucide-react'
+import { RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { friendlyStaffError, myRoleForShop, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
+import StaffNav from '../components/StaffNav'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 const ROLE_AR: Record<ShopRole, string> = { owner: 'صاحب المحل', admin: 'مدير', barista: 'باريستا' }
@@ -112,6 +113,7 @@ export default function StaffPage() {
 
   return (
     <div className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
+      <StaffNav admin role={role} />
       <div className="mx-auto w-full max-w-2xl px-4 py-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
@@ -183,7 +185,6 @@ export default function StaffPage() {
         </form>
       )}
 
-      <Link to="/shops" className="mt-6 inline-flex items-center gap-1 text-sm font-bold text-[#667367]"><ArrowRight className="h-4 w-4" aria-hidden="true" /> محلاتي</Link>
       </div>
     </div>
   )

@@ -1,18 +1,39 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { LogOut, ReceiptText, Store, Users } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
+import { amIPlatformAdmin } from '../lib/staff'
 import { useShopPath, useStoreConfig } from '../context/ShopContext'
 import type { ShopRole } from '../lib/staff'
 
 type Props = { admin?: boolean; role?: ShopRole | null }
 
-/** The staff header. What it offers depends on the role in this shop. */
+/**
+ * The staff header, shared by every page of one shop: the board, the menu settings
+ * and the staff list. Add a section by adding one entry to the list below.
+ */
 export default function StaffNav({ admin, role }: Props) {
   const storeConfig = useStoreConfig()
   const p = useShopPath()
   const location = useLocation()
   const manager = role === 'owner' || role === 'admin' || Boolean(admin && !role)
-  const owner = role === 'owner'
+  const [platformAdmin, setPlatformAdmin] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void amIPlatformAdmin()
+      .catch(() => false)
+      .then((isAdmin) => {
+        if (!cancelled) setPlatformAdmin(isAdmin)
+      })
+    return () => { cancelled = true }
+  }, [])
+
+  const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; activeClass: string }[] = [
+    { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true, activeClass: 'bg-[#2f805e] text-white' },
+    { to: p('admin/menu'), label: 'إعدادات المنيو', show: manager, activeClass: 'bg-[#f29a4a] text-[#392313]' },
+    { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager, activeClass: 'bg-[#eef5f1] text-[#2f805e]' },
+  ]
 
   return (
     <header className="border-b border-[#e8e0d2] bg-white">
@@ -25,14 +46,29 @@ export default function StaffNav({ admin, role }: Props) {
             )}
           </Link>
           <div className="flex shrink-0 items-center gap-2 sm:order-3">
-            {owner && <Link to="/shops" aria-label="محلاتي" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]"><Store className="h-4 w-4" aria-hidden="true" /></Link>}
+            {platformAdmin && (
+              <Link to="/platform" aria-label="لوحة المنصة" title="لوحة المنصة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]">
+                <Store className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
             <button type="button" onClick={() => void signOutBarista()} aria-label="تسجيل الخروج" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]"><LogOut className="h-4 w-4" aria-hidden="true" /></button>
           </div>
         </div>
-        <nav className="flex w-full min-w-0 items-center gap-2 overflow-x-auto pb-1 text-sm font-bold [scrollbar-width:none] sm:order-2 sm:w-auto sm:flex-none sm:overflow-visible sm:pb-0" aria-label="تنقل الموظفين">
-          <Link to={p('barista')} className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 ${location.pathname === p('barista') ? 'bg-[#2f805e] text-white' : 'text-[#667367]'}`}><ReceiptText className="h-4 w-4" aria-hidden="true" /> الطلبات</Link>
-          {manager && <Link to={p('admin/menu')} className={`inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3 ${location.pathname === p('admin/menu') ? 'bg-[#f29a4a] text-[#392313]' : 'text-[#667367]'}`}>إعدادات المنيو</Link>}
-          {manager && <Link to={p('admin/staff')} className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 ${location.pathname === p('admin/staff') ? 'bg-[#eef5f1] text-[#2f805e]' : 'text-[#667367]'}`}><Users className="h-4 w-4" aria-hidden="true" /> الموظفين</Link>}
+        <nav className="flex w-full min-w-0 flex-wrap items-center gap-2 text-sm font-bold sm:order-2 sm:w-auto sm:flex-none" aria-label="تنقل الموظفين">
+          {sections.filter((section) => section.show).map((section) => {
+            const Icon = section.icon
+            const active = location.pathname === section.to
+            return (
+              <Link
+                key={section.to}
+                to={section.to}
+                aria-current={active ? 'page' : undefined}
+                className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 ${active ? section.activeClass : 'text-[#667367]'}`}
+              >
+                {Icon && <Icon className="h-4 w-4" aria-hidden="true" />} {section.label}
+              </Link>
+            )
+          })}
         </nav>
       </div>
     </header>

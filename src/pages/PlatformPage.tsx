@@ -140,7 +140,7 @@ export default function PlatformPage() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#fbfaf6] px-6 text-center">
         <p className="text-sm text-[#687268]">الصفحة دي لصاحب المنصة بس</p>
-        <Link to="/shops" className="text-sm font-bold text-[#2f805e]">رجوع لمحلاتي</Link>
+        <Link to="/shops" className="text-sm font-bold text-[#2f805e]">كل المحلات</Link>
       </div>
     )
   }

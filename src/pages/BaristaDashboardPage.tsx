@@ -101,7 +101,7 @@ export default function BaristaDashboardPage() {
   const columns: OrderStatus[] = ['new', 'preparing', 'ready', 'completed']
 
   return (
-    <div className="min-h-screen bg-teal-950 p-3 text-cream sm:p-4">
+    <div className="min-h-screen bg-teal-950 px-3 pb-3 pt-5 text-cream sm:px-4 sm:pb-4 sm:pt-6">
       <StaffNav admin={admin} role={role} />
       <OrderNotificationCenter orders={orders} />
 
