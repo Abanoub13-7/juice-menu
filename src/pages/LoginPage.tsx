@@ -40,7 +40,8 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#fbfaf6] px-6 text-[#20352a]">
       <form onSubmit={handleSubmit} className="w-full max-w-xs">
-        <img src="/platform-logo.png" alt="Juice Menu" className="mx-auto mb-6 h-auto w-[210px]" />
+        <p className="mb-3 text-center text-[12px] tracking-wide text-[#687268]">منصة المنيو الرقمي</p>
+        <img src="/platform-logo.webp" alt="Juice Menu" className="mx-auto mb-5 h-auto w-[124px]" />
         <h1 className="font-display text-xl font-bold mb-1 text-center">دخول</h1>
         <p className="text-[12px] text-[#687268] mb-6 text-center">كل محل بيشوف بياناته بس</p>
 

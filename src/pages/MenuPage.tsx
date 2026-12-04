@@ -116,7 +116,7 @@ export default function MenuPage() {
       )}
 
       <section className="mx-auto grid w-full max-w-6xl gap-5 px-4 pb-2 pt-6 sm:px-6 md:grid-cols-[1.1fr_.9fr] md:items-center md:pt-10">
-        <div className="rounded-[28px] bg-brand px-6 py-8 text-on-brand shadow-[0_18px_45px_var(--brand-glow)] sm:px-10 sm:py-10">
+        <div className="rounded-[28px] bg-hero px-6 py-8 text-on-brand shadow-[0_18px_45px_var(--brand-glow)] sm:px-10 sm:py-10">
           <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-accent-74"><Leaf className="h-3.5 w-3.5" /> طازة كل يوم</span>
           <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">طعم الفاكهة على أصوله</h2>
           <p className="mt-3 max-w-md text-sm leading-7 text-on-brand/75">اختار عصيرك المفضل، حدد الحجم، وخلّي طلبك علينا.</p>
@@ -124,17 +124,16 @@ export default function MenuPage() {
             تصفح المنيو <ArrowDown className="h-4 w-4" />
           </button>
         </div>
-        {cover ? (
-          <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] bg-brand-94 md:aspect-auto md:min-h-[230px]">
-            <img src={cover} alt={shop?.name_ar ?? ''} className="h-full w-full object-cover" />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand/25 via-transparent to-transparent" />
-          </div>
-        ) : (
-          <div className="relative hidden min-h-[230px] overflow-hidden rounded-[28px] bg-accent-73 md:block">
-            <img src="https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=900&q=82" alt="عصير برتقال طازج" width="900" height="600" className="h-full w-full object-cover mix-blend-multiply" />
-            <div className="absolute inset-0 bg-gradient-to-l from-accent-73/10 to-brand/20" />
-          </div>
-        )}
+        <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] bg-paper-93 md:aspect-auto md:min-h-[230px]">
+          <img
+            src={cover ?? '/cover-default.jpg'}
+            alt={shop?.name_ar ?? 'عصير طازج'}
+            width="1200"
+            height="800"
+            className="h-full w-full object-cover"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/15 via-transparent to-transparent" />
+        </div>
       </section>
 
       <main className="flex-1 pb-24">

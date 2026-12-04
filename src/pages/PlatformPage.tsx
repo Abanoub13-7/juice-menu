@@ -329,7 +329,8 @@ export default function PlatformPage() {
   return (
     <div className="min-h-screen bg-[#fbfaf6] px-4 py-6 text-[#20352a] sm:py-8">
       <div className="mx-auto w-full max-w-6xl">
-        <img src="/platform-logo.png" alt="Juice Menu" className="mb-4 h-10 w-auto sm:h-12" />
+        <p className="text-[11px] tracking-wide text-[#8a9187]">منصة المنيو الرقمي</p>
+        <img src="/platform-logo.webp" alt="Juice Menu" className="mb-4 mt-1.5 h-9 w-auto sm:h-10" />
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-bold sm:text-3xl">لوحة المنصة</h1>

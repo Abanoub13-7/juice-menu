@@ -19,7 +19,7 @@ interface TokenSpec {
   key: string
   hex: string
   /** how the token moves when the shop picks its own colour */
-  family: 'brand' | 'brandstrong' | 'onbrand' | 'frame' | 'ink' | 'muted' | 'accent' | 'accentink' | 'paper'
+  family: 'brand' | 'brandstrong' | 'onbrand' | 'frame' | 'ink' | 'muted' | 'accent' | 'accentink' | 'paper' | 'hero'
 }
 
 const TOKENS: TokenSpec[] = [
@@ -45,6 +45,9 @@ const TOKENS: TokenSpec[] = [
   { key: 'accent-ink-44', hex: '#b4762a', family: 'accentink' },
   { key: 'on-accent', hex: '#392313', family: 'accentink' },
   { key: 'brand', hex: '#2f805e', family: 'brand' },
+  // the hero panel is a surface: it is the brand colour in the built-in design, and a neutral
+  // panel once a shop picks its own colour
+  { key: 'hero', hex: '#2f805e', family: 'hero' },
   { key: 'brand-17', hex: '#183e30', family: 'brand' },
   { key: 'brand-19', hex: '#174b38', family: 'brand' },
   { key: 'brand-24', hex: '#205a41', family: 'brand' },
@@ -214,17 +217,26 @@ export function paletteFromBrand(hex: string): ThemeVars {
     let light = tokenLight
 
     switch (token.family) {
-      case 'brand':
+      case 'brand': {
         // keep each shade's distance from the base brand colour
         hue = h + (tokenHue - BASE_HUE)
         sat = clamp(tokenSat * (0.35 + 0.65 * (s / BASE_SAT)), 3, 100)
         light = clamp(tokenLight + (l - BASE_LIGHT), 3, 99)
+        // The pale shades are card and section surfaces, not brand moments. Left as tints of
+        // a strong colour they turned every card into a coloured card, so they stay a warm
+        // neutral and the colour is left to the accents: buttons, prices, active borders.
+        if (light >= 78) sat = Math.min(sat, light >= 88 ? 6 : 11)
         break
+      }
       case 'ink':
-        sat = Math.min(tokenSat, 30)
+        // body text stays a neutral dark. Taking the brand's hue turned every heading and
+        // every line of text maroon as soon as the shop picked a strong colour.
+        hue = tokenHue
+        sat = Math.min(tokenSat, 12)
         break
       case 'muted':
-        sat = Math.min(tokenSat, 9)
+        hue = tokenHue
+        sat = Math.min(tokenSat, 6)
         break
       case 'accent':
         // the accent stays warm whatever the brand is: an orange next to a blue brand reads
@@ -237,11 +249,20 @@ export function paletteFromBrand(hex: string): ThemeVars {
         sat = clamp(s, 40, 70)
         break
       case 'paper':
+        // the page and the cards stay the same warm neutral whatever the brand is
+        hue = tokenHue
         sat = Math.min(tokenSat, 34)
         break
+      case 'hero':
+        // a surface, not a brand moment: a trace of the shop's hue at low saturation, dark
+        // enough to keep the white text on it readable
+        sat = Math.min(sat, 12)
+        light = 18
+        break
       case 'frame':
-        sat = clamp(s, 0, 65)
-        light = 14
+        hue = tokenHue
+        sat = Math.min(sat, 8)
+        light = 16
         break
       case 'brandstrong':
       case 'onbrand':
@@ -274,7 +295,7 @@ export function themeVarsFor(brandColor: string | null | undefined): ThemeVars {
 export function themeStyle(vars: ThemeVars): Record<string, string> {
   const style: Record<string, string> = {}
   for (const [key, value] of Object.entries(vars)) style[`--${key}`] = value
-  style['--brand-glow'] = `rgb(${vars.brand} / 0.2)`
+  style['--brand-glow'] = `rgb(${vars.hero} / 0.2)`
   return style
 }
 
