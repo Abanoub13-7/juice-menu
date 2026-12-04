@@ -187,6 +187,8 @@ export const DEFAULT_VARS: ThemeVars = Object.fromEntries(
 const BASE_HUE = 155
 const BASE_SAT = 46.3
 const BASE_LIGHT = 34.3
+// the warm accent the built-in design uses for its call to action
+const ACCENT_HUE = 29
 
 /**
  * The whole palette from one colour.
@@ -225,11 +227,13 @@ export function paletteFromBrand(hex: string): ThemeVars {
         sat = Math.min(tokenSat, 9)
         break
       case 'accent':
-        hue = h + 30
+        // the accent stays warm whatever the brand is: an orange next to a blue brand reads
+        // as a button, a violet next to it reads as a mistake
+        hue = ACCENT_HUE
         sat = clamp(s, 55, 92)
         break
       case 'accentink':
-        hue = h + 30
+        hue = ACCENT_HUE
         sat = clamp(s, 40, 70)
         break
       case 'paper':
