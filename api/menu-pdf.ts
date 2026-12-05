@@ -80,7 +80,7 @@ function pdfResponse(pdf: Uint8Array, shopId: string): Response {
   })
 }
 
-export default async function handler(request: Request): Promise<Response> {
+async function handle(request: Request): Promise<Response> {
   try {
     return await route(request)
   } catch (error) {
@@ -89,6 +89,14 @@ export default async function handler(request: Request): Promise<Response> {
     return fail(500, `crash: ${error instanceof Error ? error.message : 'unknown'}`)
   }
 }
+
+/**
+ * Web-standard handler. A bare `export default function (request)` is read by the Node
+ * runtime as the old (req, res) form, the returned Response is never written out and the
+ * request just hangs until the platform times it out; `{ fetch }` is the form that takes a
+ * Request and returns a Response.
+ */
+export default { fetch: handle }
 
 async function route(request: Request): Promise<Response> {
   if (request.method !== 'GET') return fail(405, 'method-not-allowed')
