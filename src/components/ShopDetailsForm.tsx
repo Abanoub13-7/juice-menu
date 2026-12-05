@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { platformShopDetails, platformUpdateShop, type PlatformShopDetails } from '../lib/platform'
 
 /** The editable fields, in the order they are shown, with the label each one carries. */
-const FIELDS: { key: keyof PlatformShopDetails; label: string; dir?: 'rtl' | 'ltr'; long?: boolean; placeholder?: string }[] = [
+const FIELDS: { key: keyof PlatformShopDetails; label: string; dir?: 'rtl' | 'ltr'; long?: boolean; placeholder?: string; hint?: string }[] = [
   { key: 'name_ar', label: 'الاسم بالعربي' },
   { key: 'name_en', label: 'الاسم بالإنجليزي', dir: 'ltr' },
   { key: 'description', label: 'الوصف بالعربي', long: true },
@@ -12,15 +12,41 @@ const FIELDS: { key: keyof PlatformShopDetails; label: string; dir?: 'rtl' | 'lt
   { key: 'address_en', label: 'العنوان بالإنجليزي', dir: 'ltr', long: true },
   { key: 'phone', label: 'الموبايل', dir: 'ltr' },
   { key: 'whatsapp', label: 'واتساب', dir: 'ltr' },
-  { key: 'map_url', label: 'رابط الخريطة', dir: 'ltr' },
+  {
+    key: 'map_url',
+    label: 'رابط اللوكيشن على Google Maps',
+    dir: 'ltr',
+    placeholder: 'https://maps.google.com/...',
+    hint: 'افتح المحل على Google Maps، دوس مشاركة ثم نسخ اللينك، والصقه هنا. لو اللينك فيه إحداثيات بتتسجل لوحدها في خط العرض والطول تحت.',
+  },
   { key: 'currency', label: 'العملة', dir: 'ltr', placeholder: 'EGP' },
   { key: 'currency_label', label: 'رمز العملة على المنيو', placeholder: 'ج.م' },
   { key: 'timezone', label: 'المنطقة الزمنية', dir: 'ltr', placeholder: 'Africa/Cairo' },
-  { key: 'latitude', label: 'خط العرض', dir: 'ltr' },
-  { key: 'longitude', label: 'خط الطول', dir: 'ltr' },
+  { key: 'latitude', label: 'خط العرض', dir: 'ltr', hint: 'بيتسجل لوحده من لينك الخريطة، وتقدر تعدله' },
+  { key: 'longitude', label: 'خط الطول', dir: 'ltr', hint: 'بيتسجل لوحده من لينك الخريطة، وتقدر تعدله' },
 ]
 
 type Draft = Record<string, string>
+
+/** Reads the coordinates out of a Google Maps link, when the link carries them. */
+function coordsFromMapUrl(url: string): { lat: string; lng: string } | null {
+  const patterns = [
+    /@(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/,
+    /[?&](?:q|query|ll|center|destination|daddr)=(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/,
+    /!3d(-?\d{1,3}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/,
+    /\/(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)(?:\/|\?|$)/,
+  ]
+  for (const pattern of patterns) {
+    const match = url.match(pattern)
+    if (!match) continue
+    const lat = Number(match[1])
+    const lng = Number(match[2])
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return { lat: String(lat), lng: String(lng) }
+    }
+  }
+  return null
+}
 
 function toDraft(details: PlatformShopDetails): Draft {
   const draft: Draft = {}
@@ -52,6 +78,20 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
   }, [shopId])
 
   useEffect(() => { void load() }, [load])
+
+  function setField(key: keyof PlatformShopDetails, value: string) {
+    setDraft((current) => {
+      const next = { ...current, [key]: value }
+      if (key === 'map_url') {
+        const coords = coordsFromMapUrl(value)
+        if (coords) {
+          next.latitude = coords.lat
+          next.longitude = coords.lng
+        }
+      }
+      return next
+    })
+  }
 
   const changed = details ? FIELDS.filter((field) => draft[field.key] !== toDraft(details)[field.key]) : []
   const dirty = changed.length > 0
@@ -111,7 +151,7 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
                 dir={field.dir}
                 rows={2}
                 placeholder={field.placeholder}
-                onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
+                onChange={(event) => setField(field.key, event.target.value)}
                 className="w-full resize-y rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-[13px] leading-relaxed text-[#20352a] focus:border-[#2f805e] focus:outline-none"
               />
             ) : (
@@ -119,10 +159,11 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
                 value={draft[field.key] ?? ''}
                 dir={field.dir}
                 placeholder={field.placeholder}
-                onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
+                onChange={(event) => setField(field.key, event.target.value)}
                 className="w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-[13px] text-[#20352a] focus:border-[#2f805e] focus:outline-none"
               />
             )}
+            {field.hint && <span className="mt-1 block text-[10px] leading-relaxed text-[#8a9187]">{field.hint}</span>}
           </label>
         ))}
       </div>
