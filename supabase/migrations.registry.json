@@ -180,6 +180,11 @@
       "version": "20261204300000",
       "name": "shop_theme_overrides",
       "md5": "28cefa9aaf8ba7ea46a62298738b7d2f"
+    },
+    {
+      "version": "20261204310000",
+      "name": "english_menu_text",
+      "md5": "19c688cb8bb74d335c744506057543a7"
     }
   ]
 }
