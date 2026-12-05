@@ -64,6 +64,12 @@ export interface MenuPrintInput {
   qrSvg: string
   /** What the code opens, shown under it. */
   menuUrl: string
+  /**
+   * Where the app is served from, for the photos and fonts that live on it. The browser
+   * fills it from its own location; the server-side render has no location of its own, so
+   * it passes its host here and every root-relative asset becomes absolute.
+   */
+  baseUrl?: string
 }
 
 /** Heights of every measured row, keyed by its data-h id, in CSS pixels. */
@@ -234,11 +240,16 @@ function itemHtml(item: MenuPrintItem, uid: string): string {
   )
 }
 
-function bandHtml(section: MenuPrintSection, continued: boolean): string {
+function abs(url: string, base?: string): string {
+  if (!url || !base || /^(https?:|data:|blob:)/i.test(url)) return url
+  return url.startsWith('/') ? `${base.replace(/\/$/, '')}${url}` : url
+}
+
+function bandHtml(section: MenuPrintSection, continued: boolean, base?: string): string {
   const photo = continued
     ? '<span class="ph"></span>'
     : section.imageUrl
-      ? `<img src="${esc(section.imageUrl)}" alt="">`
+      ? `<img src="${esc(abs(section.imageUrl, base))}" alt="">`
       : ''
   const tail = continued ? '<em class="cont">تكملة</em>' : ''
   return (
@@ -247,7 +258,7 @@ function bandHtml(section: MenuPrintSection, continued: boolean): string {
   )
 }
 
-function sectionBodyHtml(section: MenuPrintSection, items: MenuPrintItem[], continued: boolean): string {
+function sectionBodyHtml(section: MenuPrintSection, items: MenuPrintItem[], continued: boolean, base?: string): string {
   if (section.isAddons) {
     const rows = items.map((item, index) => itemHtml(item, `addons-${index}`)).join('')
     return `<div class="addons"><div class="ah">${esc(section.name)}<span>${esc(
@@ -255,7 +266,7 @@ function sectionBodyHtml(section: MenuPrintSection, items: MenuPrintItem[], cont
     )}</span></div>${rows}</div>`
   }
   const body = items.map((item, index) => itemHtml(item, `${section.id}-${index}`)).join('')
-  return `<div class="cat">${bandHtml(section, continued)}${body}</div>`
+  return `<div class="cat">${bandHtml(section, continued, base)}${body}</div>`
 }
 
 // --- measuring ---------------------------------------------------------------
@@ -275,12 +286,12 @@ export function measureHtml(input: MenuPrintInput): string {
           section.name,
         )}<span>${esc((section.nameEn ?? '').toUpperCase())}</span></div></div></div>${rows}</div>`
       }
-      const head = `<div data-h="H-${esc(section.id)}">${bandHtml(section, false)}</div>`
+      const head = `<div data-h="H-${esc(section.id)}">${bandHtml(section, false, input.baseUrl)}</div>`
       const body = section.items.map((item, index) => itemHtml(item, `${section.id}-${index}`)).join('')
       return `<div class="cat">${head}${body}</div>`
     })
     .join('')
-  return document_(`<section class="page measure-page"><div class="cols measure-cols">${blocks}</div></section>`, 'measure')
+  return document_(`<section class="page measure-page"><div class="cols measure-cols">${blocks}</div></section>`, 'measure', input.baseUrl)
 }
 
 // --- packing -----------------------------------------------------------------
@@ -494,7 +505,7 @@ function aboutCard(input: MenuPrintInput): string {
 
 function headerHtml(input: MenuPrintInput): string {
   const { shop } = input
-  const logo = shop.logoUrl || '/platform-logo.png'
+  const logo = abs(shop.logoUrl || '/platform-logo.png', input.baseUrl)
   return (
     '<div class="head">' +
     `<img class="logo" src="${esc(logo)}" alt="">` +
@@ -511,7 +522,7 @@ function headerHtml(input: MenuPrintInput): string {
 function pageHtml(input: MenuPrintInput, page: MenuPage, index: number, total: number): string {
   const columns = page.columns.map((column) => {
     const inner = column.blocks
-      .map((block) => sectionBodyHtml(block.section, block.items, block.continued))
+      .map((block) => sectionBodyHtml(block.section, block.items, block.continued, input.baseUrl))
       .join('')
     return `<div class="col">${inner}</div>`
   })
@@ -538,7 +549,7 @@ function pageHtml(input: MenuPrintInput, page: MenuPage, index: number, total: n
 export function renderHtml(input: MenuPrintInput, heights: MenuHeights): string {
   const pages = layout(input.sections, heights)
   const body = pages.map((page, index) => pageHtml(input, page, index, pages.length)).join('')
-  return document_(body, '')
+  return document_(body, '', input.baseUrl)
 }
 
 export function pageCount(input: MenuPrintInput, heights: MenuHeights): number {
@@ -635,10 +646,13 @@ body{background:#FBF7EA;color:#17331F}
 .measure-cols .cat{margin-bottom:0}
 `
 
-function document_(body: string, extraClass: string): string {
+function document_(body: string, extraClass: string, base?: string): string {
+  const style = base
+    ? STYLE.replace(/url\('(\/[^']+)'\)/g, (_match, path: string) => `url('${abs(path, base)}')`)
+    : STYLE
   return (
     '<!doctype html><html dir="rtl" lang="ar">' +
-    `<head><meta charset="utf-8"><title>المنيو</title><style>${STYLE}</style></head>` +
+    `<head><meta charset="utf-8"><title>المنيو</title><style>${style}</style></head>` +
     `<body class="${extraClass}">${body}</body></html>`
   )
 }
