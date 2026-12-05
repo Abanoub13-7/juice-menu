@@ -11,6 +11,8 @@ export interface Shop {
   phone: string | null
   whatsapp: string | null
   address: string | null
+  /** English address, when the shop has one. Optional: older databases do not return it. */
+  address_en?: string | null
   map_url: string | null
   latitude: number | null
   longitude: number | null
@@ -50,6 +52,7 @@ function asShop(data: unknown): Shop | null {
     phone: shop.phone ?? null,
     whatsapp: shop.whatsapp ?? null,
     address: shop.address ?? null,
+    address_en: typeof shop.address_en === 'string' && shop.address_en.trim() ? shop.address_en : null,
     map_url: shop.map_url ?? null,
     latitude: shop.latitude ?? null,
     longitude: shop.longitude ?? null,
@@ -125,16 +128,18 @@ export function shopToConfig(shop: Shop): StoreConfig {
     nameEn: shop.name_en,
     description: shop.description || `المنيو الرقمي الرسمي لـ ${shop.name_en}`,
     branchesHeading: isDefault ? storeConfig.branchesHeading : shop.name_ar,
+    branchesHeadingEn: isDefault ? storeConfig.branchesHeadingEn : shop.name_en,
     phone,
     whatsapp: shop.whatsapp ?? undefined,
     address,
+    addressEn: shop.address_en?.trim() || undefined,
     location: {
       latitude: shop.latitude ?? undefined,
       longitude: shop.longitude ?? undefined,
       mapUrl,
       embedUrl: `https://www.google.com/maps?q=${mapQuery}&output=embed`,
     },
-    branches: [{ name: shop.name_ar, address, phone, mapUrl }],
+    branches: [{ name: shop.name_ar, nameEn: shop.name_en, address, addressEn: shop.address_en?.trim() || undefined, phone, mapUrl }],
     social: isDefault ? storeConfig.social : undefined,
   }
 }

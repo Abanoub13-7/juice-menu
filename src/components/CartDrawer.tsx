@@ -34,7 +34,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
       onClose()
       navigate(p('order'), { state: { token: order.public_token } })
     } catch (err) {
-      setError(err instanceof OrderError ? err.userMessage : 'حدث خطأ غير متوقع، برجاء المحاولة مرة أخرى')
+      setError(err instanceof OrderError ? err.userMessage : t('unexpectedError'))
     } finally {
       setSubmitting(false)
       submitLock.current = false

@@ -9,6 +9,8 @@ interface LanguageValue {
   setLang: (next: Lang) => void
   toggle: () => void
   t: (key: StringKey) => string
+  /** Same as t, with {name}-style placeholders filled in. */
+  tf: (key: StringKey, values: Record<string, string>) => string
   /** The English value when the menu is in English and one exists, else the Arabic. */
   pick: (en: string | null | undefined, ar: string) => string
   /** Money in the reader's language. */
@@ -58,6 +60,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLang,
     toggle: () => setLang(lang === 'ar' ? 'en' : 'ar'),
     t: (key: StringKey) => STRINGS[key][lang],
+    tf: (key: StringKey, values: Record<string, string>) =>
+      Object.entries(values).reduce((text, [name, value]) => text.split(`{${name}}`).join(value), STRINGS[key][lang]),
     pick: (en, ar) => (lang === 'en' && en && en.trim() ? en : ar),
     money: (amount: number) => (lang === 'en' ? `${amount} EGP` : `${amount} ج.م`),
   }), [lang, setLang])

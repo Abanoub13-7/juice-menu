@@ -1,5 +1,5 @@
 import type { OrderStatus } from '../types/order'
-import { ORDER_STATUS_LABELS_AR } from '../types/order'
+import { orderStatusLabel } from '../types/order'
 
 const STATUS_STYLES: Record<OrderStatus, string> = {
   new: 'bg-[#e8f2f7] text-[#32718a] border-[#c7e0ea]',
@@ -8,7 +8,7 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
   completed: 'bg-paper-93bb text-muted border-line-85',
 }
 
-export default function StatusBadge({ status, large }: { status: OrderStatus; large?: boolean }) {
+export default function StatusBadge({ status, large, lang = 'ar' }: { status: OrderStatus; large?: boolean; lang?: 'ar' | 'en' }) {
   return (
     <span
       className={
@@ -16,7 +16,7 @@ export default function StatusBadge({ status, large }: { status: OrderStatus; la
         (large ? 'px-4 py-1.5 text-base' : 'px-2.5 py-1 text-xs')
       }
     >
-      {ORDER_STATUS_LABELS_AR[status]}
+      {orderStatusLabel(status, lang)}
     </span>
   )
 }

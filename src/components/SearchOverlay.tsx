@@ -15,7 +15,7 @@ function flattenCategories(categories: Category[]): SearchableProduct[] {
   const products: SearchableProduct[] = []
   for (const category of categories) {
     for (const product of category.products ?? []) {
-      products.push({ product, categoryId: category.id, categoryName: category.name })
+      products.push({ product, categoryId: category.id, categoryName: category.name, categoryNameEn: category.nameEn })
     }
     for (const subcategory of category.subcategories ?? []) {
       for (const product of subcategory.products) {
@@ -23,8 +23,10 @@ function flattenCategories(categories: Category[]): SearchableProduct[] {
           product,
           categoryId: category.id,
           categoryName: category.name,
+          categoryNameEn: category.nameEn,
           subcategoryId: subcategory.id,
           subcategoryName: subcategory.name,
+          subcategoryNameEn: subcategory.nameEn,
         })
       }
     }
@@ -33,7 +35,7 @@ function flattenCategories(categories: Category[]): SearchableProduct[] {
 }
 
 export default function SearchOverlay({ categories, onClose }: SearchOverlayProps) {
-  const { t } = useLanguage()
+  const { t, pick } = useLanguage()
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const allProducts = flattenCategories(categories)
@@ -52,11 +54,17 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
 
   const results = query.trim()
     ? allProducts.filter(
-        ({ product, categoryName, subcategoryName }) =>
+        ({ product, categoryName, categoryNameEn, subcategoryName, subcategoryNameEn }) =>
+          // Arabic fields always match, whatever language the page is in. The English
+          // fields are matched in addition, so typing either language finds the product.
           textMatches(product.name, query) ||
           (product.ingredients && textMatches(product.ingredients, query)) ||
           textMatches(categoryName, query) ||
-          (subcategoryName && textMatches(subcategoryName, query)),
+          (subcategoryName && textMatches(subcategoryName, query)) ||
+          (product.nameEn && textMatches(product.nameEn, query)) ||
+          (product.ingredientsEn && textMatches(product.ingredientsEn, query)) ||
+          (categoryNameEn && textMatches(categoryNameEn, query)) ||
+          (subcategoryNameEn && textMatches(subcategoryNameEn, query)),
       )
     : []
 
@@ -109,11 +117,11 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
 
         {results.length > 0 && (
           <div className="flex flex-col gap-2 pb-6">
-            {results.map(({ product, categoryName, subcategoryName }) => (
+            {results.map(({ product, categoryName, categoryNameEn, subcategoryName, subcategoryNameEn }) => (
               <div key={product.id}>
                 <p className="text-[11px] text-accent-ink font-semibold mb-1">
-                  {categoryName}
-                  {subcategoryName ? ` · ${subcategoryName}` : ''}
+                  {pick(categoryNameEn, categoryName)}
+                  {subcategoryName ? ` · ${pick(subcategoryNameEn, subcategoryName)}` : ''}
                 </p>
                 <ProductCard product={product} />
               </div>

@@ -353,8 +353,10 @@ export interface SearchableProduct {
   product: Product
   categoryId: string
   categoryName: string
+  categoryNameEn?: string
   subcategoryId?: string
   subcategoryName?: string
+  subcategoryNameEn?: string
 }
 
 export function getAllProducts(): SearchableProduct[] {

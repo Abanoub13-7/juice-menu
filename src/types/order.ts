@@ -7,6 +7,12 @@ export const ORDER_STATUS_LABELS_AR: Record<OrderStatus, string> = {
   completed: 'مكتمل',
 }
 
+/** The customer-facing label in the reader's language. Staff screens keep the Arabic. */
+export function orderStatusLabel(status: OrderStatus, lang: 'ar' | 'en' = 'ar'): string {
+  if (lang === 'ar') return ORDER_STATUS_LABELS_AR[status]
+  return { new: 'New', preparing: 'Preparing', ready: 'Ready', completed: 'Completed' }[status]
+}
+
 /** Order of statuses in the barista pipeline, used for the dashboard columns
  *  and for validating that a status only ever moves forward. */
 export const ORDER_STATUS_SEQUENCE: OrderStatus[] = ['new', 'preparing', 'ready', 'completed']

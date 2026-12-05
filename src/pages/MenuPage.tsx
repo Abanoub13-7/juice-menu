@@ -13,7 +13,7 @@ import { ArrowDown, Leaf, ClipboardList, Clock3, ChevronLeft } from 'lucide-reac
 import { Link } from 'react-router-dom'
 import { getStoredCustomerOrders, forgetCustomerOrder, setActiveCustomerOrderToken, type StoredCustomerOrder } from '../lib/customerOrderStorage'
 import { getOrderByToken } from '../lib/orders'
-import { ORDER_STATUS_LABELS_AR, type OrderStatus } from '../types/order'
+import { orderStatusLabel, type OrderStatus } from '../types/order'
 import { useShopIfReady, useShopPath, useShopSubscription } from '../context/ShopContext'
 import ShopUnavailable from '../components/ShopUnavailable'
 import PhotoVeil from '../components/PhotoVeil'
@@ -31,7 +31,7 @@ export default function MenuPage() {
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
   const [orderStatuses, setOrderStatuses] = useState<Record<string, OrderStatus | 'loading' | 'unavailable'>>({})
   const { categories, loading, error } = useLiveMenu()
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const { activeId, registerSection, scrollToSection } = useActiveSection(categories[0]?.id ?? '')
   useEffect(() => {
     const refreshSavedOrders = () => setSavedOrders(getStoredCustomerOrders())
@@ -88,7 +88,7 @@ export default function MenuPage() {
       {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}
 
       {savedOrders.length > 0 && (
-        <section dir="rtl" aria-label="طلباتك السابقة" className="mx-auto mt-4 w-full max-w-6xl px-4 sm:px-6">
+        <section aria-label={t('previousOrdersLabel')} className="mx-auto mt-4 w-full max-w-6xl px-4 sm:px-6">
           <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
             <div className="flex items-center gap-3 border-b border-paper-92 px-4 py-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-94b text-brand-strong"><ClipboardList className="h-5 w-5" /></span>
@@ -105,8 +105,8 @@ export default function MenuPage() {
                   <div key={entry.token} className="flex items-center gap-3 px-4 py-3">
                     <div className="min-w-0 flex-1">
                       <p dir="ltr" className="w-fit font-mono text-sm font-bold text-ink">{entry.displayCode}</p>
-                      <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-55"><Clock3 className="h-3 w-3" />{new Date(entry.createdAt).toLocaleString('ar-EG')}</p>
-                      <p className="mt-1 text-xs font-semibold text-brand-strong">{status && status !== 'loading' && status !== 'unavailable' ? ORDER_STATUS_LABELS_AR[status] : status === 'unavailable' ? 'تعذر التحقق من الحالة' : 'جارِ تحديث الحالة...'}</p>
+                      <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-55"><Clock3 className="h-3 w-3" />{new Date(entry.createdAt).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG')}</p>
+                      <p className="mt-1 text-xs font-semibold text-brand-strong">{status && status !== 'loading' && status !== 'unavailable' ? orderStatusLabel(status, lang) : status === 'unavailable' ? t('statusUnavailable') : t('statusUpdating')}</p>
                     </div>
                     <Link to={p('order')} state={{ token: entry.token }} onClick={() => setActiveCustomerOrderToken(entry.token)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-2 text-xs font-bold text-on-brand hover:bg-brand-29">{t('followOrder')} <ChevronLeft className="h-4 w-4" /></Link>
                   </div>

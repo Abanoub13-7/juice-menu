@@ -1,6 +1,8 @@
 export interface StoreBranch {
   name: string
+  nameEn?: string
   address: string
+  addressEn?: string
   phone: string
   mapUrl: string
 }
@@ -13,6 +15,9 @@ export interface StoreConfig {
   phone: string
   whatsapp?: string
   address: string
+  /** English address; the page falls back to `address` when it is empty. */
+  addressEn?: string
+  branchesHeadingEn?: string
   location: {
     latitude?: number
     longitude?: number
@@ -36,6 +41,7 @@ export const storeConfig: StoreConfig = {
   nameEn: 'Sweet Drink Alharam',
   description: 'المنيو الرقمي الرسمي لـ sweet Drink Alharam: عصائر فريش، كوكتيلات، ميلك شيك، محمصات، وجراكن باللتر.',
   branchesHeading: 'الهرم - فيصل - المريوطية - ش التحرير - البحوث - ش مصر والسودان',
+  branchesHeadingEn: 'Haram - Faisal - Marioteya - Tahrir St. - Bohouth - Misr & Sudan St.',
   phone,
   address,
   location: {
@@ -45,6 +51,7 @@ export const storeConfig: StoreConfig = {
   branches: [
     {
       name: 'سويت درينك الهرم',
+      nameEn: 'Sweet Drink Alharam',
       address,
       phone,
       mapUrl,

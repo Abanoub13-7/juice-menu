@@ -1,3 +1,4 @@
+import { useLanguage } from '../lib/language'
 import { ExternalLink, MapPin } from 'lucide-react'
 import { useShopLogo, useStoreConfig } from '../context/ShopContext'
 import StoreContact from './StoreContact'
@@ -5,12 +6,13 @@ import StoreContact from './StoreContact'
 export default function Footer() {
   const storeConfig = useStoreConfig()
   const logo = useShopLogo()
+  const { tf, pick } = useLanguage()
   return (
     <footer className="border-t border-line bg-paper-93 px-4 py-8">
       <div className="mx-auto max-w-6xl text-center">
         <img
           src={logo}
-          alt={`لوجو ${storeConfig.nameAr}`}
+          alt={tf('logoOf', { name: pick(storeConfig.nameEn, storeConfig.nameAr) })}
           className="mx-auto mb-3 h-16 w-auto max-w-[180px] object-contain"
           loading="lazy"
         />

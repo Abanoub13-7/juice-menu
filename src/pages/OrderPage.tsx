@@ -4,15 +4,20 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Download } from 'lucide-react'
 import { getOrderByToken, subscribeToOrder, OrderError } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
+import { useLanguage } from '../lib/language'
+import { getCatalog } from '../lib/catalog'
+import { getMenuAddons } from '../lib/addons'
+import type { StringKey } from '../i18n/strings'
 import StatusBadge from '../components/StatusBadge'
 import { useStoreConfig } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
+import { orderStatusLabel, ORDER_STATUS_SEQUENCE } from '../types/order'
 import { forgetCustomerOrder, getActiveCustomerOrderToken, setActiveCustomerOrderToken } from '../lib/customerOrderStorage'
 import { useShopPath } from '../context/ShopContext'
 
 export default function OrderPage() {
   const p = useShopPath()
+  const { t, lang, money, pick } = useLanguage()
   const storeConfig = useStoreConfig()
   const location = useLocation()
   const navigate = useNavigate()
@@ -21,13 +26,14 @@ export default function OrderPage() {
   const token = urlToken ?? locationToken ?? getActiveCustomerOrderToken()
   const [order, setOrder] = useState<OrderWithItems | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ key?: StringKey; text?: string } | null>(null)
+  const [englishNames, setEnglishNames] = useState<{ products: Record<string, string>; addons: Record<string, string> }>({ products: {}, addons: {} })
   const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
     if (!token) {
       setLoading(false)
-      setError('رابط الطلب غير صالح')
+      setError({ key: 'orderLinkInvalid' })
       return
     }
     const orderToken = token
@@ -41,13 +47,13 @@ export default function OrderPage() {
         const found = await getOrderByToken(orderToken)
         if (!found) {
           forgetCustomerOrder(orderToken)
-          setError('لم يتم العثور على هذا الطلب، أو انتهت مدة متابعة الطلب (24 ساعة)')
+          setError({ key: 'orderNotFound' })
         } else {
           setOrder(found)
           unsubscribe = subscribeToOrder(orderToken, setOrder)
         }
       } catch (err) {
-        setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلب')
+        setError(err instanceof OrderError ? { text: err.userMessage } : { key: 'orderLoadFailed' })
       } finally {
         setLoading(false)
       }
@@ -57,28 +63,44 @@ export default function OrderPage() {
     return () => unsubscribe?.()
   }, [retryKey, token])
 
+  // The order keeps the names it was placed with (Arabic). In English mode the current menu
+  // supplies the English for the same product ids; anything it cannot match stays as placed.
+  useEffect(() => {
+    if (lang !== 'en' || !order) return
+    let cancelled = false
+    void Promise.all([getCatalog().catch(() => []), getMenuAddons().catch(() => [])]).then(([rows, addons]) => {
+      if (cancelled) return
+      const products: Record<string, string> = {}
+      for (const row of rows) if (row.product_name_en) products[row.product_id] = row.product_name_en
+      const addonNames: Record<string, string> = {}
+      for (const addon of addons) if (addon.nameEn) addonNames[addon.id] = addon.nameEn
+      setEnglishNames({ products, addons: addonNames })
+    })
+    return () => { cancelled = true }
+  }, [lang, order?.id])
+
 
   if (!isSupabaseConfigured) {
     return (
       <CenteredMessage>
-        الطلبات غير متاحة الآن — لم يتم ربط قاعدة البيانات بعد. راجع ملف README لإعداد Supabase.
+        {t('ordersOffline')}
       </CenteredMessage>
     )
   }
 
-  if (loading) return <CenteredMessage>جارِ تحميل الطلب...</CenteredMessage>
+  if (loading) return <CenteredMessage>{t('loadingOrder')}</CenteredMessage>
   if (error || !order) {
     return (
       <CenteredMessage>
-        <p>{error ?? 'لم يتم العثور على هذا الطلب'}</p>
-        <button type="button" onClick={() => navigate(p())} className="mt-3 rounded-full border border-line px-4 py-2 text-sm font-bold">العودة للمنيو</button>
+        <p>{error ? (error.key ? t(error.key) : error.text) : t('orderMissing')}</p>
+        <button type="button" onClick={() => navigate(p())} className="mt-3 rounded-full border border-line px-4 py-2 text-sm font-bold">{t('backToMenu')}</button>
         {error && (
           <button
             type="button"
             onClick={() => setRetryKey((key) => key + 1)}
             className="mt-3 rounded-full bg-gold-400 px-4 py-2 text-sm font-bold text-teal-950"
           >
-            المحاولة مرة أخرى
+            {t('tryAgain')}
           </button>
         )}
       </CenteredMessage>
@@ -89,24 +111,24 @@ export default function OrderPage() {
     <div className="min-h-screen flex flex-col items-center bg-paper px-4 py-8 text-ink print:py-2">
       <div className="w-full max-w-md">
         <div className="text-center mb-6 print:mb-3">
-          <p className="font-display text-2xl font-bold text-brand-strong">{order.shop?.name_ar ?? storeConfig.nameAr}</p>
-          <p className="text-[11px] text-muted-55 print:text-black">{order.shop?.name_en ?? storeConfig.nameEn}</p>
+          <p className="font-display text-2xl font-bold text-brand-strong">{pick(order.shop?.name_en ?? storeConfig.nameEn, order.shop?.name_ar ?? storeConfig.nameAr)}</p>
+          <p className="text-[11px] text-muted-55 print:text-black">{lang === 'en' ? (order.shop?.name_ar ?? storeConfig.nameAr) : (order.shop?.name_en ?? storeConfig.nameEn)}</p>
         </div>
 
         <div className="rounded-[24px] bg-white border border-line p-5 mb-4 shadow-sm print:border-black print:bg-white print:text-black">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <p className="text-[11px] text-muted-55 print:text-black">رقم الطلب</p>
+              <p className="text-[11px] text-muted-55 print:text-black">{t('orderNumber')}</p>
               <p dir="ltr" className="font-mono font-bold text-lg text-ink print:text-black">
                 {order.display_code}
               </p>
             </div>
             <div className="print:hidden">
-              <StatusBadge status={order.status} large />
+              <StatusBadge status={order.status} large lang={lang} />
             </div>
           </div>
 
-          <div className="mb-4 grid grid-cols-4 gap-1 print:hidden" aria-label="مراحل الطلب">
+          <div className="mb-4 grid grid-cols-4 gap-1 print:hidden" aria-label={t('orderStages')}>
             {ORDER_STATUS_SEQUENCE.map((status, index) => {
               const currentIndex = ORDER_STATUS_SEQUENCE.indexOf(order.status)
               const complete = index <= currentIndex
@@ -114,7 +136,7 @@ export default function OrderPage() {
                 <div key={status} className="relative text-center">
                   {index > 0 && <span className={`absolute left-1/2 right-1/2 top-2 h-0.5 -translate-x-1/2 ${complete ? 'bg-brand' : 'bg-line'}`} aria-hidden="true" />}
                   <span className={`relative z-10 mx-auto block h-4 w-4 rounded-full border-2 ${complete ? 'border-brand bg-brand' : 'border-line-81 bg-white'}`} aria-hidden="true" />
-                  <span className={`mt-1 block text-[10px] leading-tight ${complete ? 'font-bold text-brand-strong' : 'text-muted-55'}`}>{ORDER_STATUS_LABELS_AR[status]}</span>
+                  <span className={`mt-1 block text-[10px] leading-tight ${complete ? 'font-bold text-brand-strong' : 'text-muted-55'}`}>{orderStatusLabel(status, lang)}</span>
                 </div>
               )
             })}
@@ -124,24 +146,24 @@ export default function OrderPage() {
             {order.items.map((item) => (
               <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
                 <div className="min-w-0 flex-1 break-words text-ink print:text-black">
-                  {item.product_name_snapshot} <span className="text-muted-55 print:text-black">({item.size})</span>
-                  {item.addons?.length > 0 && <p className="mt-1 text-xs leading-5 text-brand-strong print:text-black"><span className="font-bold">الإضافات: </span>{item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</p>}
-                  {item.notes && <p className="mt-1 text-xs leading-5 text-muted print:text-black"><span className="font-bold">ملاحظات: </span>{item.notes}</p>}
+                  {englishNames.products[item.product_id] ?? item.product_name_snapshot} <span className="text-muted-55 print:text-black">({item.size})</span>
+                  {item.addons?.length > 0 && <p className="mt-1 text-xs leading-5 text-brand-strong print:text-black"><span className="font-bold">{t('extrasLabel')}</span>{item.addons.map((addon) => (englishNames.addons[addon.id] ?? addon.name) + ' (+' + money(Number(addon.price)) + ')').join(lang === 'en' ? ', ' : '، ')}</p>}
+                  {item.notes && <p className="mt-1 text-xs leading-5 text-muted print:text-black"><span className="font-bold">{t('notesLabel')}</span>{item.notes}</p>}
                 </div>
                 <span className="shrink-0 text-end text-muted print:text-black">
-                  {item.quantity} × {Number(item.unit_price) + Number(item.addons_total ?? 0)} = {item.subtotal} ج.م
+                  {item.quantity} × {Number(item.unit_price) + Number(item.addons_total ?? 0)} = {money(Number(item.subtotal))}
                 </span>
               </div>
             ))}
           </div>
 
           <div className="flex items-center justify-between border-t border-line mt-3 pt-3 print:border-black">
-            <span className="font-bold text-ink print:text-black">الإجمالي</span>
-            <span className="font-display text-xl text-brand-strong print:text-black">{order.total_amount} ج.م</span>
+            <span className="font-bold text-ink print:text-black">{t('total')}</span>
+            <span className="font-display text-xl text-brand-strong print:text-black">{money(Number(order.total_amount))}</span>
           </div>
 
           <p className="mt-2 text-[11px] text-muted-55 print:text-black">
-            {new Date(order.created_at).toLocaleString('ar-EG')}
+            {new Date(order.created_at).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG')}
           </p>
         </div>
 
@@ -153,7 +175,7 @@ export default function OrderPage() {
               className="w-full flex items-center justify-center gap-1.5 rounded-full bg-white border border-line py-2.5 text-sm font-bold text-ink active:scale-95"
             >
               <Download className="h-4 w-4" />
-              طباعة / حفظ PDF
+              {t('printSave')}
             </button>
           </div>
         </div>
