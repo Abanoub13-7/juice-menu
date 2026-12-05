@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ClipboardList, Download } from 'lucide-react'
+import { ChevronLeft, ClipboardList, Download, X } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -14,6 +14,7 @@ import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { shopAccess, type ShopRole } from '../lib/staff'
+import { closeTable, listOpenTables, TableError, type ShopTable } from '../lib/tables'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -30,6 +31,7 @@ export default function BaristaDashboardPage() {
   const [authed, setAuthed] = useState(false)
   const [admin, setAdmin] = useState(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
+  const [openTables, setOpenTables] = useState<ShopTable[]>([])
   const [error, setError] = useState<string | null>(null)
   const [showReport, setShowReport] = useState(false)
   const [printJob, setPrintJob] = useState<{ order: OrderWithItems; nonce: number } | null>(null)
@@ -39,11 +41,24 @@ export default function BaristaDashboardPage() {
     try {
       const fresh = await listOrders()
       setOrders(fresh)
+      // The open tables ride along with the feed, so the board shows who is
+      // sitting down and can close a table once the guests leave.
+      setOpenTables(await listOpenTables())
       setError(null)
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
     }
   }, [])
+
+  const handleCloseTable = useCallback(async (tableNumber: number) => {
+    if (!window.confirm(`إغلاق طاولة ${tableNumber}؟ مش هيقدر يطلب تاني غير لما يمسح الكود من جديد.`)) return
+    try {
+      await closeTable(tableNumber)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof TableError ? err.userMessage : 'تعذر إغلاق الطاولة')
+    }
+  }, [refresh])
 
   useEffect(() => {
     let unsubscribeFeed: (() => void) | undefined
@@ -153,6 +168,32 @@ export default function BaristaDashboardPage() {
         </div>
       )}
 
+      {openTables.length > 0 && (
+        <div className="mb-4 rounded-2xl border border-white/10 bg-teal-900/60 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-bold">الطاولات المفتوحة</h2>
+            <span className="text-[11px] text-cream/40">{openTables.length}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {openTables.map((table) => (
+              <div key={table.table_number} className="flex items-center gap-2 rounded-xl bg-teal-800/70 px-2.5 py-1.5">
+                <span className="text-[13px] font-bold text-gold-200">طاولة {table.table_number}</span>
+                <span className="text-[11px] text-cream/50">{table.orders_count} طلب</span>
+                <button
+                  type="button"
+                  onClick={() => void handleCloseTable(table.table_number)}
+                  aria-label={`إغلاق طاولة ${table.table_number}`}
+                  title="إغلاق الطاولة"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-clay-500/25 text-clay-200 active:scale-90"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {columns.map((status) => {
           const inColumn = orders.filter((o) => o.status === status)
@@ -192,8 +233,13 @@ function OrderCard({ order, onAdvance, onPrint }: { order: OrderWithItems; onAdv
         <span dir="ltr" className="font-mono text-xs font-bold text-gold-300">
           {order.display_code}
         </span>
-        <span className="text-[10.5px] text-cream/40">
-          {new Date(order.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
+        <span className="flex items-center gap-1.5">
+          {order.table_number ? (
+            <span className="rounded-md bg-gold-300/20 px-1.5 py-0.5 text-[11px] font-extrabold text-gold-200">طاولة {order.table_number}</span>
+          ) : null}
+          <span className="text-[10.5px] text-cream/40">
+            {new Date(order.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
+          </span>
         </span>
       </div>
 

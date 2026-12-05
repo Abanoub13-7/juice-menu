@@ -7,9 +7,13 @@ import { getActiveShopId } from './shop'
 export class OrderError extends Error {
   /** Arabic message safe to show directly to a customer. */
   userMessage: string
-  constructor(userMessage: string, technicalMessage?: string) {
+  /** Set when the refusal has its own line in the interface, so the page shows
+   *  it in the reader's language instead of this Arabic fallback. */
+  code?: 'table-closed' | 'table-required'
+  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed' | 'table-required') {
     super(technicalMessage ?? userMessage)
     this.userMessage = userMessage
+    this.code = code
   }
 }
 
@@ -34,12 +38,32 @@ export interface CreatedOrder {
   created_at: string
 }
 
-/** The database catalog, not the browser cart, is authoritative for names and prices. */
-export async function createOrder(cartLines: CartLine[]): Promise<CreatedOrder> {
+/** The database's own refusal, said in a way the page can act on. */
+function refusal(technical?: string): OrderError {
+  if (technical?.includes('Table session is closed')) {
+    return new OrderError('الطاولة اتقفلت، كلّم الكاشير من فضلك', technical, 'table-closed')
+  }
+  if (technical?.includes('Table is required')) {
+    return new OrderError('الطلب من داخل المحل بس، امسح كود الطاولة', technical, 'table-required')
+  }
+  return new OrderError('تعذر إرسال الطلب، برجاء المحاولة مرة أخرى', technical)
+}
+
+/**
+ * Places the order.
+ *
+ * `tableSessionId` is the visit the guest opened by scanning their table's card.
+ * Dine-in only: the database refuses an order with no open session, so the plain
+ * menu link browses and builds a cart but cannot submit.
+ */
+export async function createOrder(cartLines: CartLine[], tableSessionId: string | null): Promise<CreatedOrder> {
   const client = requireClient()
 
   if (cartLines.length === 0) {
     throw new OrderError('السلة فارغة، أضف منتجًا قبل إرسال الطلب')
+  }
+  if (!tableSessionId) {
+    throw refusal('Table is required to place an order')
   }
 
   const items = cartLines.map((line) => ({
@@ -52,9 +76,10 @@ export async function createOrder(cartLines: CartLine[]): Promise<CreatedOrder> 
   const { data, error } = await client.rpc('create_order', {
     p_items: items,
     p_shop_id: getActiveShopId(),
+    p_table_session: tableSessionId,
   })
   if (error || !data) {
-    throw new OrderError('تعذر إرسال الطلب، برجاء المحاولة مرة أخرى', error?.message)
+    throw refusal(error?.message)
   }
   return data as CreatedOrder
 }

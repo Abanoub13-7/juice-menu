@@ -10,7 +10,7 @@ import PreviousOrdersPanel from '../components/PreviousOrdersPanel'
 import StoreInfo from '../components/StoreInfo'
 import { useActiveSection } from '../hooks/useActiveSection'
 import { useLiveMenu } from '../hooks/useLiveMenu'
-import { ArrowDown, Leaf, ClipboardList } from 'lucide-react'
+import { ArrowDown, Leaf, ClipboardList, Utensils } from 'lucide-react'
 import { getStoredCustomerOrders, forgetCustomerOrder, type StoredCustomerOrder } from '../lib/customerOrderStorage'
 import { getOrderByToken } from '../lib/orders'
 import type { OrderStatus } from '../types/order'
@@ -18,6 +18,16 @@ import { useShopIfReady, useShopSubscription } from '../context/ShopContext'
 import ShopUnavailable from '../components/ShopUnavailable'
 import PhotoVeil from '../components/PhotoVeil'
 import { useLanguage } from '../lib/language'
+import { useLocation } from 'react-router-dom'
+import {
+  forgetTableSession,
+  openTableSession,
+  rememberTableSession,
+  storedTableSession,
+  tableFromSearch,
+  tableSessionStatus,
+  type TableSession,
+} from '../lib/tables'
 
 export default function MenuPage() {
   const subscription = useShopSubscription()
@@ -32,7 +42,12 @@ export default function MenuPage() {
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
   const [orderStatuses, setOrderStatuses] = useState<Record<string, OrderStatus | 'loading' | 'unavailable'>>({})
   const { categories, loading, error } = useLiveMenu()
-  const { t } = useLanguage()
+  const { t, tf } = useLanguage()
+  // The visit the guest opened by scanning a table card. Without one the menu is
+  // only a menu: the cart still builds, but the order has no table to go to.
+  const location = useLocation()
+  const [tableSession, setTableSession] = useState<TableSession | null>(() => storedTableSession())
+  const [tableClosed, setTableClosed] = useState(false)
   const { activeId, registerSection, scrollToSection } = useActiveSection(categories[0]?.id ?? '')
   useEffect(() => {
     const refreshSavedOrders = () => setSavedOrders(getStoredCustomerOrders())
@@ -69,6 +84,57 @@ export default function MenuPage() {
     // savedOrders length is enough to revalidate when entries are restored/removed.
   }, [savedOrders.length])
 
+  useEffect(() => {
+    let cancelled = false
+    const scanned = tableFromSearch(location.search)
+
+    async function resolveTable() {
+      if (scanned) {
+        try {
+          const session = await openTableSession(scanned)
+          if (cancelled) return
+          rememberTableSession(session)
+          setTableSession(session)
+          setTableClosed(false)
+        } catch {
+          if (!cancelled) setTableSession(null)
+        }
+        return
+      }
+      // No table in the link: keep the visit this phone already opened, as long as
+      // the shop has not closed it since.
+      const stored = storedTableSession()
+      if (!stored) return
+      const status = await tableSessionStatus(stored.session_id)
+      if (cancelled) return
+      if (status === 'open') setTableSession(stored)
+      else {
+        forgetTableSession()
+        setTableSession(null)
+        setTableClosed(status === 'closed')
+      }
+    }
+
+    void resolveTable()
+    return () => { cancelled = true }
+  }, [location.search])
+
+  // The cashier can close the table while the guest is still reading the menu, so
+  // the page checks now and then and turns the submit button off rather than
+  // letting the guest fill a cart it cannot send.
+  useEffect(() => {
+    if (!tableSession) return
+    const timer = window.setInterval(async () => {
+      const status = await tableSessionStatus(tableSession.session_id)
+      if (status === 'closed') {
+        forgetTableSession()
+        setTableSession(null)
+        setTableClosed(true)
+      }
+    }, 20000)
+    return () => window.clearInterval(timer)
+  }, [tableSession])
+
   const closeOrders = () => {
     setOrdersOpen(false)
     ordersTriggerRef.current?.focus()
@@ -91,6 +157,24 @@ export default function MenuPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header onSearchOpen={() => setSearchOpen(true)} onStoreInfoOpen={scrollToStoreInfo} />
+
+      {/* Which table this phone is ordering from. The code on the table is the
+          only way in, so the bar is the guest's proof that it worked. */}
+      {tableSession && (
+        <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
+          <div className="inline-flex items-center gap-2 rounded-full bg-brand-94b px-3.5 py-2 text-xs font-extrabold text-brand-strong">
+            <Utensils className="h-4 w-4" aria-hidden="true" />
+            {tf('tableChip', { n: String(tableSession.table_number) })}
+            <span className="opacity-50">·</span>
+            {t('tableOrderHere')}
+          </div>
+        </div>
+      )}
+      {tableClosed && !tableSession && (
+        <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
+          <p className="inline-flex rounded-full bg-gold-300/30 px-3.5 py-2 text-xs font-extrabold text-ink">{t('tableClosedError')}</p>
+        </div>
+      )}
       {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}
 
       {/* Previous orders used to be a card that took most of the first screen. Now it is one
@@ -180,7 +264,7 @@ export default function MenuPage() {
       <CartButton onOpen={() => setCartOpen(true)} />
 
       {searchOpen && <SearchOverlay categories={categories} onClose={() => setSearchOpen(false)} />}
-      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} />}
+      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} />}
 
       {ordersOpen && savedOrders.length > 0 && (
         <PreviousOrdersPanel orders={savedOrders} statuses={orderStatuses} onClose={closeOrders} />

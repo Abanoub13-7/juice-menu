@@ -7,19 +7,23 @@ import { createOrder, OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
+import type { TableSession } from '../lib/tables'
 
 interface CartDrawerProps {
   onClose: () => void
+  /** The visit the guest opened by scanning their table. Null on the plain link,
+   *  where the cart still builds but the order cannot be sent. */
+  tableSession: TableSession | null
 }
 
-export default function CartDrawer({ onClose }: CartDrawerProps) {
+export default function CartDrawer({ onClose, tableSession }: CartDrawerProps) {
   const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames, sizeLabelsEn } = useCart()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submitLock = useRef(false)
   const navigate = useNavigate()
   const p = useShopPath()
-  const { t, money, lang, pick } = useLanguage()
+  const { t, tf, money, lang, pick } = useLanguage()
 
   async function handleConfirm() {
     if (submitLock.current) return
@@ -27,14 +31,16 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
     setError(null)
     setSubmitting(true)
     try {
-      const order = await createOrder(lines)
+      const order = await createOrder(lines, tableSession?.session_id ?? null)
       // Persist only the unguessable recovery token and minimal display metadata.
       rememberCustomerOrder(order)
       clearCart()
       onClose()
       navigate(p('order'), { state: { token: order.public_token } })
     } catch (err) {
-      setError(err instanceof OrderError ? err.userMessage : t('unexpectedError'))
+      if (err instanceof OrderError && err.code === 'table-closed') setError(t('tableClosedError'))
+      else if (err instanceof OrderError && err.code === 'table-required') setError(t('tableRequiredError'))
+      else setError(err instanceof OrderError ? err.userMessage : t('unexpectedError'))
     } finally {
       setSubmitting(false)
       submitLock.current = false
@@ -146,6 +152,15 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
               {error}
             </p>
           )}
+          {tableSession ? (
+            <p className="mb-2 text-center text-[12.5px] font-bold text-brand-strong">
+              {tf('tableChip', { n: String(tableSession.table_number) })}
+            </p>
+          ) : (
+            <p className="mb-2 rounded-lg bg-gold-300/25 px-3 py-2 text-center text-[12.5px] font-bold text-ink">
+              {t('orderNeedsTable')}
+            </p>
+          )}
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-muted-50">{t('total')}</span>
             <span className="font-display text-xl text-brand-strong">{money(subtotal)}</span>
@@ -153,7 +168,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={submitting || !isSupabaseConfigured}
+            disabled={submitting || !isSupabaseConfigured || !tableSession}
             className="w-full rounded-[16px] bg-brand py-3.5 text-center font-bold text-on-brand transition-colors hover:bg-brand-29 active:scale-[0.98] disabled:opacity-40"
           >
             {submitting ? t('submitting') : t('submitOrder')}

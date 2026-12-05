@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { AlertTriangle, LogOut, ReceiptText, Store, Users } from 'lucide-react'
+import { AlertTriangle, LogOut, QrCode, ReceiptText, Store, Users } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
@@ -83,6 +83,7 @@ export default function StaffNav({ admin, role }: Props) {
   const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; activeClass: string }[] = [
     { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true, activeClass: 'bg-[#2f805e] text-white' },
     { to: p('admin/menu'), label: 'إعدادات المنيو', show: manager, activeClass: 'bg-[#f29a4a] text-[#392313]' },
+    { to: p('admin/tables'), label: 'الطاولات', icon: QrCode, show: manager, activeClass: 'bg-[#eef5f1] text-[#2f805e]' },
     { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager, activeClass: 'bg-[#eef5f1] text-[#2f805e]' },
   ]
 
