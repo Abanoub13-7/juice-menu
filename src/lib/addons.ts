@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { getActiveShopId } from './shop'
+import { getMenuBundle } from './menuBundle'
 
 export interface MenuAddon {
   id: string
@@ -48,6 +49,8 @@ export async function saveAddonEnglish(input: { id: string; nameEn: string; revi
 
 export async function getMenuAddons(): Promise<MenuAddon[]> {
   if (!supabase) return DEFAULT_MENU_ADDONS
+  const bundle = await getMenuBundle(getActiveShopId())
+  if (bundle) return bundle.addons.map((row) => mapAddon(row))
   const { data, error } = await supabase.rpc('get_menu_addons', { p_shop_id: getActiveShopId() })
   if (error || !Array.isArray(data)) throw new Error(error?.message ?? 'تعذر تحميل الإضافات')
   return data.map((row: Record<string, unknown>) => mapAddon(row))

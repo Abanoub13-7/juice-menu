@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { buildLiveCategories, getCatalog, getMenuCategories, getMenuSizeLabels, type MenuCategory } from '../lib/catalog'
+import { clearMenuBundle } from '../lib/menuBundle'
 import { isSupabaseConfigured } from '../lib/supabase'
 import type { Category } from '../types/menu'
 
@@ -40,7 +41,8 @@ export function useLiveMenu() {
 
   useEffect(() => {
     void refresh()
-    const onFocus = () => void refresh()
+    // Coming back to the tab asks the database again, so the cached bundle is dropped first.
+    const onFocus = () => { clearMenuBundle(); void refresh() }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [refresh])

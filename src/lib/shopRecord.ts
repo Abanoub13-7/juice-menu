@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { storeConfig, type StoreConfig } from '../config/store'
 import { DEFAULT_SHOP_ID } from './shop'
+import { getMenuBundle } from './menuBundle'
 
 /** One row of `get_shop_by_slug`: the shop's public details. */
 export interface Shop {
@@ -104,6 +105,14 @@ export async function loadShop(slug: string): Promise<ShopLookup> {
   if (hit) return { status: 'found', shop: hit }
   // No database configured (local preview): only the built-in shop exists.
   if (!supabase) return slug === DEFAULT_SHOP_ID ? { status: 'found', shop: fallbackShop() } : { status: 'missing' }
+  // The menu bundle carries the shop record too, so the first paint costs one request
+  // instead of one here plus five on the menu. Null when the function is not installed.
+  const bundle = await getMenuBundle(slug)
+  const bundled = bundle ? asShop(bundle.shop) : null
+  if (bundled) {
+    cache.set(slug, bundled)
+    return { status: 'found', shop: bundled }
+  }
   const { data, error } = await supabase.rpc('get_shop_by_slug', { p_slug: slug })
   if (error) {
     // A network or server problem is not "this shop does not exist". The

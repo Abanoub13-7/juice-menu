@@ -1,6 +1,7 @@
 import type { Category, Product } from '../types/menu'
 import { supabase } from './supabase'
 import { getActiveShopId } from './shop'
+import { getMenuBundle } from './menuBundle'
 
 export interface CatalogRow {
   product_id: string
@@ -70,6 +71,10 @@ function requireClient() {
 }
 
 export async function getCatalog(): Promise<CatalogRow[]> {
+  // One bundle read serves the catalog, the categories and the size labels at once. It is
+  // null when the function is not installed, and then the separate read below runs.
+  const bundle = await getMenuBundle(getActiveShopId())
+  if (bundle) return parseCatalogResponse(bundle.catalog, null)
   const { data, error } = await requireClient().rpc('get_menu_catalog_v2', { p_shop_id: getActiveShopId() })
   return parseCatalogResponse(data, error)
 }
@@ -91,6 +96,8 @@ function mapMenuCategory(row: MenuCategoryRow): MenuCategory {
 }
 
 export async function getMenuCategories(): Promise<MenuCategory[]> {
+  const bundle = await getMenuBundle(getActiveShopId())
+  if (bundle) return bundle.categories.map((row) => mapMenuCategory(row as unknown as MenuCategoryRow))
   const { data, error } = await requireClient().rpc('get_menu_categories', { p_shop_id: getActiveShopId() })
   if (error || !Array.isArray(data)) throw new CatalogError('تعذر تحميل الفئات', error?.message)
   return (data as MenuCategoryRow[]).map((row) => mapMenuCategory(row))
@@ -170,6 +177,12 @@ function parseCatalogResponse(data: unknown, error: { message?: string } | null)
 
 /** Cup sizes are a fixed short list, translated once in menu_size_labels. */
 export async function getMenuSizeLabels(): Promise<Record<string, string>> {
+  const bundle = await getMenuBundle(getActiveShopId())
+  if (bundle && bundle.size_labels.length > 0) {
+    const fromBundle: Record<string, string> = {}
+    for (const row of bundle.size_labels) fromBundle[String(row.label_ar)] = String(row.label_en)
+    return fromBundle
+  }
   const { data, error } = await requireClient().from('menu_size_labels').select('label_ar,label_en')
   if (error || !Array.isArray(data)) return {}
   const map: Record<string, string> = {}
