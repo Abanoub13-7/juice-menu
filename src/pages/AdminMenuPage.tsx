@@ -25,7 +25,7 @@ import {
   type CatalogRow,
   type MenuCategory,
 } from '../lib/catalog'
-import { getAddonSettingsAdmin, getAdminMenuAddons, getAdminProductAddons, saveProductAddons, setProductAddonsOff, type AdminMenuAddon, type ProductAddonRule } from '../lib/addons'
+import { canonicalSize, getAddonSettingsAdmin, getAdminMenuAddons, getAdminProductAddons, saveProductAddons, setProductAddonsOff, type AdminMenuAddon, type ProductAddonRule } from '../lib/addons'
 import { translateMenuName } from '../lib/menuTranslate'
 import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
@@ -160,9 +160,10 @@ export default function AdminMenuPage() {
   const shopSizes = useMemo(() => {
     const totals = new Map<string, { sum: number; count: number }>()
     for (const row of rows) {
-      if (!row.size) continue
-      const current = totals.get(row.size) ?? { sum: 0, count: 0 }
-      totals.set(row.size, { sum: current.sum + Number(row.unit_price ?? 0), count: current.count + 1 })
+      const size = canonicalSize(row.size)
+      if (!size) continue
+      const current = totals.get(size) ?? { sum: 0, count: 0 }
+      totals.set(size, { sum: current.sum + Number(row.unit_price ?? 0), count: current.count + 1 })
     }
     return [...totals.entries()].sort((a, b) => a[1].sum / a[1].count - b[1].sum / b[1].count).map(([size]) => size)
   }, [rows])
@@ -243,9 +244,17 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
-  const productSizes = useMemo(() => product.sizes.map((row) => row.size), [product.sizes])
-  /** Add-on id -> the sizes that still offer it. An empty list means the add-on is off for this product. */
-  const [allowed, setAllowed] = useState<Record<string, string[]>>({})
+  // Canonical sizes only: ص is L, ك is J, and «السعر» means the product has no size at all.
+  const productSizes = useMemo(() => {
+    const seen: string[] = []
+    for (const row of product.sizes) {
+      const size = canonicalSize(row.size)
+      if (size && !seen.includes(size)) seen.push(size)
+    }
+    return seen
+  }, [product.sizes])
+  /** Add-on id -> whether it is offered here, and on which canonical sizes. */
+  const [allowed, setAllowed] = useState<Record<string, { on: boolean; sizes: string[] }>>({})
   /** The product switch: off for every size, and it wins over the checklist and the shop rule. */
   const [noAddons, setNoAddons] = useState(addonsOff)
 
@@ -255,12 +264,12 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
   const openSizes = useMemo(() => productSizes.filter((size) => !blockedSizes.includes(size)), [productSizes, blockedSizes])
 
   useEffect(() => {
-    const next: Record<string, string[]> = {}
+    const next: Record<string, { on: boolean; sizes: string[] }> = {}
     for (const addon of addons) {
       const rule = rules.find((item) => item.productId === product.product_id && item.addonId === addon.id)
-      if (!rule) next[addon.id] = openSizes
-      else if (!rule.allowed) next[addon.id] = []
-      else next[addon.id] = rule.allowedSizes ?? productSizes
+      if (!rule) next[addon.id] = { on: true, sizes: openSizes }
+      else if (!rule.allowed) next[addon.id] = { on: false, sizes: [] }
+      else next[addon.id] = { on: true, sizes: rule.allowedSizes ?? productSizes }
     }
     setAllowed(next)
   }, [addons, rules, product.product_id, productSizes, openSizes])
@@ -268,10 +277,26 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
   function addonsChanged() {
     return addons.some((addon) => {
       const rule = rules.find((item) => item.productId === product.product_id && item.addonId === addon.id)
-      const current = allowed[addon.id] ?? openSizes
-      const stored = !rule ? openSizes : rule.allowed ? (rule.allowedSizes ?? productSizes) : []
-      return current.length !== stored.length || current.some((size) => !stored.includes(size))
+      const current = allowed[addon.id] ?? { on: true, sizes: openSizes }
+      const storedOn = !rule ? true : rule.allowed
+      const storedSizes = !rule ? openSizes : rule.allowed ? (rule.allowedSizes ?? productSizes) : []
+      if (current.on !== storedOn) return true
+      if (!current.on) return false
+      return current.sizes.length !== storedSizes.length || current.sizes.some((size) => !storedSizes.includes(size))
     })
+  }
+
+  /** What the save sends: only the add-ons he changed. An empty list switches one off. */
+  function addonPayload() {
+    const payload: Record<string, string[]> = {}
+    // Every size is stopped by the shop rule, so there is nothing here to decide.
+    if (openSizes.length === 0) return payload
+    for (const addon of addons) {
+      const choice = allowed[addon.id] ?? { on: true, sizes: openSizes }
+      if (!choice.on || (productSizes.length > 0 && choice.sizes.length === 0)) { payload[addon.id] = []; continue }
+      if (productSizes.length > 0 && choice.sizes.length < openSizes.length) payload[addon.id] = choice.sizes
+    }
+    return payload
   }
 
   useEffect(() => {
@@ -304,7 +329,7 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
       // While the product switch is on the checklist rows are left exactly as they were,
       // so switching it back off restores them instead of resetting everything to checked.
       if (noAddons !== addonsOff) await setProductAddonsOff(product.product_id, noAddons)
-      else if (!noAddons && addonsChanged()) await saveProductAddons(product.product_id, allowed)
+      else if (!noAddons && addonsChanged()) await saveProductAddons(product.product_id, addonPayload())
       await onRefresh()
       onNotice(changed.length > 0 ? 'تم حفظ التغييرات والأسعار' : 'تم حفظ التغييرات')
       setError(null)
@@ -412,41 +437,44 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
   )
 }
 
-/** Every add-on is checked for every product until he unchecks it, and each one can be limited to some sizes. */
-function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, disabled }: { addons: AdminMenuAddon[]; productSizes: string[]; lockedSizes: string[]; allowed: Record<string, string[]>; onChange: (next: Record<string, string[]>) => void; disabled: boolean }) {
-  if (addons.length === 0) return <div className="rounded-lg border border-dashed border-[#ded5c7] bg-[#fffdfa] p-2.5 text-[11px] text-[#7c847b]">مفيش إضافات في المنيو لسه، ضيفها من تبويب «إضافات المنتجات».</div>
+/** Every add-on is offered on every size until he narrows it; the product switch above can stop them all. */
+function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, disabled }: { addons: AdminMenuAddon[]; productSizes: string[]; lockedSizes: string[]; allowed: Record<string, { on: boolean; sizes: string[] }>; onChange: (next: Record<string, { on: boolean; sizes: string[] }>) => void; disabled: boolean }) {
+  if (addons.length === 0) return <div className="mt-1 rounded-lg border border-dashed border-[#ded5c7] bg-[#fffdfa] p-2.5 text-[11px] text-[#7c847b]">مفيش إضافات في المنيو لسه، ضيفها من تبويب «إضافات المنتجات».</div>
   const openSizes = productSizes.filter((size) => !lockedSizes.includes(size))
-  const sizesOf = (id: string) => allowed[id] ?? openSizes
+  const choiceOf = (id: string) => allowed[id] ?? { on: true, sizes: openSizes }
+  const setChoice = (id: string, choice: { on: boolean; sizes: string[] }) => onChange({ ...allowed, [id]: choice })
   const toggleSize = (id: string, size: string) => {
-    const current = sizesOf(id)
-    onChange({ ...allowed, [id]: current.includes(size) ? current.filter((item) => item !== size) : [...current, size] })
+    const choice = choiceOf(id)
+    setChoice(id, { on: true, sizes: choice.sizes.includes(size) ? choice.sizes.filter((item) => item !== size) : [...choice.sizes, size] })
   }
-  const offForAll = (size: string) => addons.every((addon) => !sizesOf(addon.id).includes(size))
+  const offForAll = (size: string) => addons.every((addon) => !choiceOf(addon.id).sizes.includes(size))
   const toggleSizeForAll = (size: string) => {
-    const next: Record<string, string[]> = { ...allowed }
+    const next: Record<string, { on: boolean; sizes: string[] }> = { ...allowed }
     const restore = offForAll(size)
-    for (const addon of addons) next[addon.id] = restore ? [...new Set([...sizesOf(addon.id), size])] : sizesOf(addon.id).filter((item) => item !== size)
+    for (const addon of addons) {
+      const choice = choiceOf(addon.id)
+      next[addon.id] = { on: true, sizes: restore ? [...new Set([...choice.sizes, size])] : choice.sizes.filter((item) => item !== size) }
+    }
     onChange(next)
   }
   return (
-    <div className="rounded-lg border border-[#eee8dd] bg-white p-2">
+    <div className="mt-1 rounded-lg border border-[#eee8dd] bg-white p-2">
       <p className="mb-1.5 text-[11px] font-bold text-[#687268]">الإضافات المتاحة للمنتج</p>
       <div className="space-y-1.5">
         {addons.map((addon) => {
-          const sizes = sizesOf(addon.id)
-          const on = sizes.length > 0
+          const choice = choiceOf(addon.id)
           return (
             <div key={addon.id} className="rounded-md bg-[#faf8f3] px-2 py-1.5">
               <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[12px] font-bold text-[#20352a]">
-                <input type="checkbox" checked={on} disabled={disabled} onChange={(event) => onChange({ ...allowed, [addon.id]: event.target.checked ? openSizes : [] })} className="h-4 w-4 shrink-0 accent-[#2f805e]" />
+                <input type="checkbox" checked={choice.on} disabled={disabled} onChange={(event) => setChoice(addon.id, { on: event.target.checked, sizes: event.target.checked ? openSizes : [] })} className="h-4 w-4 shrink-0 accent-[#2f805e]" />
                 <span className="min-w-0 flex-1 truncate">{addon.name}</span>
                 <span className="shrink-0 text-[11px] font-bold text-[#a86028]">{addon.price}</span>
               </label>
-              {on && productSizes.length > 1 && (
+              {choice.on && openSizes.length > 1 && (
                 <div className="mt-1 flex flex-wrap gap-1 pr-6">
                   {productSizes.map((size) => {
                     const locked = lockedSizes.includes(size)
-                    const sizeOn = sizes.includes(size) && !locked
+                    const sizeOn = choice.sizes.includes(size) && !locked
                     return (
                       <button key={size} type="button" disabled={disabled || locked} onClick={() => toggleSize(addon.id, size)} aria-pressed={sizeOn} aria-label={locked ? `${size} متوقف للإضافات من إعدادات المضافة` : `${addon.name} على مقاس ${size}`} className={'min-h-7 rounded-full border px-2 text-[10px] font-bold disabled:opacity-50 ' + (locked ? 'border-[#f2d4c5] bg-[#fff5f0] text-[#c5683e] line-through' : sizeOn ? 'border-[#2f805e] bg-[#e3f2e8] text-[#2f805e]' : 'border-[#e5ded1] bg-white text-[#9aa39a] line-through')}>{size}</button>
                     )
@@ -457,7 +485,7 @@ function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, 
           )
         })}
       </div>
-      {productSizes.length > 1 && (
+      {openSizes.length > 1 && (
         <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-dashed border-[#e5ded1] pt-2">
           <span className="text-[10px] font-bold text-[#687268]">بدون إضافات على:</span>
           {openSizes.map((size) => {
@@ -470,6 +498,7 @@ function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, 
       )}
       <p className="mt-1.5 text-[10px] leading-4 text-[#7c847b]">شيل العلامة عشان الإضافة تختفي من المنتج. علامة المقاس معناها إن الإضافة متاحة على المقاس ده بس.</p>
       {lockedSizes.length > 0 && <p className="mt-1 text-[10px] leading-4 text-[#c5683e]">المقاسات {lockedSizes.join(' و ')} متوقفة للإضافات من إعدادات «إضافات المنتجات»، فمش بتظهر هنا.</p>}
+      {productSizes.length === 0 && <p className="mt-1 text-[10px] leading-4 text-[#7c847b]">المنتج ده ليه سعر واحد من غير مقاسات، فالإضافات بتتاح على طول.</p>}
     </div>
   )
 }

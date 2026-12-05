@@ -87,6 +87,19 @@ export interface ProductAddonRule {
   allowedSizes: string[] | null
 }
 
+/**
+ * The size a rule and an order are really about.
+ * He spells the same cup two ways: ص is L and ك is J. «السعر» is not a size at all, it is
+ * what a single-price product carries instead, so it resolves to null.
+ */
+export function canonicalSize(label: string | null | undefined): string | null {
+  const value = (label ?? '').trim()
+  if (!value || value === 'السعر') return null
+  if (value === 'ص') return 'L'
+  if (value === 'ك') return 'J'
+  return value
+}
+
 function mapProductAddon(row: Record<string, unknown>): ProductAddonRule {
   return {
     productId: String(row.product_id),

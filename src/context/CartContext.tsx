@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CartAddonSnapshot, CartLine } from '../types/cart'
-import { DEFAULT_MENU_ADDONS, getMenuAddonRules, getMenuAddons, type MenuAddon, type AddonRules } from '../lib/addons'
+import { canonicalSize, DEFAULT_MENU_ADDONS, getMenuAddonRules, getMenuAddons, type MenuAddon, type AddonRules } from '../lib/addons'
 import { getCatalog, getMenuSizeLabels } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
@@ -149,12 +149,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addonsForProduct = useCallback((productId: string, sizeLabel: string) => {
     if (addonRules.productsOff.includes(productId)) return []
     const rows = addonRules.rules.filter((rule) => rule.productId === productId)
+    // A single-price product has no size, so only the product-level rules can stop an add-on.
+    const size = canonicalSize(sizeLabel)
     return availableAddons.filter((addon) => {
       const rule = rows.find((item) => item.addonId === addon.id)
-      if (!rule) return !addonRules.blockedSizes.includes(sizeLabel)
+      if (!rule) return size === null ? true : !addonRules.blockedSizes.includes(size)
       if (!rule.allowed) return false
       if (!rule.allowedSizes) return true
-      return rule.allowedSizes.includes(sizeLabel)
+      if (size === null) return true
+      return rule.allowedSizes.includes(size)
     })
   }, [availableAddons, addonRules])
 

@@ -12,8 +12,8 @@ function jxl(j: number, xl: number, l: number): SizeOption[] {
 /** Builds the two-size ladder (small / large) used for boxed fruit & some desserts. */
 function sk(small: number, large: number): SizeOption[] {
   return [
-    { label: 'ص', price: small },
-    { label: 'ك', price: large },
+    { label: 'L', price: small },
+    { label: 'J', price: large },
   ]
 }
 
@@ -278,14 +278,14 @@ const dessertProducts: Product[] = [
 // single-priced only, per the PDF (كنتالوب وبطيخ ك فقط).
 // ---------------------------------------------------------------------------
 const fruitBoxProducts: Product[] = [
-  p('علبة كنتالوب', [{ label: 'ك', price: 30 }]),
+  p('علبة كنتالوب', [{ label: 'J', price: 30 }]),
   p('علبة كيوي', sk(80, 120)),
   p('علبة مانجو', sk(40, 60)),
   p('علبة رمان', sk(30, 45)),
   p('علبة مشمش', sk(50, 75)),
   p('علبة خوخ', sk(50, 75)),
   p('علبة موز', sk(45, 65)),
-  p('علبة بطيخ', [{ label: 'ك', price: 35 }]),
+  p('علبة بطيخ', [{ label: 'J', price: 35 }]),
   p('علبة تفاح', sk(50, 75)),
 ]
 
