@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Header from '../components/Header'
 import CategoryNav from '../components/CategoryNav'
 import ProductGrid from '../components/ProductGrid'
@@ -6,21 +6,20 @@ import Footer from '../components/Footer'
 import SearchOverlay from '../components/SearchOverlay'
 import CartButton from '../components/CartButton'
 import CartDrawer from '../components/CartDrawer'
+import PreviousOrdersPanel from '../components/PreviousOrdersPanel'
 import StoreInfo from '../components/StoreInfo'
 import { useActiveSection } from '../hooks/useActiveSection'
 import { useLiveMenu } from '../hooks/useLiveMenu'
-import { ArrowDown, Leaf, ClipboardList, Clock3, ChevronLeft } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { getStoredCustomerOrders, forgetCustomerOrder, setActiveCustomerOrderToken, type StoredCustomerOrder } from '../lib/customerOrderStorage'
+import { ArrowDown, Leaf, ClipboardList } from 'lucide-react'
+import { getStoredCustomerOrders, forgetCustomerOrder, type StoredCustomerOrder } from '../lib/customerOrderStorage'
 import { getOrderByToken } from '../lib/orders'
-import { orderStatusLabel, type OrderStatus } from '../types/order'
-import { useShopIfReady, useShopPath, useShopSubscription } from '../context/ShopContext'
+import type { OrderStatus } from '../types/order'
+import { useShopIfReady, useShopSubscription } from '../context/ShopContext'
 import ShopUnavailable from '../components/ShopUnavailable'
 import PhotoVeil from '../components/PhotoVeil'
 import { useLanguage } from '../lib/language'
 
 export default function MenuPage() {
-  const p = useShopPath()
   const subscription = useShopSubscription()
   const shop = useShopIfReady()
   // The shop's own cover when it has one. Without it the built-in photo stays, so a shop
@@ -28,10 +27,12 @@ export default function MenuPage() {
   const cover = shop?.cover_url ?? null
   const [searchOpen, setSearchOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
+  const [ordersOpen, setOrdersOpen] = useState(false)
+  const ordersTriggerRef = useRef<HTMLButtonElement | null>(null)
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
   const [orderStatuses, setOrderStatuses] = useState<Record<string, OrderStatus | 'loading' | 'unavailable'>>({})
   const { categories, loading, error } = useLiveMenu()
-  const { t, lang } = useLanguage()
+  const { t } = useLanguage()
   const { activeId, registerSection, scrollToSection } = useActiveSection(categories[0]?.id ?? '')
   useEffect(() => {
     const refreshSavedOrders = () => setSavedOrders(getStoredCustomerOrders())
@@ -68,6 +69,11 @@ export default function MenuPage() {
     // savedOrders length is enough to revalidate when entries are restored/removed.
   }, [savedOrders.length])
 
+  const closeOrders = () => {
+    setOrdersOpen(false)
+    ordersTriggerRef.current?.focus()
+  }
+
   const scrollToStoreInfo = () => {
     document.getElementById('store-info')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -87,34 +93,24 @@ export default function MenuPage() {
       <Header onSearchOpen={() => setSearchOpen(true)} onStoreInfoOpen={scrollToStoreInfo} />
       {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}
 
+      {/* Previous orders used to be a card that took most of the first screen. Now it is one
+          compact pill under the category chips, carrying the count, and the list opens from it. */}
       {savedOrders.length > 0 && (
-        <section aria-label={t('previousOrdersLabel')} className="mx-auto mt-4 w-full max-w-6xl px-4 sm:px-6">
-          <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
-            <div className="flex items-center gap-3 border-b border-paper-92 px-4 py-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-94b text-brand-strong"><ClipboardList className="h-5 w-5" /></span>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-bold text-ink">{t('previousOrders')}</h2>
-                <p className="mt-0.5 text-xs text-muted-50">{t('previousOrdersHint')}</p>
-              </div>
-              <span className="rounded-full bg-paper-95 px-2.5 py-1 text-xs font-bold text-muted">{savedOrders.length}</span>
-            </div>
-            <div className="divide-y divide-paper-92">
-              {savedOrders.map((entry) => {
-                const status = orderStatuses[entry.token]
-                return (
-                  <div key={entry.token} className="flex items-center gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p dir="ltr" className="w-fit font-mono text-sm font-bold text-ink">{entry.displayCode}</p>
-                      <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-55"><Clock3 className="h-3 w-3" />{new Date(entry.createdAt).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG')}</p>
-                      <p className="mt-1 text-xs font-semibold text-brand-strong">{status && status !== 'loading' && status !== 'unavailable' ? orderStatusLabel(status, lang) : status === 'unavailable' ? t('statusUnavailable') : t('statusUpdating')}</p>
-                    </div>
-                    <Link to={p('order')} state={{ token: entry.token }} onClick={() => setActiveCustomerOrderToken(entry.token)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-2 text-xs font-bold text-on-brand hover:bg-brand-29">{t('followOrder')} <ChevronLeft className="h-4 w-4" /></Link>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </section>
+        <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
+          <button
+            ref={ordersTriggerRef}
+            type="button"
+            onClick={() => setOrdersOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={ordersOpen}
+            aria-label={`${t('previousOrders')} · ${savedOrders.length}`}
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-bold text-brand-strong shadow-sm transition-colors hover:bg-paper-95 active:scale-95"
+          >
+            <ClipboardList className="h-4 w-4" aria-hidden="true" />
+            {t('previousOrdersShort')}
+            <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-brand-94b px-1 text-[11px] font-extrabold text-brand-strong">{savedOrders.length}</span>
+          </button>
+        </div>
       )}
 
       {/* One composed block: the shop's own cover sits inside the palette instead of beside it,
@@ -185,6 +181,10 @@ export default function MenuPage() {
 
       {searchOpen && <SearchOverlay categories={categories} onClose={() => setSearchOpen(false)} />}
       {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} />}
+
+      {ordersOpen && savedOrders.length > 0 && (
+        <PreviousOrdersPanel orders={savedOrders} statuses={orderStatuses} onClose={closeOrders} />
+      )}
     </div>
   )
 }

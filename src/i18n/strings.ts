@@ -54,6 +54,7 @@ export const STRINGS = {
   switchToEnglish: { ar: 'English', en: 'العربية' },
   previousOrders: { ar: 'طلباتك خلال آخر 24 ساعة', en: 'Your orders in the last 24 hours' },
   previousOrdersHint: { ar: 'اختار أي طلب علشان تتابع مرحلته الحالية', en: 'Tap an order to follow its status' },
+  previousOrdersShort: { ar: 'طلباتك', en: 'Your orders' },
   followOrder: { ar: 'متابعة', en: 'Track' },
   ourLocation: { ar: 'موقعنا', en: 'Our location' },
   aboutPlace: { ar: 'عن المكان', en: 'About the shop' },
