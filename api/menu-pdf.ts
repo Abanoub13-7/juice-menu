@@ -18,7 +18,8 @@ export const config = { maxDuration: 60 }
  * explicitly, before the browser module is loaded; otherwise it unpacks the wrong set and
  * the launch fails on a missing libnss3.so.
  */
-if (process.env.AWS_EXECUTION_ENV && !/20\.x|22\.x/.test(process.env.AWS_EXECUTION_ENV)) {
+const envBefore = { exec: process.env.AWS_EXECUTION_ENV ?? '', js: process.env.AWS_LAMBDA_JS_RUNTIME ?? '' }
+if (process.env.VERCEL || process.env.AWS_EXECUTION_ENV) {
   process.env.AWS_EXECUTION_ENV = 'AWS_Lambda_nodejs22.x'
 }
 
@@ -120,6 +121,9 @@ async function route(request: Request): Promise<Response> {
   if (url.searchParams.get('diag') === '1') {
     const report: Record<string, unknown> = {
       node: typeof process === 'undefined' ? 'unknown' : process.version,
+      envBefore,
+      envNow: process.env.AWS_EXECUTION_ENV ?? '',
+      ld: process.env.LD_LIBRARY_PATH ?? '',
       region: typeof process === 'undefined' ? '' : process.env.VERCEL_REGION ?? '',
     }
     try {
