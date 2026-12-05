@@ -32,10 +32,8 @@ import {
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { menuInputFrom, type MenuSource } from '../lib/menuInput'
-import { prepareMenuSheet, printMenuSheet, type MenuSheet } from '../lib/menuPrintExport'
+import MenuPdfPreview from '../components/MenuPdfPreview'
 import DeleteShopDialog from '../components/DeleteShopDialog'
-import MenuSheetPreview from '../components/MenuSheetPreview'
 import QrPosterEditor from '../components/QrPosterEditor'
 import ShopDetailsForm from '../components/ShopDetailsForm'
 import ShopThemePanel from '../components/ShopThemePanel'
@@ -146,9 +144,10 @@ export default function PlatformShopPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleted, setDeleted] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [menuPreview, setMenuPreview] = useState<{ pages: string[]; key: string; shop: string } | null>(null)
+  const [menuPreviewError, setMenuPreviewError] = useState<string | null>(null)
   const [menuBusy, setMenuBusy] = useState(false)
   const [menuNote, setMenuNote] = useState<string | null>(null)
-  const [menuSheet, setMenuSheet] = useState<MenuSheet | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [qrSvg, setQrSvg] = useState<string | null>(null)
   const [savedLayout, setSavedLayout] = useState<unknown>(null)
@@ -277,41 +276,83 @@ export default function PlatformShopPage() {
    * even if it asked for it directly. The control is drawn on the platform page for the
    * same reason, and the two together are what keeps the export with the platform owner.
    */
+  async function menuToken(): Promise<string> {
+    if (!supabase) throw new Error('الاتصال بالسيرفر مش متظبط')
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    if (!token) throw new Error('الجلسة خلصت، سجّل دخول تاني')
+    return token
+  }
+
+  async function menuRequest(query: string): Promise<Response> {
+    const token = await menuToken()
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 58_000)
+    try {
+      return await fetch(`/api/menu-pdf?${query}`, { headers: { authorization: `Bearer ${token}` }, signal: controller.signal })
+    } catch {
+      throw new Error('السيرفر اتأخر في تجهيز المنيو')
+    } finally {
+      window.clearTimeout(timer)
+    }
+  }
+
+  async function menuFailure(response: Response): Promise<Error> {
+    let reason = ''
+    try {
+      reason = ((await response.json()) as { error?: string }).error ?? ''
+    } catch {
+      /* not JSON */
+    }
+    if (response.status === 401 || reason === 'sign-in-required') return new Error('الجلسة خلصت، سجّل دخول تاني')
+    if (response.status === 403) return new Error('الحساب ده مش مسموح له بتصدير المنيو')
+    if (reason === 'no-menu') return new Error('المحل ده معندوش منيو يتصدّر')
+    return new Error(`السيرفر مقدرش يجهّز الملف (${response.status})`)
+  }
+
   async function exportMenu() {
     if (!row) return
     setMenuBusy(true)
     setMenuNote(null)
     setError(null)
     try {
-      if (!supabase) throw new Error('not-configured')
-      const { data, error: bundleError } = await supabase.rpc('get_menu_bundle', { p_slug: row.shop_id })
-      if (bundleError || !data) throw new Error('bundle-failed')
-      const input = await menuInputFrom(data as MenuSource, row.shop_id, window.location.origin)
-      if (!input.sections.length) throw new Error('no-menu')
-      const sheet = await prepareMenuSheet(input)
-      setMenuSheet(sheet)
-    } catch {
-      setError('تعذر تجهيز منيو المحل، جرب تاني')
+      const response = await menuRequest(`shop=${encodeURIComponent(row.shop_id)}&mode=preview`)
+      if (!response.ok) throw await menuFailure(response)
+      const data = (await response.json()) as { pages?: string[]; key?: string }
+      if (!data.pages?.length || !data.key) throw new Error('الرد جه ناقص')
+      setMenuPreview({ pages: data.pages, key: data.key, shop: row.shop_id })
+    } catch (failure) {
+      setError(`تعذر تجهيز منيو المحل: ${failure instanceof Error ? failure.message : 'خطأ غير معروف'}. اضغط «صدّر» تاني.`)
     } finally {
       setMenuBusy(false)
     }
   }
 
-  async function printMenu() {
-    if (!menuSheet) return
+  async function downloadMenu() {
+    if (!menuPreview) return
     setMenuBusy(true)
-    setMenuNote(null)
+    setMenuPreviewError(null)
     try {
-      await printMenuSheet(menuSheet.printHtml)
-      setMenuNote('من شاشة الطباعة اختار «حفظ كـ PDF»، والمقاس A3 بالعرض جاهز.')
-    } catch {
-      setError('تعذر فتح الطباعة، جرب تاني')
+      const response = await menuRequest(`shop=${encodeURIComponent(menuPreview.shop)}&key=${encodeURIComponent(menuPreview.key)}`)
+      const type = response.headers.get('content-type') ?? ''
+      if (!response.ok || !type.includes('application/pdf')) throw await menuFailure(response)
+      const blob = await response.blob()
+      const link = document.createElement('a')
+      const href = URL.createObjectURL(blob)
+      link.href = href
+      link.download = `${menuPreview.shop}-menu-A3.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(href), 60_000)
+      setMenuPreview(null)
+      setMenuNote('اتنزّل ملف المنيو PDF بمقاس A3 بالعرض، هتلاقيه في التحميلات.')
+    } catch (failure) {
+      setMenuPreviewError(`تعذر تنزيل الملف: ${failure instanceof Error ? failure.message : 'خطأ غير معروف'}. اضغط تاني.`)
     } finally {
       setMenuBusy(false)
     }
   }
-
-
 
   async function toggleSubscription(target: PlatformShopRow) {
     const next: SubscriptionStatus = state?.status === 'suspended' ? 'active' : 'suspended'
@@ -718,10 +759,10 @@ export default function PlatformShopPage() {
               <span className="block text-xs font-bold text-[#20352a]">منيو المحل PDF</span>
               <span className="mt-0.5 block text-[10px] text-[#8a9187]">مقاس A3، من أقسام وأسعار المحل ده</span>
             </span>
-            <span className="shrink-0 text-[10px] font-bold text-[#2f805e]">{menuBusy ? 'بيتجهز...' : 'صدّر'}</span>
+            <span className="shrink-0 text-[10px] font-bold text-[#2f805e]">{menuBusy ? 'بيتجهز، استنى لحد نص دقيقة...' : 'صدّر'}</span>
           </button>
           <p className="mb-2.5 text-[10px] leading-relaxed text-[#8a9187]">
-            بيجهّز المنيو ويعرضه عليك الأول، وبعد ما تشوفه بتنزّل الملف.
+            بيجهّز المنيو ويعرضه عليك الأول، وبعدها زرار واحد ينزّل نفس الملف على جهازك، من غير شاشة طباعة.
           </p>
           {menuNote && <p className="mb-2.5 rounded-lg bg-[#f1f7f3] px-2.5 py-2 text-[10px] text-[#2f805e]">{menuNote}</p>}
           <button
@@ -771,14 +812,17 @@ export default function PlatformShopPage() {
         />
       )}
 
-      {menuSheet && (
-        <MenuSheetPreview
-          shopName={row?.name_ar ?? row?.shop_id ?? ''}
-          previewHtml={menuSheet.previewHtml}
-          pages={menuSheet.pages}
+      {menuPreview && (
+        <MenuPdfPreview
+          shopName={row?.name_ar ?? menuPreview.shop}
+          pages={menuPreview.pages}
           busy={menuBusy}
-          onPrint={() => void printMenu()}
-          onClose={() => setMenuSheet(null)}
+          error={menuPreviewError}
+          onDownload={() => void downloadMenu()}
+          onClose={() => {
+            setMenuPreview(null)
+            setMenuPreviewError(null)
+          }}
         />
       )}
 
