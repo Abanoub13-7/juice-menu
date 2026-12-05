@@ -69,6 +69,16 @@ function pdfResponse(pdf: Uint8Array, shopId: string): Response {
 }
 
 export default async function handler(request: Request): Promise<Response> {
+  try {
+    return await route(request)
+  } catch (error) {
+    // Anything unexpected still answers with a reason, so a failure in production is a
+    // readable message rather than an empty server error.
+    return fail(500, `crash: ${error instanceof Error ? error.message : 'unknown'}`)
+  }
+}
+
+async function route(request: Request): Promise<Response> {
   if (request.method !== 'GET') return fail(405, 'method-not-allowed')
 
   const url = new URL(request.url)

@@ -8,8 +8,6 @@
  * packer places them in columns - so the sheet is identical to the design it was approved in.
  */
 
-import chromium from '@sparticuz/chromium'
-import puppeteer from 'puppeteer-core'
 import QRCode from 'qrcode'
 import {
   buildMenuSections,
@@ -73,10 +71,9 @@ export async function menuInputFrom(source: MenuSource, shopId: string, baseUrl:
   return { shop, sections, qrSvg, menuUrl, baseUrl }
 }
 
-function launchOptions() {
-  const serverless = Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL)
+function launchOptions(serverless: boolean, chromiumArgs: string[]) {
   return {
-    args: serverless ? chromium.args : ['--no-sandbox', '--disable-gpu', '--font-render-hinting=none'],
+    args: serverless ? chromiumArgs : ['--no-sandbox', '--disable-gpu', '--font-render-hinting=none'],
     defaultViewport: { width: 1588, height: 1123 },
     executablePath: serverless
       ? undefined
@@ -86,7 +83,7 @@ function launchOptions() {
 }
 
 /** Fonts and photos have to be in place before anything is measured or printed. */
-async function settle(page: import('puppeteer-core').Page): Promise<void> {
+async function settle(page: { evaluate: <T>(fn: () => Promise<T>) => Promise<T> }): Promise<void> {
   await page.evaluate(async () => {
     try {
       await (document as Document & { fonts?: FontFaceSet }).fonts?.ready
@@ -108,8 +105,13 @@ async function settle(page: import('puppeteer-core').Page): Promise<void> {
 
 /** Prints the shop's sheet: measure, pack, then hand back the finished PDF. */
 export async function buildMenuPdf(input: MenuPrintInput, withPreviews = false): Promise<MenuPdfResult> {
+  // Loaded here rather than at module scope: the browser binaries are only needed once a
+  // sheet is actually being printed, and an import-time failure must not take the endpoint
+  // down before it can say what went wrong.
   const serverless = Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL)
-  const options = launchOptions()
+  const puppeteer = (await import('puppeteer-core')).default
+  const chromium = (await import('@sparticuz/chromium')).default
+  const options = launchOptions(serverless, chromium.args)
   const browser = await puppeteer.launch({
     ...options,
     executablePath: serverless ? await chromium.executablePath() : options.executablePath,
