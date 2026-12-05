@@ -97,7 +97,7 @@ function ProductCard({ product }: ProductCardProps) {
                       (checked ? 'border-brand bg-brand-94 text-brand-strong' : 'border-line bg-white text-muted-40 active:bg-paper-97')
                     }
                   >
-                    <span className={'flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ' + (checked ? 'border-brand bg-brand text-white' : 'border-line-86b bg-white')}>
+                    <span className={'flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[4px] border ' + (checked ? 'border-brand bg-brand text-white' : 'border-line-86b bg-white')}>
                       {checked && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
                     </span>
                     <span className="max-w-[7.5rem] truncate">{label}</span>
