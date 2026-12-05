@@ -45,7 +45,7 @@ const QUIET_MODULES = 4
  * 400 px block on the frame's centre line sits in empty background.
  */
 const FRAME_CX = FRAME.x + FRAME.w / 2
-const LOGO = { cx: FRAME_CX, cy: 215, size: 210 }
+const LOGO = { cx: FRAME_CX, cy: 215, size: 234 }
 /**
  * The name rides a circular arc over the frame rather than a straight line. The arc spans a
  * fixed angle, so a short name and a long one both curve by the same amount and the curve
