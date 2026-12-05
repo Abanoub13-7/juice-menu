@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ChangeEvent } from 'react'
-import { Check, Palette, Trash2, Upload } from 'lucide-react'
+import { Check, ChevronDown, Palette, Trash2, Upload } from 'lucide-react'
 import {
   deleteShopAsset,
   setShopTheme,
@@ -41,6 +41,8 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
   const [overrides, setOverrides] = useState<Record<string, string>>(() => ({ ...(theme?.theme_overrides ?? {}) }))
   // which colour the picker is open for: 'seed' for the shop colour, a token key for a swatch
   const [picker, setPicker] = useState<{ key: string; title: string; value: string } | null>(null)
+  const [showPresets, setShowPresets] = useState(false)
+  const [showTokens, setShowTokens] = useState(false)
   const [logo, setLogo] = useState<string | null>(theme?.logo_url ?? null)
   const [cover, setCover] = useState<string | null>(theme?.cover_url ?? null)
   const [saving, setSaving] = useState(false)
@@ -116,12 +118,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
   }
 
   return (
-    <div className="rounded-2xl border border-[#e8e0d2] px-3 py-3">
-      <div className="mb-2 flex items-center gap-1.5">
-        <Palette className="h-3.5 w-3.5 text-[#2f805e]" aria-hidden="true" />
-        <p className="text-[11px] font-bold text-[#20352a]">شكل منيو {nameAr}</p>
-      </div>
-
+    <div>
       {/* the colour */}
       <div className="flex items-center gap-2">
         <button
@@ -159,8 +156,23 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
 
       {/* ready-made palettes. One tap fills the whole panel; after that every swatch below is
           still his to change, and المشتق gives any of them back to the derived palette. */}
-      <p className="mt-3 text-[9px] font-bold text-[#8a9187]">ألوان جاهزة</p>
-      <div className="mt-1 grid grid-cols-3 gap-1.5">
+      <button
+        type="button"
+        aria-expanded={showPresets}
+        onClick={() => setShowPresets((value) => !value)}
+        className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-[#e5ded1] bg-white px-3 py-2.5 text-right"
+      >
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#20352a]">
+          <Palette className="h-3.5 w-3.5 text-[#2f805e]" aria-hidden="true" />
+          اقتراحات ألوان جاهزة
+        </span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-[#8a9187] transition-transform ${showPresets ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+      {showPresets && (
+      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
         {THEME_PRESETS.map((preset) => {
           const vars = themeVarsFor(preset.brand, preset.overrides)
           const active = isHexColor(color) && color.toLowerCase() === preset.brand.toLowerCase()
@@ -194,10 +206,27 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
         })}
       </div>
 
+      )}
+
       {/* every swatch is his to set. The picked colour fills them in; a swatch he changes keeps
           his colour until he taps المشتق on it, which hands it back to the derived palette. */}
-      <p className="mt-2 text-[9px] font-bold text-[#8a9187]">أي لون تحت تقدر تغيره لوحده</p>
-      <div className="mt-1 grid grid-cols-2 gap-1">
+      <button
+        type="button"
+        aria-expanded={showTokens}
+        onClick={() => setShowTokens((value) => !value)}
+        className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-[#e5ded1] bg-white px-3 py-2.5 text-right"
+      >
+        <span className="text-[11px] font-bold text-[#20352a]">الألوان الفرعية</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="text-[10px] text-[#8a9187]">تعديل كل لون لوحده</span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-[#8a9187] transition-transform ${showTokens ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </span>
+      </button>
+      {showTokens && (
+      <div className="mt-1.5 grid grid-cols-2 gap-1">
         {EDITABLE_TOKENS.map((token) => {
           const own = overrides[token.key]
           return (
@@ -237,6 +266,8 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
           )
         })}
       </div>
+
+      )}
 
       {/* a small piece of the real menu, in the picked palette */}
       <div style={themeStyle(palette) as CSSProperties} className="mt-2 overflow-hidden rounded-xl border border-black/5">

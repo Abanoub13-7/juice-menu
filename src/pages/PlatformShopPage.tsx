@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { Check, Copy, ExternalLink, FileDown, KeyRound, LogIn, Share2, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Copy, ExternalLink, FileDown, KeyRound, LogIn, Share2, Trash2 } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
@@ -81,6 +81,41 @@ function reasonText(reason: SubscriptionReason | null, status: SubscriptionStatu
 }
 
 /** One titled block on the shop page, so every group of controls reads the same way. */
+/** One collapsed row per area: the title, a one-line summary of what is inside, and a chevron. */
+function Accordion({
+  title,
+  summary,
+  defaultOpen = false,
+  children,
+}: {
+  title: string
+  summary?: string
+  defaultOpen?: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <section className="mb-2.5 overflow-hidden rounded-2xl border border-[#e8e0d2] bg-white">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full items-center gap-3 px-4 py-3.5 text-right active:bg-[#faf8f2]"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[15px] font-bold leading-tight text-[#20352a]">{title}</span>
+          {summary && !open && <span className="mt-1 block truncate text-[11px] leading-tight text-[#8a9187]">{summary}</span>}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-[#8a9187] transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+      {open && <div className="border-t border-[#f2ede2] px-4 py-3.5">{children}</div>}
+    </section>
+  )
+}
+
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
@@ -320,6 +355,9 @@ export default function PlatformShopPage() {
     return 'متأخر · هيتوقف في التشغيل الجاي'
   })()
 
+  const subSummary = subsReady ? `${suspended ? 'موقوف' : late ? 'متأخر' : 'نشط'} · ${dueLine}` : 'مش متاح'
+  const accountSummary = (row.owner_emails ?? '').split(',')[0]?.trim() || 'إيميل الدخول والروابط'
+
   return (
     <div className="min-h-screen bg-[#fbfaf6] px-4 py-5 text-[#20352a] sm:py-8">
       <div className="mx-auto w-full max-w-3xl">
@@ -356,42 +394,33 @@ export default function PlatformShopPage() {
 
         <Section title="الإحصائيات" hint="من نص الليل بتوقيت القاهرة">
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-2xl bg-[#f5f0e4] px-3 py-2.5">
+            <div className="rounded-xl bg-[#f5f0e4] px-3 py-2.5">
               <p className="text-[10px] text-[#687268]">طلبات النهارده</p>
-              <p className="mt-0.5 font-display text-xl font-bold">{count(row.orders_today)}</p>
+              <p className="mt-1 font-display text-2xl font-bold leading-none">{count(row.orders_today)}</p>
             </div>
-            <div className="rounded-2xl bg-[#f5f0e4] px-3 py-2.5">
+            <div className="rounded-xl bg-[#f5f0e4] px-3 py-2.5">
               <p className="text-[10px] text-[#687268]">إيراد النهارده</p>
-              <p className="mt-0.5 font-display text-base font-bold">{money(row.revenue_today)}</p>
-            </div>
-            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
-              <p className="text-[10px] text-[#687268]">إجمالي الطلبات</p>
-              <p className="mt-0.5 font-display text-xl font-bold">{stats ? count(stats.orders_total) : '—'}</p>
-            </div>
-            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
-              <p className="text-[10px] text-[#687268]">إجمالي الإيراد</p>
-              <p className="mt-0.5 font-display text-base font-bold">{stats ? money(stats.revenue_total) : '—'}</p>
+              <p className="mt-1 font-display text-lg font-bold leading-none">{money(row.revenue_today)}</p>
             </div>
           </div>
 
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
-              <p className="text-[10px] text-[#687268]">آخر طلب</p>
-              <p className="mt-0.5 font-display text-sm font-bold">{lastOrder.text}</p>
-            </div>
-            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
-              <p className="text-[10px] text-[#687268]">متوسط الطلب (٣٠ يوم)</p>
-              <p className="mt-0.5 font-display text-sm font-bold">{stats ? money(stats.avg_order_30d) : '—'}</p>
-            </div>
-            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
-              <p className="text-[10px] text-[#687268]">أول طلب</p>
-              <p className="mt-0.5 font-display text-sm font-bold">{stats?.first_order_at ? shortDate(stats.first_order_at) : '—'}</p>
-            </div>
-            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
-              <p className="text-[10px] text-[#687268]">حسابات وصفوف المنيو</p>
-              <p className="mt-0.5 font-display text-sm font-bold">{count(row.staff_count)} · {count(row.catalog_count)}</p>
-            </div>
+          <div className="mt-2 divide-y divide-[#f2ede2] rounded-xl border border-[#eee8dd]">
+            {([
+              ['إجمالي الطلبات', stats ? count(stats.orders_total) : '—'],
+              ['إجمالي الإيراد', stats ? money(stats.revenue_total) : '—'],
+              ['آخر طلب', lastOrder.text],
+              ['متوسط الطلب ٣٠ يوم', stats ? money(stats.avg_order_30d) : '—'],
+            ] as [string, string][]).map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-3 px-3 py-2">
+                <span className="text-[11px] text-[#687268]">{label}</span>
+                <span className="font-display text-sm font-bold text-[#20352a]">{value}</span>
+              </div>
+            ))}
           </div>
+
+          <p className="mt-2 text-[10px] text-[#8a9187]">
+            أول طلب {stats?.first_order_at ? shortDate(stats.first_order_at) : '—'} · {count(row.staff_count)} حساب · {count(row.catalog_count)} صف منيو
+          </p>
 
           {lastOrder.quiet && <p className="mt-2 text-[11px] font-bold text-[#9b6b1f]">{lastOrder.quiet}</p>}
 
@@ -455,12 +484,12 @@ export default function PlatformShopPage() {
           )}
         </Section>
 
-        <Section title="بيانات المحل" hint="العربي والإنجليزي جنب بعض، عدّل اللي تحبه واحفظ">
+        <Accordion title="بيانات المحل" summary="الاسم والوصف والعنوان والموبايل والعملة">
           <ShopDetailsForm shopId={shopId} onSaved={() => void load()} />
-        </Section>
+        </Accordion>
 
         {subsReady && (
-          <Section title="الاشتراك">
+          <Accordion title="الاشتراك" summary={subSummary}>
             <div className={`rounded-2xl border px-3 py-2.5 ${suspended ? 'border-[#f3d9d9] bg-[#fdecec]' : 'border-[#d8e7de] bg-[#f1f7f3]'}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className={`text-[11px] font-bold ${suspended ? 'text-[#9b2c2c]' : 'text-[#2f805e]'}`}>
@@ -516,10 +545,10 @@ export default function PlatformShopPage() {
                 </ul>
               )}
             </div>
-          </Section>
+          </Accordion>
         )}
 
-        <Section title="الحساب والروابط">
+        <Accordion title="الحساب والروابط" summary={accountSummary}>
           <div className="flex items-start gap-3">
             <div ref={qrRef} className="shrink-0 rounded-2xl border border-[#e8e0d2] p-1.5">
               <QRCodeSVG value={menuUrl} size={64} />
@@ -551,15 +580,6 @@ export default function PlatformShopPage() {
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               فتح المحل
             </Link>
-            <button
-              type="button"
-              onClick={() => void openQr()}
-              disabled={exporting}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
-            >
-              <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-              {exporting ? 'بيتجهز...' : 'بوستر الـ QR'}
-            </button>
             <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]">
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               المنيو
@@ -631,18 +651,31 @@ export default function PlatformShopPage() {
               </button>
             </div>
           )}
-        </Section>
+        </Accordion>
 
-        <Section title="الشكل والتصميم" hint="الشعار والغلاف والألوان">
+        <Accordion title="الشكل والتصميم" summary="الشعار والغلاف والألوان وبوستر الـ QR">
+          <button
+            type="button"
+            onClick={() => void openQr()}
+            disabled={exporting}
+            className="mb-2.5 flex w-full items-center gap-3 rounded-xl border border-[#e5ded1] bg-white px-3 py-2.5 text-right active:bg-[#faf8f2] disabled:opacity-50"
+          >
+            <FileDown className="h-4 w-4 shrink-0 text-[#2f805e]" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-bold text-[#20352a]">بوستر الـ QR</span>
+              <span className="mt-0.5 block text-[10px] text-[#8a9187]">رتّب اللوجو والاسم والكود ونزّل PDF</span>
+            </span>
+            <span className="shrink-0 text-[10px] font-bold text-[#2f805e]">{exporting ? 'بيتجهز...' : 'افتح'}</span>
+          </button>
           <ShopThemePanel
             shopId={row.shop_id}
             nameAr={row.name_ar}
             theme={theme}
             onSaved={(saved) => setTheme(saved)}
           />
-        </Section>
+        </Accordion>
 
-        <Section title="إدارة المحل">
+        <Accordion title="إدارة المحل" summary="حذف المحل">
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
@@ -651,7 +684,7 @@ export default function PlatformShopPage() {
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             حذف المحل
           </button>
-        </Section>
+        </Accordion>
       </div>
 
       {qrOpen && qrSvg && row && (
