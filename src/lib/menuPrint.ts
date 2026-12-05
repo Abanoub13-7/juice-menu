@@ -303,8 +303,8 @@ function itemHtml(item: MenuPrintItem, uid: string, palette: MenuPalette): strin
   const season = product.seasonal ? '<em class="season">موسمي</em>' : ''
   return (
     `<div class="prow" data-h="${esc(uid)}">` +
-    `<div class="pname"><b>${esc(product.name)}${season}</b><span>${esc(product.nameEn ?? '')}</span></div>` +
-    `${chips(product, palette)}</div>`
+    `<div class="pname"><b>${esc(product.name)}</b><span>${esc(product.nameEn ?? '')}</span></div>` +
+    `${season}${chips(product, palette)}</div>`
   )
 }
 
@@ -710,9 +710,9 @@ body{background:var(--ground);color:var(--ink)}
 .pname{flex:1;min-width:0}
 .pname b{display:block;font-size:8.1pt;font-weight:700;line-height:1.22;color:var(--ink)}
 .pname span{display:block;font-size:5.1pt;line-height:1.25;color:var(--muted);direction:ltr;text-align:right}
-.season{font-style:normal;font-size:4.8pt;font-weight:800;color:var(--accent-deep);
-  background:rgba(0,0,0,.045);border-radius:1mm;padding:.2mm 1mm;margin-inline-start:1.2mm;
-  vertical-align:middle;white-space:nowrap}
+.season{flex:none;align-self:center;font-style:normal;font-size:4.8pt;font-weight:800;line-height:1.2;
+  color:var(--accent-deep);background:rgba(0,0,0,.045);border-radius:1mm;padding:.45mm 1.3mm;
+  white-space:nowrap}
 .chips{display:flex;gap:1.1mm;flex:none;width:42.5mm;justify-content:flex-start}
 .chips.n4{width:46mm;gap:.8mm}
 .chips.n4 .chip{width:10.4mm}
