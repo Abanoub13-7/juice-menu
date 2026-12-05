@@ -12,8 +12,11 @@ export default function SizeSelector({ sizes, selectedLabel, onSelect }: SizeSel
   const { t, lang } = useLanguage()
   if (sizes.length <= 1) return null
 
+  // Two or four sizes split in halves, otherwise the tiles line up three to a row.
+  const columns = sizes.length === 4 ? 2 : Math.min(sizes.length, 3)
+
   return (
-    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('chooseSize')}>
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }} role="radiogroup" aria-label={t('chooseSize')}>
       {sizes.map((s) => {
         const isSelected = s.label === selectedLabel
         return (
@@ -24,7 +27,7 @@ export default function SizeSelector({ sizes, selectedLabel, onSelect }: SizeSel
             aria-checked={isSelected}
             onClick={() => onSelect(s.label)}
             className={
-              'flex h-10 min-w-[calc(33.333%-0.25rem)] flex-1 flex-col items-center justify-center rounded-lg border px-1 transition-colors duration-150 motion-reduce:transition-none ' +
+              'flex h-10 min-w-0 flex-col items-center justify-center rounded-lg border px-1 transition-colors duration-150 motion-reduce:transition-none ' +
               (isSelected ? 'border-brand bg-brand text-white' : 'border-line-86b bg-paper-97 text-muted hover:border-brand/50')
             }
           >
