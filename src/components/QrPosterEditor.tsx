@@ -115,7 +115,8 @@ export default function QrPosterEditor({
   // anything that changes the layout outside a drag redraws at full width
   useEffect(() => {
     layoutRef.current = layout
-    paint(STILL_WIDTH)
+    // while a finger is down the poster is redrawn small, and the release redraws it full size
+    paint(dragRef.current ? DRAG_WIDTH : STILL_WIDTH)
   }, [layout, paint])
 
   /** Records the step for undo, unless it is another tick of the same slider. */
@@ -313,8 +314,8 @@ export default function QrPosterEditor({
     if (!dragRef.current) return
     dragRef.current = null
     clearGuides()
-    // the layout is already in state; the redraw at full width comes from the layout effect
     lastEdit.current = { key: '', at: 0 }
+    paint(STILL_WIDTH)
   }
 
   const item = layout[selected]
