@@ -5,7 +5,7 @@ import { Download } from 'lucide-react'
 import { getOrderByToken, subscribeToOrder, OrderError } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import { useLanguage } from '../lib/language'
-import { getCatalog } from '../lib/catalog'
+import { getCatalog, getMenuSizeLabels } from '../lib/catalog'
 import { getMenuAddons } from '../lib/addons'
 import type { StringKey } from '../i18n/strings'
 import StatusBadge from '../components/StatusBadge'
@@ -27,7 +27,7 @@ export default function OrderPage() {
   const [order, setOrder] = useState<OrderWithItems | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ key?: StringKey; text?: string } | null>(null)
-  const [englishNames, setEnglishNames] = useState<{ products: Record<string, string>; addons: Record<string, string> }>({ products: {}, addons: {} })
+  const [englishNames, setEnglishNames] = useState<{ products: Record<string, string>; addons: Record<string, string>; sizes: Record<string, string> }>({ products: {}, addons: {}, sizes: {} })
   const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
@@ -68,13 +68,13 @@ export default function OrderPage() {
   useEffect(() => {
     if (lang !== 'en' || !order) return
     let cancelled = false
-    void Promise.all([getCatalog().catch(() => []), getMenuAddons().catch(() => [])]).then(([rows, addons]) => {
+    void Promise.all([getCatalog().catch(() => []), getMenuAddons().catch(() => []), getMenuSizeLabels().catch(() => ({}))]).then(([rows, addons, sizeLabels]) => {
       if (cancelled) return
       const products: Record<string, string> = {}
       for (const row of rows) if (row.product_name_en) products[row.product_id] = row.product_name_en
       const addonNames: Record<string, string> = {}
       for (const addon of addons) if (addon.nameEn) addonNames[addon.id] = addon.nameEn
-      setEnglishNames({ products, addons: addonNames })
+      setEnglishNames({ products, addons: addonNames, sizes: sizeLabels })
     })
     return () => { cancelled = true }
   }, [lang, order?.id])
@@ -146,7 +146,7 @@ export default function OrderPage() {
             {order.items.map((item) => (
               <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
                 <div className="min-w-0 flex-1 break-words text-ink print:text-black">
-                  {englishNames.products[item.product_id] ?? item.product_name_snapshot} <span className="text-muted-55 print:text-black">({item.size})</span>
+                  {englishNames.products[item.product_id] ?? item.product_name_snapshot} <span className="text-muted-55 print:text-black">({lang === 'en' ? (englishNames.sizes[item.size] ?? item.size) : item.size})</span>
                   {item.addons?.length > 0 && <p className="mt-1 text-xs leading-5 text-brand-strong print:text-black"><span className="font-bold">{t('extrasLabel')}</span>{item.addons.map((addon) => (englishNames.addons[addon.id] ?? addon.name) + ' (+' + money(Number(addon.price)) + ')').join(lang === 'en' ? ', ' : '، ')}</p>}
                   {item.notes && <p className="mt-1 text-xs leading-5 text-muted print:text-black"><span className="font-bold">{t('notesLabel')}</span>{item.notes}</p>}
                 </div>

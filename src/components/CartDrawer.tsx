@@ -13,13 +13,13 @@ interface CartDrawerProps {
 }
 
 export default function CartDrawer({ onClose }: CartDrawerProps) {
-  const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart } = useCart()
+  const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames, sizeLabelsEn } = useCart()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submitLock = useRef(false)
   const navigate = useNavigate()
   const p = useShopPath()
-  const { t, money, lang } = useLanguage()
+  const { t, money, lang, pick } = useLanguage()
 
   async function handleConfirm() {
     if (submitLock.current) return
@@ -60,21 +60,32 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
           <div className="mx-auto mt-16 max-w-xs text-center"><p className="text-sm text-muted-50">{t('cartEmpty')}</p></div>
         ) : (
           <div className="flex flex-col gap-2">
-            {lines.map((line) => (
+            {lines.map((line) => {
+              // The name, the cup size and the add-ons follow the language, resolved from the
+              // live menu so a renamed product shows its current name. The snapshot on the line
+              // stays as the fallback for a product that has since left the menu.
+              const live = catalogNames.get(line.productId + '__' + line.sizeLabel)
+              const name = pick(live?.nameEn, live?.name ?? line.productName)
+              const sizeText = lang === 'en' ? (sizeLabelsEn[line.sizeLabel] ?? line.sizeLabel) : line.sizeLabel
+              const addonName = (addon: { id: string; name: string }) => {
+                const current = availableAddons.find((item) => item.id === addon.id)
+                return pick(current?.nameEn, current?.name ?? addon.name)
+              }
+              return (
               <div
                 key={line.key}
                 className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 rounded-[18px] border border-line bg-white px-3 py-3.5 shadow-sm sm:gap-3 sm:px-3.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="break-words font-bold text-[14px] leading-snug text-ink">{line.productName}</p>
+                  <p className="break-words font-bold text-[14px] leading-snug text-ink">{name}</p>
                   <p className="text-[12px] text-accent-ink">
-                    {line.sizeLabel} · {t('basePrice')} {money(line.unitPrice)}
+                    {sizeText} · {t('basePrice')} {money(line.unitPrice)}
                     {line.addons.length > 0 && ' + ' + t('extras') + ' ' + money(line.addons.reduce((sum, addon) => sum + addon.price, 0))}
                   </p>
                   {line.addons.length > 0 && (
                     <p className="mt-1 rounded-lg bg-brand-94 px-2 py-1 text-[11px] leading-5 text-brand-strong">
                       <span className="font-bold">{t('extras')}: </span>
-                      {line.addons.map((addon) => addon.name + ' (+' + money(addon.price) + ')').join(lang === 'en' ? ', ' : '، ')}
+                      {line.addons.map((addon) => addonName(addon) + ' (+' + money(addon.price) + ')').join(lang === 'en' ? ', ' : '، ')}
                     </p>
                   )}
                   {line.notes && (
@@ -111,13 +122,14 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
                 <button
                   type="button"
                   onClick={() => removeLine(line.key)}
-                  aria-label={`${t('removeItem')} ${line.productName}`}
+                  aria-label={`${t('removeItem')} ${name}`}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-accent-51 hover:bg-accent-95 active:scale-90"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

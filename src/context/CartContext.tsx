@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react'
 import type { CartAddonSnapshot, CartLine } from '../types/cart'
 import { DEFAULT_MENU_ADDONS, getMenuAddons, type MenuAddon } from '../lib/addons'
-import { getCatalog } from '../lib/catalog'
+import { getCatalog, getMenuSizeLabels } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
 
@@ -15,6 +15,10 @@ interface CartContextValue {
   itemCount: number
   subtotal: number
   availableAddons: MenuAddon[]
+  /** The live catalog, keyed `${productId}__${size}`: the names to show now, not the ones snapshotted when the line was added. */
+  catalogNames: Map<string, { name: string; nameEn: string | null }>
+  /** Cup-size labels in English, keyed by the Arabic label the cart stores. */
+  sizeLabelsEn: Record<string, string>
   addLine: (input: { productId: string; productName: string; sizeLabel: string; unitPrice: number; quantity: number; notes?: string; addons?: CartAddonSnapshot[] }) => void
   incrementLine: (key: string) => void
   decrementLine: (key: string) => void
@@ -61,6 +65,8 @@ function loadInitialLines(): CartLine[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>(loadInitialLines)
   const [availableAddons, setAvailableAddons] = useState<MenuAddon[]>(DEFAULT_MENU_ADDONS)
+  const [catalogNames, setCatalogNames] = useState<Map<string, { name: string; nameEn: string | null }>>(new Map())
+  const [sizeLabelsEn, setSizeLabelsEn] = useState<Record<string, string>>({})
 
   // A build without a live catalog keeps the built-in menu as the only price list, so a
   // line saved earlier is dropped if it is no longer in it. The menu module is fetched
@@ -100,6 +106,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     void getCatalog().then((rows) => {
       if (!mounted) return
       const live = new Map(rows.map((row) => [`${row.product_id}__${row.size}`, row]))
+      setCatalogNames(new Map(rows.map((row) => [
+        `${row.product_id}__${row.size}`,
+        { name: row.product_name, nameEn: row.product_name_en ?? null },
+      ])))
       setLines((current) => current.flatMap((line) => {
         const row = live.get(`${line.productId}__${line.sizeLabel}`)
         if (!row) return []
@@ -108,6 +118,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }).catch(() => {
       if (mounted) setLines([])
     })
+    return () => { mounted = false }
+  }, [])
+
+  // Cup sizes are stored in Arabic ('لتر', 'ص'); the English menu shows the translated label.
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    let mounted = true
+    void getMenuSizeLabels().then((labels) => {
+      if (mounted) setSizeLabelsEn(labels)
+    }).catch(() => { /* the Arabic label stays */ })
     return () => { mounted = false }
   }, [])
 
@@ -154,8 +174,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ lines, itemCount, subtotal, availableAddons, addLine, incrementLine, decrementLine, removeLine, clearCart }),
-    [lines, itemCount, subtotal, availableAddons, addLine, incrementLine, decrementLine, removeLine, clearCart],
+    () => ({ lines, itemCount, subtotal, availableAddons, catalogNames, sizeLabelsEn, addLine, incrementLine, decrementLine, removeLine, clearCart }),
+    [lines, itemCount, subtotal, availableAddons, catalogNames, sizeLabelsEn, addLine, incrementLine, decrementLine, removeLine, clearCart],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
