@@ -26,7 +26,7 @@ export default function Footer() {
           <StoreContact />
           <a href={storeConfig.location.mapUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-center transition-colors hover:text-brand-strong">
             <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{storeConfig.address}</span>
+            <span>{pick(storeConfig.addressEn, storeConfig.address)}</span>
             <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </a>
         </div>
