@@ -162,6 +162,8 @@ export default function PlatformShopPage() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [history, setHistory] = useState<SubscriptionEvent[]>([])
   const qrRef = useRef<HTMLDivElement | null>(null)
+  // The menu sheet needs the shop's code even when the links section is collapsed.
+  const menuQrRef = useRef<HTMLDivElement | null>(null)
   const refreshRef = useRef<() => void>(() => {})
 
   const load = useCallback(async () => {
@@ -288,7 +290,7 @@ export default function PlatformShopPage() {
       if (!bundle) throw new Error('no-menu')
       const sections = buildMenuSections(bundle)
       if (!sections.length) throw new Error('empty-menu')
-      const qrSvg = qrRef.current ? serializeQrSvg(qrRef.current) : null
+      const qrSvg = serializeQrSvg(menuQrRef.current) ?? (qrRef.current ? serializeQrSvg(qrRef.current) : null)
       if (!qrSvg) throw new Error('no-qr')
       const result = await exportMenuPdf({
         shop: {
@@ -308,9 +310,16 @@ export default function PlatformShopPage() {
         `المنيو اتجهز على ${result.pages === 1 ? 'صفحة واحدة' : `${result.pages} صفحات`}، ` +
           'واختيار «حفظ كـ PDF» في نافذة الطباعة بيحفظه على جهازك.',
       )
-    } catch {
+    } catch (failure) {
       setMenuNote(null)
-      setError('تعذر تجهيز منيو المحل')
+      const reason = failure instanceof Error ? failure.message : ''
+      setError(
+        reason === 'no-menu' || reason === 'empty-menu'
+          ? 'مفيش أقسام أو منتجات في المحل ده لسه'
+          : reason === 'not-allowed'
+            ? 'التصدير متاح لصاحب المنصة بس'
+            : 'تعذر تجهيز منيو المحل',
+      )
     } finally {
       setMenuBusy(false)
     }
@@ -414,6 +423,9 @@ export default function PlatformShopPage() {
 
   return (
     <div className="min-h-screen bg-[#fbfaf6] px-4 py-5 text-[#20352a] sm:py-8">
+      <div aria-hidden="true" ref={menuQrRef} className="pointer-events-none fixed -left-[9999px] top-0 h-0 w-0 overflow-hidden">
+        <QRCodeSVG value={menuUrl} size={512} />
+      </div>
       <div className="mx-auto w-full max-w-3xl">
         <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#2f805e]">
           ← كل المحلات
