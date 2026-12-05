@@ -60,7 +60,7 @@ const NAME = { cx: FRAME_CX, apex: 396, halfAngle: 60, maxWidth: 560, maxSize: 5
  * the line is sized to it: long names shrink until they fit, and a name that will not fit at
  * the smallest size is cut short rather than pushed over the frame.
  */
-const NAME_EN = { baseline: 452, maxWidth: 470, maxSize: 30, minSize: 15, curvature: 60 }
+const NAME_EN = { baseline: 444, maxWidth: 470, maxSize: 30, minSize: 15, curvature: 60 }
 
 /**
  * Where everything sits on the poster, in the artwork's own pixels. The editor moves these

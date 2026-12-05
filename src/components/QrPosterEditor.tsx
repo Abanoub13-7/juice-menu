@@ -224,7 +224,14 @@ export default function QrPosterEditor({
 
   /** Puts the English name where the Arabic one was, arc and all, and the other way round. */
   function swapNames() {
-    commit({ ...layout, nameAr: { ...layout.nameEn }, nameEn: { ...layout.nameAr } })
+    // whichever name lands on the lower slot is lifted clear of the frame's top border, since
+    // the Arabic letters drop below their baseline and would otherwise sit on the green line
+    const lower = (item: PosterLayout['nameAr']) => (item.arc ? item : { ...item, y: Math.min(item.y, 444) })
+    commit({
+      ...layout,
+      nameAr: lower({ ...layout.nameEn }),
+      nameEn: lower({ ...layout.nameAr }),
+    })
   }
 
   async function exportPdf() {
