@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpDown, Check, Download, RotateCcw, X } from 'lucide-react'
+import { ArrowUpDown, Check, Download, Redo2, RotateCcw, Undo2, X } from 'lucide-react'
 import {
   POSTER_BASE,
   defaultPosterLayout,
@@ -28,6 +28,9 @@ const SIZES: Record<ElementKey, { min: number; max: number }> = {
 /** The preview is drawn at this width while a finger is down, and at full width afterwards. */
 const DRAG_WIDTH = 440
 const STILL_WIDTH = 760
+/** How close, in artwork pixels, an element has to be before it locks onto a guide. */
+const SNAP = 11
+const GUIDE_COLOUR = '#ff2d95'
 
 let measureCtx: CanvasRenderingContext2D | null = null
 function measure(text: string, size: number) {
@@ -44,7 +47,8 @@ function measure(text: string, size: number) {
  *
  * A finger drag never goes through React state: the layout lives in a ref while the drag runs
  * and the canvas is redrawn once per animation frame at a smaller size, so the poster follows
- * the finger instead of lagging a frame behind every event.
+ * the finger instead of lagging a frame behind every event. The centring guides are drawn on
+ * a second canvas laid over the preview, so they never reach the exported PDF.
  */
 export default function QrPosterEditor({
   nameAr,
@@ -68,12 +72,15 @@ export default function QrPosterEditor({
   const [exporting, setExporting] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [past, setPast] = useState<PosterLayout[]>([])
+  const [future, setFuture] = useState<PosterLayout[]>([])
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const guideRef = useRef<HTMLCanvasElement | null>(null)
   const layoutRef = useRef<PosterLayout>(layout)
   const frameRef = useRef<number | null>(null)
   const drawToken = useRef(0)
-  const draggingRef = useRef(false)
   const dragRef = useRef<{ key: ElementKey; startX: number; startY: number; x: number; y: number } | null>(null)
+  const lastEdit = useRef<{ key: string; at: number }>({ key: '', at: 0 })
 
   const input: QrPdfInput = {
     nameAr,
@@ -111,9 +118,93 @@ export default function QrPosterEditor({
     paint(STILL_WIDTH)
   }, [layout, paint])
 
-  function commit(next: PosterLayout) {
+  /** Records the step for undo, unless it is another tick of the same slider. */
+  function commit(next: PosterLayout, key?: string) {
+    const now = Date.now()
+    const sameRun = key !== undefined && lastEdit.current.key === key && now - lastEdit.current.at < 900
+    if (!sameRun) {
+      setPast((history) => [...history.slice(-49), layoutRef.current])
+      setFuture([])
+    }
+    lastEdit.current = { key: key ?? '', at: now }
     layoutRef.current = next
     setLayout(next)
+  }
+
+  function undo() {
+    if (!past.length) return
+    const previous = past[past.length - 1]
+    setPast((history) => history.slice(0, -1))
+    setFuture((ahead) => [layoutRef.current, ...ahead].slice(0, 50))
+    lastEdit.current = { key: '', at: 0 }
+    layoutRef.current = previous
+    setLayout(previous)
+  }
+
+  function redo() {
+    if (!future.length) return
+    const next = future[0]
+    setFuture((ahead) => ahead.slice(1))
+    setPast((history) => [...history.slice(-49), layoutRef.current])
+    lastEdit.current = { key: '', at: 0 }
+    layoutRef.current = next
+    setLayout(next)
+  }
+
+  /** The lines an element can lock onto: the page's centre, the code's centre, the logo. */
+  function guideLines(item: { size: number }) {
+    const current = layoutRef.current
+    const vertical = [POSTER_BASE.w / 2, current.qr.x]
+    const horizontal = [POSTER_BASE.h / 2, current.qr.y]
+    if (current.logo.show) {
+      vertical.push(current.logo.x)
+      horizontal.push(current.logo.y)
+      // sitting just under the logo, on its own centre line
+      horizontal.push(current.logo.y + current.logo.size / 2 + item.size * 0.7)
+    }
+    return { vertical, horizontal }
+  }
+
+  function drawGuides(vertical: number[], horizontal: number[]) {
+    const canvas = guideRef.current
+    if (!canvas) return
+    const width = STILL_WIDTH
+    const height = Math.round((width * POSTER_BASE.h) / POSTER_BASE.w)
+    if (canvas.width !== width) {
+      canvas.width = width
+      canvas.height = height
+    }
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    if (!vertical.length && !horizontal.length) return
+    const scale = Math.max(width / POSTER_BASE.w, height / POSTER_BASE.h)
+    const dx = (width - POSTER_BASE.w * scale) / 2
+    const dy = (height - POSTER_BASE.h * scale) / 2
+    ctx.setTransform(scale, 0, 0, scale, dx, dy)
+    ctx.strokeStyle = GUIDE_COLOUR
+    ctx.lineWidth = 2.5 / scale
+    ctx.setLineDash([16 / scale, 10 / scale])
+    for (const x of vertical) {
+      ctx.beginPath()
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x, POSTER_BASE.h)
+      ctx.stroke()
+    }
+    for (const y of horizontal) {
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.lineTo(POSTER_BASE.w, y)
+      ctx.stroke()
+    }
+    ctx.setLineDash([])
+  }
+
+  function clearGuides() {
+    const canvas = guideRef.current
+    const ctx = canvas?.getContext('2d')
+    if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
   }
 
   /** Where each element sits on the artwork, so a finger can pick it. */
@@ -178,7 +269,7 @@ export default function QrPosterEditor({
     setSelected(hit)
     const item = layoutRef.current[hit]
     dragRef.current = { key: hit, startX: point.x, startY: point.y, x: item.x, y: item.y }
-    draggingRef.current = true
+    clearGuides()
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -186,17 +277,27 @@ export default function QrPosterEditor({
     const drag = dragRef.current
     if (!drag) return
     const point = toBase(event)
-    const x = Math.round(Math.max(0, Math.min(POSTER_BASE.w, drag.x + (point.x - drag.startX))))
-    const y = Math.round(Math.max(0, Math.min(POSTER_BASE.h, drag.y + (point.y - drag.startY))))
-    layoutRef.current = { ...layoutRef.current, [drag.key]: { ...layoutRef.current[drag.key], x, y } }
+    let x = Math.max(0, Math.min(POSTER_BASE.w, drag.x + (point.x - drag.startX)))
+    let y = Math.max(0, Math.min(POSTER_BASE.h, drag.y + (point.y - drag.startY)))
+    const item = layoutRef.current[drag.key]
+    const lines = guideLines(item)
+
+    // lock onto a guide when the element is close enough, and show that line while it holds
+    const nearX = lines.vertical.find((value) => Math.abs(value - x) <= SNAP)
+    const nearY = lines.horizontal.find((value) => Math.abs(value - y) <= SNAP)
+    if (nearX !== undefined) x = nearX
+    if (nearY !== undefined) y = nearY
+
+    layoutRef.current = { ...layoutRef.current, [drag.key]: { ...item, x: Math.round(x), y: Math.round(y) } }
     paint(DRAG_WIDTH)
+    drawGuides(nearX === undefined ? [] : [nearX], nearY === undefined ? [] : [nearY])
   }
 
   function endDrag() {
     if (!dragRef.current) return
     dragRef.current = null
-    draggingRef.current = false
-    commit({ ...layoutRef.current })
+    clearGuides()
+    commit({ ...layoutRef.current }, 'drag')
   }
 
   const item = layout[selected]
@@ -205,7 +306,7 @@ export default function QrPosterEditor({
   const nameItem = nameSelected ? layout[selected] : null
 
   function setSize(size: number) {
-    commit({ ...layout, [selected]: { ...layout[selected], size } })
+    commit({ ...layout, [selected]: { ...layout[selected], size } }, `size-${selected}`)
   }
 
   function toggleShown() {
@@ -219,14 +320,14 @@ export default function QrPosterEditor({
 
   function setCurvature(curvature: number) {
     if (!nameSelected) return
-    commit({ ...layout, [selected]: { ...layout[selected], curvature } })
+    commit({ ...layout, [selected]: { ...layout[selected], curvature } }, `curve-${selected}`)
   }
 
   /** Puts the English name where the Arabic one was, arc and all, and the other way round. */
   function swapNames() {
     // whichever name lands on the lower slot is lifted clear of the frame's top border, since
     // the Arabic letters drop below their baseline and would otherwise sit on the green line
-    const lower = (item: PosterLayout['nameAr']) => (item.arc ? item : { ...item, y: Math.min(item.y, 444) })
+    const lower = (entry: PosterLayout['nameAr']) => (entry.arc ? entry : { ...entry, y: Math.min(entry.y, 444) })
     commit({
       ...layout,
       nameAr: lower({ ...layout.nameEn }),
@@ -255,21 +356,48 @@ export default function QrPosterEditor({
           <p className="font-display text-sm font-bold text-[#20352a]">بوستر الـ QR</p>
           <p className="text-[10px] text-[#8a9187]">دوس على أي حاجة في البوستر وحرّكها بصبعك</p>
         </div>
-        <button type="button" onClick={onClose} className="rounded-full border border-[#e5ded1] p-2 text-[#687268]">
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={undo}
+            disabled={!past.length}
+            aria-label="تراجع"
+            className="rounded-full border border-[#e5ded1] p-2 text-[#2f805e] disabled:opacity-30"
+          >
+            <Undo2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={!future.length}
+            aria-label="إعادة"
+            className="rounded-full border border-[#e5ded1] p-2 text-[#2f805e] disabled:opacity-30"
+          >
+            <Redo2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={onClose} className="rounded-full border border-[#e5ded1] p-2 text-[#687268]">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-3">
         <div className="mx-auto w-full max-w-[430px]">
-          <canvas
-            ref={canvasRef}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
-            className="w-full touch-none select-none rounded-2xl border border-[#e5ded1] bg-white shadow-sm"
-          />
+          <div className="relative">
+            <canvas
+              ref={canvasRef}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              className="block w-full touch-none select-none rounded-2xl border border-[#e5ded1] bg-white shadow-sm"
+            />
+            <canvas
+              ref={guideRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full rounded-2xl"
+            />
+          </div>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
             {ELEMENTS.map((element) => (
@@ -356,6 +484,10 @@ export default function QrPosterEditor({
               </button>
             </div>
           </div>
+
+          <p className="mt-2 rounded-xl bg-white px-3 py-2 text-[10px] leading-relaxed text-[#8a9187]">
+            الخط الوردي بيظهر وانت بتحرك لما العنصر يبقى في نص الصفحة، أو على نفس خط اللوجو، أو تحته بالظبط.
+          </p>
 
           {error && <p className="mt-2 rounded-xl bg-[#fdecec] px-3 py-2 text-[11px] text-[#9b2c2c]">{error}</p>}
         </div>
