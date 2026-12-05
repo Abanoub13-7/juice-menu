@@ -12,6 +12,17 @@ import type { MenuSource } from '../src/lib/menuPdfServer'
 export const config = { maxDuration: 60 }
 
 /**
+ * The headless browser unpacks the system libraries it needs (libnss3 and friends) for the
+ * Lambda generation it recognises from this variable, and it only knows Node 20 and 22. This
+ * deployment runs a newer Node on the same Amazon Linux 2023 image, so it is told so
+ * explicitly, before the browser module is loaded; otherwise it unpacks the wrong set and
+ * the launch fails on a missing libnss3.so.
+ */
+if (process.env.AWS_EXECUTION_ENV && !/20\.x|22\.x/.test(process.env.AWS_EXECUTION_ENV)) {
+  process.env.AWS_EXECUTION_ENV = 'AWS_Lambda_nodejs22.x'
+}
+
+/**
  * The menu renderer is imported when a sheet is actually asked for, not when the function
  * boots: it pulls in a headless browser, and a boot-time import of it is what turns any
  * problem with that dependency into an empty FUNCTION_INVOCATION_FAILED instead of a
