@@ -107,9 +107,18 @@ async function prepareImages(
         .filter((url): url is string => Boolean(url)),
     ),
   )
-  const logo = input.shop.logoUrl
-  const all = logo ? [...urls, logo] : urls
-  if (!all.length) return
+  if (!urls.length) return
+  // A category photo can be stored as a path on the app itself, and the measuring page has no
+  // origin of its own, so every path is made absolute before the browser is asked for it.
+  const absolute = (url: string) =>
+    /^(https?:|data:|blob:)/i.test(url) || !input.baseUrl
+      ? url
+      : url.startsWith('/')
+        ? `${input.baseUrl.replace(/\/$/, '')}${url}`
+        : url
+  // The logo is left exactly as uploaded: it is a cut-out with a transparent background, and
+  // redrawing it through a canvas would flatten that transparency onto black.
+  const all = urls.map(absolute)
   const prepared = await page.evaluate(async (list: string[]) => {
     const out: Record<string, { src: string; small: boolean }> = {}
     await Promise.all(
@@ -145,11 +154,6 @@ async function prepareImages(
               out[url] = { src: '', small: false }
               resolve()
             }
-            if (/\.svg($|\?)/i.test(url)) {
-              out[url] = { src: '', small: false }
-              resolve()
-              return
-            }
             image.src = url
           }),
       ),
@@ -157,12 +161,11 @@ async function prepareImages(
     return out
   }, all)
   input.sections = input.sections.map((section) => {
-    const ready = section.imageUrl ? prepared[section.imageUrl] : undefined
+    const ready = section.imageUrl ? prepared[absolute(section.imageUrl)] : undefined
     if (!ready) return section
     if (!ready.src) return { ...section, imageUrl: '' }
     return { ...section, imageUrl: ready.src, imageSmall: ready.small }
   })
-  if (logo && prepared[logo]) input.shop = { ...input.shop, logoUrl: prepared[logo].src }
 }
 
 /** Fonts and photos have to be in place before anything is measured or printed. */
