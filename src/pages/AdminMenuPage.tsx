@@ -406,7 +406,7 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
         </div>
       )}
       {open && (
-        <div className="border-t border-[#eee8dd] bg-[#fffdfa] px-2.5 pb-2">
+        <div className="border-t border-[#eee8dd] bg-[#fffdfa] px-2.5 pr-12 pb-2">
           <section className="border-b border-[#f1ece1] py-1.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[10px] font-bold text-[#8c948a]">الأسعار</p>
