@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check, RefreshCw } from 'lucide-react'
-import { getAdminMenuAddons, updateMenuAddon, type AdminMenuAddon } from '../lib/addons'
+import { getAdminMenuAddons, saveAddonEnglish, updateMenuAddon, type AdminMenuAddon } from '../lib/addons'
 
 export default function AdminAddonManager({ onNotice }: { onNotice: (message: string) => void }) {
   const [addons, setAddons] = useState<AdminMenuAddon[]>([])
@@ -30,6 +30,7 @@ export default function AdminAddonManager({ onNotice }: { onNotice: (message: st
     setSavingId(addon.id)
     try {
       await updateMenuAddon(addon)
+      await saveAddonEnglish({ id: addon.id, nameEn: addon.nameEn ?? '', reviewed: true })
       await refresh()
       onNotice('تم حفظ بيانات الإضافة')
     } catch (saveError) {
@@ -64,19 +65,24 @@ export default function AdminAddonManager({ onNotice }: { onNotice: (message: st
 
 function AddonRow({ addon, saving, onSave }: { addon: AdminMenuAddon; saving: boolean; onSave: (addon: AdminMenuAddon) => void }) {
   const [name, setName] = useState(addon.name)
+  const [nameEn, setNameEn] = useState(addon.nameEn ?? '')
   const [price, setPrice] = useState(String(addon.price))
   const [isActive, setIsActive] = useState(addon.is_active)
 
   useEffect(() => {
     setName(addon.name)
+    setNameEn(addon.nameEn ?? '')
     setPrice(String(addon.price))
     setIsActive(addon.is_active)
-  }, [addon.name, addon.price, addon.is_active])
+  }, [addon.name, addon.nameEn, addon.price, addon.is_active])
 
   return (
-    <form onSubmit={(event) => { event.preventDefault(); onSave({ ...addon, name, price: Number(price), is_active: isActive }) }} className="rounded-xl border border-[#eee8dd] bg-[#faf8f3] p-3">
+    <form onSubmit={(event) => { event.preventDefault(); onSave({ ...addon, name, nameEn, price: Number(price), is_active: isActive }) }} className="rounded-xl border border-[#eee8dd] bg-[#faf8f3] p-3">
       <label className="block text-[11px] font-bold text-[#687268]">اسم الإضافة
         <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm text-[#20352a]" />
+      </label>
+      <label className="mt-2 block text-[11px] font-bold text-[#687268]">الاسم بالإنجليزي
+        <input value={nameEn} onChange={(event) => setNameEn(event.target.value)} maxLength={80} dir="ltr" className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm text-[#20352a]" />
       </label>
       <label className="mt-2 block text-[11px] font-bold text-[#687268]">السعر بالجنيه
         <input type="number" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm font-bold text-[#20352a]" />

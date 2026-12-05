@@ -44,6 +44,8 @@ interface MenuCategoryRow {
 export interface CatalogProduct {
   product_id: string
   product_name: string
+  product_name_en: string | null
+  ingredients_en: string | null
   category_id: string
   category_name: string
   subcategory_id: string | null
@@ -372,6 +374,8 @@ export function groupCatalogProducts(rows: CatalogRow[]): CatalogProduct[] {
     const product = products.get(row.product_id) ?? {
       product_id: row.product_id,
       product_name: row.product_name,
+      product_name_en: row.product_name_en ?? null,
+      ingredients_en: row.ingredients_en ?? null,
       category_id: row.category_id,
       category_name: row.category_name,
       subcategory_id: row.subcategory_id,
@@ -382,6 +386,8 @@ export function groupCatalogProducts(rows: CatalogRow[]): CatalogProduct[] {
       seasonal_price: row.seasonal_price,
     }
     product.sizes.push(row)
+    product.product_name_en ??= row.product_name_en ?? null
+    product.ingredients_en ??= row.ingredients_en ?? null
     product.seasonal_price ||= row.seasonal_price
     product.is_active ||= row.is_active && row.product_is_active
     products.set(row.product_id, product)

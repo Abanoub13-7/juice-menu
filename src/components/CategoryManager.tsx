@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, Trash2 } from 'lucide-react'
-import { CatalogError, deleteMenuCategory, moveMenuCategory, saveMenuCategory, type MenuCategory } from '../lib/catalog'
+import { CatalogError, deleteMenuCategory, moveMenuCategory, saveCategoryEnglish, saveMenuCategory, type MenuCategory } from '../lib/catalog'
 import { uploadCategoryImage } from '../lib/platform'
 import { getActiveShopId } from '../lib/shop'
 import { CATEGORY_IMAGE_MAX_SIDE, resizeToWebp } from '../lib/imageResize'
 
-const blankCategory = (sortOrder: number): MenuCategory => ({ id: '', name: '', image_url: null, sort_order: sortOrder, is_active: true })
+const blankCategory = (sortOrder: number): MenuCategory => ({ id: '', name: '', name_en: null, image_url: null, sort_order: sortOrder, is_active: true })
 
 type Props = { categories: MenuCategory[]; onRefresh: () => Promise<void>; onNotice: (message: string) => void }
 
@@ -52,7 +52,11 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
     if (!draft?.name.trim()) { setError('اسم الفئة مطلوب'); return }
     if (!draft.id.trim() || !/^[a-z0-9-]+$/.test(draft.id.trim())) { setError('المعرف يستخدم حروفًا إنجليزية صغيرة وأرقامًا وشرطة فقط'); return }
     const wasEditing = categories.some((category) => category.id === draft.id)
-    await run(() => saveMenuCategory({ ...draft, id: draft.id.trim(), name: draft.name.trim(), image_url: draft.image_url?.trim() || null }), wasEditing ? 'تم تحديث الفئة بنجاح' : 'تمت إضافة الفئة بنجاح', 'تعذر حفظ الفئة')
+    await run(async () => {
+      const id = draft.id.trim()
+      await saveMenuCategory({ ...draft, id, name: draft.name.trim(), image_url: draft.image_url?.trim() || null })
+      await saveCategoryEnglish({ id, nameEn: draft.name_en ?? '', reviewed: true })
+    }, wasEditing ? 'تم تحديث الفئة بنجاح' : 'تمت إضافة الفئة بنجاح', 'تعذر حفظ الفئة')
     setDraft(null)
   }
 
@@ -66,7 +70,7 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
       {categories.length === 0 ? <p className="rounded-xl bg-[#faf8f3] p-3 text-sm text-[#7c847b]">لا توجد فئات بعد.</p> : <div className="grid gap-2 sm:grid-cols-2">
         {categories.map((category, index) => <div key={category.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-[#faf8f3] p-2">
           <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#e9efe8]">{category.image_url ? <img src={category.image_url} alt="" className="h-full w-full object-contain" onError={(event) => { event.currentTarget.style.display = 'none' }} /> : '—'}</div>
-          <div className="min-w-0 flex-1 basis-32"><p className="truncate font-bold">{category.name}</p><p className="text-[11px] text-[#7c847b]">ترتيب {category.sort_order} · {category.is_active ? 'نشطة' : 'متوقفة'}</p></div>
+          <div className="min-w-0 flex-1 basis-32"><p className="truncate font-bold">{category.name}</p>{category.name_en ? <p className="truncate text-[11px] text-[#7c847b]" dir="ltr">{category.name_en}</p> : <p className="truncate text-[11px] text-[#b98236]">بلا اسم إنجليزي</p>}<p className="text-[11px] text-[#7c847b]">ترتيب {category.sort_order} · {category.is_active ? 'نشطة' : 'متوقفة'}</p></div>
           <div className="flex w-full shrink-0 justify-end gap-1 sm:w-auto">
             <button type="button" title="تحريك لأعلى" aria-label={`تحريك ${category.name} لأعلى`} onClick={() => void run(() => moveMenuCategory(category.id, -1), 'تم تغيير ترتيب الفئة', 'تعذر تغيير ترتيب الفئة')} disabled={saving || index === 0} className="rounded-lg p-1.5 disabled:opacity-35"><ArrowUp className="h-4 w-4" /></button>
             <button type="button" title="تحريك لأسفل" aria-label={`تحريك ${category.name} لأسفل`} onClick={() => void run(() => moveMenuCategory(category.id, 1), 'تم تغيير ترتيب الفئة', 'تعذر تغيير ترتيب الفئة')} disabled={saving || index === categories.length - 1} className="rounded-lg p-1.5 disabled:opacity-35"><ArrowDown className="h-4 w-4" /></button>
@@ -80,6 +84,7 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
         <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:p-5"><h3 className="font-bold">{editing ? 'تعديل الفئة' : 'إضافة فئة'}</h3><div className="mt-3 space-y-3">
           <label className="block text-xs font-bold text-[#687268]">معرف الفئة<input disabled={editing || saving} value={draft.id} onChange={(event) => setDraft({ ...draft, id: event.target.value })} placeholder="مثال: hot-drinks" dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm disabled:bg-[#faf8f3]" /></label>
           <label className="block text-xs font-bold text-[#687268]">اسم الفئة<input disabled={saving} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm" /></label>
+          <label className="block text-xs font-bold text-[#687268]">اسم الفئة بالإنجليزي<input disabled={saving} value={draft.name_en ?? ''} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm" /></label>
           <label className="block text-xs font-bold text-[#687268]">رابط الصورة (اختياري)<input disabled={saving} value={draft.image_url ?? ''} onChange={(event) => setDraft({ ...draft, image_url: event.target.value })} type="url" dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm" /></label>
           <div className="flex flex-wrap items-center gap-2">
             <label className={`inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-[#e5ded1] px-3 text-xs font-bold text-[#2f805e] ${saving || uploading ? 'opacity-50' : ''}`}>

@@ -6,7 +6,6 @@ import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
 import AdminAddonManager from '../components/AdminAddonManager'
 import CategoryManager from '../components/CategoryManager'
-import EnglishReviewPanel from '../components/EnglishReviewPanel'
 import { menu } from '../data/menu'
 import {
   addCatalogSize,
@@ -63,7 +62,7 @@ export default function AdminMenuPage() {
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState(ALL)
   const [subcategoryId, setSubcategoryId] = useState(ALL)
-  const [activeSection, setActiveSection] = useState<'categories' | 'products' | 'addons' | 'english'>('products')
+  const [activeSection, setActiveSection] = useState<'categories' | 'products' | 'addons'>('products')
   const [inactiveOnly, setInactiveOnly] = useState(false)
   const productCategories = useMemo<CategoryChoice[]>(() => {
     const source = managedCategories.length > 0 ? managedCategories : fallbackCategories
@@ -186,17 +185,15 @@ export default function AdminMenuPage() {
           <div className="min-w-0"><h1 className="font-display text-2xl font-bold">إعدادات المنيو</h1><p className="mt-1 text-sm text-[#7c847b]">إدارة الفئات والمنتجات والإضافات من مكان واحد</p></div>
           {activeSection === 'products' && <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#e5ded1] bg-white px-3 text-sm font-bold text-[#526157] disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>}
         </div>
-        <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 rounded-2xl border border-[#e8e0d2] bg-white p-2 shadow-sm">
+        <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-[#e8e0d2] bg-white p-2 shadow-sm">
           <button type="button" onClick={() => setActiveSection('categories')} aria-current={activeSection === 'categories' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'categories' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إدارة الفئات</button>
           <button type="button" onClick={() => setActiveSection('products')} aria-current={activeSection === 'products' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'products' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إدارة المنتجات</button>
           <button type="button" onClick={() => setActiveSection('addons')} aria-current={activeSection === 'addons' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'addons' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إضافات المنتجات</button>
-          <button type="button" onClick={() => setActiveSection('english')} aria-current={activeSection === 'english' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'english' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>الترجمة</button>
         </nav>
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         {error && <Alert>{error}</Alert>}
         {activeSection === 'categories' && <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />}
         {activeSection === 'addons' && <AdminAddonManager onNotice={setNotice} />}
-        {activeSection === 'english' && <EnglishReviewPanel onNotice={setNotice} />}
         {activeSection === 'products' && <>
           <div className="mb-2 flex items-center justify-between gap-2"><div><h2 className="font-bold">المنتجات</h2><p className="text-[11px] text-[#7c847b]">{products.length} منتج في الكتالوج</p></div><button type="button" onClick={() => setInactiveOnly((value) => !value)} aria-pressed={inactiveOnly} className={`min-h-8 shrink-0 rounded-full border px-3 text-[11px] font-bold ${inactiveOnly ? 'border-[#c5683e] bg-[#c5683e] text-white' : 'border-[#e5ded1] bg-white text-[#526157]'}`}>{inactiveOnly ? 'عرض الكل' : `المتوقفة (${products.filter((product) => !product.product_is_active).length})`}</button></div>
           {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
@@ -213,6 +210,8 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
   const [name, setName] = useState(product.product_name)
   const [ingredients, setIngredients] = useState(product.sizes[0]?.ingredients ?? '')
   const [prices, setPrices] = useState<Record<string, string>>({})
+  const [nameEn, setNameEn] = useState(product.product_name_en ?? '')
+  const [ingredientsEn, setIngredientsEn] = useState(product.ingredients_en ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
@@ -224,7 +223,9 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
     const next: Record<string, string> = {}
     for (const row of product.sizes) next[row.size] = String(row.unit_price)
     setPrices(next)
-  }, [product.product_name, product.sizes])
+    setNameEn(product.product_name_en ?? '')
+    setIngredientsEn(product.ingredients_en ?? '')
+  }, [product.product_name, product.product_name_en, product.ingredients_en, product.sizes])
 
   /** One save for the whole editor: the name, the ingredients and every size price together. */
   async function saveAll() {
@@ -242,6 +243,7 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
     try {
       await updateCatalogProduct({ productId: product.product_id, productName: name.trim(), categoryId: product.category_id, categoryName: product.category_name, ingredients: ingredients.trim(), subcategoryId: product.subcategory_id ?? undefined, subcategoryName: product.subcategory_name ?? undefined })
       for (const row of changed) await updateCatalogPrice(product.product_id, row.size, Number(prices[row.size]))
+      await saveProductEnglish({ productId: product.product_id, nameEn, ingredientsEn, reviewed: true })
       await onRefresh()
       onNotice(changed.length > 0 ? 'تم حفظ التغييرات والأسعار' : 'تم حفظ التغييرات')
       setError(null)
@@ -296,22 +298,15 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#e8e0d2] bg-white">
-      <div className="flex items-center gap-1.5 px-2.5 py-2">
-        <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-right">
+      <div className="flex min-h-9 items-center gap-1 px-2.5">
+        <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1.5 text-right">
           <ChevronDown className={`h-4 w-4 shrink-0 text-[#8c948a] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <span className="truncate text-[13px] font-bold leading-5">{product.product_name}</span>
-              {product.seasonal_price && <span className="shrink-0 rounded-full bg-[#fffaf0] px-1.5 text-[10px] font-bold text-[#b98236]">موسمي</span>}
-              {!product.product_is_active && <span className="shrink-0 rounded-full bg-[#fff0e7] px-1.5 text-[10px] font-bold text-[#c5683e]">متوقف</span>}
-            </span>
-            <span className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-4 text-[#7c847b]">
-              <span className="truncate">{product.category_name}</span>
-              {priceSummary && <span className="shrink-0 text-[#a86028]" dir="ltr">{priceSummary}</span>}
-            </span>
-          </span>
+          <span className="min-w-0 truncate text-[13px] font-bold leading-5">{product.product_name}</span>
+          {product.seasonal_price && <span className="shrink-0 rounded-full bg-[#fffaf0] px-1.5 text-[10px] font-bold text-[#b98236]">موسمي</span>}
+          {!product.product_is_active && <span className="shrink-0 rounded-full bg-[#fff0e7] px-1.5 text-[10px] font-bold text-[#c5683e]">متوقف</span>}
+          {priceSummary && <span className="mr-auto shrink-0 pl-1 text-[11px] font-bold text-[#a86028]" dir="ltr">{priceSummary}</span>}
         </button>
-        {!product.product_is_active && <button type="button" onClick={() => setConfirming(true)} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+        {!product.product_is_active && <button type="button" onClick={() => setConfirming(true)} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
       </div>
       {confirming && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f2d4c5] bg-[#fff5f0] px-2.5 py-2">
@@ -327,6 +322,8 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block text-[11px] font-bold text-[#687268]">اسم المنتج<input value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-lg border border-[#e5ded1] px-2.5 py-1.5 text-sm font-bold outline-none focus:border-[#2f805e]" /></label>
             <label className="block text-[11px] font-bold text-[#687268]">المكونات<input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="mt-1 w-full rounded-lg border border-[#e5ded1] px-2.5 py-1.5 text-sm outline-none focus:border-[#2f805e]" /></label>
+            <label className="block text-[11px] font-bold text-[#687268]">الاسم بالإنجليزي<input value={nameEn} onChange={(event) => setNameEn(event.target.value)} dir="ltr" className="mt-1 w-full rounded-lg border border-[#e5ded1] px-2.5 py-1.5 text-sm outline-none focus:border-[#2f805e]" /></label>
+            <label className="block text-[11px] font-bold text-[#687268]">المكونات بالإنجليزي<input value={ingredientsEn} onChange={(event) => setIngredientsEn(event.target.value)} dir="ltr" className="mt-1 w-full rounded-lg border border-[#e5ded1] px-2.5 py-1.5 text-sm outline-none focus:border-[#2f805e]" /></label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#f1dfbd] bg-[#fffaf0] px-2 py-1.5 text-[11px] font-bold text-[#72552d]"><input type="checkbox" checked={product.seasonal_price} onChange={(event) => void toggleSeasonalPrice(event.target.checked)} disabled={saving} className="h-3.5 w-3.5 accent-[#b98236]" /><span>السعر حسب الموسم</span></label>
