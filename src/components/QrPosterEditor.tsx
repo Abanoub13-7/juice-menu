@@ -79,7 +79,7 @@ export default function QrPosterEditor({
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [saved, setSaved] = useState(() => Boolean(savedLayout))
   const savedJson = useRef(JSON.stringify(normalisePosterLayout(savedLayout)))
   const [past, setPast] = useState<PosterLayout[]>([])
   const [future, setFuture] = useState<PosterLayout[]>([])
