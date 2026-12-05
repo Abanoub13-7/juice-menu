@@ -275,13 +275,10 @@ export default function QrPosterEditor({
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
-    const dbg = ((window as unknown as { __qr?: Record<string, number> }).__qr ??= { down: 0, move: 0, up: 0, hit: 0 })
-    dbg.down += 1
     const point = toBase(event)
     const hit = pick(point)
     if (!hit) return
     setSelected(hit)
-    dbg.hit += 1
     const item = layoutRef.current[hit]
     dragRef.current = { key: hit, startX: point.x, startY: point.y, x: item.x, y: item.y }
     // one history step for the whole drag: the layout as it was before the finger went down
@@ -293,8 +290,6 @@ export default function QrPosterEditor({
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
-    const dbg = ((window as unknown as { __qr?: Record<string, number> }).__qr ??= { down: 0, move: 0, up: 0, hit: 0 })
-    dbg.move += 1
     const drag = dragRef.current
     if (!drag) return
     const point = toBase(event)
