@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, QrCode, X } from 'lucide-react'
+import { Download, QrCode } from 'lucide-react'
+import CloseTableDialog from '../components/CloseTableDialog'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
@@ -28,6 +29,7 @@ export default function AdminTablesPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<number | null>(null)
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -111,7 +113,7 @@ export default function AdminTablesPage() {
   }
 
   async function handleClose(tableNumber: number) {
-    if (!window.confirm(`إغلاق طاولة ${tableNumber}؟`)) return
+    setConfirming(null)
     setBusy(true)
     setError(null)
     try {
@@ -207,9 +209,9 @@ export default function AdminTablesPage() {
                               onClick={() => void handleClose(table.table_number)}
                               disabled={busy}
                               aria-label={`إغلاق طاولة ${table.table_number}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full bg-clay-500/15 text-clay-500 active:scale-95 disabled:opacity-50"
+                              className="shrink-0 rounded-full border border-clay-500/40 px-2 py-0.5 text-[11px] font-extrabold text-clay-500 active:scale-95 disabled:opacity-50"
                             >
-                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                              إغلاق الطاولة
                             </button>
                           )}
                         </div>
@@ -225,6 +227,15 @@ export default function AdminTablesPage() {
           </>
         )}
       </div>
+
+      {confirming !== null && (
+        <CloseTableDialog
+          tableNumber={confirming}
+          busy={busy}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => void handleClose(confirming)}
+        />
+      )}
     </div>
   )
 }
