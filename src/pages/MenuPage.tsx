@@ -27,6 +27,7 @@ import {
   tableFromSearch,
   tableSessionStatus,
   type TableSession,
+  TableError,
 } from '../lib/tables'
 
 export default function MenuPage() {
@@ -48,6 +49,7 @@ export default function MenuPage() {
   const location = useLocation()
   const [tableSession, setTableSession] = useState<TableSession | null>(() => storedTableSession())
   const [tableClosed, setTableClosed] = useState(false)
+  const [tableRefused, setTableRefused] = useState(false)
   const { activeId, registerSection, scrollToSection } = useActiveSection(categories[0]?.id ?? '')
   useEffect(() => {
     const refreshSavedOrders = () => setSavedOrders(getStoredCustomerOrders())
@@ -96,8 +98,14 @@ export default function MenuPage() {
           rememberTableSession(session)
           setTableSession(session)
           setTableClosed(false)
-        } catch {
-          if (!cancelled) setTableSession(null)
+          setTableRefused(false)
+        } catch (err) {
+          if (cancelled) return
+          // Staff closed this table, and a scan cannot open it: say so rather than
+          // leaving the guest with a menu that silently refuses the order.
+          setTableSession(null)
+          setTableClosed(false)
+          setTableRefused(err instanceof TableError && err.code === 'table-closed')
         }
         return
       }
@@ -173,6 +181,11 @@ export default function MenuPage() {
       {tableClosed && !tableSession && (
         <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
           <p className="inline-flex rounded-full bg-gold-300/30 px-3.5 py-2 text-xs font-extrabold text-ink">{t('tableClosedError')}</p>
+        </div>
+      )}
+      {tableRefused && !tableSession && (
+        <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
+          <p className="inline-flex rounded-full bg-gold-300/30 px-3.5 py-2 text-xs font-extrabold text-ink">{t('tableNotOpen')}</p>
         </div>
       )}
       {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}

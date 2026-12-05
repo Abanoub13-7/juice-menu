@@ -5,7 +5,7 @@ import type { OrderWithItems } from '../types/order'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
 
 type Props = { orders?: OrderWithItems[] }
-type Notice = { id: string; code: string; createdAt: string; total: number }
+type Notice = { id: string; code: string; createdAt: string; total: number; table: number | null }
 
 const SOUND_KEY = 'juice-menu-order-alert-sound'
 const SEEN_ORDERS_KEY = 'juice-menu-seen-order-ids'
@@ -132,6 +132,8 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
         code: order.display_code,
         createdAt: order.created_at,
         total: order.total_amount,
+        // The table is what the barista acts on; the code alone means looking it up.
+        table: order.table_number ?? null,
       }))
       return [...added, ...current].slice(0, 8)
     })
@@ -210,11 +212,11 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       </div>
 
       {notices.length > 0 && (
-        <div className="fixed inset-x-3 top-4 z-[110] mx-auto flex max-h-[80vh] max-w-md flex-col gap-3 overflow-y-auto touch-pan-y sm:inset-x-4" dir="rtl" aria-live="assertive">
+        <div className="pointer-events-none fixed inset-x-3 top-4 z-[110] mx-auto flex max-h-[80vh] max-w-md flex-col gap-3 overflow-y-auto touch-pan-y sm:inset-x-4" dir="rtl" aria-live="assertive">
           {notices.map((notice) => (
             <div
               key={notice.id}
-              className="order-alert-enter relative shrink-0 select-none overflow-hidden rounded-2xl border border-amber-200/60 bg-accent-98 text-brand-17 shadow-2xl shadow-black/25 touch-pan-y"
+              className="order-alert-enter pointer-events-auto relative shrink-0 select-none overflow-hidden rounded-2xl border border-amber-200/60 bg-accent-98 text-brand-17 shadow-2xl shadow-black/25 touch-pan-y"
               role="status"
               style={{
                 transform: dismissedNotices[notice.id]
@@ -279,7 +281,12 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
                     <p className="font-display text-base font-extrabold">وصل طلب جديد!</p>
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">طلب جديد</span>
                   </div>
-                  <p className="mt-1 text-sm text-muted-36">رقم الطلب <b dir="ltr" className="font-mono text-accent-ink-38">{notice.code}</b></p>
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-36">
+                    <span>رقم الطلب <b dir="ltr" className="font-mono text-accent-ink-38">{notice.code}</b></span>
+                    {notice.table ? (
+                      <span className="rounded-md bg-emerald-700 px-2 py-0.5 text-[12px] font-extrabold text-white">طاولة {notice.table}</span>
+                    ) : null}
+                  </p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-43b">
                     <span>{new Date(notice.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
                     <span className="font-bold text-brand-17">{notice.total} ج.م</span>

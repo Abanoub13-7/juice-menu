@@ -1,23 +1,26 @@
 import { X } from 'lucide-react'
 
 /**
- * The last step before a table is closed.
+ * The last step before a table is opened or closed.
  *
- * Closing a table cuts off everyone sitting at it: their page stops taking
- * orders until someone scans the card again. That is too much to hang on a
- * single tap on a small ×, so the tap opens this and names the table.
+ * Closing cuts off everyone sitting at that table until staff open it again, so
+ * that is too much to hang on a single tap: the tap opens this and names the
+ * table, in both directions.
  */
-export default function CloseTableDialog({
+export default function TableStateDialog({
   tableNumber,
+  mode,
   busy,
   onCancel,
   onConfirm,
 }: {
   tableNumber: number
+  mode: 'open' | 'close'
   busy?: boolean
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const closing = mode === 'close'
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-3 pb-3 sm:items-center sm:pb-0">
       <div
@@ -28,7 +31,7 @@ export default function CloseTableDialog({
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="close-table-title" className="font-display text-lg font-bold text-ink">
-            إغلاق طاولة {tableNumber}؟
+            {closing ? `إغلاق طاولة ${tableNumber}؟` : `فتح طاولة ${tableNumber}؟`}
           </h2>
           <button
             type="button"
@@ -41,7 +44,9 @@ export default function CloseTableDialog({
         </div>
 
         <p className="mt-2 text-[13px] leading-6 text-muted-50">
-          اللي قاعدين على الطاولة دي مش هيقدروا يطلبوا تاني، إلا لما حد يمسح الكود من جديد. الطلبات اللي اتعملت بتفضل زي ما هي.
+          {closing
+            ? 'اللي قاعدين على الطاولة دي مش هيقدروا يطلبوا تاني، والكود مش هيفتح طلب إلا لما حد يفتحها من هنا. الطلبات اللي اتعملت بتفضل زي ما هي.'
+            : 'الطاولة هتبقى مفتوحة، وأي حد يمسح الكود بتاعها هيقدر يطلب.'}
         </p>
 
         <div className="mt-4 flex gap-2">
@@ -49,9 +54,9 @@ export default function CloseTableDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="h-11 flex-1 rounded-xl bg-clay-500 text-sm font-extrabold text-white active:scale-[0.99] disabled:opacity-50"
+            className={`h-11 flex-1 rounded-xl text-sm font-extrabold text-white active:scale-[0.99] disabled:opacity-50 ${closing ? 'bg-clay-500' : 'bg-brand'}`}
           >
-            {busy ? 'جارٍ الإغلاق…' : `إغلاق طاولة ${tableNumber}`}
+            {busy ? 'لحظة…' : closing ? `إغلاق طاولة ${tableNumber}` : `فتح طاولة ${tableNumber}`}
           </button>
           <button
             type="button"

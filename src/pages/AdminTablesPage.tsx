@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Download, QrCode } from 'lucide-react'
-import CloseTableDialog from '../components/CloseTableDialog'
+import TableStateDialog from '../components/TableStateDialog'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { closeTable, listTables, setTableCount, TableError, type ShopTable } from '../lib/tables'
+import { closeTable, listTables, setTableCount, staffOpenTable, TableError, type ShopTable } from '../lib/tables'
 import { downloadTableSheet } from '../lib/tableSheet'
 
 /**
@@ -29,7 +29,7 @@ export default function AdminTablesPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<number | null>(null)
+  const [confirming, setConfirming] = useState<{ table: number; mode: 'open' | 'close' } | null>(null)
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -103,6 +103,9 @@ export default function AdminTablesPage() {
         slug: shop.id,
         shopNameAr: shop.name_ar,
         shopNameEn: shop.name_en,
+        brandColor: shop.brand_color,
+        logoUrl: shop.logo_url,
+        phone: shop.phone,
         tables: tables.map((table) => table.table_number),
       })
     } catch {
@@ -112,16 +115,22 @@ export default function AdminTablesPage() {
     }
   }
 
-  async function handleClose(tableNumber: number) {
+  async function handleToggle(tableNumber: number, mode: 'open' | 'close') {
     setConfirming(null)
     setBusy(true)
     setError(null)
+    setNotice(null)
     try {
-      await closeTable(tableNumber, shop.id)
+      if (mode === 'open') {
+        await staffOpenTable(tableNumber, shop.id)
+        setNotice(`اتفتحت طاولة ${tableNumber}`)
+      } else {
+        await closeTable(tableNumber, shop.id)
+        setNotice(`اتقفلت طاولة ${tableNumber}`)
+      }
       await refresh()
-      setNotice(`اتقفلت طاولة ${tableNumber}`)
     } catch (err) {
-      setError(err instanceof TableError ? err.userMessage : 'تعذر إغلاق الطاولة')
+      setError(err instanceof TableError ? err.userMessage : 'تعذر تحديث الطاولة')
     } finally {
       setBusy(false)
     }
@@ -203,17 +212,15 @@ export default function AdminTablesPage() {
                       <div key={table.table_number} className={`rounded-2xl border px-3 py-2.5 ${open ? 'border-brand/40 bg-brand-94b' : 'border-line bg-white'}`}>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[13px] font-extrabold text-ink">طاولة {table.table_number}</span>
-                          {open && (
-                            <button
-                              type="button"
-                              onClick={() => void handleClose(table.table_number)}
-                              disabled={busy}
-                              aria-label={`إغلاق طاولة ${table.table_number}`}
-                              className="shrink-0 rounded-full border border-clay-500/40 px-2 py-0.5 text-[11px] font-extrabold text-clay-500 active:scale-95 disabled:opacity-50"
-                            >
-                              إغلاق الطاولة
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setConfirming({ table: table.table_number, mode: open ? 'close' : 'open' })}
+                            disabled={busy}
+                            aria-label={`${open ? 'إغلاق' : 'فتح'} طاولة ${table.table_number}`}
+                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-extrabold active:scale-95 disabled:opacity-50 ${open ? 'border-clay-500/40 text-clay-500' : 'border-brand/40 text-brand-strong'}`}
+                          >
+                            {open ? 'إغلاق الطاولة' : 'فتح الطاولة'}
+                          </button>
                         </div>
                         <p className={`mt-1 text-[11px] font-bold ${open ? 'text-brand-strong' : 'text-muted-50'}`}>
                           {open ? `مفتوحة · ${table.orders_count} طلب` : 'مقفولة'}
@@ -228,12 +235,13 @@ export default function AdminTablesPage() {
         )}
       </div>
 
-      {confirming !== null && (
-        <CloseTableDialog
-          tableNumber={confirming}
+      {confirming && (
+        <TableStateDialog
+          tableNumber={confirming.table}
+          mode={confirming.mode}
           busy={busy}
           onCancel={() => setConfirming(null)}
-          onConfirm={() => void handleClose(confirming)}
+          onConfirm={() => void handleToggle(confirming.table, confirming.mode)}
         />
       )}
     </div>

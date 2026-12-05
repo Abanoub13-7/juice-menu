@@ -14,9 +14,12 @@ import { scopedGet, scopedRemove, scopedSet } from './scopedStorage'
 export class TableError extends Error {
   /** Arabic message safe to show to staff or to a guest. */
   userMessage: string
-  constructor(userMessage: string, technicalMessage?: string) {
+  /** Set when the refusal has its own line in the interface. */
+  code?: 'table-closed'
+  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed') {
     super(technicalMessage ?? userMessage)
     this.userMessage = userMessage
+    this.code = code
   }
 }
 
@@ -72,13 +75,26 @@ export async function closeTable(tableNumber: number, shopId = getActiveShopId()
   if (error) throw new TableError('تعذر إغلاق الطاولة', error.message)
 }
 
-/** Opens (or joins) the visit on a table. This is what a scanned card calls. */
+/**
+ * Joins the visit already open on a table. This is what a scanned card calls,
+ * and it can only join: a table nobody opened refuses here, which is what makes
+ * closing a table actually stop the code from taking orders.
+ */
 export async function openTableSession(tableNumber: number, shopId = getActiveShopId()): Promise<TableSession> {
   const { data, error } = await requireClient().rpc('open_table_session', { p_shop_id: shopId, p_table_number: tableNumber })
   if (error || !data) {
+    if (error?.message?.includes('Table is closed')) {
+      throw new TableError('الطاولة مقفولة، كلّم الكاشير من فضلك', error.message, 'table-closed')
+    }
     throw new TableError('الكود مش مقروء، كلّم الكاشير من فضلك', error?.message)
   }
   return data as TableSession
+}
+
+/** Opens a table for new guests. Staff only: the code itself never opens one. */
+export async function staffOpenTable(tableNumber: number, shopId = getActiveShopId()): Promise<void> {
+  const { error } = await requireClient().rpc('staff_open_table', { p_shop_id: shopId, p_table_number: tableNumber })
+  if (error) throw new TableError('تعذر فتح الطاولة', error.message)
 }
 
 /** Whether the guest's session is still open, so the page can say the table closed. */

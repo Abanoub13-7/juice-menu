@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ClipboardList, Download } from 'lucide-react'
-import CloseTableDialog from '../components/CloseTableDialog'
+import TableStateDialog from '../components/TableStateDialog'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -221,8 +221,9 @@ export default function BaristaDashboardPage() {
       )}
 
       {closingTable !== null && (
-        <CloseTableDialog
+        <TableStateDialog
           tableNumber={closingTable}
+          mode="close"
           onCancel={() => setClosingTable(null)}
           onConfirm={() => void handleCloseTable(closingTable)}
         />
