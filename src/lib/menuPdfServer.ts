@@ -11,6 +11,7 @@
 import QRCode from 'qrcode'
 import {
   buildMenuSections,
+  menuPaletteFor,
   measureHtml,
   pageCount,
   renderHtml,
@@ -32,6 +33,9 @@ export interface MenuPdfResult {
   pages: number
   /** One JPEG data URL per page, for the preview the owner approves before downloading. */
   previews?: string[]
+  /** The finished sheet and its measurements, kept for tests that inspect the layout. */
+  html?: string
+  heights?: MenuHeights
 }
 
 const A3_WIDTH = '420mm'
@@ -68,7 +72,11 @@ export async function menuInputFrom(source: MenuSource, shopId: string, baseUrl:
     errorCorrectionLevel: 'H',
     width: 512,
   })
-  return { shop, sections, qrSvg, menuUrl, baseUrl }
+  const palette = menuPaletteFor(
+    text(source.shop.brand_color),
+    (source.shop.theme_overrides as Record<string, string> | null) ?? undefined,
+  )
+  return { shop, sections, palette, qrSvg, menuUrl, baseUrl }
 }
 
 function launchOptions(serverless: boolean, chromiumArgs: string[]) {
@@ -80,6 +88,81 @@ function launchOptions(serverless: boolean, chromiumArgs: string[]) {
       : process.env.CHROME_PATH || '/usr/bin/google-chrome',
     headless: true as const,
   }
+}
+
+/**
+ * Section photos are printed at 15mm, so a 960px file would be embedded at several times the
+ * size it is drawn at - which is most of the PDF's weight. Each photo is measured and redrawn
+ * once at the size it is actually printed, and a photo too small to sit large in the band is
+ * marked so the sheet frames it smaller instead of stretching it into mush.
+ */
+async function prepareImages(
+  page: { evaluate: <T>(fn: (list: string[]) => Promise<T>, list: string[]) => Promise<T> },
+  input: MenuPrintInput,
+): Promise<void> {
+  const urls = Array.from(
+    new Set(
+      input.sections
+        .map((section) => section.imageUrl)
+        .filter((url): url is string => Boolean(url)),
+    ),
+  )
+  const logo = input.shop.logoUrl
+  const all = logo ? [...urls, logo] : urls
+  if (!all.length) return
+  const prepared = await page.evaluate(async (list: string[]) => {
+    const out: Record<string, { src: string; small: boolean }> = {}
+    await Promise.all(
+      list.map(
+        (url) =>
+          new Promise<void>((resolve) => {
+            const image = new Image()
+            image.crossOrigin = 'anonymous'
+            image.onload = () => {
+              const longest = Math.max(image.naturalWidth, image.naturalHeight)
+              const target = 220
+              const scale = Math.min(1, target / Math.max(1, longest))
+              const width = Math.max(1, Math.round(image.naturalWidth * scale))
+              const height = Math.max(1, Math.round(image.naturalHeight * scale))
+              const canvas = document.createElement('canvas')
+              canvas.width = width
+              canvas.height = height
+              const context = canvas.getContext('2d')
+              if (context) {
+                context.drawImage(image, 0, 0, width, height)
+                try {
+                  out[url] = { src: canvas.toDataURL('image/jpeg', 0.86), small: longest < 300 }
+                } catch {
+                  // a photo the page is not allowed to read stays as it is
+                }
+              }
+              resolve()
+            }
+            // An SVG here is a flat illustration, not a photograph: in a 15mm frame it reads
+            // as an empty box, so the band shows the category initial instead.
+            image.onerror = () => {
+              // A photo that will not load leaves no frame at all, never an empty white box.
+              out[url] = { src: '', small: false }
+              resolve()
+            }
+            if (/\.svg($|\?)/i.test(url)) {
+              out[url] = { src: '', small: false }
+              resolve()
+              return
+            }
+            image.src = url
+          }),
+      ),
+    )
+    return out
+  }, all)
+  input.sections = input.sections.map((section) => {
+    const ready = section.imageUrl ? prepared[section.imageUrl] : undefined
+    if (!ready) return section
+    if (!ready.src) return { ...section, imageUrl: '' }
+    return { ...section, imageUrl: ready.src, imageSmall: ready.small }
+  })
+  if (logo && prepared[logo]) input.shop = { ...input.shop, logoUrl: prepared[logo].src }
 }
 
 /** Fonts and photos have to be in place before anything is measured or printed. */
@@ -118,6 +201,7 @@ export async function buildMenuPdf(input: MenuPrintInput, withPreviews = false):
   })
   try {
     const page = await browser.newPage()
+    await prepareImages(page, input)
     await page.setContent(measureHtml(input), { waitUntil: 'load', timeout: 25000 })
     await settle(page)
     const heights = (await page.evaluate(() => {
@@ -129,7 +213,8 @@ export async function buildMenuPdf(input: MenuPrintInput, withPreviews = false):
       return map
     })) as MenuHeights
     const pages = pageCount(input, heights)
-    await page.setContent(renderHtml(input, heights), { waitUntil: 'load', timeout: 25000 })
+    const html = renderHtml(input, heights)
+    await page.setContent(html, { waitUntil: 'load', timeout: 25000 })
     await settle(page)
     const previews = withPreviews
       ? await (async () => {
@@ -150,7 +235,7 @@ export async function buildMenuPdf(input: MenuPrintInput, withPreviews = false):
       preferCSSPageSize: true,
       margin: { top: '0', right: '0', bottom: '0', left: '0' },
     })
-    return { pdf: new Uint8Array(pdf), pages, previews }
+    return { pdf: new Uint8Array(pdf), pages, previews, html, heights }
   } finally {
     await browser.close().catch(() => undefined)
   }

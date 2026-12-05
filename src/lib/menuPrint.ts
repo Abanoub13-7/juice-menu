@@ -1,25 +1,20 @@
 /**
  * The printable A3 menu for one shop.
  *
- * This is the same sheet that used to be produced by hand for the owner: four columns per
- * page, right to left, a green band over every category with its photo and its two names,
- * and one row per product carrying the name and its price chips. Everything on it comes
- * from the shop's own rows - its categories, its products, its sizes, its add-ons, its
- * name, phone, address and logo - so any shop gets its own menu out of this one path.
+ * One grid, one type scale, one chip, one band: every page is built from four columns of
+ * 94.75mm with 7mm gutters, and every colour is a role taken from the shop's own palette,
+ * so a shop with different colours gets the same sheet in its own colours. The layout is
+ * balanced rather than filled: the packer aims every column at the same height, which is
+ * what keeps the four columns ending on one line at the foot of the page.
  *
- * The sheet is built as plain HTML with its own stylesheet and printed from a hidden
- * frame: the browser lays it out, so the Arabic shapes correctly, the text stays vector in
- * the PDF, and the page box is a real 420x297mm sheet. Nothing here draws into a canvas,
- * which is what keeps the printed text sharp at any zoom.
- *
- * The split between `measureHtml` and `renderHtml` is deliberate: column packing needs the
- * real height of every row, and heights only exist once the browser has laid the rows out.
- * The exporter writes the measuring document into a frame, reads the heights, and calls
- * `renderHtml` with them.
+ * The sheet is plain HTML with its own stylesheet. The server prints it in a headless
+ * browser, so the Arabic shapes correctly, the text stays vector, and the page box is a real
+ * 420x297mm sheet.
  */
 
 import type { CatalogRow } from './catalog'
 import type { MenuBundle } from './menuBundle'
+import { themeVarsFor, varsToHex, isHexColor } from './theme'
 
 export interface MenuPrintShop {
   id: string
@@ -29,6 +24,28 @@ export interface MenuPrintShop {
   address: string | null
   logoUrl: string | null
   currencyLabel: string
+}
+
+/**
+ * The colour roles the sheet draws with. Every one of them comes from the shop's theme, so
+ * nothing on the page is a one-off colour: a shop that picks another colour gets a menu in
+ * that colour, from the ground up.
+ */
+export interface MenuPalette {
+  ground: string
+  groundWarm: string
+  bandFrom: string
+  bandTo: string
+  bandInk: string
+  accent: string
+  accentDeep: string
+  ink: string
+  muted: string
+  rule: string
+  chip: [string, string, string, string]
+  chipInk: string
+  cardFrom: string
+  cardTo: string
 }
 
 export interface MenuPrintSize {
@@ -52,42 +69,89 @@ export interface MenuPrintSection {
   name: string
   nameEn: string | null
   imageUrl: string | null
+  /** True when the photo is too small to sit large in the band, so it gets the small frame. */
+  imageSmall?: boolean
   items: MenuPrintItem[]
-  /** The add-ons box is drawn as a bordered block instead of a category band. */
   isAddons?: boolean
 }
 
 export interface MenuPrintInput {
   shop: MenuPrintShop
   sections: MenuPrintSection[]
+  palette: MenuPalette
   /** The serialized <svg> of the shop's QR code. */
   qrSvg: string
   /** What the code opens, shown under it. */
   menuUrl: string
-  /**
-   * Where the app is served from, for the photos and fonts that live on it. The browser
-   * fills it from its own location; the server-side render has no location of its own, so
-   * it passes its host here and every root-relative asset becomes absolute.
-   */
+  /** Where the app is served from, for photos and fonts that live on it. */
   baseUrl?: string
 }
 
 /** Heights of every measured row, keyed by its data-h id, in CSS pixels. */
 export type MenuHeights = Record<string, number>
 
+// --- palette -----------------------------------------------------------------
+
+function hexToRgb(hex: string): [number, number, number] {
+  const value = hex.replace('#', '')
+  const full = value.length === 3 ? value.split('').map((c) => c + c).join('') : value
+  return [
+    parseInt(full.slice(0, 2), 16) || 0,
+    parseInt(full.slice(2, 4), 16) || 0,
+    parseInt(full.slice(4, 6), 16) || 0,
+  ]
+}
+
+/** Darkens a colour toward black by `amount` (0..1), for the chip ramp. */
+function deepen(hex: string, amount: number): string {
+  const [r, g, b] = hexToRgb(hex)
+  const mix = (channel: number) => Math.max(0, Math.min(255, Math.round(channel * (1 - amount))))
+  return `#${[mix(r), mix(g), mix(b)].map((c) => c.toString(16).padStart(2, '0')).join('')}`
+}
+
+function rgba(hex: string, alpha: number): string {
+  const [r, g, b] = hexToRgb(hex)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+/** The roles, derived from the shop's own theme tokens. */
+export function menuPaletteFor(brandColor: string | null | undefined, overrides?: Record<string, string>): MenuPalette {
+  const vars = themeVarsFor(isHexColor(brandColor) ? brandColor : null, overrides)
+  const hex = (key: string) => varsToHex(vars[key] ?? '#2f805e')
+  const brand = hex('brand')
+  const accent = hex('accent')
+  return {
+    ground: hex('accent-99'),
+    groundWarm: hex('accent-96'),
+    bandFrom: hex('brand-19'),
+    bandTo: hex('brand'),
+    bandInk: hex('on-hero'),
+    accent,
+    accentDeep: hex('accent-51'),
+    ink: hex('brand-17'),
+    muted: hex('brand-34'),
+    rule: rgba(brand, 0.16),
+    // one chip component, four steps of the same accent so sizes stay distinguishable
+    chip: [deepen(accent, 0.32), deepen(accent, 0.18), deepen(accent, 0.06), accent],
+    chipInk: '#ffffff',
+    cardFrom: '#ffffff',
+    cardTo: hex('accent-98'),
+  }
+}
+
 // --- page geometry -----------------------------------------------------------
-/** A4/A3 millimetres are laid out by the browser at 96dpi. */
+
 const PX_PER_MM = 3.7795275591
-/** A little slack on every measured height: fonts round differently per device. */
 const MEASURE_SLACK = 1.03
-/** The column box inside a page, in mm (297 - 8 - 6 header/footer - 240 columns). */
-const COLUMN_CAP = 240
-/** The info card needs at least this much left in a column to be worth placing. */
-const CARD_MIN = 72
-/** A column split never leaves a sliver shorter than this. */
-const MIN_PIECE = 30
+/** The column box inside a page: 297 - 9 - 8 margins - 26 header - 5 gap - 8 footer - 4 gap. */
+const COLUMN_CAP = 237
+/** The thin strip a section reopens with in a later column: no photo, one line. */
+const CONT_HEAD = 8
+/** A section that is being cut keeps at least this many rows in the piece, so a column never
+ *  ends on two stray lines under a fresh band. */
+const MIN_PIECE_ROWS = 2
 const COLUMNS_PER_PAGE = 4
-const SECTION_GAP = 2.2
+const SECTION_GAP = 3
 
 function mm(px: number): number {
   return (px / PX_PER_MM) * MEASURE_SLACK
@@ -99,21 +163,16 @@ function money(value: number): string {
 }
 
 function esc(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+function abs(url: string, base?: string): string {
+  if (!url || !base || /^(https?:|data:|blob:)/i.test(url)) return url
+  return url.startsWith('/') ? `${base.replace(/\/$/, '')}${url}` : url
 }
 
 // --- the shop's own data into sections ---------------------------------------
 
-/**
- * Groups the shop's catalog rows into the sections the menu prints: one per category in
- * the category order, sub-headings where the category has subcategories, and one product
- * row per product with all of its sizes as chips. Inactive rows are left out, exactly as
- * the customer menu leaves them out.
- */
 export function buildMenuSections(bundle: MenuBundle): MenuPrintSection[] {
   const categories = (bundle.categories as unknown as Record<string, unknown>[])
     .filter((row) => row.is_active !== false)
@@ -209,7 +268,6 @@ export function buildMenuSections(bundle: MenuBundle): MenuPrintSection[] {
   return sections
 }
 
-/** How many products the sheet prints, for the line under the shop name in the card. */
 export function countProducts(sections: MenuPrintSection[]): number {
   return sections.reduce(
     (total, section) =>
@@ -220,83 +278,107 @@ export function countProducts(sections: MenuPrintSection[]): number {
 
 // --- markup ------------------------------------------------------------------
 
-function chips(product: MenuPrintProduct): string {
-  return product.sizes
-    .map((size, index) => {
-      const label = size.label ? `<u>${esc(size.label)}</u>` : ''
-      return `<i class="c${Math.min(index, 3)}">${label}<b>${esc(money(size.price))}</b></i>`
-    })
-    .join('')
+function chips(product: MenuPrintProduct, palette: MenuPalette): string {
+  // The shop orders sizes largest first; the sheet reads them smallest first, so the price
+  // grows in reading order. The colour step stays tied to the size, not to where it sits.
+  const ordered = product.sizes
+    .map((size, index) => ({ size, step: palette.chip[Math.min(index, 3)] }))
+    .reverse()
+  const many = ordered.length > 3 ? ' n4' : ''
+  return (
+    `<div class="chips${many}">` +
+    ordered
+      .map(({ size, step }) => {
+        const label = size.label ? `<u>${esc(size.label)}</u>` : ''
+        return `<i class="chip" style="--chip:${step}">${label}<b>${esc(money(size.price))}</b></i>`
+      })
+      .join('') +
+    '</div>'
+  )
 }
 
-function itemHtml(item: MenuPrintItem, uid: string): string {
+function itemHtml(item: MenuPrintItem, uid: string, palette: MenuPalette): string {
   if (item.kind === 'sub') return `<div class="subhead" data-h="${esc(uid)}">${esc(item.text)}</div>`
   const product = item.product
-  const season = product.seasonal ? '<em class="season">حسب الموسم</em>' : ''
+  const season = product.seasonal ? '<em class="season">موسمي</em>' : ''
   return (
     `<div class="prow" data-h="${esc(uid)}">` +
     `<div class="pname"><b>${esc(product.name)}${season}</b><span>${esc(product.nameEn ?? '')}</span></div>` +
-    `<div class="chips">${chips(product)}</div></div>`
+    `${chips(product, palette)}</div>`
   )
 }
 
-function abs(url: string, base?: string): string {
-  if (!url || !base || /^(https?:|data:|blob:)/i.test(url)) return url
-  return url.startsWith('/') ? `${base.replace(/\/$/, '')}${url}` : url
+/** The letter that stands in for a section with no photograph: the name without its article. */
+function initial(name: string): string {
+  const trimmed = name.trim()
+  const bare = trimmed.length > 3 && trimmed.startsWith('ال') ? trimmed.slice(2) : trimmed
+  return bare.charAt(0)
 }
 
 function bandHtml(section: MenuPrintSection, continued: boolean, base?: string): string {
-  const photo = continued
-    ? '<span class="ph"></span>'
-    : section.imageUrl
-      ? `<img src="${esc(abs(section.imageUrl, base))}" alt="">`
-      : ''
-  const tail = continued ? '<em class="cont">تكملة</em>' : ''
+  // A section that carries on in the next column reopens on a thin labelled strip: repeating
+  // the full band with its photo a second time reads as a new section, not the same one.
+  if (continued) {
+    return (
+      `<div class="cathead cont"><b>${esc(section.name)}</b>` +
+      `<em>تكملة</em><i class="rule"></i></div>`
+    )
+  }
+  const photo = section.imageUrl
+    ? `<img class="shot${section.imageSmall ? ' sm' : ''}" src="${esc(abs(section.imageUrl, base))}" alt="">`
+    : `<span class="ph">${esc(initial(section.name))}</span>`
   return (
-    `<div class="cathead${continued ? ' cont' : ''}">${photo}` +
-    `<div class="t"><b>${esc(section.name)}${tail}</b><span>${esc(section.nameEn ?? '')}</span></div></div>`
+    `<div class="cathead">${photo}` +
+    `<div class="t"><b>${esc(section.name)}</b>` +
+    `<span>${esc(section.nameEn ?? '')}</span><i class="rule"></i></div></div>`
   )
 }
 
-function sectionBodyHtml(section: MenuPrintSection, items: MenuPrintItem[], continued: boolean, base?: string): string {
+function sectionBodyHtml(
+  section: MenuPrintSection,
+  items: MenuPrintItem[],
+  continued: boolean,
+  palette: MenuPalette,
+  base?: string,
+): string {
   if (section.isAddons) {
-    const rows = items.map((item, index) => itemHtml(item, `addons-${index}`)).join('')
+    const rows = items.map((item, index) => itemHtml(item, `addons-${index}`, palette)).join('')
     return `<div class="addons"><div class="ah">${esc(section.name)}<span>${esc(
       (section.nameEn ?? '').toUpperCase(),
     )}</span></div>${rows}</div>`
   }
-  const body = items.map((item, index) => itemHtml(item, `${section.id}-${index}`)).join('')
+  const body = items.map((item, index) => itemHtml(item, `${section.id}-${index}`, palette)).join('')
   return `<div class="cat">${bandHtml(section, continued, base)}${body}</div>`
 }
 
 // --- measuring ---------------------------------------------------------------
 
-/**
- * The document the exporter measures in: every row of every section laid out in one
- * narrow column at the real column width, each tagged with the id the packer looks up.
- */
 export function measureHtml(input: MenuPrintInput): string {
   const blocks = input.sections
     .map((section) => {
       if (section.isAddons) {
-        const rows = section.items
-          .map((item, index) => itemHtml(item, `addons-${index}`))
-          .join('')
+        const rows = section.items.map((item, index) => itemHtml(item, `addons-${index}`, input.palette)).join('')
         return `<div class="cat"><div data-h="H-${esc(section.id)}"><div class="addons"><div class="ah">${esc(
           section.name,
         )}<span>${esc((section.nameEn ?? '').toUpperCase())}</span></div></div></div>${rows}</div>`
       }
       const head = `<div data-h="H-${esc(section.id)}">${bandHtml(section, false, input.baseUrl)}</div>`
-      const body = section.items.map((item, index) => itemHtml(item, `${section.id}-${index}`)).join('')
+      const body = section.items
+        .map((item, index) => itemHtml(item, `${section.id}-${index}`, input.palette))
+        .join('')
       return `<div class="cat">${head}${body}</div>`
     })
     .join('')
-  return document_(`<section class="page measure-page"><div class="cols measure-cols">${blocks}</div></section>`, 'measure', input.baseUrl)
+  return document_(
+    `<section class="page measure-page"><div class="cols measure-cols">${blocks}</div></section>`,
+    'measure',
+    input,
+  )
 }
 
 // --- packing -----------------------------------------------------------------
 
-interface PackedItem {
+export interface PackedItem {
   section: MenuPrintSection
   continued: boolean
   items: MenuPrintItem[]
@@ -307,173 +389,158 @@ interface PreparedSection {
   headHeight: number
   items: { item: MenuPrintItem; height: number }[]
   total: number
+  /** True once the section has already started in an earlier column: it opens on the strip. */
+  continued: boolean
+}
+
+export interface PackedColumn {
+  blocks: PackedItem[]
+  used: number
 }
 
 function prepare(sections: MenuPrintSection[], heights: MenuHeights): PreparedSection[] {
   return sections.map((section) => {
-    const headHeight = mm(heights[`H-${section.id}`] ?? 60)
+    const headHeight = mm(heights[`H-${section.id}`] ?? 80)
     const items = section.items.map((item, index) => ({
       item,
       height: mm(heights[section.isAddons ? `addons-${index}` : `${section.id}-${index}`] ?? 40),
     }))
     const body = items.reduce((total, entry) => total + entry.height, 0)
-    return { section, headHeight, items, total: headHeight + body + SECTION_GAP }
+    return { section, headHeight, items, total: headHeight + body + SECTION_GAP, continued: false }
   })
 }
 
 /**
- * Fills one page's columns, in order, out of what is left. A section that fits stays whole;
- * one that does not fit in the space left is split at the last row that still leaves a
- * readable piece on both sides, and the rest continues in the next column under a
- * "تكملة" band.
+ * Fills columns one after another, each as tall as `height` allows, cutting a section at the
+ * row where the column runs out and reopening it on the continuation strip in the next one.
+ * Every column ends within a row of `height`, which is what makes the four columns of a sheet
+ * end on one line.
  */
-interface PackedColumn {
-  blocks: PackedItem[]
-  used: number
-}
-
-function packPage(queue: PreparedSection[]): { columns: PackedColumn[]; rest: PreparedSection[] } {
+function fillColumns(prepared: PreparedSection[], height: number): PackedColumn[] {
   const columns: PackedColumn[] = []
-  let column: PackedItem[] = []
-  let used = 0
-  const remaining = queue.slice()
+  const queue = prepared.map((entry) => ({ ...entry }))
 
-  const closeColumn = () => {
-    if (column.length) columns.push({ blocks: column, used })
-    column = []
-    used = 0
-  }
+  while (queue.length && columns.length < 60) {
+    const column: PackedItem[] = []
+    let used = 0
+    while (queue.length) {
+      const next = queue[0]
+      const head = next.continued ? CONT_HEAD : next.headHeight
+      const space = height - used
+      const body = (items: PreparedSection['items']) => items.reduce((total, entry) => total + entry.height, 0)
 
-  while (remaining.length && columns.length < COLUMNS_PER_PAGE) {
-    const next = remaining[0]
-    const space = COLUMN_CAP - used
-
-    if (!next.items.length) {
-      if (next.total <= space || !column.length) {
-        column.push({ section: next.section, continued: false, items: [] })
-        used += next.total
-        remaining.shift()
+      if (!next.items.length) {
+        if (head + SECTION_GAP > space && column.length) break
+        column.push({ section: next.section, continued: next.continued, items: [] })
+        used += head + SECTION_GAP
+        queue.shift()
         continue
       }
-      closeColumn()
-      continue
-    }
 
-    if (next.total <= space) {
-      column.push({ section: next.section, continued: false, items: next.items.map((entry) => entry.item) })
-      used += next.total
-      remaining.shift()
-      continue
-    }
-
-    if (space >= MIN_PIECE && next.total > COLUMN_CAP) {
-      // A section taller than a whole column has to be cut. The cut goes as deep as the
-      // column allows, so a two-column section fills exactly two columns instead of
-      // spilling a short remainder into a third.
-      const limit = Math.min(space, COLUMN_CAP)
-      let best: { score: number; take: number } | null = null
-      let running = next.headHeight
-      for (let index = 0; index < next.items.length; index += 1) {
-        running += next.items[index].height
-        const tail =
-          next.headHeight +
-          next.items.slice(index + 1).reduce((total, entry) => total + entry.height, 0) +
-          SECTION_GAP
-        if (running <= limit && running >= MIN_PIECE && tail >= MIN_PIECE) {
-          if (!best || running >= best.score) best = { score: running, take: index + 1 }
-        }
+      let take = 0
+      let filled = head
+      while (take < next.items.length && filled + next.items[take].height <= space) {
+        filled += next.items[take].height
+        take += 1
       }
-      if (best) {
-        const taken = next.items.slice(0, best.take)
-        column.push({
-          section: next.section,
-          continued: false,
-          items: taken.map((entry) => entry.item),
-        })
-        used += next.headHeight + taken.reduce((total, entry) => total + entry.height, 0) + SECTION_GAP
-        closeColumn()
-        const left = next.items.slice(best.take)
-        remaining[0] = {
+
+      if (take === next.items.length) {
+        column.push({ section: next.section, continued: next.continued, items: next.items.map((entry) => entry.item) })
+        used += filled + SECTION_GAP
+        queue.shift()
+        continue
+      }
+
+      // A couple of rows under a fresh band at the foot of a column reads as a stray scrap:
+      // close the column and let the section start clean at the top of the next one, unless
+      // there is nothing in the column yet, in which case the rows have to go somewhere.
+      if (take >= MIN_PIECE_ROWS || !column.length) {
+        if (take === 0) take = 1
+        const items = next.items.slice(0, take)
+        column.push({ section: next.section, continued: next.continued, items: items.map((entry) => entry.item) })
+        used += head + body(items) + SECTION_GAP
+        const left = next.items.slice(take)
+        queue[0] = {
           section: next.section,
           headHeight: next.headHeight,
           items: left,
-          total: next.headHeight + left.reduce((total, entry) => total + entry.height, 0) + SECTION_GAP,
+          total: CONT_HEAD + body(left) + SECTION_GAP,
+          continued: true,
         }
-        continue
       }
+      break
     }
-
-    if (column.length) {
-      closeColumn()
-      continue
-    }
-
-    let take = 0
-    let height = next.headHeight
-    while (take < next.items.length && height + next.items[take].height <= COLUMN_CAP) {
-      height += next.items[take].height
-      take += 1
-    }
-    if (take === 0) take = 1
-    column.push({ section: next.section, continued: false, items: next.items.slice(0, take).map((entry) => entry.item) })
-    closeColumn()
-    const left = next.items.slice(take)
-    if (left.length) {
-      remaining[0] = {
-        section: next.section,
-        headHeight: next.headHeight,
-        items: left,
-        total: next.headHeight + left.reduce((total, entry) => total + entry.height, 0) + SECTION_GAP,
-      }
-    } else {
-      remaining.shift()
-    }
+    if (!column.length) break
+    columns.push({ blocks: column, used })
   }
-
-  if (column.length) columns.push({ blocks: column, used })
-  return { columns, rest: remaining }
+  return columns
 }
 
-interface MenuPage {
+export interface MenuPage {
   columns: PackedColumn[]
-  used: number
-  card: boolean
 }
 
-function layout(sections: MenuPrintSection[], heights: MenuHeights): MenuPage[] {
-  const pages: MenuPage[] = []
-  let queue = prepare(sections, heights)
-  let guard = 0
-  while (queue.length && guard < 40) {
-    guard += 1
-    const { columns, rest } = packPage(queue)
-    if (!columns.length) break
-    // Where the last column ended, so the info card can fill what is left of it.
-    const used = columns[columns.length - 1]?.used ?? 0
-    pages.push({ columns, used, card: false })
-    queue = rest
-  }
-  if (!pages.length) pages.push({ columns: [], used: 0, card: false })
+/** The card at the end of the menu is packed like a block so the columns balance around it. */
+const ABOUT_ID = 'about'
+const ABOUT_HEIGHT = 80
 
-  // The card takes the first place that has room for it: the leftover of the last column
-  // of the first page, otherwise of the last page. That is how the printed sheets have
-  // always looked - the card sits under the last column of the page, not on a page of its own.
-  const first = pages[0]
-  if (COLUMN_CAP - first.used >= CARD_MIN) first.card = true
-  else {
-    const lastPage = pages[pages.length - 1]
-    if (COLUMN_CAP - lastPage.used >= CARD_MIN) lastPage.card = true
-    else if (pages.length === 1) first.card = true
+function aboutPrepared(): PreparedSection {
+  return {
+    section: { id: ABOUT_ID, name: '', nameEn: '', items: [] } as unknown as MenuPrintSection,
+    headHeight: ABOUT_HEIGHT,
+    items: [],
+    total: ABOUT_HEIGHT,
+    continued: false,
   }
-  return pages
+}
+
+export function layoutMenu(sections: MenuPrintSection[], heights: MenuHeights): MenuPage[] {
+  const prepared = [...prepare(sections, heights), aboutPrepared()]
+  const total = prepared.reduce((sum, entry) => sum + entry.total, 0)
+  const fewestPages = Math.max(1, Math.ceil(total / (COLUMN_CAP * COLUMNS_PER_PAGE)))
+
+  // The sheet that uses the fewest pages wins, and inside it the columns are made as short as
+  // they can be while still fitting: that is what spreads a short last sheet over all four of
+  // its columns instead of filling two and leaving two blank.
+  for (let pages = fewestPages; pages <= 12; pages += 1) {
+    const budget = pages * COLUMNS_PER_PAGE
+    if (fillColumns(prepared, COLUMN_CAP).length > budget) continue
+    let low = 40
+    let high = COLUMN_CAP
+    let best: PackedColumn[] | null = null
+    for (let step = 0; step < 12; step += 1) {
+      const middle = (low + high) / 2
+      const columns = fillColumns(prepared, middle)
+      if (columns.length <= budget) {
+        best = columns
+        high = middle
+      } else {
+        low = middle
+      }
+    }
+    const columns = best ?? fillColumns(prepared, COLUMN_CAP)
+    const out: MenuPage[] = []
+    for (let index = 0; index < columns.length; index += COLUMNS_PER_PAGE) {
+      out.push({ columns: columns.slice(index, index + COLUMNS_PER_PAGE) })
+    }
+    while (out.length < pages) out.push({ columns: [] })
+    return out
+  }
+
+  const columns = fillColumns(prepared, COLUMN_CAP)
+  const out: MenuPage[] = []
+  for (let index = 0; index < columns.length; index += COLUMNS_PER_PAGE) {
+    out.push({ columns: columns.slice(index, index + COLUMNS_PER_PAGE) })
+  }
+  return out.length ? out : [{ columns: [] }]
 }
 
 // --- the finished sheet ------------------------------------------------------
 
 const PIN_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="#1F7A45" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>'
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>'
 const PHONE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="#1F7A45" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3.5h3.2l1.7 4.3-2.2 1.4a12.4 12.4 0 0 0 5.9 5.9l1.4-2.2 4.3 1.7v3.2a1.6 1.6 0 0 1-1.8 1.6A16.6 16.6 0 0 1 2.9 5.3a1.6 1.6 0 0 1 1.6-1.8z"/></svg>'
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3.5h3.2l1.7 4.3-2.2 1.4a12.4 12.4 0 0 0 5.9 5.9l1.4-2.2 4.3 1.7v3.2a1.6 1.6 0 0 1-1.8 1.6A16.6 16.6 0 0 1 2.9 5.3a1.6 1.6 0 0 1 1.6-1.8z"/></svg>'
 
 function aboutCard(input: MenuPrintInput): string {
   const { shop } = input
@@ -482,15 +549,14 @@ function aboutCard(input: MenuPrintInput): string {
     .filter((section) => !section.isAddons)
     .slice(0, 4)
     .map((section) => section.name)
-  // The line under the shop's name is the shop's own categories and its own product count,
-  // so it stays true for every shop without anyone writing it by hand.
   const blurb = `${names.join('، ')} — أكثر من ${total} صنف على المنيو.`
   const qr = input.qrSvg.replace(/width="[^"]*"/, 'width="100%"').replace(/height="[^"]*"/, 'height="100%"')
+  const logo = shop.logoUrl ? `<img class="clogo" src="${esc(abs(shop.logoUrl, input.baseUrl))}" alt="">` : ''
   return (
     '<div class="about"><div class="glow"></div><div class="bar"></div>' +
-    `<div class="qbox">${qr}</div>` +
+    `<div class="qwrap"><div class="qbox">${qr}</div>${logo}</div>` +
     '<div class="cap">امسح الكود تطلب من المنيو أونلاين</div>' +
-    '<div class="mid"><div class="rule"></div>' +
+    '<div class="mid"><i class="crule"></i>' +
     `<div class="bt">${esc(shop.nameAr)}</div>` +
     `<div class="desc">${esc(blurb)}</div></div>` +
     (shop.address || shop.phone
@@ -507,14 +573,14 @@ function headerHtml(input: MenuPrintInput): string {
   const { shop } = input
   const logo = abs(shop.logoUrl || '/platform-logo.png', input.baseUrl)
   return (
-    '<div class="head">' +
-    `<img class="logo" src="${esc(logo)}" alt="">` +
+    '<div class="head"><div class="hglow"></div>' +
+    `<div class="hlogo"><img src="${esc(logo)}" alt=""></div>` +
     `<div class="titles"><h1>${esc(shop.nameAr)}</h1>` +
     (shop.nameEn ? `<div class="en">${esc(shop.nameEn)}</div>` : '') +
     '</div>' +
     '<div class="meta">' +
     (shop.phone ? `<div class="tel">${esc(shop.phone)}</div>` : '') +
-    (shop.address ? `<div>${esc(shop.address)}</div>` : '') +
+    (shop.address ? `<div class="addr">${esc(shop.address)}</div>` : '') +
     '</div></div>'
   )
 }
@@ -522,138 +588,203 @@ function headerHtml(input: MenuPrintInput): string {
 function pageHtml(input: MenuPrintInput, page: MenuPage, index: number, total: number): string {
   const columns = page.columns.map((column) => {
     const inner = column.blocks
-      .map((block) => sectionBodyHtml(block.section, block.items, block.continued, input.baseUrl))
+      .map((block) =>
+        block.section.id === ABOUT_ID
+          ? aboutCard(input)
+          : sectionBodyHtml(block.section, block.items, block.continued, input.palette, input.baseUrl),
+      )
       .join('')
     return `<div class="col">${inner}</div>`
   })
-  // The card goes inside the last column that the page filled, so it grows into the space
-  // left under it instead of floating at the bottom of the page.
-  if (page.card) {
-    const last = columns.length - 1
-    if (last >= 0) columns[last] = columns[last].replace(/<\/div>$/, `${aboutCard(input)}</div>`)
-    else columns.push(`<div class="col">${aboutCard(input)}</div>`)
-  }
   while (columns.length < COLUMNS_PER_PAGE) columns.push('<div class="col"></div>')
   return (
     '<section class="page">' +
     headerHtml(input) +
     `<div class="cols">${columns.join('')}</div>` +
     '<div class="foot">' +
-    `<div>${esc(input.shop.address ?? '')}</div><div class="mid"></div>` +
-    `<div class="pn">${index + 1} / ${total}</div></div>` +
+    `<div class="pn">${index + 1} / ${total}</div>` +
+    `<div class="fmid">${esc(input.shop.nameAr)}${input.shop.address ? ` · ${esc(input.shop.address)}` : ''}</div>` +
+    `<div class="fright">${esc(input.shop.phone ?? '')}</div>` +
+    '</div>' +
     '</section>'
   )
 }
 
-/** The finished, print-ready sheet for this shop. */
 export function renderHtml(input: MenuPrintInput, heights: MenuHeights): string {
-  const pages = layout(input.sections, heights)
+  const pages = layoutMenu(input.sections, heights)
   const body = pages.map((page, index) => pageHtml(input, page, index, pages.length)).join('')
-  return document_(body, '', input.baseUrl)
+  return document_(body, '', input)
 }
 
 export function pageCount(input: MenuPrintInput, heights: MenuHeights): number {
-  return layout(input.sections, heights).length
+  return layoutMenu(input.sections, heights).length
 }
 
 // --- the stylesheet ----------------------------------------------------------
 
-const STYLE = `
+function stylesheet(input: MenuPrintInput): string {
+  const p = input.palette
+  return `
 @page { size: 420mm 297mm; margin: 0 }
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{font-family:'Noto Kufi Arabic',sans-serif;-webkit-font-smoothing:antialiased}
-body{background:#FBF7EA;color:#17331F}
 @font-face{font-family:'Noto Kufi Arabic';font-weight:400;font-style:normal;font-display:block;
   src:url('/fonts/noto-kufi-arabic-400.woff2') format('woff2')}
 @font-face{font-family:'Noto Kufi Arabic';font-weight:700 900;font-style:normal;font-display:block;
   src:url('/fonts/noto-kufi-arabic-700.woff2') format('woff2')}
-.page{width:420mm;height:297mm;position:relative;overflow:hidden;
-  background:repeating-linear-gradient(135deg, rgba(46,158,91,.055) 0 7mm, rgba(46,158,91,0) 7mm 14mm), #FBF7EA;
-  padding:8mm 9mm 6mm;display:flex;flex-direction:column;break-after:page}
+:root{
+  --ground:${p.ground}; --ground-warm:${p.groundWarm};
+  --band-from:${p.bandFrom}; --band-to:${p.bandTo}; --band-ink:${p.bandInk};
+  --accent:${p.accent}; --accent-deep:${p.accentDeep};
+  --ink:${p.ink}; --muted:${p.muted}; --rule:${p.rule};
+  --chip-ink:${p.chipInk};
+  --card-from:${p.cardFrom}; --card-to:${p.cardTo};
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{font-family:'Noto Kufi Arabic',sans-serif;-webkit-font-smoothing:antialiased}
+body{background:var(--ground);color:var(--ink)}
+.page{width:420mm;height:297mm;position:relative;overflow:hidden;padding:9mm 10mm 8mm;
+  display:flex;flex-direction:column;break-after:page;
+  background:
+    repeating-linear-gradient(135deg, rgba(0,0,0,.018) 0 6mm, rgba(0,0,0,0) 6mm 12mm),
+    radial-gradient(150mm 120mm at 4% 98%, ${p.groundWarm} 0%, rgba(255,255,255,0) 72%),
+    var(--ground)}
 .page:last-child{break-after:auto}
-.head{display:flex;align-items:center;gap:6mm;border-bottom:1.2mm solid #1F7A45;padding-bottom:3.5mm}
-.logo{width:26mm;height:26mm;border-radius:50%;background:#fff;border:1mm solid #1F7A45;object-fit:contain;padding:1mm}
-.titles{flex:1}
-.titles h1{font-size:27pt;font-weight:800;color:#14502C;line-height:1.1}
-.titles .en{font-size:10.5pt;letter-spacing:.22em;color:#2E7D4F;text-transform:uppercase;margin-top:1.2mm}
-.meta{text-align:left;font-size:8.4pt;color:#2C4A36;line-height:1.5;max-width:110mm}
-.meta .tel{display:inline-block;background:#1F7A45;color:#fff;font-size:13pt;font-weight:800;
-  padding:1.6mm 5mm;border-radius:9mm;direction:ltr;letter-spacing:.04em;margin-bottom:1.6mm}
-.cols{height:240mm;display:flex;flex-direction:row;gap:5mm}
-.col{flex:1;min-width:0;display:flex;flex-direction:column;border-left:.25mm dotted rgba(31,122,69,.28)}
-.col:last-child{border-left:0}
-.cat{margin-bottom:2.2mm}
-.cathead{break-after:avoid;display:flex;align-items:center;gap:2.4mm;background:linear-gradient(90deg,#1F7A45,#2E9E5B);
-  color:#fff;border-radius:2mm;padding:1.2mm 2.2mm;margin-bottom:1.2mm}
-.cathead img{width:8mm;height:8mm;border-radius:50%;background:#fff;object-fit:cover;border:.4mm solid rgba(255,255,255,.8)}
-.cathead .t{flex:1}
-.cathead .t b{font-size:11pt;font-weight:800;display:block;line-height:1.15}
-.cathead .t span{font-size:6.2pt;letter-spacing:.06em;opacity:.85;display:block;line-height:1.2}
-.cathead .ph{width:8mm;height:8mm;border-radius:50%;background:rgba(31,122,69,.15);flex:none;display:block}
-.cathead.cont{background:rgba(31,122,69,.13);color:#14502C;padding:.7mm 2mm;margin-bottom:1.2mm}
-.cathead.cont .t b{font-size:8.6pt;color:#14502C}
-.cathead.cont .t span{color:#2E7D4F;opacity:.9}
-.cont{font-style:normal;font-size:6pt;font-weight:700;color:#2E7D4F;margin-inline-start:2mm;vertical-align:middle}
-.subhead{break-after:avoid;font-size:7.6pt;font-weight:800;color:#1F7A45;border-bottom:.3mm solid rgba(31,122,69,.35);
-  margin:.9mm 0 .6mm;padding-bottom:.4mm}
-.prow{break-inside:avoid;display:flex;align-items:center;gap:1.4mm;padding:.7mm 0 .55mm;border-bottom:.2mm dotted rgba(31,122,69,.22)}
+
+/* header band */
+.head{position:relative;height:26mm;border-radius:4mm;display:flex;align-items:center;gap:5mm;
+  padding:0 5mm;overflow:hidden;color:var(--band-ink);
+  background:linear-gradient(105deg,var(--band-from) 0%,var(--band-to) 78%,var(--accent-deep) 160%);
+  box-shadow:0 1.4mm 3.4mm rgba(12,40,26,.22)}
+.head .hglow{position:absolute;width:70mm;height:70mm;border-radius:50%;left:-18mm;top:-30mm;
+  background:radial-gradient(circle,rgba(255,255,255,.16),rgba(255,255,255,0) 70%)}
+.head::after{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 3mm,rgba(255,255,255,0) 3mm 9mm)}
+.hlogo{position:relative;width:17mm;height:17mm;border-radius:3.4mm;background:#fff;flex:none;
+  display:flex;align-items:center;justify-content:center;padding:1.4mm;
+  box-shadow:0 .6mm 1.6mm rgba(0,0,0,.22), inset 0 0 0 .4mm rgba(0,0,0,.05)}
+.hlogo img{max-width:100%;max-height:100%;object-fit:contain}
+.titles{position:relative;flex:1;min-width:0}
+.titles h1{font-size:21pt;font-weight:800;line-height:1.15;letter-spacing:-.01em}
+.titles .en{font-size:7.4pt;letter-spacing:.3em;text-transform:uppercase;opacity:.82;margin-top:.8mm}
+.meta{position:relative;text-align:left;flex:none;max-width:96mm}
+.meta .tel{display:inline-block;background:var(--accent);color:#fff;font-size:12.5pt;font-weight:800;
+  padding:1.5mm 4.6mm;border-radius:9mm;direction:ltr;letter-spacing:.03em;
+  box-shadow:0 .6mm 1.6mm rgba(0,0,0,.18)}
+.meta .addr{font-size:7.2pt;opacity:.85;line-height:1.5;margin-top:1.2mm}
+
+/* columns */
+.cols{height:237mm;margin-top:5mm;display:flex;flex-direction:row;gap:7mm}
+.col{width:94.75mm;flex:none;display:flex;flex-direction:column}
+.cat{margin-bottom:3mm}
+
+/* section band */
+.cathead{position:relative;display:flex;align-items:center;gap:3mm;border-radius:3mm;
+  padding:2.2mm 2.6mm;margin-bottom:1.6mm;overflow:hidden;color:var(--band-ink);
+  background:linear-gradient(100deg,var(--band-from),var(--band-to));
+  box-shadow:0 1mm 2.4mm rgba(12,40,26,.18)}
+.cathead::after{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(120deg,rgba(255,255,255,.06) 0 2.4mm,rgba(255,255,255,0) 2.4mm 7mm)}
+.cathead .shot{position:relative;width:15mm;height:15mm;flex:none;object-fit:cover;border-radius:2.6mm;
+  border:.5mm solid rgba(255,255,255,.9);box-shadow:0 .5mm 1.4mm rgba(0,0,0,.3);background:#fff}
+.cathead .shot.sm{width:11mm;height:11mm;border-radius:2.2mm}
+.cathead .ph{position:relative;width:15mm;height:15mm;flex:none;border-radius:2.6mm;
+  background:rgba(255,255,255,.18);border:.4mm solid rgba(255,255,255,.4);
+  display:flex;align-items:center;justify-content:center;font-size:13pt;font-weight:800;
+  color:var(--band-ink);opacity:.9}
+.cathead .t{position:relative;flex:1;min-width:0}
+.cathead .t b{display:block;font-size:11.5pt;font-weight:800;line-height:1.16}
+.cathead .t span{display:block;font-size:5.9pt;letter-spacing:.14em;text-transform:uppercase;opacity:.78;line-height:1.3;margin-top:.3mm}
+.cathead .rule{display:block;width:9mm;height:.55mm;border-radius:1mm;background:var(--accent);margin-top:1.1mm}
+.cathead.cont{display:flex;align-items:center;gap:2mm;padding:0;border-radius:0;background:none;
+  box-shadow:none;color:var(--accent-deep);margin-bottom:1mm;border-bottom:.28mm solid var(--rule);
+  padding-bottom:.9mm}
+.cathead.cont::after{display:none}
+.cathead.cont b{font-size:7.6pt;font-weight:800;letter-spacing:.01em}
+.cathead.cont em{font-style:normal;font-size:5.6pt;font-weight:700;color:var(--muted);
+  border:.25mm solid var(--rule);border-radius:1mm;padding:.2mm 1.1mm}
+.cathead.cont .rule{width:auto;flex:1;height:.25mm;background:var(--rule);margin:0}
+
+/* rows */
+.subhead{font-size:7.4pt;font-weight:800;color:var(--accent-deep);margin:1.2mm 0 .7mm;
+  padding-bottom:.5mm;border-bottom:.28mm solid var(--rule);letter-spacing:.01em}
+.prow{display:flex;align-items:center;gap:2mm;padding:.95mm .4mm .85mm;border-bottom:.2mm solid var(--rule)}
 .pname{flex:1;min-width:0}
-.pname b{font-size:8.0pt;font-weight:700;color:#17331F;display:block;line-height:1.2}
-.pname span{font-size:5.0pt;color:#5C7A66;display:block;line-height:1.2;direction:ltr;text-align:right}
-.chips{display:flex;gap:.9mm;flex:none;width:43.2mm;justify-content:flex-start}
-.chips i{width:9.9mm;border-radius:1.2mm;padding:.5mm .4mm .6mm;text-align:center;font-style:normal;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-.chips i u{text-decoration:none;font-size:4.9pt;color:rgba(255,255,255,.92);font-weight:700;letter-spacing:.03em}
-.chips i b{font-size:7.7pt;font-weight:800;color:#fff}
-.c0{background:#E0421C}.c1{background:#F06A22}.c2{background:#F79133}.c3{background:#FBAF3E}
-.cg{background:#1F7A45}
-.season{font-style:normal;font-size:4.9pt;font-weight:800;color:#8A6A2F;background:#FFF0D2;
-  border:.18mm solid #E6C48A;border-radius:1mm;padding:.2mm 1mm;margin-inline-start:1.2mm;white-space:nowrap;vertical-align:middle}
-.addons{border:.45mm solid rgba(31,122,69,.5);border-radius:2.5mm;padding:2.4mm;background:rgba(255,255,255,.6);break-inside:avoid}
+.pname b{display:block;font-size:8.1pt;font-weight:700;line-height:1.22;color:var(--ink)}
+.pname span{display:block;font-size:5.1pt;line-height:1.25;color:var(--muted);direction:ltr;text-align:right}
+.season{font-style:normal;font-size:4.8pt;font-weight:800;color:var(--accent-deep);
+  background:rgba(0,0,0,.045);border-radius:1mm;padding:.2mm 1mm;margin-inline-start:1.2mm;
+  vertical-align:middle;white-space:nowrap}
+.chips{display:flex;gap:1.1mm;flex:none;width:42.5mm;justify-content:flex-start}
+.chips.n4{width:46mm;gap:.8mm}
+.chips.n4 .chip{width:10.4mm}
+.chip{width:10.2mm;height:8mm;border-radius:2.2mm;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;line-height:1;font-style:normal;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--chip) 84%,#fff),var(--chip));
+  box-shadow:0 .5mm 1.3mm rgba(12,40,26,.22), inset 0 .2mm 0 rgba(255,255,255,.28)}
+.chip u{text-decoration:none;font-size:4.5pt;font-weight:700;letter-spacing:.04em;
+  color:rgba(255,255,255,.92);margin-bottom:.3mm}
+.chip b{font-size:7.6pt;font-weight:800;color:var(--chip-ink);letter-spacing:-.01em}
+
+/* add-ons */
+.addons{border:.35mm solid var(--rule);border-radius:3mm;padding:2.4mm 2.6mm;
+  background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.5));
+  box-shadow:0 .8mm 2mm rgba(12,40,26,.08)}
 .addons .prow{justify-content:space-between}
+.addons .prow:last-child{border-bottom:0}
 .addons .chips{width:auto}
-.addons .ah{font-size:10pt;font-weight:800;color:#14502C;margin-bottom:1.2mm}
-.addons .ah span{font-size:6.2pt;color:#2E7D4F;font-weight:700;letter-spacing:.06em;display:inline-block;margin-inline-start:2.5mm;vertical-align:middle}
-.foot{display:flex;align-items:center;justify-content:space-between;gap:4mm;border-top:.5mm solid rgba(31,122,69,.5);
-  padding-top:2mm;margin-top:auto;font-size:7.6pt;color:#2C4A36}
-.foot .pn{font-weight:800;color:#1F7A45;direction:ltr}
-.foot .mid{flex:1;text-align:center;color:#5C7A66;font-size:7pt}
-.about{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:2.4mm;border-radius:4mm;padding:3mm 3mm 3mm;
-  background:linear-gradient(160deg,#ffffff 0%,#F4FAF4 55%,#EAF4EC 100%);
-  border:.25mm solid rgba(31,122,69,.22);
-  box-shadow:0 1.6mm 4mm rgba(20,80,44,.13), inset 0 0 0 .6mm rgba(255,255,255,.7)}
-.about .glow{position:absolute;width:46mm;height:46mm;border-radius:50%;
-  background:radial-gradient(circle at 50% 50%, rgba(46,158,91,.20), rgba(46,158,91,0) 70%);
-  top:-14mm;left:-14mm;pointer-events:none}
-.about .bar{position:absolute;top:0;right:0;left:0;height:1.6mm;
-  background:linear-gradient(90deg,#1F7A45,#2E9E5B 55%,#F7A23B);border-radius:4mm 4mm 0 0}
-.qbox{width:34mm;height:34mm;background:#fff;padding:1.3mm;border-radius:2.4mm;margin:0 auto;
-  border:.25mm solid rgba(31,122,69,.28);box-shadow:0 .8mm 2.2mm rgba(20,80,44,.12);position:relative;z-index:1}
+.addons .ah{font-size:10pt;font-weight:800;color:var(--ink);margin-bottom:1.2mm}
+.addons .ah span{font-size:6pt;color:var(--accent-deep);font-weight:700;letter-spacing:.08em;
+  display:inline-block;margin-inline-start:2.5mm;vertical-align:middle}
+
+/* footer */
+.foot{display:flex;align-items:center;gap:4mm;margin-top:auto;height:8mm;
+  border-top:.3mm solid var(--rule);font-size:6.9pt;color:var(--muted)}
+.foot .pn{font-weight:800;color:#fff;background:linear-gradient(180deg,var(--band-to),var(--band-from));
+  border-radius:6mm;padding:.9mm 3mm;direction:ltr;letter-spacing:.06em}
+.foot .fmid{flex:1;text-align:center}
+.foot .fright{direction:ltr;font-weight:700;color:var(--ink)}
+
+/* info card */
+.about{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;
+  justify-content:space-between;gap:2.6mm;border-radius:5mm;padding:9mm 3.4mm 6mm;
+  background:linear-gradient(165deg,var(--card-from) 0%,var(--card-to) 100%);
+  border:.25mm solid var(--rule);
+  box-shadow:0 2mm 5mm rgba(12,40,26,.13), inset 0 0 0 .6mm rgba(255,255,255,.75)}
+.about .glow{position:absolute;width:56mm;height:56mm;border-radius:50%;top:-18mm;left:-18mm;
+  background:radial-gradient(circle,${rgba(p.accent, 0.16)},rgba(255,255,255,0) 70%)}
+.about .bar{position:absolute;top:0;right:0;left:0;height:1.8mm;
+  background:linear-gradient(90deg,var(--band-from),var(--band-to) 55%,var(--accent));border-radius:5mm 5mm 0 0}
+.qwrap{position:relative;margin-top:2mm}
+.qbox{width:46mm;height:46mm;background:#fff;padding:1.6mm;border-radius:3mm;
+  border:.25mm solid var(--rule);box-shadow:0 .9mm 2.4mm rgba(12,40,26,.14)}
 .qbox svg{width:100%;height:100%;display:block}
-.cap{font-size:5.8pt;color:#2E7D4F;font-weight:700;text-align:center;line-height:1.4;letter-spacing:.02em}
-.rule{height:.35mm;width:16mm;border-radius:1mm;background:linear-gradient(90deg,rgba(31,122,69,0),#2E9E5B,rgba(31,122,69,0));margin:1mm 0 .6mm}
-.bt{font-size:8.6pt;font-weight:800;color:#14502C;text-align:center;line-height:1.3}
-.mid{display:flex;flex-direction:column;align-items:center;gap:.6mm;width:100%}
-.desc{font-size:6.3pt;color:#3B5C46;text-align:center;line-height:1.6;margin:0 .5mm}
-.contact{width:100%;display:flex;flex-direction:column;gap:1.1mm;border-top:.2mm dotted rgba(31,122,69,.35);padding-top:1.8mm}
-.line{display:flex;align-items:flex-start;gap:1.4mm;font-size:5.9pt;color:#2C4A36;line-height:1.4}
-.line svg{width:3.1mm;height:3.1mm;flex:none;margin-top:.2mm}
-.line em{font-style:normal;font-weight:800;color:#1F7A45;direction:ltr;unicode-bidi:embed;font-size:6.4pt}
-.measure-page{height:auto}
-.measure-cols{display:block;height:auto;width:96.75mm}
-.measure-cols .col{width:96.75mm}
+.clogo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:13mm;height:13mm;border-radius:50%;
+  background:#fff;object-fit:contain;padding:1.4mm;border:.6mm solid var(--accent);
+  box-shadow:0 .6mm 1.8mm rgba(12,40,26,.25)}
+.cap{font-size:5.9pt;color:var(--accent-deep);font-weight:700;text-align:center;line-height:1.4}
+.mid{display:flex;flex-direction:column;align-items:center;gap:.8mm;width:100%}
+.crule{width:14mm;height:.5mm;border-radius:1mm;background:linear-gradient(90deg,transparent,var(--accent),transparent);margin:.6mm 0 .4mm}
+.bt{font-size:9pt;font-weight:800;color:var(--ink);text-align:center;line-height:1.3}
+.desc{font-size:6.2pt;color:var(--muted);text-align:center;line-height:1.65;margin:0 .6mm}
+.contact{width:100%;display:flex;flex-direction:column;gap:1.2mm;border-top:.2mm dotted var(--rule);padding-top:2mm}
+.line{display:flex;align-items:flex-start;gap:1.5mm;font-size:5.9pt;color:var(--muted);line-height:1.45}
+.line svg{width:3.1mm;height:3.1mm;flex:none;margin-top:.2mm;color:var(--accent-deep)}
+.line em{font-style:normal;font-weight:800;color:var(--ink);direction:ltr;unicode-bidi:embed;font-size:6.4pt}
+
+/* measuring */
+.measure-page{height:auto;padding:0;background:#fff}
+.measure-cols{display:block;height:auto;width:94.75mm;margin:0}
 .measure-cols .cat{margin-bottom:0}
 `
+}
 
-function document_(body: string, extraClass: string, base?: string): string {
+function document_(body: string, extraClass: string, input: MenuPrintInput): string {
+  const base = input.baseUrl
   const style = base
-    ? STYLE.replace(/url\('(\/[^']+)'\)/g, (_match, path: string) => `url('${abs(path, base)}')`)
-    : STYLE
+    ? stylesheet(input).replace(/url\('(\/[^']+)'\)/g, (_m, path: string) => `url('${abs(path, base)}')`)
+    : stylesheet(input)
   return (
     '<!doctype html><html dir="rtl" lang="ar">' +
     `<head><meta charset="utf-8"><title>المنيو</title><style>${style}</style></head>` +
     `<body class="${extraClass}">${body}</body></html>`
   )
 }
-
