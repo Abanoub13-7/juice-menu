@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, RefreshCw } from 'lucide-react'
-import { getAdminMenuAddons, saveAddonEnglish, updateMenuAddon, type AdminMenuAddon } from '../lib/addons'
+import { Check, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { createMenuAddon, deleteMenuAddon, getAdminMenuAddons, saveAddonEnglish, updateMenuAddon, type AdminMenuAddon } from '../lib/addons'
 
 export default function AdminAddonManager({ onNotice }: { onNotice: (message: string) => void }) {
   const [addons, setAddons] = useState<AdminMenuAddon[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const [newName, setNewName] = useState('')
+  const [newNameEn, setNewNameEn] = useState('')
+  const [newPrice, setNewPrice] = useState('')
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -40,30 +45,82 @@ export default function AdminAddonManager({ onNotice }: { onNotice: (message: st
     }
   }
 
+  async function create() {
+    const price = Number(newPrice)
+    if (!newName.trim()) { setError('اكتب اسم الإضافة'); return }
+    if (!Number.isFinite(price) || price < 0 || Math.round(price * 100) !== price * 100) { setError('أدخل سعرًا صحيحًا للإضافة'); return }
+    setCreating(true)
+    try {
+      await createMenuAddon({ name: newName, nameEn: newNameEn, price })
+      setNewName(''); setNewNameEn(''); setNewPrice('')
+      await refresh()
+      onNotice('تمت إضافة الإضافة الجديدة')
+      setError(null)
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : 'تعذر إضافة الإضافة')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function remove(addon: AdminMenuAddon) {
+    setSavingId(addon.id)
+    try {
+      await deleteMenuAddon(addon.id)
+      setConfirmingId(null)
+      await refresh()
+      onNotice('تم حذف الإضافة')
+      setError(null)
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'تعذر حذف الإضافة')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
   return (
     <section dir="rtl" className="mb-5 rounded-2xl border border-[#e8e0d2] bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <h2 className="font-bold text-[#20352a]">إدارة إضافات المنتجات</h2>
-          <p className="mt-1 text-xs text-[#7c847b]">غيّر السعر أو الاسم، أو أخفِ إضافة من المنيو دون حذفها</p>
+          <p className="mt-1 text-xs text-[#7c847b]">أضف إضافة جديدة، أو أوقف واحدة عشان تختفي من المنيو، والحذف للموقوفة بس</p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث الإضافات" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#526157] disabled:opacity-50">
           <RefreshCw className={'h-4 w-4 ' + (loading ? 'animate-spin' : '')} />
         </button>
       </div>
       {error && <p role="alert" className="mb-3 rounded-xl bg-[#fff0e7] px-3 py-2 text-xs font-bold text-[#c5683e]">{error}</p>}
+      <div className="mb-3 rounded-xl border border-dashed border-[#ded5c7] bg-[#fffdfa] p-3">
+        <p className="mb-2 text-xs font-bold text-[#20352a]">إضافة جديدة</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block text-[11px] font-bold text-[#687268]">اسم الإضافة
+            <input value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={80} placeholder="إضافة تمر" className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm text-[#20352a]" />
+          </label>
+          <label className="block text-[11px] font-bold text-[#687268]">الاسم بالإنجليزي
+            <input value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} maxLength={80} dir="ltr" placeholder="Add dates" className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm text-[#20352a]" />
+          </label>
+          <label className="block text-[11px] font-bold text-[#687268]">السعر بالجنيه
+            <input type="number" min="0" step="0.01" value={newPrice} onChange={(event) => setNewPrice(event.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm font-bold text-[#20352a]" />
+          </label>
+          <div className="flex items-end">
+            <button type="button" onClick={() => void create()} disabled={creating} className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#f29a4a] px-3 text-xs font-bold text-[#392313] disabled:opacity-50">
+              <Plus className="h-4 w-4" aria-hidden="true" /> {creating ? 'جارِ الإضافة...' : 'إضافة'}
+            </button>
+          </div>
+        </div>
+      </div>
       {loading ? (
         <p className="py-4 text-center text-xs text-[#7c847b]">جارِ تحميل الإضافات...</p>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {addons.map((addon) => <AddonRow key={addon.id} addon={addon} saving={savingId === addon.id} onSave={save} />)}
+          {addons.map((addon) => <AddonRow key={addon.id} addon={addon} saving={savingId === addon.id} onSave={save} confirming={confirmingId === addon.id} onAskDelete={() => setConfirmingId(addon.id)} onCancelDelete={() => setConfirmingId(null)} onDelete={() => void remove(addon)} />)}
         </div>
       )}
     </section>
   )
 }
 
-function AddonRow({ addon, saving, onSave }: { addon: AdminMenuAddon; saving: boolean; onSave: (addon: AdminMenuAddon) => void }) {
+function AddonRow({ addon, saving, onSave, confirming, onAskDelete, onCancelDelete, onDelete }: { addon: AdminMenuAddon; saving: boolean; onSave: (addon: AdminMenuAddon) => void; confirming: boolean; onAskDelete: () => void; onCancelDelete: () => void; onDelete: () => void }) {
   const [name, setName] = useState(addon.name)
   const [nameEn, setNameEn] = useState(addon.nameEn ?? '')
   const [price, setPrice] = useState(String(addon.price))
@@ -91,9 +148,21 @@ function AddonRow({ addon, saving, onSave }: { addon: AdminMenuAddon; saving: bo
         <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="h-4 w-4 accent-[#2f805e]" />
         متاحة للزوار
       </label>
-      <button type="submit" disabled={saving} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-[#2f805e] px-3 text-xs font-bold text-white disabled:opacity-50">
-        <Check className="h-4 w-4" /> {saving ? 'جارِ الحفظ...' : 'حفظ الإضافة'}
-      </button>
+      <div className="mt-3 flex gap-1.5">
+        <button type="submit" disabled={saving} className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2f805e] px-3 text-xs font-bold text-white disabled:opacity-50">
+          <Check className="h-4 w-4" /> {saving ? 'جارِ الحفظ...' : 'حفظ الإضافة'}
+        </button>
+        {!isActive && !confirming && <button type="button" onClick={onAskDelete} disabled={saving} aria-label={`حذف ${addon.name}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>}
+      </div>
+      {confirming && (
+        <div className="mt-2 rounded-lg border border-[#f2d4c5] bg-[#fff5f0] p-2">
+          <p className="text-[11px] font-bold text-[#c5683e]">حذف «{addon.name}» نهائيًا؟</p>
+          <div className="mt-1.5 flex gap-1.5">
+            <button type="button" onClick={onDelete} disabled={saving} className="flex-1 rounded-lg bg-[#c5683e] px-2 py-1 text-[11px] font-bold text-white disabled:opacity-50">حذف نهائي</button>
+            <button type="button" onClick={onCancelDelete} disabled={saving} className="flex-1 rounded-lg border border-[#e5ded1] bg-white px-2 py-1 text-[11px] font-bold text-[#526157]">إلغاء</button>
+          </div>
+        </div>
+      )}
     </form>
   )
 }

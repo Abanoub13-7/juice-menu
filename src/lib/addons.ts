@@ -70,3 +70,76 @@ export async function updateMenuAddon(addon: Pick<AdminMenuAddon, 'id' | 'name' 
   })
   if (error) throw new Error(error.message)
 }
+
+/**
+ * Which add-ons a product may offer.
+ *
+ * The owner can switch an add-on off for one product, or keep it but drop it from some sizes
+ * (no add-ons on a jug, for instance). Only the rows he actually changed are stored, so a
+ * product with no rule offers every add-on on every size.
+ */
+export interface ProductAddonRule {
+  productId: string
+  addonId: string
+  /** False: the add-on is off for the whole product. */
+  allowed: boolean
+  /** Null: every size. Otherwise the only sizes that still offer it. */
+  allowedSizes: string[] | null
+}
+
+function mapProductAddon(row: Record<string, unknown>): ProductAddonRule {
+  return {
+    productId: String(row.product_id),
+    addonId: String(row.addon_id),
+    allowed: row.allowed !== false,
+    allowedSizes: Array.isArray(row.allowed_sizes) ? (row.allowed_sizes as string[]) : null,
+  }
+}
+
+/** The visitor side: only the pairs the owner has changed for this shop. */
+export async function getMenuProductAddons(shopId: string): Promise<ProductAddonRule[]> {
+  if (!supabase) return []
+  const { data, error } = await supabase.rpc('get_menu_product_addons', { p_slug: shopId })
+  if (error || !Array.isArray(data)) return []
+  return data.map((row: Record<string, unknown>) => mapProductAddon(row))
+}
+
+export async function getAdminProductAddons(): Promise<ProductAddonRule[]> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase.rpc('get_product_addons_admin', { p_shop_id: getActiveShopId() })
+  if (error || !Array.isArray(data)) throw new Error(error?.message ?? 'تعذر تحميل إضافات المنتجات')
+  return data.map((row: Record<string, unknown>) => mapProductAddon(row))
+}
+
+/** One save for a product: `{ addonId: [sizes that still offer it] }`, an empty list switches it off. */
+export async function saveProductAddons(productId: string, allowed: Record<string, string[]>): Promise<number> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase.rpc('admin_set_product_addons', {
+    p_product_id: productId,
+    p_allowed: allowed,
+    p_shop_id: getActiveShopId(),
+  })
+  if (error) throw new Error(error.message)
+  return Number(data ?? 0)
+}
+
+export async function createMenuAddon(input: { name: string; nameEn?: string; price: number }): Promise<string> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase.rpc('admin_create_menu_addon', {
+    p_shop_id: getActiveShopId(),
+    p_name: input.name.trim(),
+    p_price: input.price,
+    p_sort_order: null,
+    p_id: null,
+  })
+  if (error || typeof data !== 'string') throw new Error(error?.message ?? 'تعذر إضافة الإضافة')
+  if (input.nameEn?.trim()) await saveAddonEnglish({ id: data, nameEn: input.nameEn, reviewed: true })
+  return data
+}
+
+export async function deleteMenuAddon(id: string): Promise<number> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase.rpc('admin_delete_menu_addon', { p_id: id, p_shop_id: getActiveShopId() })
+  if (error) throw new Error(error.message)
+  return Number(data ?? 0)
+}

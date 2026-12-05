@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CartAddonSnapshot, CartLine } from '../types/cart'
-import { DEFAULT_MENU_ADDONS, getMenuAddons, type MenuAddon } from '../lib/addons'
+import { DEFAULT_MENU_ADDONS, getMenuAddons, getMenuProductAddons, type MenuAddon, type ProductAddonRule } from '../lib/addons'
 import { getCatalog, getMenuSizeLabels } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
+import { getActiveShopId } from '../lib/shop'
 
 export const MAX_QUANTITY = 50
 
@@ -15,6 +16,8 @@ interface CartContextValue {
   itemCount: number
   subtotal: number
   availableAddons: MenuAddon[]
+  /** The add-ons this product still offers at this size: the owner can drop one per product or per size. */
+  addonsForProduct: (productId: string, sizeLabel: string) => MenuAddon[]
   /** The live catalog, keyed `${productId}__${size}`: the names to show now, not the ones snapshotted when the line was added. */
   catalogNames: Map<string, { name: string; nameEn: string | null }>
   /** Cup-size labels in English, keyed by the Arabic label the cart stores. */
@@ -65,6 +68,7 @@ function loadInitialLines(): CartLine[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>(loadInitialLines)
   const [availableAddons, setAvailableAddons] = useState<MenuAddon[]>(DEFAULT_MENU_ADDONS)
+  const [productAddonRules, setProductAddonRules] = useState<ProductAddonRule[]>([])
   const [catalogNames, setCatalogNames] = useState<Map<string, { name: string; nameEn: string | null }>>(new Map())
   const [sizeLabelsEn, setSizeLabelsEn] = useState<Record<string, string>>({})
 
@@ -87,6 +91,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (mounted) setAvailableAddons(items)
     }).catch(() => {
       if (mounted) setAvailableAddons(DEFAULT_MENU_ADDONS)
+    })
+    return () => { mounted = false }
+  }, [])
+
+  useEffect(() => {
+    let mounted = true
+    void getMenuProductAddons(getActiveShopId()).then((rules) => {
+      if (mounted) setProductAddonRules(rules)
+    }).catch(() => {
+      if (mounted) setProductAddonRules([])
     })
     return () => { mounted = false }
   }, [])
@@ -131,6 +145,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => { mounted = false }
   }, [])
 
+  const addonsForProduct = useCallback((productId: string, sizeLabel: string) => {
+    const rules = productAddonRules.filter((rule) => rule.productId === productId)
+    return availableAddons.filter((addon) => {
+      const rule = rules.find((item) => item.addonId === addon.id)
+      if (!rule) return true
+      if (!rule.allowed) return false
+      if (!rule.allowedSizes) return true
+      return rule.allowedSizes.includes(sizeLabel)
+    })
+  }, [availableAddons, productAddonRules])
+
   const addLine = useCallback<CartContextValue['addLine']>((input) => {
     const notes = input.notes?.trim().slice(0, 500) || undefined
     const addons = [...(input.addons ?? [])].sort((a, b) => a.id.localeCompare(b.id))
@@ -174,8 +199,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ lines, itemCount, subtotal, availableAddons, catalogNames, sizeLabelsEn, addLine, incrementLine, decrementLine, removeLine, clearCart }),
-    [lines, itemCount, subtotal, availableAddons, catalogNames, sizeLabelsEn, addLine, incrementLine, decrementLine, removeLine, clearCart],
+    () => ({ lines, itemCount, subtotal, availableAddons, addonsForProduct, catalogNames, sizeLabelsEn, addLine, incrementLine, decrementLine, removeLine, clearCart }),
+    [lines, itemCount, subtotal, availableAddons, addonsForProduct, catalogNames, sizeLabelsEn, addLine, incrementLine, decrementLine, removeLine, clearCart],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

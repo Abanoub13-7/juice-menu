@@ -11,7 +11,7 @@ interface ProductCardProps {
 }
 
 function ProductCard({ product }: ProductCardProps) {
-  const { addLine, availableAddons } = useCart()
+  const { addLine, addonsForProduct } = useCart()
   const { t, pick, money } = useLanguage()
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]?.label ?? '')
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
@@ -22,7 +22,9 @@ function ProductCard({ product }: ProductCardProps) {
   const [justAdded, setJustAdded] = useState(false)
 
   const activeSize = product.sizes.find((s) => s.label === selectedSize) ?? product.sizes[0]
-  const selectedAddons = availableAddons.filter((addon) => selectedAddonIds.includes(addon.id))
+  // The owner decides per product, and per size, which add-ons are offered.
+  const productAddons = addonsForProduct(product.id, activeSize?.label ?? '')
+  const selectedAddons = productAddons.filter((addon) => selectedAddonIds.includes(addon.id))
   const addonsTotal = selectedAddons.reduce((sum, addon) => sum + addon.price, 0)
   const unitTotal = (activeSize?.price ?? 0) + addonsTotal
 
@@ -70,9 +72,9 @@ function ProductCard({ product }: ProductCardProps) {
             )}
         </div>
       <div className="flex flex-col gap-3">
-        <SizeSelector sizes={product.sizes} selectedLabel={activeSize?.label ?? ''} onSelect={setSelectedSize} />
+        <SizeSelector sizes={product.sizes} selectedLabel={activeSize?.label ?? ''} onSelect={(label) => { setSelectedSize(label); setSelectedAddonIds((current) => current.filter((id) => addonsForProduct(product.id, label).some((addon) => addon.id === id))) }} />
 
-        {availableAddons.length > 0 && (
+        {productAddons.length > 0 && (
           <section className="overflow-hidden rounded-xl border border-line bg-paper-97">
             <button type="button" onClick={() => setAddonsExpanded((value) => !value)} aria-expanded={addonsExpanded} className="flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2.5 text-right">
               <span className="min-w-0"><span className="block text-xs font-extrabold text-muted-35">{t('optionalAddons')}</span><span className="mt-0.5 block text-[10px] text-muted-50">{selectedAddons.length ? `${t('addonsChosen')} ${selectedAddons.length} · ${money(addonsTotal)}` : t('addonsNone')}</span></span>
@@ -81,7 +83,7 @@ function ProductCard({ product }: ProductCardProps) {
             {addonsExpanded && <fieldset className="border-t border-line p-3">
               <legend className="sr-only">اختر الإضافات الاختيارية</legend>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {availableAddons.map((addon) => {
+                {productAddons.map((addon) => {
                   const checked = selectedAddonIds.includes(addon.id)
                   return (
                     <label key={addon.id} className={"flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition " + (checked ? 'border-brand bg-brand-94' : 'border-line bg-white')}>
