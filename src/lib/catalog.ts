@@ -23,7 +23,7 @@ export interface CatalogRow {
   subcategory_name_en?: string | null
   en_reviewed?: boolean | null
 }
-export interface MenuCategory { id: string; name: string; image_url: string | null; sort_order: number; is_active: boolean; name_en?: string | null }
+export interface MenuCategory { id: string; name: string; image_url: string | null; sort_order: number; is_active: boolean; name_en?: string | null; en_reviewed?: boolean | null }
 
 /**
  * Raw row shape returned by the category RPCs.
@@ -37,6 +37,7 @@ interface MenuCategoryRow {
   sort_order: number
   is_active?: boolean | null
   name_en?: string | null
+  en_reviewed?: boolean | null
 }
 
 export interface CatalogProduct {
@@ -85,6 +86,7 @@ function mapMenuCategory(row: MenuCategoryRow): MenuCategory {
     sort_order: Number(row.sort_order),
     is_active: row.is_active === undefined || row.is_active === null ? true : Boolean(row.is_active),
     name_en: row.name_en ? String(row.name_en) : null,
+    en_reviewed: row.en_reviewed === undefined || row.en_reviewed === null ? false : Boolean(row.en_reviewed),
   }
 }
 
@@ -106,6 +108,32 @@ export async function saveMenuCategory(input: MenuCategory): Promise<void> {
 }
 export async function moveMenuCategory(id:string,direction:number): Promise<void> { const {error}=await requireClient().rpc('admin_move_menu_category',{p_id:id,p_direction:direction,p_shop_id:getActiveShopId()}); if(error) throw new CatalogError('تعذر ترتيب الفئة',error.message) }
 export async function deleteMenuCategory(id:string): Promise<void> { const {error}=await requireClient().rpc('admin_delete_menu_category',{p_id:id,p_shop_id:getActiveShopId()}); if(error) throw new CatalogError('تعذر حذف الفئة',error.message) }
+
+/**
+ * Saves a product's English line for every size of that product in one call.
+ * The reviewed flag is what the panel shows as "needs review".
+ */
+export async function saveProductEnglish(input: { productId: string; nameEn: string; ingredientsEn: string; reviewed: boolean }): Promise<number> {
+  const { data, error } = await requireClient().rpc('admin_set_product_english', {
+    p_product_id: input.productId,
+    p_product_name_en: input.nameEn.trim() || null,
+    p_ingredients_en: input.ingredientsEn.trim() || null,
+    p_en_reviewed: input.reviewed,
+    p_shop_id: getActiveShopId(),
+  })
+  if (error) throw new CatalogError('تعذر حفظ الترجمة', error.message)
+  return Number(data ?? 0)
+}
+
+export async function saveCategoryEnglish(input: { id: string; nameEn: string; reviewed: boolean }): Promise<void> {
+  const { error } = await requireClient().rpc('admin_set_category_english', {
+    p_id: input.id,
+    p_name_en: input.nameEn.trim() || null,
+    p_en_reviewed: input.reviewed,
+    p_shop_id: getActiveShopId(),
+  })
+  if (error) throw new CatalogError('تعذر حفظ الترجمة', error.message)
+}
 
 export async function getAdminCatalog(): Promise<CatalogRow[]> {
   const { data, error } = await requireClient().rpc('get_menu_catalog_admin_v2', { p_shop_id: getActiveShopId() })

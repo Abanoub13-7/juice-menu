@@ -6,6 +6,7 @@ import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
 import AdminAddonManager from '../components/AdminAddonManager'
 import CategoryManager from '../components/CategoryManager'
+import EnglishReviewPanel from '../components/EnglishReviewPanel'
 import { menu } from '../data/menu'
 import {
   addCatalogSize,
@@ -60,7 +61,7 @@ export default function AdminMenuPage() {
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState(ALL)
   const [subcategoryId, setSubcategoryId] = useState(ALL)
-  const [activeSection, setActiveSection] = useState<'categories' | 'products' | 'addons'>('products')
+  const [activeSection, setActiveSection] = useState<'categories' | 'products' | 'addons' | 'english'>('products')
   const productCategories = useMemo<CategoryChoice[]>(() => {
     const source = managedCategories.length > 0 ? managedCategories : fallbackCategories
     return source.map((category) => ({
@@ -182,15 +183,17 @@ export default function AdminMenuPage() {
           <div className="min-w-0"><h1 className="font-display text-2xl font-bold">إعدادات المنيو</h1><p className="mt-1 text-sm text-[#7c847b]">إدارة الفئات والمنتجات والإضافات من مكان واحد</p></div>
           {activeSection === 'products' && <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#e5ded1] bg-white px-3 text-sm font-bold text-[#526157] disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>}
         </div>
-        <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-[#e8e0d2] bg-white p-2 shadow-sm">
+        <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 rounded-2xl border border-[#e8e0d2] bg-white p-2 shadow-sm">
           <button type="button" onClick={() => setActiveSection('categories')} aria-current={activeSection === 'categories' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'categories' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إدارة الفئات</button>
           <button type="button" onClick={() => setActiveSection('products')} aria-current={activeSection === 'products' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'products' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إدارة المنتجات</button>
           <button type="button" onClick={() => setActiveSection('addons')} aria-current={activeSection === 'addons' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'addons' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إضافات المنتجات</button>
+          <button type="button" onClick={() => setActiveSection('english')} aria-current={activeSection === 'english' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'english' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>الترجمة</button>
         </nav>
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         {error && <Alert>{error}</Alert>}
         {activeSection === 'categories' && <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />}
         {activeSection === 'addons' && <AdminAddonManager onNotice={setNotice} />}
+        {activeSection === 'english' && <EnglishReviewPanel onNotice={setNotice} />}
         {activeSection === 'products' && <>
           <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="font-bold">المنتجات</h2><p className="text-xs text-[#7c847b]">{products.length} منتج في الكتالوج</p></div></div>
           {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
