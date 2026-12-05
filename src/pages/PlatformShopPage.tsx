@@ -32,6 +32,7 @@ import {
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { renderPdfPages } from '../lib/pdfPages'
 import MenuPdfPreview from '../components/MenuPdfPreview'
 import DeleteShopDialog from '../components/DeleteShopDialog'
 import QrPosterEditor from '../components/QrPosterEditor'
@@ -144,7 +145,7 @@ export default function PlatformShopPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleted, setDeleted] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
-  const [menuPreview, setMenuPreview] = useState<{ pages: string[]; key: string; shop: string } | null>(null)
+  const [menuPreview, setMenuPreview] = useState<{ pages: string[]; file: Blob; shop: string } | null>(null)
   const [menuPreviewError, setMenuPreviewError] = useState<string | null>(null)
   const [menuBusy, setMenuBusy] = useState(false)
   const [menuNote, setMenuNote] = useState<string | null>(null)
@@ -316,11 +317,18 @@ export default function PlatformShopPage() {
     setMenuNote(null)
     setError(null)
     try {
-      const response = await menuRequest(`shop=${encodeURIComponent(row.shop_id)}&mode=preview`)
-      if (!response.ok) throw await menuFailure(response)
-      const data = (await response.json()) as { pages?: string[]; key?: string }
-      if (!data.pages?.length || !data.key) throw new Error('الرد جه ناقص')
-      setMenuPreview({ pages: data.pages, key: data.key, shop: row.shop_id })
+      const response = await menuRequest(`shop=${encodeURIComponent(row.shop_id)}`)
+      const type = response.headers.get('content-type') ?? ''
+      if (!response.ok || !type.includes('application/pdf')) throw await menuFailure(response)
+      const file = await response.blob()
+      let pages: string[]
+      try {
+        pages = await renderPdfPages(file)
+      } catch {
+        throw new Error('الملف اتجهز بس معرفتش أعرضه')
+      }
+      setMenuPreviewError(null)
+      setMenuPreview({ pages, file, shop: row.shop_id })
     } catch (failure) {
       setError(`تعذر تجهيز منيو المحل: ${failure instanceof Error ? failure.message : 'خطأ غير معروف'}. اضغط «صدّر» تاني.`)
     } finally {
@@ -328,17 +336,12 @@ export default function PlatformShopPage() {
     }
   }
 
-  async function downloadMenu() {
+  /** Saves the file that was already made and shown; nothing is asked of the server again. */
+  function downloadMenu() {
     if (!menuPreview) return
-    setMenuBusy(true)
-    setMenuPreviewError(null)
     try {
-      const response = await menuRequest(`shop=${encodeURIComponent(menuPreview.shop)}&key=${encodeURIComponent(menuPreview.key)}`)
-      const type = response.headers.get('content-type') ?? ''
-      if (!response.ok || !type.includes('application/pdf')) throw await menuFailure(response)
-      const blob = await response.blob()
       const link = document.createElement('a')
-      const href = URL.createObjectURL(blob)
+      const href = URL.createObjectURL(menuPreview.file)
       link.href = href
       link.download = `${menuPreview.shop}-menu-A3.pdf`
       document.body.appendChild(link)
@@ -346,11 +349,10 @@ export default function PlatformShopPage() {
       link.remove()
       window.setTimeout(() => URL.revokeObjectURL(href), 60_000)
       setMenuPreview(null)
+      setMenuPreviewError(null)
       setMenuNote('اتنزّل ملف المنيو PDF بمقاس A3 بالعرض، هتلاقيه في التحميلات.')
-    } catch (failure) {
-      setMenuPreviewError(`تعذر تنزيل الملف: ${failure instanceof Error ? failure.message : 'خطأ غير معروف'}. اضغط تاني.`)
-    } finally {
-      setMenuBusy(false)
+    } catch {
+      setMenuPreviewError('تعذر حفظ الملف على الجهاز، اضغط تاني.')
     }
   }
 
@@ -818,7 +820,7 @@ export default function PlatformShopPage() {
           pages={menuPreview.pages}
           busy={menuBusy}
           error={menuPreviewError}
-          onDownload={() => void downloadMenu()}
+          onDownload={downloadMenu}
           onClose={() => {
             setMenuPreview(null)
             setMenuPreviewError(null)

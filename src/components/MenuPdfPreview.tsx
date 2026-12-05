@@ -54,7 +54,7 @@ export default function MenuPdfPreview({ shopName, pages, busy, error, onDownloa
             disabled={busy}
             className="w-full rounded-xl bg-[#2f805e] px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
           >
-            {busy ? 'بينزل...' : 'نزّل الملف PDF'}
+            {busy ? 'بيتجهز...' : 'نزّل الملف PDF'}
           </button>
         </div>
       </div>
