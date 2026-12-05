@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ClipboardList, Download, X } from 'lucide-react'
+import { ChevronLeft, ClipboardList, Download } from 'lucide-react'
+import CloseTableDialog from '../components/CloseTableDialog'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -32,6 +33,7 @@ export default function BaristaDashboardPage() {
   const [admin, setAdmin] = useState(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
+  const [closingTable, setClosingTable] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showReport, setShowReport] = useState(false)
   const [printJob, setPrintJob] = useState<{ order: OrderWithItems; nonce: number } | null>(null)
@@ -51,7 +53,7 @@ export default function BaristaDashboardPage() {
   }, [])
 
   const handleCloseTable = useCallback(async (tableNumber: number) => {
-    if (!window.confirm(`إغلاق طاولة ${tableNumber}؟ مش هيقدر يطلب تاني غير لما يمسح الكود من جديد.`)) return
+    setClosingTable(null)
     try {
       await closeTable(tableNumber)
       await refresh()
@@ -181,12 +183,11 @@ export default function BaristaDashboardPage() {
                 <span className="text-[11px] text-cream/50">{table.orders_count} طلب</span>
                 <button
                   type="button"
-                  onClick={() => void handleCloseTable(table.table_number)}
+                  onClick={() => setClosingTable(table.table_number)}
                   aria-label={`إغلاق طاولة ${table.table_number}`}
-                  title="إغلاق الطاولة"
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-clay-500/25 text-clay-200 active:scale-90"
+                  className="rounded-full border border-clay-500/50 px-2 py-0.5 text-[11px] font-extrabold text-clay-200 active:scale-95"
                 >
-                  <X className="h-3 w-3" aria-hidden="true" />
+                  إغلاق الطاولة
                 </button>
               </div>
             ))}
@@ -217,6 +218,14 @@ export default function BaristaDashboardPage() {
         })}
       </div>
       </>
+      )}
+
+      {closingTable !== null && (
+        <CloseTableDialog
+          tableNumber={closingTable}
+          onCancel={() => setClosingTable(null)}
+          onConfirm={() => void handleCloseTable(closingTable)}
+        />
       )}
     </div>
   )
