@@ -52,7 +52,7 @@ const LOGO = { cx: FRAME_CX, cy: 215, size: 210 }
  * reads as deliberate instead of as a slightly bent line; the apex sits high enough to clear
  * the mark above it and the ends land clear of the frame's top border.
  */
-const NAME = { cx: FRAME_CX, apex: 420, halfAngle: 50, maxWidth: 560, maxSize: 66 }
+const NAME = { cx: FRAME_CX, apex: 420, halfAngle: 60, maxWidth: 560, maxSize: 66 }
 
 /** The green the artwork itself draws its frame and its SCAN TO VIEW line in. */
 const DESIGN_GREEN = '#06660f'
