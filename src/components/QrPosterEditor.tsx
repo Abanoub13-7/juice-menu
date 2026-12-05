@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpDown, Check, Download, Redo2, RotateCcw, Undo2, X } from 'lucide-react'
+import { ArrowUpDown, Check, Download, Redo2, RotateCcw, Save, Undo2, X } from 'lucide-react'
 import {
   POSTER_BASE,
   defaultPosterLayout,
   downloadPosterPdf,
   drawPosterPreview,
+  normalisePosterLayout,
   type PosterLayout,
   type QrPdfInput,
 } from '../lib/qrPdf'
@@ -57,6 +58,8 @@ export default function QrPosterEditor({
   url,
   qrSvg,
   logoUrl,
+  savedLayout,
+  onSave,
   onClose,
 }: {
   nameAr: string
@@ -65,13 +68,19 @@ export default function QrPosterEditor({
   url: string
   qrSvg: string
   logoUrl: string | null
+  /** The arrangement saved for this shop, if it has one. */
+  savedLayout?: unknown
+  onSave: (layout: PosterLayout) => Promise<void>
   onClose: () => void
 }) {
-  const [layout, setLayout] = useState<PosterLayout>(() => defaultPosterLayout())
+  const [layout, setLayout] = useState<PosterLayout>(() => normalisePosterLayout(savedLayout))
   const [selected, setSelected] = useState<ElementKey>('nameAr')
   const [exporting, setExporting] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const savedJson = useRef(JSON.stringify(normalisePosterLayout(savedLayout)))
   const [past, setPast] = useState<PosterLayout[]>([])
   const [future, setFuture] = useState<PosterLayout[]>([])
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -275,13 +284,10 @@ export default function QrPosterEditor({
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
-    const dbg = ((window as unknown as { __qr?: Record<string, number> }).__qr ??= { down: 0, move: 0, up: 0, hit: 0 })
-    dbg.down += 1
     const point = toBase(event)
     const hit = pick(point)
     if (!hit) return
     setSelected(hit)
-    dbg.hit += 1
     const item = layoutRef.current[hit]
     dragRef.current = { key: hit, startX: point.x, startY: point.y, x: item.x, y: item.y }
     // one history step for the whole drag: the layout as it was before the finger went down
@@ -293,8 +299,6 @@ export default function QrPosterEditor({
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
-    const dbg = ((window as unknown as { __qr?: Record<string, number> }).__qr ??= { down: 0, move: 0, up: 0, hit: 0 })
-    dbg.move += 1
     const drag = dragRef.current
     if (!drag) return
     const point = toBase(event)
@@ -322,6 +326,23 @@ export default function QrPosterEditor({
     lastEdit.current = { key: '', at: 0 }
     paint(STILL_WIDTH)
   }
+
+  async function saveLayout() {
+    setSaving(true)
+    setError(null)
+    setSaved(false)
+    try {
+      await onSave(layoutRef.current)
+      savedJson.current = JSON.stringify(layoutRef.current)
+      setSaved(true)
+    } catch {
+      setError('مقدرتش أحفظ الترتيب، جرّب تاني')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const dirty = JSON.stringify(layout) !== savedJson.current
 
   const item = layout[selected]
   const sizes = SIZES[selected]
@@ -525,6 +546,17 @@ export default function QrPosterEditor({
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             رجّع الأصلي
+          </button>
+          <button
+            type="button"
+            onClick={() => void saveLayout()}
+            disabled={saving || (!dirty && saved)}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold disabled:opacity-60 ${
+              dirty ? 'border-[#2f805e] text-[#2f805e]' : 'border-[#e5ded1] text-[#687268]'
+            }`}
+          >
+            {saved && !dirty ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}
+            {saving ? 'بيتحفظ...' : saved && !dirty ? 'متحفظ' : 'احفظ الترتيب'}
           </button>
           <button
             type="button"
