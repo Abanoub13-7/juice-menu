@@ -82,7 +82,7 @@ async function prepareImages(
             image.crossOrigin = 'anonymous'
             image.onload = () => {
               const longest = Math.max(image.naturalWidth, image.naturalHeight)
-              const target = 220
+              const target = 560
               const scale = Math.min(1, target / Math.max(1, longest))
               const width = Math.max(1, Math.round(image.naturalWidth * scale))
               const height = Math.max(1, Math.round(image.naturalHeight * scale))
@@ -94,8 +94,9 @@ async function prepareImages(
                 context.drawImage(image, 0, 0, width, height)
                 try {
                   // Lossless: a JPEG round trip would put compression artefacts on a photo
-                  // that is going to a printer. 220px across a 15mm frame is 372dpi.
-                  out[url] = { src: canvas.toDataURL('image/png'), small: longest < 300 }
+                  // that is going to a printer. 560px across the 47mm banner panel is 300dpi, and a
+                  // source smaller than that is never enlarged.
+                  out[url] = { src: canvas.toDataURL('image/png'), small: longest < 700 }
                 } catch {
                   // a photo the page is not allowed to read stays as it is
                 }
