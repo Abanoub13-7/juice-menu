@@ -18,7 +18,6 @@ export const config = { maxDuration: 60 }
  * explicitly, before the browser module is loaded; otherwise it unpacks the wrong set and
  * the launch fails on a missing libnss3.so.
  */
-const envBefore = { exec: process.env.AWS_EXECUTION_ENV ?? '', js: process.env.AWS_LAMBDA_JS_RUNTIME ?? '' }
 if (process.env.VERCEL || process.env.AWS_EXECUTION_ENV) {
   process.env.AWS_EXECUTION_ENV = 'AWS_Lambda_nodejs22.x'
 }
@@ -129,48 +128,6 @@ async function route(request: Request): Promise<Response> {
 
   const url = new URL(request.url)
 
-  // A one-line report of what this deployment can and cannot load, so a failure here says
-  // which piece is missing instead of failing silently.
-  if (url.searchParams.get('diag') === '1') {
-    const report: Record<string, unknown> = {
-      node: typeof process === 'undefined' ? 'unknown' : process.version,
-      envBefore,
-      envNow: process.env.AWS_EXECUTION_ENV ?? '',
-      ld: process.env.LD_LIBRARY_PATH ?? '',
-      region: typeof process === 'undefined' ? '' : process.env.VERCEL_REGION ?? '',
-    }
-    try {
-      await renderer()
-      report.renderer = 'ok'
-    } catch (error) {
-      report.renderer = 'fail'
-      report.rendererError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-    }
-    try {
-      const chromium = (await import('@sparticuz/chromium')).default
-      report.chromium = 'ok'
-      report.chromiumPath = await chromium.executablePath()
-    } catch (error) {
-      report.chromium = 'fail'
-      report.chromiumError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-    }
-    try {
-      const puppeteer = (await import('puppeteer-core')).default
-      report.puppeteer = typeof puppeteer.launch === 'function' ? 'ok' : 'unexpected'
-    } catch (error) {
-      report.puppeteer = 'fail'
-      report.puppeteerError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-    }
-    return new Response(JSON.stringify(report), {
-      status: 200,
-      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-    })
-  }
-  // A 6 MB streamed answer, to show on the deployment itself that a response past the
-  // platform's 4.5 MB limit gets through when it is streamed.
-  if (url.searchParams.get('stream') === '1') {
-    return pdfResponse(new Uint8Array(6 * 1024 * 1024), 'stream-test')
-  }
   const shopId = (url.searchParams.get('shop') || '').trim()
   if (!shopId) return fail(400, 'shop-required')
 
