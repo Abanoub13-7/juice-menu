@@ -134,8 +134,10 @@ export default function QrPosterEditor({
   function undo() {
     if (!past.length) return
     const previous = past[past.length - 1]
+    // the state updater runs later, so the step being stepped away from is captured now
+    const current = layoutRef.current
     setPast((history) => history.slice(0, -1))
-    setFuture((ahead) => [layoutRef.current, ...ahead].slice(0, 50))
+    setFuture((ahead) => [current, ...ahead].slice(0, 50))
     lastEdit.current = { key: '', at: 0 }
     layoutRef.current = previous
     setLayout(previous)
@@ -144,8 +146,9 @@ export default function QrPosterEditor({
   function redo() {
     if (!future.length) return
     const next = future[0]
+    const current = layoutRef.current
     setFuture((ahead) => ahead.slice(1))
-    setPast((history) => [...history.slice(-49), layoutRef.current])
+    setPast((history) => [...history.slice(-49), current])
     lastEdit.current = { key: '', at: 0 }
     layoutRef.current = next
     setLayout(next)
