@@ -6,6 +6,7 @@ import { isValidSlug, shopPath } from '../lib/shopPath'
 import { loadShop, shopToConfig, type Shop } from '../lib/shopRecord'
 import { shopSubscriptionBySlug, type ShopSubscriptionSnapshot } from '../lib/platform'
 import type { StoreConfig } from '../config/store'
+import { useLanguage } from '../lib/language'
 import { applyThemeToDocument, DEFAULT_VARS, themeVarsFor, varsToHex } from '../lib/theme'
 
 /** The built-in logo, used by every shop that has not uploaded its own. */
@@ -32,6 +33,7 @@ function setMeta(selector: string, attr: string, value: string) {
 
 /** Reads the shop from the URL (/s/<slug>/...), loads its record, and sets the page title and meta tags. */
 export function ShopProvider({ children }: { children: ReactNode }) {
+  const { pick } = useLanguage()
   const match = useMatch('/s/:slug/*')
   const location = useLocation()
   // The shop board (admin and barista pages) keeps the built-in look on purpose: it is a
@@ -85,16 +87,18 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const nameEn = shop.name_en && shop.name_en !== shop.name_ar ? shop.name_en : ''
     const title = nameEn ? `${shop.name_ar} | ${nameEn} - المنيو` : `${shop.name_ar} - المنيو`
     document.title = title
-    setMeta('meta[name="description"]', 'content', config.description)
+    // The description follows the language, so an English page carries no Arabic paragraph.
+    const description = pick(config.descriptionEn, config.description)
+    setMeta('meta[name="description"]', 'content', description)
     setMeta('meta[name="keywords"]', 'content', `${nameEn ? `${nameEn}, ` : ''}${shop.name_ar}, عصائر, منيو`)
     setMeta('meta[property="og:title"]', 'content', title)
-    setMeta('meta[property="og:description"]', 'content', config.description)
+    setMeta('meta[property="og:description"]', 'content', description)
     setMeta('link[rel="canonical"]', 'href', `${window.location.origin}${shopPath(shop.id)}`)
     // The tab icon, the home-screen icon and the link preview are the platform's own, so
     // they keep the platform badge declared in index.html. Only the colour follows the shop
     // into the browser bar, where it reads as the shop's accent rather than another logo.
     setMeta('meta[name="theme-color"]', 'content', varsToHex(themeVarsFor(shop.brand_color, shop.theme_overrides).brand))
-  }, [state, platformRoute])
+  }, [state, platformRoute, pick])
 
   const value = useMemo<ShopContextValue>(() => ({ state, subscription, retry: () => setAttempt((n) => n + 1) }), [state, subscription])
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>

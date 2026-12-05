@@ -9,6 +9,8 @@ export interface Shop {
   name_ar: string
   name_en: string
   description: string | null
+  /** English description, when the shop has one. Optional: older databases do not return it. */
+  description_en?: string | null
   phone: string | null
   whatsapp: string | null
   address: string | null
@@ -50,6 +52,7 @@ function asShop(data: unknown): Shop | null {
     name_ar: shop.name_ar,
     name_en: nameEn,
     description: shop.description ?? null,
+    description_en: typeof shop.description_en === 'string' && shop.description_en.trim() ? shop.description_en : null,
     phone: shop.phone ?? null,
     whatsapp: shop.whatsapp ?? null,
     address: shop.address ?? null,
@@ -84,6 +87,7 @@ export function fallbackShop(): Shop {
     name_ar: storeConfig.nameAr,
     name_en: storeConfig.nameEn,
     description: storeConfig.description,
+    description_en: null,
     phone: storeConfig.phone,
     whatsapp: storeConfig.whatsapp ?? null,
     address: storeConfig.address,
@@ -136,6 +140,7 @@ export function shopToConfig(shop: Shop): StoreConfig {
     nameAr: shop.name_ar,
     nameEn: shop.name_en,
     description: shop.description || `المنيو الرقمي الرسمي لـ ${shop.name_en}`,
+    descriptionEn: shop.description_en?.trim() || undefined,
     branchesHeading: isDefault ? storeConfig.branchesHeading : shop.name_ar,
     branchesHeadingEn: isDefault ? storeConfig.branchesHeadingEn : shop.name_en,
     phone,

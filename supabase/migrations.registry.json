@@ -190,6 +190,11 @@
       "version": "20261205100000",
       "name": "menu_bundle_and_address_en",
       "md5": "efc16d46fd4111757ffd7b619b2e3890"
+    },
+    {
+      "version": "20261205120000",
+      "name": "menu_description_en",
+      "md5": "c2cd15e8d06933af284d73caec036be9"
     }
   ]
 }

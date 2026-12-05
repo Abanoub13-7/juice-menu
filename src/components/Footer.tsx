@@ -20,7 +20,7 @@ export default function Footer() {
         {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
           <p className="mb-2 text-[11px] tracking-wide text-muted-55">{storeConfig.nameEn}</p>
         )}
-        <p className="mx-auto mb-4 max-w-md text-xs leading-6 text-muted-50">{storeConfig.description}</p>
+        <p className="mx-auto mb-4 max-w-md text-xs leading-6 text-muted-50">{pick(storeConfig.descriptionEn, storeConfig.description)}</p>
 
         <div className="flex flex-col items-center gap-4 text-sm text-muted">
           <StoreContact />

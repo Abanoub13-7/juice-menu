@@ -11,6 +11,8 @@ export interface StoreConfig {
   nameAr: string
   nameEn: string
   description: string
+  /** English description; the page falls back to `description` when it is empty. */
+  descriptionEn?: string
   branchesHeading: string
   phone: string
   whatsapp?: string
