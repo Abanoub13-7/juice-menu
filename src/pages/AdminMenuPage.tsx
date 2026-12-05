@@ -385,7 +385,7 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#e8e0d2] bg-white">
-      <div className="flex min-h-9 items-center gap-1 px-2.5">
+      <div className="flex min-h-9 items-center gap-1 px-2.5 pr-12">
         <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1.5 text-right">
           <ChevronDown className={`h-4 w-4 shrink-0 text-[#8c948a] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
           <span className="min-w-0 truncate text-[13px] font-bold leading-5">{product.product_name}</span>
