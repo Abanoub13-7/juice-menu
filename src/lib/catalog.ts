@@ -235,6 +235,17 @@ export async function setProductSeasonalPrice(productId: string, seasonalPrice: 
   if (error) throw new CatalogError('تعذر تحديث حالة السعر الموسمي', error.message)
 }
 
+/**
+ * Removes a stopped product from the catalog. The database refuses anything that is still
+ * active, so a live product cannot disappear by a mis-tap; order history keeps its own
+ * snapshot of the line and is not affected.
+ */
+export async function deleteCatalogProduct(productId: string): Promise<number> {
+  const { data, error } = await requireClient().rpc('admin_delete_product', { p_product_id: productId, p_shop_id: getActiveShopId() })
+  if (error) throw new CatalogError('تعذر حذف المنتج', error.message)
+  return Number(data ?? 0)
+}
+
 export async function setProductActive(productId: string, isActive: boolean): Promise<void> {
   const { error } = await requireClient().rpc('admin_set_product_active', { p_product_id: productId, p_is_active: isActive, p_shop_id: getActiveShopId() })
   if (error) throw new CatalogError('تعذر تحديث حالة المنتج', error.message)
