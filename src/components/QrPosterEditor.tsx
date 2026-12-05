@@ -220,16 +220,16 @@ export default function QrPosterEditor({
       key: 'nameAr',
       x: current.nameAr.x,
       y: current.nameAr.y - current.nameAr.size * 0.7,
-      w: Math.min(arName.w, 560),
-      h: current.nameAr.size * 1.6,
+      w: Math.max(Math.min(arName.w, 560), current.nameAr.size * 2.5),
+      h: current.nameAr.size * 1.8,
     })
     if (nameEn) {
       list.push({
         key: 'nameEn',
         x: current.nameEn.x,
         y: current.nameEn.y - current.nameEn.size * 0.7,
-        w: Math.min(enName.w, 520),
-        h: current.nameEn.size * 1.6,
+        w: Math.max(Math.min(enName.w, 520), current.nameEn.size * 2.5),
+        h: current.nameEn.size * 1.8,
       })
     }
     list.push({ key: 'logo', x: current.logo.x, y: current.logo.y, w: current.logo.size, h: current.logo.size })
@@ -249,20 +249,28 @@ export default function QrPosterEditor({
 
   function pick(point: { x: number; y: number }): ElementKey | null {
     const current = layoutRef.current
-    for (const key of ['nameEn', 'nameAr', 'logo', 'qr'] as ElementKey[]) {
-      if (!current[key].show) continue
-      const box = boxes().find((item) => item.key === key)
-      if (!box) continue
+    const shown = boxes().filter((box) => current[box.key].show)
+    for (const box of shown) {
       if (
         point.x >= box.x - box.w / 2 &&
         point.x <= box.x + box.w / 2 &&
         point.y >= box.y - box.h / 2 &&
         point.y <= box.y + box.h / 2
       ) {
-        return key
+        return box.key
       }
     }
-    return null
+    // a finger that lands just beside a small element still gets it, rather than nothing
+    let nearest: ElementKey | null = null
+    let best = 140
+    for (const box of shown) {
+      const distance = Math.hypot(point.x - box.x, point.y - box.y)
+      if (distance < best) {
+        best = distance
+        nearest = box.key
+      }
+    }
+    return nearest
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
