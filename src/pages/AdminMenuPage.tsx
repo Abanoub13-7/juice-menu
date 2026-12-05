@@ -27,7 +27,7 @@ import {
   type CatalogRow,
   type MenuCategory,
 } from '../lib/catalog'
-import { translateMenuName, translateViaService } from '../lib/menuTranslate'
+import { translateMenuName } from '../lib/menuTranslate'
 import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -216,6 +216,7 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
   useEffect(() => { setName(product.product_name); setIngredients(product.sizes[0]?.ingredients ?? '') }, [product.product_name, product.sizes])
 
@@ -253,7 +254,6 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
   }
 
   async function removeProduct() {
-    if (!window.confirm(`حذف «${product.product_name}» نهائيًا؟ لا يمكن الرجوع بعد الحذف.`)) return
     setSaving(true)
     try {
       await deleteCatalogProduct(product.product_id)
@@ -290,8 +290,17 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
           </span>
         </button>
         <button type="button" onClick={() => void toggleProduct()} disabled={saving} aria-label={product.product_is_active ? 'تعطيل المنتج' : 'تفعيل المنتج'} className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold disabled:opacity-50 ${product.product_is_active ? 'bg-[#e3f2e8] text-[#2f805e]' : 'bg-[#fff0e7] text-[#c5683e]'}`}>{product.product_is_active ? 'نشط' : 'متوقف'}</button>
-        {!product.product_is_active && <button type="button" onClick={() => void removeProduct()} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+        {!product.product_is_active && <button type="button" onClick={() => setConfirming(true)} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
       </div>
+      {confirming && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f2d4c5] bg-[#fff5f0] px-2.5 py-2">
+          <p className="text-[11px] font-bold text-[#c5683e]">حذف «{product.product_name}» نهائيًا؟</p>
+          <div className="flex gap-1.5">
+            <button type="button" onClick={() => void removeProduct()} disabled={saving} className="rounded-lg bg-[#c5683e] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50">حذف نهائي</button>
+            <button type="button" onClick={() => setConfirming(false)} disabled={saving} className="rounded-lg border border-[#e5ded1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#526157]">إلغاء</button>
+          </div>
+        </div>
+      )}
       {open && (
         <div className="space-y-2 border-t border-[#eee8dd] bg-[#fffdfa] px-2.5 py-2.5">
           <div className="grid gap-2 sm:grid-cols-2">
@@ -397,16 +406,10 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
   function addSize() { setSizes((current) => [...current, { id: Date.now(), size: '', price: '' }]) }
   function updateSize(idToUpdate: number, field: 'size' | 'price', value: string) { setSizes((current) => current.map((item) => item.id === idToUpdate ? { ...item, [field]: value } : item)) }
   function removeSize(idToRemove: number) { setSizes((current) => current.length === 1 ? current : current.filter((item) => item.id !== idToRemove)) }
-  /**
-   * Fills the English from the dictionary at once, then lets a configured translation
-   * service replace it if one answers. Nothing is overwritten once he has typed in the field.
-   */
-  async function fillEnglish(value: string) {
+  /** The English draft he reads and corrects before anything is saved. */
+  function fillEnglish(value: string) {
     if (enTouchedRef.current) return
     setNameEn(translateMenuName(value).en)
-    const session = await getBaristaSession()
-    const remote = await translateViaService(value, session?.access_token)
-    if (remote && !enTouchedRef.current) setNameEn(remote)
   }
 
   async function submit(event: FormEvent) {
@@ -436,7 +439,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
       </div>
       <form onSubmit={(event) => void submit(event)} className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-[#dce9df] bg-[#f4faf5] px-3 py-2"><p className="text-xs font-bold text-[#687268]">معرف المنتج التلقائي</p><p className="mt-1 text-lg font-extrabold tracking-wide text-[#2f805e]" dir="ltr">{nextProductId ?? 'سيُنشأ عند الحفظ'}</p><p className="mt-1 text-[10px] text-[#7c847b]">يتم تثبيت الرقم النهائي داخل قاعدة البيانات عند الحفظ.</p></div>
-        <label className="text-xs font-bold text-[#687268]">اسم المنتج<input required value={name} onChange={(event) => { const value = event.target.value; setName(value); void fillEnglish(value) }} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
+        <label className="text-xs font-bold text-[#687268]">اسم المنتج<input required value={name} onChange={(event) => { const value = event.target.value; setName(value); fillEnglish(value) }} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
         <label className="text-xs font-bold text-[#687268]">الاسم بالإنجليزي<span className="mr-1 text-[10px] font-normal text-[#9a8057]">(يُملأ تلقائيًا، عدّله لو غلط)</span><input value={nameEn} onChange={(event) => { enTouchedRef.current = true; setNameEn(event.target.value) }} dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
         <label className="text-xs font-bold text-[#687268]">الفئة<select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId('') }} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm">{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {subcategories.length > 0 && <label className="text-xs font-bold text-[#687268]">التصنيف الفرعي<select value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm"><option value="">بدون تصنيف فرعي</option>{subcategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}

@@ -406,25 +406,9 @@ export function translateMenuName(value: string): { en: string; missing: string[
   return { en: phrase(words), missing }
 }
 
-/**
- * The dictionary above is the fallback. When a translation service is configured on the
- * deployment, the same call goes through /api/translate instead: the key lives in the
- * deployment's environment and is read there at request time, never here and never typed
- * into the app. A missing key, a refusal or a network failure simply leaves the dictionary
- * answer in place, so the form always has something to show.
+/*
+ * This is the only translation source: the shop's own vocabulary, kept local. He decided
+ * against an outside service, so nothing here calls one and no key is involved. If that
+ * ever changes, a service call belongs behind this same function so the form keeps working
+ * unchanged.
  */
-export async function translateViaService(value: string, token?: string | null): Promise<string | null> {
-  if (!token || !value.trim()) return null
-  try {
-    const response = await fetch('/api/translate', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ text: value }),
-    })
-    if (!response.ok) return null
-    const body = (await response.json()) as { en?: string; configured?: boolean }
-    return body.configured && body.en ? body.en : null
-  } catch {
-    return null
-  }
-}
