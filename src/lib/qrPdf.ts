@@ -38,7 +38,6 @@ const BASE = { w: 1086, h: 1448 }
  * four sides and off the green border.
  */
 const FRAME = { x: 329, y: 480, w: 434, h: 537 }
-const QUIET_MODULES = 4
 
 /**
  * The clear band above the frame. The artwork's leaves and the orange slice stay outside
@@ -62,6 +61,44 @@ const NAME = { cx: FRAME_CX, apex: 396, halfAngle: 60, maxWidth: 560, maxSize: 5
  * the smallest size is cut short rather than pushed over the frame.
  */
 const NAME_EN = { baseline: 452, maxWidth: 470, maxSize: 30, minSize: 15 }
+
+/**
+ * Where everything sits on the poster, in the artwork's own pixels. The editor moves these
+ * numbers; the renderer below is the only thing that draws them, so the preview and the
+ * exported PDF cannot drift apart.
+ */
+export interface PosterItem {
+  x: number
+  y: number
+  size: number
+  show: boolean
+}
+
+export interface PosterNameItem extends PosterItem {
+  /** false lays the name on a straight line; true bends it round the arc. */
+  arc: boolean
+  /** Half of the arc's sweep, in degrees. Larger is a deeper curve. */
+  curvature: number
+}
+
+export interface PosterLayout {
+  logo: PosterItem
+  qr: PosterItem
+  nameAr: PosterNameItem
+  nameEn: PosterItem
+}
+
+/** The poster's own size in the artwork's pixels, which every layout number is measured in. */
+export const POSTER_BASE = { w: BASE.w, h: BASE.h }
+
+export function defaultPosterLayout(): PosterLayout {
+  return {
+    logo: { x: LOGO.cx, y: LOGO.cy, size: LOGO.size, show: true },
+    qr: { x: FRAME_CX, y: FRAME.y + FRAME.h / 2, size: Math.min(FRAME.w, FRAME.h) * 0.78, show: true },
+    nameAr: { x: NAME.cx, y: NAME.apex, size: NAME.maxSize, show: true, arc: true, curvature: NAME.halfAngle },
+    nameEn: { x: NAME.cx, y: NAME_EN.baseline, size: NAME_EN.maxSize, show: true },
+  }
+}
 
 /** The green the artwork itself draws its frame and its SCAN TO VIEW line in. */
 const DESIGN_GREEN = '#06660f'
@@ -297,15 +334,15 @@ function logoSource(logo: HTMLImageElement): CanvasImageSource {
   }
 }
 
-function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
-  const { cx, cy, size } = LOGO
+function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, box: { x: number; y: number; size: number }) {
   const src = logoSource(logo)
   const sw = (src as HTMLCanvasElement).width || logo.width
   const sh = (src as HTMLCanvasElement).height || logo.height
   const ratio = sw && sh ? sw / sh : 1
+  const size = box.size
   const w = ratio > 1 ? size : size * ratio
   const h = ratio > 1 ? size / ratio : size
-  ctx.drawImage(src, cx - w / 2, cy - h / 2, w, h)
+  ctx.drawImage(src, box.x - w / 2, box.y - h / 2, w, h)
 }
 
 /**
@@ -314,8 +351,8 @@ function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
  * column by column, so the Arabic joins survive and the letters keep even spacing along the
  * curve with the baseline following it.
  */
-function drawName(ctx: CanvasRenderingContext2D, name: string) {
-  let size = NAME.maxSize
+function drawName(ctx: CanvasRenderingContext2D, name: string, item: PosterNameItem) {
+  let size = item.size
   ctx.font = `700 ${size}px ${SANS}`
   const wide = ctx.measureText(name).width || 1
   if (wide > NAME.maxWidth) size = Math.max(12, Math.floor((size * NAME.maxWidth) / wide))
@@ -360,14 +397,14 @@ function drawName(ctx: CanvasRenderingContext2D, name: string) {
   const inkH = bottom - top + 1
 
   const half = inkW / 2
-  const maxAngle = (NAME.halfAngle * Math.PI) / 180
+  const maxAngle = (Math.max(0, Math.min(89, item.curvature)) * Math.PI) / 180
   const R = half / Math.sin(maxAngle)
-  const centreY = NAME.apex - R
+  const centreY = item.y - R
 
   ctx.save()
   for (let i = 0; i < inkW; i += 1) {
     const angle = ((i - inkW / 2) / inkW) * maxAngle
-    const px = NAME.cx + R * Math.sin(angle)
+    const px = item.x + R * Math.sin(angle)
     const py = centreY + R * Math.cos(angle)
     ctx.save()
     ctx.translate(px, py)
@@ -378,10 +415,24 @@ function drawName(ctx: CanvasRenderingContext2D, name: string) {
   ctx.restore()
 }
 
-function drawNameEn(ctx: CanvasRenderingContext2D, name: string) {
+/** The name on one straight line, centred on the item's own point. */
+function drawNameFlat(ctx: CanvasRenderingContext2D, name: string, item: PosterItem) {
   const text = name.trim()
   if (!text) return
-  let size = NAME_EN.maxSize
+  ctx.save()
+  ctx.font = `700 ${item.size}px ${SANS}`
+  ctx.direction = 'rtl'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = DESIGN_GREEN
+  ctx.fillText(text, item.x, item.y)
+  ctx.restore()
+}
+
+function drawNameEn(ctx: CanvasRenderingContext2D, name: string, item: PosterItem) {
+  const text = name.trim()
+  if (!text) return
+  let size = item.size
   ctx.font = `600 ${size}px ${SANS}`
   let wide = ctx.measureText(text).width || 1
   if (wide > NAME_EN.maxWidth) {
@@ -403,68 +454,108 @@ function drawNameEn(ctx: CanvasRenderingContext2D, name: string) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = DESIGN_GREEN
-  ctx.fillText(shown, NAME.cx, NAME_EN.baseline)
+  ctx.fillText(shown, item.x, item.y)
   ctx.restore()
 }
 
-async function drawPoster(input: QrPdfInput): Promise<string> {
-  const canvas = document.createElement('canvas')
-  canvas.width = CANVAS_W
-  canvas.height = CANVAS_H
+/**
+ * Draws the whole poster into any canvas. The live preview and the printed sheet both come
+ * through here, so what he moves on the phone is exactly what leaves the PDF.
+ */
+async function drawInto(canvas: HTMLCanvasElement, layout: PosterLayout, input: QrPdfInput): Promise<void> {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('no-canvas')
 
   // The artwork is 3:4 and the page is A4, so it is drawn to cover the page and the few
   // pixels of overflow come off the left and right edges, where only background sits.
-  const scale = Math.max(CANVAS_W / BASE.w, CANVAS_H / BASE.h)
-  const dx = (CANVAS_W - BASE.w * scale) / 2
-  const dy = (CANVAS_H - BASE.h * scale) / 2
+  const scale = Math.max(canvas.width / BASE.w, canvas.height / BASE.h)
+  const dx = (canvas.width - BASE.w * scale) / 2
+  const dy = (canvas.height - BASE.h * scale) / 2
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
   ctx.setTransform(scale, 0, 0, scale, dx, dy)
 
   const poster = await loadPoster()
   ctx.drawImage(poster, 0, 0, BASE.w, BASE.h)
 
-  // The shop's own code, inside the frame's white. It is sized in page pixels as a whole
-  // number of modules, so every module prints at the same width, and the white left around
-  // it is the frame's own - four modules at least on every side, never on the green border.
-  const qr = await loadSvg(input.qrSvg)
-  const modules = svgModules(input.qrSvg)
-  const frameX = FRAME.x * scale + dx
-  const frameY = FRAME.y * scale + dy
-  const frameW = FRAME.w * scale
-  const frameH = FRAME.h * scale
-  const innerPx = Math.min(frameW, frameH)
-  const modulePx = modules > 0 ? Math.floor(innerPx / (modules + QUIET_MODULES * 2)) : 0
-  const sidePx = modulePx > 0 ? modulePx * modules : Math.round(innerPx * 0.72)
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
-  ctx.imageSmoothingEnabled = false
-  ctx.drawImage(
-    qr,
-    Math.round(frameX + (frameW - sidePx) / 2),
-    Math.round(frameY + (frameH - sidePx) / 2),
-    sidePx,
-    sidePx,
-  )
-  ctx.imageSmoothingEnabled = true
-  ctx.setTransform(scale, 0, 0, scale, dx, dy)
-
-  // the shop's mark above the frame; without one the platform's stands in
-  try {
-    drawLogo(ctx, await loadImage(input.logoUrl || PLATFORM_LOGO))
-  } catch {
-    // a logo that will not load leaves the clear space it was going to stand on
-  }
-
-  // the shop's name, in the artwork's own green
   try {
     await document.fonts?.ready
   } catch {
     // a font that never resolves still leaves a usable page
   }
-  drawName(ctx, input.nameAr)
-  if (input.nameEn) drawNameEn(ctx, input.nameEn)
 
+  if (layout.qr.show) {
+    try {
+      const qr = await loadSvg(input.qrSvg)
+      const modules = svgModules(input.qrSvg)
+      // a whole number of modules keeps every module the same width at any size
+      const size = Math.max(40, layout.qr.size)
+      const modulePx = modules > 0 ? Math.max(1, Math.round(size / modules)) : 0
+      const side = modulePx > 0 ? modulePx * modules : Math.round(size)
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(qr, Math.round(layout.qr.x - side / 2), Math.round(layout.qr.y - side / 2), side, side)
+      ctx.imageSmoothingEnabled = true
+    } catch {
+      // a code that will not load leaves the poster without one rather than failing
+    }
+  }
+
+  // the shop's mark; without one the platform's stands in
+  if (layout.logo.show) {
+    try {
+      drawLogo(ctx, await loadImage(input.logoUrl || PLATFORM_LOGO), layout.logo)
+    } catch {
+      // a logo that will not load leaves the clear space it was going to stand on
+    }
+  }
+
+  if (layout.nameAr.show) {
+    if (layout.nameAr.arc) drawName(ctx, input.nameAr, layout.nameAr)
+    else drawNameFlat(ctx, input.nameAr, layout.nameAr)
+  }
+  if (layout.nameEn.show && input.nameEn) drawNameEn(ctx, input.nameEn, layout.nameEn)
+}
+
+/** The poster as a JPEG data URL, at the size the PDF carries. */
+export async function renderPoster(
+  layout: PosterLayout,
+  input: QrPdfInput,
+  width = CANVAS_W,
+  height = CANVAS_H,
+): Promise<string> {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  await drawInto(canvas, layout, input)
   return canvas.toDataURL('image/jpeg', 0.95)
+}
+
+/** Draws into a canvas the caller owns, for the live preview. */
+export async function drawPosterPreview(
+  canvas: HTMLCanvasElement,
+  layout: PosterLayout,
+  input: QrPdfInput,
+): Promise<void> {
+  await drawInto(canvas, layout, input)
+}
+
+/** The finished poster as a single-page A4 PDF. */
+export async function posterPdfBlob(layout: PosterLayout, input: QrPdfInput): Promise<Blob> {
+  const dataUrl = await renderPoster(layout, input)
+  return buildPdf(jpegBytes(dataUrl), CANVAS_W, CANVAS_H)
+}
+
+/** Hands the poster to the browser as qr-<slug>.pdf. */
+export async function downloadPosterPdf(layout: PosterLayout, input: QrPdfInput): Promise<void> {
+  const blob = await posterPdfBlob(layout, input)
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `qr-${input.slug}.pdf`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
 function jpegBytes(dataUrl: string): Uint8Array {
@@ -525,18 +616,9 @@ function buildPdf(jpeg: Uint8Array, width: number, height: number): Blob {
   return new Blob(parts as unknown as BlobPart[], { type: 'application/pdf' })
 }
 
-/** Draws the poster and hands the PDF to the browser as qr-<slug>.pdf. */
+/** Draws the poster as it comes by default and hands the PDF to the browser. */
 export async function exportShopQrPdf(input: QrPdfInput): Promise<void> {
-  const dataUrl = await drawPoster(input)
-  const blob = buildPdf(jpegBytes(dataUrl), CANVAS_W, CANVAS_H)
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `qr-${input.slug}.pdf`
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+  await downloadPosterPdf(defaultPosterLayout(), input)
 }
 
 /** The rendered <svg> of the QR on the page, ready to be drawn into the poster. */

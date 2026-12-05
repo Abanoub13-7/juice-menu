@@ -28,9 +28,10 @@ import {
   type SubscriptionReason,
   type SubscriptionStatus,
 } from '../lib/platform'
-import { exportShopQrPdf, serializeQrSvg } from '../lib/qrPdf'
+import { serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured } from '../lib/supabase'
 import DeleteShopDialog from '../components/DeleteShopDialog'
+import QrPosterEditor from '../components/QrPosterEditor'
 import ShopDetailsForm from '../components/ShopDetailsForm'
 import ShopThemePanel from '../components/ShopThemePanel'
 
@@ -105,6 +106,8 @@ export default function PlatformShopPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleted, setDeleted] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
+  const [qrSvg, setQrSvg] = useState<string | null>(null)
   const [state, setState] = useState<ShopSubscriptionState | null>(null)
   const [subsReady, setSubsReady] = useState(false)
   const [theme, setTheme] = useState<ShopThemeState | null>(null)
@@ -205,22 +208,16 @@ export default function PlatformShopPage() {
     }
   }
 
-  async function downloadQr(target: PlatformShopRow) {
+  async function openQr() {
     setExporting(true)
     setError(null)
     try {
       const svg = qrRef.current ? serializeQrSvg(qrRef.current) : null
       if (!svg) throw new Error('no-qr')
-      await exportShopQrPdf({
-        nameAr: target.name_ar,
-        nameEn: target.name_en,
-        slug: target.shop_id,
-        url: `${origin}/s/${target.shop_id}`,
-        qrSvg: svg,
-        logoUrl: theme?.logo_url ?? null,
-      })
+      setQrSvg(svg)
+      setQrOpen(true)
     } catch {
-      setError('تعذر تجهيز ملف الـ QR')
+      setError('تعذر تجهيز بوستر الـ QR')
     } finally {
       setExporting(false)
     }
@@ -552,12 +549,12 @@ export default function PlatformShopPage() {
             </Link>
             <button
               type="button"
-              onClick={() => void downloadQr(row)}
+              onClick={() => void openQr()}
               disabled={exporting}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
             >
               <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-              {exporting ? 'بيتجهز...' : 'QR كـ PDF'}
+              {exporting ? 'بيتجهز...' : 'بوستر الـ QR'}
             </button>
             <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]">
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -652,6 +649,18 @@ export default function PlatformShopPage() {
           </button>
         </Section>
       </div>
+
+      {qrOpen && qrSvg && row && (
+        <QrPosterEditor
+          nameAr={row.name_ar}
+          nameEn={row.name_en}
+          slug={row.shop_id}
+          url={`${origin}/s/${row.shop_id}`}
+          qrSvg={qrSvg}
+          logoUrl={theme?.logo_url ?? null}
+          onClose={() => setQrOpen(false)}
+        />
+      )}
 
       {deleteOpen && (
         <DeleteShopDialog
