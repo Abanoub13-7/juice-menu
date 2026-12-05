@@ -430,3 +430,40 @@ export async function platformShopStats(shopId: string): Promise<PlatformShopSta
     return null
   }
 }
+
+export interface PlatformShopDetails {
+  id: string
+  name_ar: string
+  name_en: string | null
+  description: string | null
+  description_en: string | null
+  address: string | null
+  address_en: string | null
+  phone: string | null
+  whatsapp: string | null
+  map_url: string | null
+  timezone: string
+  currency: string
+  currency_label: string
+  latitude: number | null
+  longitude: number | null
+}
+
+/** The editable fields of one shop, or null when the platform functions are not installed yet. */
+export async function platformShopDetails(shopId: string): Promise<PlatformShopDetails | null> {
+  try {
+    const { data, error } = await client().rpc('platform_shop_details', { p_shop_id: shopId })
+    if (error || !data || typeof data !== 'object') return null
+    return data as PlatformShopDetails
+  } catch {
+    return null
+  }
+}
+
+/** Writes only the keys given, and returns the shop's details after the write. Throws with the database message. */
+export async function platformUpdateShop(shopId: string, patch: Record<string, string>): Promise<PlatformShopDetails | null> {
+  const { data, error } = await client().rpc('platform_update_shop', { p_shop_id: shopId, p_patch: patch })
+  if (error) throw new Error(error.message)
+  if (!data || typeof data !== 'object') return null
+  return data as PlatformShopDetails
+}

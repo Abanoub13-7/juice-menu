@@ -195,6 +195,11 @@
       "version": "20261205120000",
       "name": "menu_description_en",
       "md5": "c2cd15e8d06933af284d73caec036be9"
+    },
+    {
+      "version": "20261205130000",
+      "name": "platform_shop_stats",
+      "md5": "b222bbcb8ce8ef1f4635aa58c9427095"
     }
   ]
 }

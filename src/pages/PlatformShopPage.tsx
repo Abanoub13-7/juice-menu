@@ -31,6 +31,7 @@ import {
 import { exportShopQrPdf, serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured } from '../lib/supabase'
 import DeleteShopDialog from '../components/DeleteShopDialog'
+import ShopDetailsForm from '../components/ShopDetailsForm'
 import ShopThemePanel from '../components/ShopThemePanel'
 
 function money(value: number) {
@@ -451,6 +452,10 @@ export default function PlatformShopPage() {
               الأرقام التفصيلية (الإجمالي، آخر ٣٠ يوم، الأكثر طلبًا) بتظهر أول ما دالة الإحصائيات تتطبق على قاعدة البيانات.
             </p>
           )}
+        </Section>
+
+        <Section title="بيانات المحل" hint="العربي والإنجليزي جنب بعض، عدّل اللي تحبه واحفظ">
+          <ShopDetailsForm shopId={shopId} onSaved={() => void load()} />
         </Section>
 
         {subsReady && (
