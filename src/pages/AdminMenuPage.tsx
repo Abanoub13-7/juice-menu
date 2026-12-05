@@ -334,9 +334,9 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
           </div>
           <div className="rounded-lg bg-[#faf8f3] p-1.5">
             <div className="space-y-1">{product.sizes.map((row) => <SizeRow key={row.size} row={row} value={prices[row.size] ?? ''} onChange={(value) => setPrices((current) => ({ ...current, [row.size]: value }))} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />)}</div>
-            <AddSizeForm product={product} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />
           </div>
           <button type="button" onClick={() => void saveAll()} disabled={saving} className="min-h-10 w-full rounded-lg bg-[#2f805e] px-3 text-sm font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ التغييرات'}</button>
+          <AddSizeForm product={product} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />
           {error && <p className="rounded-lg bg-[#fff0e7] px-2.5 py-1.5 text-[11px] font-bold text-[#c5683e]">{error}</p>}
         </div>
       )}
