@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { Check, ChevronDown, Copy, ExternalLink, FileDown, KeyRound, LogIn, Share2, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Copy, ExternalLink, FileDown, KeyRound, LogIn, Printer, Share2, Trash2 } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
@@ -13,6 +13,7 @@ import {
   markShopPaid,
   platformOverview,
   platformSaveShopPosterLayout,
+  platformShopDetails,
   platformShopPosterLayout,
   platformShopStats,
   resetAccountPassword,
@@ -31,6 +32,9 @@ import {
   type SubscriptionStatus,
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
+import { getMenuBundle } from '../lib/menuBundle'
+import { buildMenuSections } from '../lib/menuPrint'
+import { exportMenuPdf } from '../lib/menuPrintExport'
 import { isSupabaseConfigured } from '../lib/supabase'
 import DeleteShopDialog from '../components/DeleteShopDialog'
 import QrPosterEditor from '../components/QrPosterEditor'
@@ -143,6 +147,8 @@ export default function PlatformShopPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleted, setDeleted] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [menuBusy, setMenuBusy] = useState(false)
+  const [menuNote, setMenuNote] = useState<string | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [qrSvg, setQrSvg] = useState<string | null>(null)
   const [savedLayout, setSavedLayout] = useState<unknown>(null)
@@ -259,6 +265,54 @@ export default function PlatformShopPage() {
       setError('تعذر تجهيز بوستر الـ QR')
     } finally {
       setExporting(false)
+    }
+  }
+
+  /**
+   * The shop's own A3 menu, printed from this shop's rows.
+   *
+   * Every read behind it is one the server refuses to anyone outside the platform: the
+   * shop details call is platform-admin only, so a shop account cannot produce this sheet
+   * even if it asked for it directly. The control is drawn on the platform page for the
+   * same reason, and the two together are what keeps the export with the platform owner.
+   */
+  async function exportMenu() {
+    if (!row) return
+    setMenuBusy(true)
+    setMenuNote(null)
+    setError(null)
+    try {
+      const details = await platformShopDetails(row.shop_id)
+      if (!details) throw new Error('not-allowed')
+      const bundle = await getMenuBundle(row.shop_id)
+      if (!bundle) throw new Error('no-menu')
+      const sections = buildMenuSections(bundle)
+      if (!sections.length) throw new Error('empty-menu')
+      const qrSvg = qrRef.current ? serializeQrSvg(qrRef.current) : null
+      if (!qrSvg) throw new Error('no-qr')
+      const result = await exportMenuPdf({
+        shop: {
+          id: row.shop_id,
+          nameAr: details.name_ar || row.name_ar,
+          nameEn: details.name_en ?? row.name_en ?? null,
+          phone: details.phone ?? null,
+          address: details.address ?? null,
+          logoUrl: theme?.logo_url ?? null,
+          currencyLabel: details.currency_label || 'ج.م',
+        },
+        sections,
+        qrSvg,
+        menuUrl,
+      })
+      setMenuNote(
+        `المنيو اتجهز على ${result.pages === 1 ? 'صفحة واحدة' : `${result.pages} صفحات`}، ` +
+          'واختيار «حفظ كـ PDF» في نافذة الطباعة بيحفظه على جهازك.',
+      )
+    } catch {
+      setMenuNote(null)
+      setError('تعذر تجهيز منيو المحل')
+    } finally {
+      setMenuBusy(false)
     }
   }
 
@@ -655,7 +709,24 @@ export default function PlatformShopPage() {
           )}
         </Accordion>
 
-        <Accordion title="الشكل والتصميم" summary="الشعار والغلاف والألوان وبوستر الـ QR">
+        <Accordion title="الشكل والتصميم" summary="الشعار والغلاف والألوان وبوستر الـ QR ومنيو المطبوع">
+          <button
+            type="button"
+            onClick={() => void exportMenu()}
+            disabled={menuBusy}
+            className="mb-1 flex w-full items-center gap-3 rounded-xl border border-[#e5ded1] bg-white px-3 py-2.5 text-right active:bg-[#faf8f2] disabled:opacity-50"
+          >
+            <Printer className="h-4 w-4 shrink-0 text-[#2f805e]" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-bold text-[#20352a]">منيو المحل PDF</span>
+              <span className="mt-0.5 block text-[10px] text-[#8a9187]">مقاس A3، من أقسام وأسعار المحل ده</span>
+            </span>
+            <span className="shrink-0 text-[10px] font-bold text-[#2f805e]">{menuBusy ? 'بيتجهز...' : 'صدّر'}</span>
+          </button>
+          <p className="mb-2.5 text-[10px] leading-relaxed text-[#8a9187]">
+            بيفتح نافذة الطباعة على المنيو جاهز، اختار منها «حفظ كـ PDF».
+          </p>
+          {menuNote && <p className="mb-2.5 rounded-lg bg-[#f1f7f3] px-2.5 py-2 text-[10px] text-[#2f805e]">{menuNote}</p>}
           <button
             type="button"
             onClick={() => void openQr()}
