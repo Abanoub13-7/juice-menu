@@ -13,7 +13,6 @@ import {
   CatalogError,
   createCatalogProduct,
   deleteCatalogProduct,
-  getNextProductId,
   getAdminCatalog,
   saveProductEnglish,
   getAdminMenuCategories,
@@ -213,21 +212,44 @@ export default function AdminMenuPage() {
 function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProduct; onRefresh: () => Promise<void>; onNotice: (message: string) => void }) {
   const [name, setName] = useState(product.product_name)
   const [ingredients, setIngredients] = useState(product.sizes[0]?.ingredients ?? '')
+  const [prices, setPrices] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
-  useEffect(() => { setName(product.product_name); setIngredients(product.sizes[0]?.ingredients ?? '') }, [product.product_name, product.sizes])
+  useEffect(() => {
+    setName(product.product_name)
+    setIngredients(product.sizes[0]?.ingredients ?? '')
+    const next: Record<string, string> = {}
+    for (const row of product.sizes) next[row.size] = String(row.unit_price)
+    setPrices(next)
+  }, [product.product_name, product.sizes])
 
-  async function saveProduct() {
+  /** One save for the whole editor: the name, the ingredients and every size price together. */
+  async function saveAll() {
     if (!name.trim()) { setError('اكتب اسم المنتج'); return }
+    const changed = product.sizes.filter((row) => {
+      const typed = Number(prices[row.size])
+      return Number.isFinite(typed) && typed > 0 && Math.round(typed * 100) === typed * 100 && typed !== row.unit_price
+    })
+    const bad = product.sizes.some((row) => {
+      const typed = Number(prices[row.size])
+      return !Number.isFinite(typed) || typed <= 0 || Math.round(typed * 100) !== typed * 100
+    })
+    if (bad) { setError('تحقق من الأسعار، ويجب أن يكون السعر موجبًا'); return }
     setSaving(true)
     try {
       await updateCatalogProduct({ productId: product.product_id, productName: name.trim(), categoryId: product.category_id, categoryName: product.category_name, ingredients: ingredients.trim(), subcategoryId: product.subcategory_id ?? undefined, subcategoryName: product.subcategory_name ?? undefined })
-      await onRefresh(); onNotice('تم تحديث بيانات المنتج'); setError(null)
-    } catch (updateError) { setError(friendlyCatalogError(updateError, 'تعذر تحديث المنتج')) }
-    finally { setSaving(false) }
+      for (const row of changed) await updateCatalogPrice(product.product_id, row.size, Number(prices[row.size]))
+      await onRefresh()
+      onNotice(changed.length > 0 ? 'تم حفظ التغييرات والأسعار' : 'تم حفظ التغييرات')
+      setError(null)
+    } catch (saveError) {
+      setError(friendlyCatalogError(saveError, 'تعذر حفظ التغييرات'))
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function toggleSeasonalPrice(next: boolean) {
@@ -246,7 +268,6 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
 
   async function toggleProduct() {
     const next = !product.product_is_active
-    if (!next && !window.confirm(`هل تريد تعطيل المنتج «${product.product_name}»؟`)) return
     setSaving(true)
     try { await setProductActive(product.product_id, next); await onRefresh(); onNotice(next ? 'تم تفعيل المنتج' : 'تم تعطيل المنتج'); setError(null) }
     catch (toggleError) { setError(friendlyCatalogError(toggleError, 'تعذر تغيير حالة المنتج')) }
@@ -282,6 +303,7 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
             <span className="flex items-center gap-1.5">
               <span className="truncate text-[13px] font-bold leading-5">{product.product_name}</span>
               {product.seasonal_price && <span className="shrink-0 rounded-full bg-[#fffaf0] px-1.5 text-[10px] font-bold text-[#b98236]">موسمي</span>}
+              {!product.product_is_active && <span className="shrink-0 rounded-full bg-[#fff0e7] px-1.5 text-[10px] font-bold text-[#c5683e]">متوقف</span>}
             </span>
             <span className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-4 text-[#7c847b]">
               <span className="truncate">{product.category_name}</span>
@@ -289,7 +311,6 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
             </span>
           </span>
         </button>
-        <button type="button" onClick={() => void toggleProduct()} disabled={saving} aria-label={product.product_is_active ? 'تعطيل المنتج' : 'تفعيل المنتج'} className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold disabled:opacity-50 ${product.product_is_active ? 'bg-[#e3f2e8] text-[#2f805e]' : 'bg-[#fff0e7] text-[#c5683e]'}`}>{product.product_is_active ? 'نشط' : 'متوقف'}</button>
         {!product.product_is_active && <button type="button" onClick={() => setConfirming(true)} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
       </div>
       {confirming && (
@@ -309,12 +330,13 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#f1dfbd] bg-[#fffaf0] px-2 py-1.5 text-[11px] font-bold text-[#72552d]"><input type="checkbox" checked={product.seasonal_price} onChange={(event) => void toggleSeasonalPrice(event.target.checked)} disabled={saving} className="h-3.5 w-3.5 accent-[#b98236]" /><span>السعر حسب الموسم</span></label>
-            <button type="button" onClick={() => void saveProduct()} disabled={saving} className="min-h-8 rounded-lg bg-[#2f805e] px-3 text-[11px] font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ البيانات'}</button>
+            <button type="button" onClick={() => void toggleProduct()} disabled={saving} className={`min-h-8 rounded-lg border px-2.5 text-[11px] font-bold disabled:opacity-50 ${product.product_is_active ? 'border-[#f2d4c5] text-[#c5683e]' : 'border-[#cfe3d5] text-[#2f805e]'}`}>{product.product_is_active ? 'إيقاف المنتج' : 'تفعيل المنتج'}</button>
           </div>
           <div className="rounded-lg bg-[#faf8f3] p-1.5">
-            <div className="space-y-1">{product.sizes.map((row) => <SizeRow key={row.size} row={row} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />)}</div>
+            <div className="space-y-1">{product.sizes.map((row) => <SizeRow key={row.size} row={row} value={prices[row.size] ?? ''} onChange={(value) => setPrices((current) => ({ ...current, [row.size]: value }))} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />)}</div>
             <AddSizeForm product={product} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />
           </div>
+          <button type="button" onClick={() => void saveAll()} disabled={saving} className="min-h-10 w-full rounded-lg bg-[#2f805e] px-3 text-sm font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ التغييرات'}</button>
           {error && <p className="rounded-lg bg-[#fff0e7] px-2.5 py-1.5 text-[11px] font-bold text-[#c5683e]">{error}</p>}
         </div>
       )}
@@ -322,21 +344,10 @@ function ProductManager({ product, onRefresh, onNotice }: { product: CatalogProd
   )
 }
 
-function SizeRow({ row, disabled, onRefresh, onNotice, onError }: { row: CatalogRow; disabled: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onError: (message: string | null) => void }) {
-  const [price, setPrice] = useState(String(row.unit_price))
+function SizeRow({ row, value, onChange, disabled, onRefresh, onNotice, onError }: { row: CatalogRow; value: string; onChange: (value: string) => void; disabled: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onError: (message: string | null) => void }) {
   const [saving, setSaving] = useState(false)
-  useEffect(() => setPrice(String(row.unit_price)), [row.unit_price])
-  async function savePrice() {
-    const value = Number(price)
-    if (!Number.isFinite(value) || value <= 0 || Math.round(value * 100) !== value * 100) { onError('أدخل سعرًا موجبًا وبحد أقصى منزلتين عشريتين'); return }
-    setSaving(true)
-    try { await updateCatalogPrice(row.product_id, row.size, value); await onRefresh(); onNotice('تم تحديث السعر'); onError(null) }
-    catch (priceError) { onError(friendlyCatalogError(priceError, 'تعذر تحديث السعر')) }
-    finally { setSaving(false) }
-  }
   async function toggleSize() {
     const next = !row.is_active
-    if (!next && !window.confirm(`هل تريد تعطيل المقاس «${row.size}»؟`)) return
     setSaving(true)
     try { await setSizeActive(row.product_id, row.size, next); await onRefresh(); onNotice(next ? 'تم تفعيل المقاس' : 'تم تعطيل المقاس'); onError(null) }
     catch (toggleError) { onError(friendlyCatalogError(toggleError, 'تعذر تغيير حالة المقاس')) }
@@ -345,8 +356,7 @@ function SizeRow({ row, disabled, onRefresh, onNotice, onError }: { row: Catalog
   return (
     <div className={`flex items-center gap-1.5 rounded-lg bg-white px-1.5 py-1 ${row.is_active ? '' : 'opacity-60'}`}>
       <span className="w-9 shrink-0 text-center text-[11px] font-bold">{row.size}</span>
-      <input type="number" min="0.01" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="min-w-0 flex-1 rounded-md border border-[#e5ded1] px-2 py-1 text-center text-sm font-bold" aria-label={`سعر ${row.product_name} حجم ${row.size}`} />
-      <button type="button" onClick={() => void savePrice()} disabled={disabled || saving} aria-label={`حفظ سعر ${row.size}`} className="flex h-8 w-8 items-center justify-center rounded-md bg-[#2f805e] text-white disabled:opacity-50"><Check className="h-3.5 w-3.5" aria-hidden="true" /></button>
+      <input type="number" min="0.01" step="0.01" value={value} onChange={(event) => onChange(event.target.value)} className="min-w-0 flex-1 rounded-md border border-[#e5ded1] px-2 py-1 text-center text-sm font-bold" aria-label={`سعر ${row.product_name} حجم ${row.size}`} />
       <button type="button" onClick={() => void toggleSize()} disabled={disabled || saving} aria-label={row.is_active ? `تعطيل المقاس ${row.size}` : `تفعيل المقاس ${row.size}`} className={`flex h-8 shrink-0 items-center rounded-md border px-1.5 text-[10px] font-bold disabled:opacity-50 ${row.is_active ? 'border-[#f2d4c5] text-[#c5683e]' : 'border-[#cfe3d5] text-[#2f805e]'}`}>{row.is_active ? 'إيقاف' : 'تشغيل'}</button>
     </div>
   )
@@ -372,7 +382,6 @@ function AddSizeForm({ product, disabled, onRefresh, onNotice, onError }: { prod
 
 function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[]; onCreated: (productId: string) => Promise<void> }) {
   const [open, setOpen] = useState(false)
-  const [nextProductId, setNextProductId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [ingredients, setIngredients] = useState('')
   const [nameEn, setNameEn] = useState('')
@@ -387,15 +396,6 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
   const category = categories.find((item) => item.id === categoryId)
   const subcategories = category?.subcategories ?? []
   const canSubmit = Boolean(name.trim() && category && sizes.every((item) => item.size.trim() && Number(item.price) > 0))
-  useEffect(() => {
-    if (!open) return
-    let active = true
-    setNextProductId(null)
-    void getNextProductId().then((value) => { if (active) setNextProductId(value) }).catch(() => {
-      if (active) setNextProductId(null)
-    })
-    return () => { active = false }
-  }, [open])
   useEffect(() => {
     if (categories.length > 0 && !categories.some((item) => item.id === categoryId)) {
       setCategoryId(categories[0].id)
@@ -424,7 +424,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
       const generatedId = createdRows[0]?.product_id
       if (!generatedId) throw new Error('لم يتم إرجاع معرف المنتج من قاعدة البيانات')
       if (seasonalPrice) await setProductSeasonalPrice(generatedId, true)
-      if (nameEn.trim()) await saveProductEnglish({ productId: generatedId, nameEn, ingredientsEn, reviewed: false })
+      if (nameEn.trim()) await saveProductEnglish({ productId: generatedId, nameEn, ingredientsEn, reviewed: true })
       setName(''); setIngredients(''); setNameEn(''); setIngredientsEn(''); enTouchedRef.current = false; setSeasonalPrice(false); setSizes([{ id: 1, size: '', price: '' }]); setOpen(false); setError(null); await onCreated(generatedId)
     }
     catch (createError) { setError(friendlyCatalogError(createError, 'تعذر إضافة المنتج')) }
@@ -434,11 +434,10 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
   return (
     <div className="w-full basis-full rounded-2xl border border-[#e5ded1] bg-white p-4 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">
-        <div><h2 className="font-bold">إضافة منتج جديد</h2><p className="mt-1 text-xs text-[#7c847b]">سيُحفظ المنتج عبر RPC الكتالوج، دون كتابة مباشرة للجدول.</p></div>
+        <div><h2 className="font-bold">إضافة منتج جديد</h2><p className="mt-1 text-xs text-[#7c847b]">اكتب الاسم والمقاسات، والتعديل يظهر في المنيو فورًا.</p></div>
         <button type="button" onClick={close} disabled={saving} className="text-sm font-bold text-[#687268]">إلغاء</button>
       </div>
       <form onSubmit={(event) => void submit(event)} className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-[#dce9df] bg-[#f4faf5] px-3 py-2"><p className="text-xs font-bold text-[#687268]">معرف المنتج التلقائي</p><p className="mt-1 text-lg font-extrabold tracking-wide text-[#2f805e]" dir="ltr">{nextProductId ?? 'سيُنشأ عند الحفظ'}</p><p className="mt-1 text-[10px] text-[#7c847b]">يتم تثبيت الرقم النهائي داخل قاعدة البيانات عند الحفظ.</p></div>
         <label className="text-xs font-bold text-[#687268]">اسم المنتج<input required value={name} onChange={(event) => { const value = event.target.value; setName(value); fillEnglish(value) }} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
         <label className="text-xs font-bold text-[#687268]">الاسم بالإنجليزي<span className="mr-1 text-[10px] font-normal text-[#9a8057]">(يُملأ تلقائيًا، عدّله لو غلط)</span><input value={nameEn} onChange={(event) => { enTouchedRef.current = true; setNameEn(event.target.value) }} dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
         <label className="text-xs font-bold text-[#687268]">الفئة<select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId('') }} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm">{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
