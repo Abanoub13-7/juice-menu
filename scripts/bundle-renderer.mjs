@@ -11,5 +11,6 @@ await build({
   format: 'esm',
   target: 'node20',
   external: ['puppeteer-core', '@sparticuz/chromium'],
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   logLevel: 'info',
 })
