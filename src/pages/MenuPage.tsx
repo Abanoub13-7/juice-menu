@@ -17,6 +17,7 @@ import { ORDER_STATUS_LABELS_AR, type OrderStatus } from '../types/order'
 import { useShopIfReady, useShopPath, useShopSubscription } from '../context/ShopContext'
 import ShopUnavailable from '../components/ShopUnavailable'
 import PhotoVeil from '../components/PhotoVeil'
+import { useLanguage } from '../lib/language'
 
 export default function MenuPage() {
   const p = useShopPath()
@@ -30,6 +31,7 @@ export default function MenuPage() {
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
   const [orderStatuses, setOrderStatuses] = useState<Record<string, OrderStatus | 'loading' | 'unavailable'>>({})
   const { categories, loading, error } = useLiveMenu()
+  const { t } = useLanguage()
   const { activeId, registerSection, scrollToSection } = useActiveSection(categories[0]?.id ?? '')
   useEffect(() => {
     const refreshSavedOrders = () => setSavedOrders(getStoredCustomerOrders())
@@ -77,7 +79,7 @@ export default function MenuPage() {
   }
 
   if (error) {
-    return <div dir="rtl" className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">تعذر تحميل المنيو الحالية. برجاء المحاولة لاحقًا.</div>
+    return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">{t('menuError')}</div>
   }
 
   return (
@@ -91,8 +93,8 @@ export default function MenuPage() {
             <div className="flex items-center gap-3 border-b border-paper-92 px-4 py-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-94b text-brand-strong"><ClipboardList className="h-5 w-5" /></span>
               <div className="min-w-0 flex-1">
-                <h2 className="font-bold text-ink">طلباتك خلال آخر 24 ساعة</h2>
-                <p className="mt-0.5 text-xs text-muted-50">اختار أي طلب علشان تتابع مرحلته الحالية</p>
+                <h2 className="font-bold text-ink">{t('previousOrders')}</h2>
+                <p className="mt-0.5 text-xs text-muted-50">{t('previousOrdersHint')}</p>
               </div>
               <span className="rounded-full bg-paper-95 px-2.5 py-1 text-xs font-bold text-muted">{savedOrders.length}</span>
             </div>
@@ -106,7 +108,7 @@ export default function MenuPage() {
                       <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-55"><Clock3 className="h-3 w-3" />{new Date(entry.createdAt).toLocaleString('ar-EG')}</p>
                       <p className="mt-1 text-xs font-semibold text-brand-strong">{status && status !== 'loading' && status !== 'unavailable' ? ORDER_STATUS_LABELS_AR[status] : status === 'unavailable' ? 'تعذر التحقق من الحالة' : 'جارِ تحديث الحالة...'}</p>
                     </div>
-                    <Link to={p('order')} state={{ token: entry.token }} onClick={() => setActiveCustomerOrderToken(entry.token)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-2 text-xs font-bold text-on-brand hover:bg-brand-29">متابعة <ChevronLeft className="h-4 w-4" /></Link>
+                    <Link to={p('order')} state={{ token: entry.token }} onClick={() => setActiveCustomerOrderToken(entry.token)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-2 text-xs font-bold text-on-brand hover:bg-brand-29">{t('followOrder')} <ChevronLeft className="h-4 w-4" /></Link>
                   </div>
                 )
               })}
@@ -158,11 +160,11 @@ export default function MenuPage() {
               </div>
             )}
             <div>
-              <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-accent-74 backdrop-blur-sm"><Leaf className="h-3.5 w-3.5" /> طازة كل يوم</span>
-              <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">طعم الفاكهة على أصوله</h2>
-              <p className="mt-3 max-w-md text-sm leading-7 text-on-hero/80">اختار عصيرك المفضل، حدد الحجم، وخلّي طلبك علينا.</p>
+              <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-accent-74 backdrop-blur-sm"><Leaf className="h-3.5 w-3.5" /> {t('heroBadge')}</span>
+              <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">{t('heroTitle')}</h2>
+              <p className="mt-3 max-w-md text-sm leading-7 text-on-hero/80">{t('heroBody')}</p>
               <button type="button" onClick={() => categories[0] && scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
-                تصفح المنيو <ArrowDown className="h-4 w-4" />
+                {t('browseMenu')} <ArrowDown className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -171,7 +173,7 @@ export default function MenuPage() {
 
       <main className="flex-1 pb-24">
         {categories.length === 0 && loading
-          ? <div dir="rtl" className="mx-auto max-w-6xl px-4 py-24 text-center text-sm font-bold text-muted">جارِ تحميل المنيو...</div>
+          ? <div className="mx-auto max-w-6xl px-4 py-24 text-center text-sm font-bold text-muted">{t('loadingMenu')}</div>
           : <ProductGrid categories={categories} registerSection={registerSection} />}
 
         <StoreInfo />

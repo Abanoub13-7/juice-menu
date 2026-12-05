@@ -17,8 +17,13 @@ export interface CatalogRow {
   is_active: boolean
   product_is_active: boolean
   seasonal_price: boolean
+  product_name_en?: string | null
+  ingredients_en?: string | null
+  category_name_en?: string | null
+  subcategory_name_en?: string | null
+  en_reviewed?: boolean | null
 }
-export interface MenuCategory { id: string; name: string; image_url: string | null; sort_order: number; is_active: boolean }
+export interface MenuCategory { id: string; name: string; image_url: string | null; sort_order: number; is_active: boolean; name_en?: string | null }
 
 /**
  * Raw row shape returned by the category RPCs.
@@ -31,6 +36,7 @@ interface MenuCategoryRow {
   image_url: string | null
   sort_order: number
   is_active?: boolean | null
+  name_en?: string | null
 }
 
 export interface CatalogProduct {
@@ -78,6 +84,7 @@ function mapMenuCategory(row: MenuCategoryRow): MenuCategory {
     image_url: row.image_url ? String(row.image_url) : null,
     sort_order: Number(row.sort_order),
     is_active: row.is_active === undefined || row.is_active === null ? true : Boolean(row.is_active),
+    name_en: row.name_en ? String(row.name_en) : null,
   }
 }
 
@@ -125,7 +132,21 @@ function parseCatalogResponse(data: unknown, error: { message?: string } | null)
     is_active: Boolean(row.is_active),
     product_is_active: Boolean(row.product_is_active),
     seasonal_price: Boolean(row.seasonal_price),
+    product_name_en: row.product_name_en ? String(row.product_name_en) : null,
+    ingredients_en: row.ingredients_en ? String(row.ingredients_en) : null,
+    category_name_en: row.category_name_en ? String(row.category_name_en) : null,
+    subcategory_name_en: row.subcategory_name_en ? String(row.subcategory_name_en) : null,
+    en_reviewed: row.en_reviewed === undefined || row.en_reviewed === null ? false : Boolean(row.en_reviewed),
   }))
+}
+
+/** Cup sizes are a fixed short list, translated once in menu_size_labels. */
+export async function getMenuSizeLabels(): Promise<Record<string, string>> {
+  const { data, error } = await requireClient().from('menu_size_labels').select('label_ar,label_en')
+  if (error || !Array.isArray(data)) return {}
+  const map: Record<string, string> = {}
+  for (const row of data) map[String(row.label_ar)] = String(row.label_en)
+  return map
 }
 
 export async function updateCatalogPrice(productId: string, size: string, unitPrice: number): Promise<CatalogRow> {
@@ -238,7 +259,7 @@ export function mergeCatalogPrices(categories: Category[], rows: CatalogRow[]): 
   }))
 }
 
-export function buildLiveCategories(rows: CatalogRow[], fallback: Category[], managedCategories: MenuCategory[] = []): Category[] {
+export function buildLiveCategories(rows: CatalogRow[], fallback: Category[], managedCategories: MenuCategory[] = [], sizeLabels: Record<string, string> = {}): Category[] {
   const fallbackProducts = new Map(getAllProducts(fallback).map(({ product }) => [product.id, product]))
   const categories = new Map<string, Category>()
   const liveProducts = new Map<string, Product>()
@@ -247,7 +268,13 @@ export function buildLiveCategories(rows: CatalogRow[], fallback: Category[], ma
     let category = categories.get(row.category_id)
     if (!category) {
       const managed = managedCategories.find((item) => item.id === row.category_id)
-      category = { id: row.category_id, name: managed?.name ?? row.category_name, imageUrl: managed?.image_url ?? undefined, products: [] }
+      category = {
+        id: row.category_id,
+        name: managed?.name ?? row.category_name,
+        nameEn: managed?.name_en ?? row.category_name_en ?? undefined,
+        imageUrl: managed?.image_url ?? undefined,
+        products: [],
+      }
       categories.set(row.category_id, category)
     }
     const source = fallbackProducts.get(row.product_id)
@@ -256,9 +283,11 @@ export function buildLiveCategories(rows: CatalogRow[], fallback: Category[], ma
       : { id: row.product_id, name: row.product_name, sizes: [] })
     liveProducts.set(row.product_id, target)
     target.name = row.product_name
+    target.nameEn = row.product_name_en ?? undefined
     target.ingredients = row.ingredients ?? undefined
+    target.ingredientsEn = row.ingredients_en ?? undefined
     target.seasonalPrice = row.seasonal_price
-    const size = { label: row.size, price: row.unit_price }
+    const size = { label: row.size, price: row.unit_price, labelEn: sizeLabels[row.size] ?? undefined }
     const existing = target.sizes.find((item) => item.label === row.size)
     if (existing) existing.price = row.unit_price
     else target.sizes.push(size)
@@ -267,7 +296,12 @@ export function buildLiveCategories(rows: CatalogRow[], fallback: Category[], ma
       category.products = undefined
       let subcategory = category.subcategories.find((item) => item.id === row.subcategory_id)
       if (!subcategory) {
-        subcategory = { id: row.subcategory_id, name: row.subcategory_name ?? row.subcategory_id, products: [] }
+        subcategory = {
+          id: row.subcategory_id,
+          name: row.subcategory_name ?? row.subcategory_id,
+          nameEn: row.subcategory_name_en ?? undefined,
+          products: [],
+        }
         category.subcategories.push(subcategory)
       }
       if (!subcategory.products.some((item) => item.id === target.id)) subcategory.products.push(target)

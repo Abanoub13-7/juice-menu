@@ -4,6 +4,8 @@ import { getActiveShopId } from './shop'
 export interface MenuAddon {
   id: string
   name: string
+  /** English draft from the panel; the page falls back to `name`. */
+  nameEn?: string | null
   price: number
   sort_order: number
 }
@@ -20,7 +22,13 @@ export const DEFAULT_MENU_ADDONS: MenuAddon[] = [
 ]
 
 function mapAddon(row: Record<string, unknown>): MenuAddon {
-  return { id: String(row.id), name: String(row.name), price: Number(row.price), sort_order: Number(row.sort_order ?? 0) }
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    nameEn: row.name_en ? String(row.name_en) : null,
+    price: Number(row.price),
+    sort_order: Number(row.sort_order ?? 0),
+  }
 }
 
 export async function getMenuAddons(): Promise<MenuAddon[]> {

@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from 'react'
 import type { Category } from '../types/menu'
+import { useLanguage } from '../lib/language'
 
 interface CategoryNavProps {
   categories: Category[]
@@ -8,6 +9,7 @@ interface CategoryNavProps {
 }
 
 export default function CategoryNav({ categories, activeId, onSelect }: CategoryNavProps) {
+  const { t, pick } = useLanguage()
   const containerRef = useRef<HTMLDivElement>(null)
   const activeButtonRef = useRef<HTMLButtonElement>(null)
   const [headerH, setHeaderH] = useState(86)
@@ -32,7 +34,7 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
 
   return (
     <nav
-      aria-label="فئات المنيو"
+      aria-label={t('menuCategories')}
       style={{ top: headerH }}
       className="sticky z-20 border-b border-line bg-paper/95 backdrop-blur"
     >
@@ -56,7 +58,7 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
                   : 'border border-line-86 bg-white text-muted-43 hover:border-brand/40')
               }
             >
-              {cat.name}
+              {pick(cat.nameEn, cat.name)}
             </button>
           )
         })}

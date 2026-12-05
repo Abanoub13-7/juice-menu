@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import type { SearchableProduct } from '../data/menu'
+import { useLanguage } from '../lib/language'
 import type { Category } from '../types/menu'
 import { textMatches } from '../utils/search'
 import ProductCard from './ProductCard'
@@ -32,6 +33,7 @@ function flattenCategories(categories: Category[]): SearchableProduct[] {
 }
 
 export default function SearchOverlay({ categories, onClose }: SearchOverlayProps) {
+  const { t } = useLanguage()
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const allProducts = flattenCategories(categories)
@@ -62,7 +64,7 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="بحث في المنيو"
+      aria-label={t('searchMenu')}
       className="fixed inset-0 z-40 flex flex-col bg-paper"
     >
       <div className="flex items-center gap-2 border-b border-line px-4 py-4">
@@ -73,14 +75,14 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
           inputMode="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="ابحث عن منتج، مثل مانجا أو لبن..."
+          placeholder={t('searchPlaceholder')}
           className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-muted-64 outline-none text-[15px]"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
-            aria-label="مسح البحث"
+            aria-label={t('searchClear')}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-43 hover:bg-paper-92 active:scale-95"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -89,7 +91,7 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
         <button
           type="button"
           onClick={onClose}
-          aria-label="إغلاق البحث"
+          aria-label={t('searchClose')}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-43 hover:bg-paper-92 active:scale-95"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -98,11 +100,11 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
 
       <div className="flex-1 overflow-y-auto px-4 py-3">
         {!query.trim() && (
-          <p className="text-center text-sm text-muted-55 mt-10">اكتب اسم منتج أو مكوّن للبحث في المنيو كله</p>
+          <p className="text-center text-sm text-muted-55 mt-10">{t('searchHint')}</p>
         )}
 
         {query.trim() && results.length === 0 && (
-          <p className="text-center text-sm text-muted-55 mt-10">لم نجد منتجات مطابقة لبحثك</p>
+          <p className="text-center text-sm text-muted-55 mt-10">{t('searchEmpty')}</p>
         )}
 
         {results.length > 0 && (

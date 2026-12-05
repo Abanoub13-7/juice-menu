@@ -6,6 +6,7 @@ import { useCart } from '../context/CartContext'
 import { createOrder, OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
+import { useLanguage } from '../lib/language'
 
 interface CartDrawerProps {
   onClose: () => void
@@ -18,6 +19,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
   const submitLock = useRef(false)
   const navigate = useNavigate()
   const p = useShopPath()
+  const { t, money, lang } = useLanguage()
 
   async function handleConfirm() {
     if (submitLock.current) return
@@ -40,13 +42,13 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="مراجعة الطلب" className="fixed inset-0 z-40 flex flex-col bg-paper">
+    <div role="dialog" aria-modal="true" aria-label={t('cartReview')} className="fixed inset-0 z-40 flex flex-col bg-paper">
       <div className="flex items-center justify-between border-b border-line px-4 py-4">
-        <h2 className="font-display text-2xl font-bold text-ink">طلبك</h2>
+        <h2 className="font-display text-2xl font-bold text-ink">{t('cart')}</h2>
         <button
           type="button"
           onClick={onClose}
-          aria-label="إغلاق"
+          aria-label={t('close')}
           className="flex h-9 w-9 items-center justify-center rounded-full text-muted-43 hover:bg-paper-92 active:scale-95"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -55,7 +57,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {lines.length === 0 ? (
-          <div className="mx-auto mt-16 max-w-xs text-center"><p className="text-sm text-muted-50">السلة فارغة، اختر منتجًا من المنيو</p></div>
+          <div className="mx-auto mt-16 max-w-xs text-center"><p className="text-sm text-muted-50">{t('cartEmpty')}</p></div>
         ) : (
           <div className="flex flex-col gap-2">
             {lines.map((line) => (
@@ -66,18 +68,18 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-bold text-[14px] leading-snug text-ink">{line.productName}</p>
                   <p className="text-[12px] text-accent-ink">
-                    {line.sizeLabel} · السعر الأساسي {line.unitPrice} ج.م
-                    {line.addons.length > 0 && ' + إضافات ' + line.addons.reduce((sum, addon) => sum + addon.price, 0) + ' ج.م'}
+                    {line.sizeLabel} · {t('basePrice')} {money(line.unitPrice)}
+                    {line.addons.length > 0 && ' + ' + t('extras') + ' ' + money(line.addons.reduce((sum, addon) => sum + addon.price, 0))}
                   </p>
                   {line.addons.length > 0 && (
                     <p className="mt-1 rounded-lg bg-brand-94 px-2 py-1 text-[11px] leading-5 text-brand-strong">
-                      <span className="font-bold">الإضافات: </span>
-                      {line.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}
+                      <span className="font-bold">{t('extras')}: </span>
+                      {line.addons.map((addon) => addon.name + ' (+' + money(addon.price) + ')').join(lang === 'en' ? ', ' : '، ')}
                     </p>
                   )}
                   {line.notes && (
                     <p className="mt-1.5 rounded-lg bg-paper-95 px-2 py-1 text-[11px] leading-5 text-muted">
-                      <span className="font-bold text-muted-35">ملاحظات: </span>{line.notes}
+                      <span className="font-bold text-muted-35">{t('lineNotes')}: </span>{line.notes}
                     </p>
                   )}
                 </div>
@@ -86,7 +88,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
                   <button
                     type="button"
                     onClick={() => decrementLine(line.key)}
-                    aria-label="إنقاص الكمية"
+                    aria-label={t('decrease')}
                     className="flex h-8 w-8 items-center justify-center text-muted-40 active:scale-90"
                   >
                     <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -95,7 +97,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
                   <button
                     type="button"
                     onClick={() => incrementLine(line.key)}
-                    aria-label="زيادة الكمية"
+                    aria-label={t('increase')}
                     className="flex h-8 w-8 items-center justify-center text-muted-40 active:scale-90"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -109,7 +111,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
                 <button
                   type="button"
                   onClick={() => removeLine(line.key)}
-                  aria-label={`إزالة ${line.productName}`}
+                  aria-label={`${t('removeItem')} ${line.productName}`}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-accent-51 hover:bg-accent-95 active:scale-90"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -124,7 +126,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
         <div className="border-t border-line bg-white px-4 py-4">
           {!isSupabaseConfigured && (
             <p className="mb-2 rounded-lg bg-clay-500/15 px-3 py-2 text-[12.5px] text-clay-500/90 text-center">
-              الطلبات غير متاحة الآن — لم يتم ربط قاعدة البيانات بعد
+              {t('ordersOffline')}
             </p>
           )}
           {error && (
@@ -133,8 +135,8 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
             </p>
           )}
           <div className="flex items-center justify-between mb-3">
-            <span className="text-sm text-muted-50">الإجمالي</span>
-            <span className="font-display text-xl text-brand-strong">{subtotal} ج.م</span>
+            <span className="text-sm text-muted-50">{t('total')}</span>
+            <span className="font-display text-xl text-brand-strong">{money(subtotal)}</span>
           </div>
           <button
             type="button"
@@ -142,7 +144,7 @@ export default function CartDrawer({ onClose }: CartDrawerProps) {
             disabled={submitting || !isSupabaseConfigured}
             className="w-full rounded-[16px] bg-brand py-3.5 text-center font-bold text-on-brand transition-colors hover:bg-brand-29 active:scale-[0.98] disabled:opacity-40"
           >
-            {submitting ? 'جارِ إرسال الطلب...' : 'تأكيد الطلب'}
+            {submitting ? t('submitting') : t('submitOrder')}
           </button>
         </div>
       )}

@@ -6,6 +6,8 @@
 export interface SizeOption {
   label: string
   price: number
+  /** The English label from menu_size_labels, when the shop has one. */
+  labelEn?: string
 }
 
 /**
@@ -16,7 +18,10 @@ export interface SizeOption {
 export interface Product {
   id: string
   name: string
+  /** English draft typed or generated in the panel; the page falls back to `name`. */
+  nameEn?: string
   ingredients?: string
+  ingredientsEn?: string
   sizes: SizeOption[]
   /** Set for products flagged in DATA_REVIEW.md as needing manual price confirmation. */
   needsReview?: boolean
@@ -27,12 +32,14 @@ export interface Product {
 export interface Subcategory {
   id: string
   name: string
+  nameEn?: string
   products: Product[]
 }
 
 export interface Category {
   id: string
   name: string
+  nameEn?: string
   imageUrl?: string
   /** Flat categories set `products` directly. */
   products?: Product[]
