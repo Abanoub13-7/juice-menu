@@ -47,6 +47,9 @@ export interface OrderRecord {
   total_amount: number
   created_at: string
   updated_at: string
+  /** The table this order was placed from, when it came from a table card. */
+  table_number?: number | null
+  table_session_id?: string | null
 }
 
 /** The shop's public details, as returned with a single order for the

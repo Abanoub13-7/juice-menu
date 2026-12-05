@@ -1,0 +1,130 @@
+/**
+ * The shop's tables, the session a guest opens by scanning one, and the guest's
+ * memory of that session.
+ *
+ * A printed QR carries the shop and the table number only, so the card never has
+ * to be reprinted. The visit is a session: the first scan opens one, the order is
+ * bound to it, and closing the table from the staff side ends it. That is what
+ * makes a closed table's link stop taking orders.
+ */
+import { supabase } from './supabase'
+import { getActiveShopId } from './shop'
+import { scopedGet, scopedRemove, scopedSet } from './scopedStorage'
+
+export class TableError extends Error {
+  /** Arabic message safe to show to staff or to a guest. */
+  userMessage: string
+  constructor(userMessage: string, technicalMessage?: string) {
+    super(technicalMessage ?? userMessage)
+    this.userMessage = userMessage
+  }
+}
+
+function requireClient() {
+  if (!supabase) {
+    throw new TableError('الطاولات غير مفعّلة على هذا الجهاز حاليًا', 'Supabase is not configured')
+  }
+  return supabase
+}
+
+export interface ShopTable {
+  table_number: number
+  /** The open session on this table, or null when nobody is sitting at it. */
+  session_id: string | null
+  opened_at: string | null
+  orders_count: number
+  orders_total: number
+}
+
+export interface TableSession {
+  session_id: string
+  shop_id: string
+  table_number: number
+  opened_at: string
+}
+
+/** Every table the shop has, with the state of the open one. Staff only. */
+export async function listTables(shopId = getActiveShopId()): Promise<ShopTable[]> {
+  const { data, error } = await requireClient().rpc('admin_list_tables', { p_shop_id: shopId })
+  if (error) throw new TableError('تعذر تحميل الطاولات', error.message)
+  return (data ?? []) as ShopTable[]
+}
+
+/** Sets how many tables the shop has. Tables above the count are removed, except
+ *  the ones with guests sitting at them right now. Staff only. */
+export async function setTableCount(count: number, shopId = getActiveShopId()): Promise<{ count: number; removed: number }> {
+  const { data, error } = await requireClient().rpc('admin_set_table_count', { p_shop_id: shopId, p_count: count })
+  if (error) throw new TableError('تعذر حفظ عدد الطاولات', error.message)
+  return data as { count: number; removed: number }
+}
+
+/** The tables that are open right now, for the board's table strip. Staff only. */
+export async function listOpenTables(shopId = getActiveShopId()): Promise<ShopTable[]> {
+  const { data, error } = await requireClient().rpc('list_open_tables', { p_shop_id: shopId })
+  if (error) throw new TableError('تعذر تحميل الطاولات المفتوحة', error.message)
+  return (data ?? []) as ShopTable[]
+}
+
+/** Ends the visit on one table. Orders from pages already open on that table are
+ *  refused from here on; the next scan starts a new session. */
+export async function closeTable(tableNumber: number, shopId = getActiveShopId()): Promise<void> {
+  const { error } = await requireClient().rpc('close_table_session', { p_shop_id: shopId, p_table_number: tableNumber })
+  if (error) throw new TableError('تعذر إغلاق الطاولة', error.message)
+}
+
+/** Opens (or joins) the visit on a table. This is what a scanned card calls. */
+export async function openTableSession(tableNumber: number, shopId = getActiveShopId()): Promise<TableSession> {
+  const { data, error } = await requireClient().rpc('open_table_session', { p_shop_id: shopId, p_table_number: tableNumber })
+  if (error || !data) {
+    throw new TableError('الكود مش مقروء، كلّم الكاشير من فضلك', error?.message)
+  }
+  return data as TableSession
+}
+
+/** Whether the guest's session is still open, so the page can say the table closed. */
+export async function tableSessionStatus(sessionId: string): Promise<'open' | 'closed' | 'unknown'> {
+  const { data, error } = await requireClient().rpc('table_session_status', { p_session_id: sessionId })
+  if (error) return 'unknown'
+  const status = (data as { status?: string } | null)?.status
+  return status === 'open' || status === 'closed' ? status : 'unknown'
+}
+
+const STORAGE_KEY = 'table-session'
+
+/** The guest's own visit, kept per shop so a reload or a walk to the order page
+ *  does not lose the table. It is only a pointer; the database decides whether
+ *  the session is still open when the order is placed. */
+export function rememberTableSession(session: TableSession): void {
+  try {
+    scopedSet(STORAGE_KEY, JSON.stringify(session))
+  } catch {
+    // A phone with storage turned off still orders; it just forgets on reload.
+  }
+}
+
+export function storedTableSession(): TableSession | null {
+  try {
+    const raw = scopedGet(STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as TableSession
+    return typeof parsed?.session_id === 'string' && typeof parsed?.table_number === 'number' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+export function forgetTableSession(): void {
+  try {
+    scopedRemove(STORAGE_KEY)
+  } catch {
+    // nothing to clear
+  }
+}
+
+/** The table number in the scanned link, or null for the plain menu link. */
+export function tableFromSearch(search: string): number | null {
+  const value = new URLSearchParams(search).get('table')
+  if (!value) return null
+  const parsed = Number.parseInt(value, 10)
+  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 200 ? parsed : null
+}
