@@ -20,7 +20,8 @@ export const config = { maxDuration: 60 }
 type Renderer = typeof import('../src/lib/menuPdfServer')
 
 async function renderer(): Promise<Renderer> {
-  return import('../src/lib/menuPdfServer')
+  // @ts-ignore generated bundle (scripts/bundle-renderer.mjs), no type declarations
+  return (await import('./_menu-renderer.mjs')) as Renderer
 }
 
 function supabaseEnv() {
