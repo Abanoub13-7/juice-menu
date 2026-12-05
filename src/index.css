@@ -350,4 +350,11 @@
     animation: none;
   }
   .brand-splash, .brand-splash--leaving { transition: none; }
+  /* The menu keeps its small motions for everyone else; here they collapse to nothing. */
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

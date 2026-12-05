@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { ChevronDown, Minus, Plus, ShoppingBag } from 'lucide-react'
+import { Check, ChevronDown, Minus, Plus, ShoppingBag } from 'lucide-react'
 import type { Product } from '../types/menu'
 import { useCart } from '../context/CartContext'
 import SizeSelector from './SizeSelector'
@@ -15,7 +15,6 @@ function ProductCard({ product }: ProductCardProps) {
   const { t, pick, money } = useLanguage()
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]?.label ?? '')
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
-  const [addonsExpanded, setAddonsExpanded] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [notes, setNotes] = useState('')
   const [expanded, setExpanded] = useState(false)
@@ -42,14 +41,13 @@ function ProductCard({ product }: ProductCardProps) {
     setQuantity(1)
     setNotes('')
     setSelectedAddonIds([])
-    setAddonsExpanded(false)
     setJustAdded(true)
     window.setTimeout(() => setJustAdded(false), 1400)
   }
 
   return (
-    <article className="min-w-0 rounded-[16px] border border-line bg-white shadow-[0_5px_16px_rgba(56,44,24,0.05)] transition-shadow duration-200 hover:shadow-[0_8px_20px_rgba(56,44,24,0.09)]">
-      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex w-full items-center justify-between gap-3 p-3.5 text-right">
+    <article className="min-w-0 overflow-hidden rounded-[16px] border border-line bg-white shadow-[0_5px_16px_rgba(56,44,24,0.05)] transition-shadow duration-200 hover:shadow-[0_8px_20px_rgba(56,44,24,0.09)] motion-reduce:transition-none">
+      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex w-full items-center justify-between gap-3 px-3 py-3 text-right">
         <span className="min-w-0">
           <span className="flex min-w-0 items-center gap-2">
             <span className="block min-w-0 truncate font-bold text-[15px] leading-snug text-ink">{pick(product.nameEn, product.name)}</span>
@@ -57,10 +55,13 @@ function ProductCard({ product }: ProductCardProps) {
           </span>
           {product.ingredients && <span className="mt-0.5 block truncate text-[11px] text-muted-50">{pick(product.ingredientsEn, product.ingredients)}</span>}
         </span>
-        <span className="shrink-0 rounded-full bg-paper-93b px-2.5 py-1 text-xs font-extrabold text-brand-strong">{money(activeSize?.price ?? 0)}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="rounded-full bg-paper-93b px-2.5 py-1 text-xs font-extrabold text-brand-strong transition-colors duration-150 motion-reduce:transition-none">{money(activeSize?.price ?? 0)}</span>
+          <ChevronDown className={'h-4 w-4 text-muted-61 transition-transform duration-200 ease-out motion-reduce:transition-none ' + (expanded ? 'rotate-180' : '')} aria-hidden="true" />
+        </span>
       </button>
-      <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-        <div className="overflow-hidden"><div className="flex flex-col gap-3 border-t border-paper-90 px-3.5 pb-3.5 pt-3">
+      <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+        <div className="overflow-hidden"><div className={"flex flex-col gap-2.5 border-t border-paper-90 px-3 pb-3 pt-2.5 transition-transform duration-200 ease-out motion-reduce:transition-none " + (expanded ? 'translate-y-0' : '-translate-y-1')}>
         <div className="min-w-0">
             {product.ingredients && (
               <p className="sr-only">{pick(product.ingredientsEn, product.ingredients)}</p>
@@ -71,43 +72,51 @@ function ProductCard({ product }: ProductCardProps) {
               </p>
             )}
         </div>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         <SizeSelector sizes={product.sizes} selectedLabel={activeSize?.label ?? ''} onSelect={(label) => { setSelectedSize(label); setSelectedAddonIds((current) => current.filter((id) => addonsForProduct(product.id, label).some((addon) => addon.id === id))) }} />
 
         {productAddons.length > 0 && (
-          <section className="overflow-hidden rounded-xl border border-line bg-paper-97">
-            <button type="button" onClick={() => setAddonsExpanded((value) => !value)} aria-expanded={addonsExpanded} className="flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2.5 text-right">
-              <span className="min-w-0"><span className="block text-xs font-extrabold text-muted-35">{t('optionalAddons')}</span><span className="mt-0.5 block text-[10px] text-muted-50">{selectedAddons.length ? `${t('addonsChosen')} ${selectedAddons.length} · ${money(addonsTotal)}` : t('addonsNone')}</span></span>
-              <span className="flex shrink-0 items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-brand-strong"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> {addonsExpanded ? t('addonsClose') : t('addonsPick')} <ChevronDown className={`h-4 w-4 transition-transform ${addonsExpanded ? 'rotate-180' : ''}`} aria-hidden="true" /></span>
-            </button>
-            {addonsExpanded && <fieldset className="border-t border-line p-3">
-              <legend className="sr-only">اختر الإضافات الاختيارية</legend>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {productAddons.map((addon) => {
-                  const checked = selectedAddonIds.includes(addon.id)
-                  return (
-                    <label key={addon.id} className={"flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition " + (checked ? 'border-brand bg-brand-94' : 'border-line bg-white')}>
-                      <input type="checkbox" checked={checked} onChange={() => setSelectedAddonIds((current) => checked ? current.filter((id) => id !== addon.id) : [...current, addon.id])} className="h-4 w-4 shrink-0 accent-brand" />
-                      <span className="min-w-0 flex-1 font-bold text-ink">{pick(addon.nameEn, addon.name)}</span>
-                      <span className="shrink-0 font-extrabold text-brand-strong">+{money(addon.price)}</span>
-                    </label>
-                  )
-                })}
-              </div>
-              {addonsTotal > 0 && <p className="mt-2 text-[11px] font-bold text-brand-strong">{t('addonsTotal')}: {money(addonsTotal)}</p>}
-            </fieldset>}
-          </section>
+          <div className="min-w-0">
+            <p className="mb-1.5 flex items-baseline justify-between gap-2 text-[10px] font-bold text-muted-50">
+              <span>{t('optionalAddons')}</span>
+              {selectedAddons.length > 0 && <span className="text-brand-strong">{money(addonsTotal)}</span>}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {productAddons.map((addon) => {
+                const checked = selectedAddonIds.includes(addon.id)
+                const label = pick(addon.nameEn, addon.name)
+                return (
+                  <button
+                    key={addon.id}
+                    type="button"
+                    aria-pressed={checked}
+                    aria-label={`${label} +${money(addon.price)}`}
+                    onClick={() => setSelectedAddonIds((current) => checked ? current.filter((id) => id !== addon.id) : [...current, addon.id])}
+                    className={
+                      'flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-bold transition-colors duration-150 motion-reduce:transition-none ' +
+                      (checked ? 'border-brand bg-brand-94 text-brand-strong' : 'border-line bg-white text-muted-40 active:bg-paper-97')
+                    }
+                  >
+                    <span className={'flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ' + (checked ? 'border-brand bg-brand text-white' : 'border-line-86b bg-white')}>
+                      {checked && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
+                    </span>
+                    <span className="max-w-[7.5rem] truncate">{label}</span>
+                    <span className="shrink-0 opacity-75">+{money(addon.price)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         )}
 
         <label className="block">
           <span className="sr-only">{t('notes')}</span>
-          <textarea
+          <input
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             maxLength={500}
-            rows={2}
             placeholder={t('notes')}
-            className="block w-full resize-none rounded-xl border border-line bg-paper-97 px-3 py-2 text-[12px] leading-5 text-ink outline-none placeholder:text-muted-61 focus:border-brand focus:ring-2 focus:ring-brand/10"
+            className="block h-9 w-full rounded-lg border border-line bg-paper-97 px-2.5 text-[12px] text-ink outline-none placeholder:text-muted-61 focus:border-brand focus:ring-2 focus:ring-brand/10"
           />
         </label>
 
@@ -117,7 +126,7 @@ function ProductCard({ product }: ProductCardProps) {
               type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
               aria-label={t('decrease')}
-              className="flex h-9 w-9 items-center justify-center text-muted-40 active:scale-90"
+              className="flex h-8 w-8 items-center justify-center text-muted-40 active:scale-90 motion-reduce:transform-none"
             >
               <Minus className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -128,7 +137,7 @@ function ProductCard({ product }: ProductCardProps) {
               type="button"
               onClick={() => setQuantity((q) => Math.min(MAX_QUANTITY, q + 1))}
               aria-label={t('increase')}
-              className="flex h-9 w-9 items-center justify-center text-muted-40 active:scale-90"
+              className="flex h-8 w-8 items-center justify-center text-muted-40 active:scale-90 motion-reduce:transform-none"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -140,7 +149,7 @@ function ProductCard({ product }: ProductCardProps) {
             disabled={!activeSize}
             aria-label={`${t('add')} ${pick(product.nameEn, product.name)}`}
             className={
-              'flex h-10 min-w-[106px] items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors active:scale-95 disabled:opacity-40 ' +
+              'flex h-9 min-w-[104px] items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors duration-150 active:scale-95 disabled:opacity-40 motion-reduce:transform-none ' +
               (justAdded ? 'bg-brand text-white' : 'bg-accent text-on-accent hover:bg-accent-67')
             }
           >

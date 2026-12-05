@@ -7,15 +7,10 @@ interface SizeSelectorProps {
   onSelect: (label: string) => void
 }
 
+/** A single-price product has no size to pick, so the header price is the whole story. */
 export default function SizeSelector({ sizes, selectedLabel, onSelect }: SizeSelectorProps) {
-  const { t, lang, money } = useLanguage()
-  if (sizes.length === 1) {
-    return (
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-93 px-3 py-1 border border-accent-80 self-start">
-        <span className="text-sm font-bold text-accent-ink">{money(sizes[0].price)}</span>
-      </div>
-    )
-  }
+  const { t, lang } = useLanguage()
+  if (sizes.length <= 1) return null
 
   return (
     <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('chooseSize')}>
@@ -29,16 +24,14 @@ export default function SizeSelector({ sizes, selectedLabel, onSelect }: SizeSel
             aria-checked={isSelected}
             onClick={() => onSelect(s.label)}
             className={
-              'flex min-h-11 min-w-[2.7rem] flex-col items-center rounded-lg border px-1.5 py-1 transition-colors ' +
-              (isSelected
-                ? 'bg-brand border-brand text-white'
-                : 'bg-paper-97 border-line-86b text-muted hover:border-brand/50')
+              'flex h-10 min-w-[calc(33.333%-0.25rem)] flex-1 flex-col items-center justify-center rounded-lg border px-1 transition-colors duration-150 motion-reduce:transition-none ' +
+              (isSelected ? 'border-brand bg-brand text-white' : 'border-line-86b bg-paper-97 text-muted hover:border-brand/50')
             }
           >
-            <span className={'text-[11px] leading-none font-semibold ' + (isSelected ? 'text-on-brand/80' : 'text-accent-ink-42')}>
+            <span className={'text-[10px] font-semibold leading-none ' + (isSelected ? 'text-on-brand/80' : 'text-accent-ink-42')}>
               {lang === 'en' ? (s.labelEn ?? s.label) : s.label}
             </span>
-            <span className="text-sm font-extrabold leading-tight mt-0.5">{s.price}</span>
+            <span className="mt-0.5 text-[13px] font-extrabold leading-tight">{s.price}</span>
           </button>
         )
       })}
