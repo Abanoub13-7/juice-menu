@@ -25,7 +25,7 @@ import {
   type CatalogRow,
   type MenuCategory,
 } from '../lib/catalog'
-import { getAdminMenuAddons, getAdminProductAddons, saveProductAddons, type AdminMenuAddon, type ProductAddonRule } from '../lib/addons'
+import { getAddonSettingsAdmin, getAdminMenuAddons, getAdminProductAddons, saveProductAddons, setProductAddonsOff, type AdminMenuAddon, type ProductAddonRule } from '../lib/addons'
 import { translateMenuName } from '../lib/menuTranslate'
 import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
@@ -62,6 +62,8 @@ export default function AdminMenuPage() {
   const [managedCategories, setManagedCategories] = useState<MenuCategory[]>([])
   const [addons, setAddons] = useState<AdminMenuAddon[]>([])
   const [addonRules, setAddonRules] = useState<ProductAddonRule[]>([])
+  const [productsAddonsOff, setProductsAddonsOff] = useState<string[]>([])
+  const [blockedSizes, setBlockedSizes] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState(ALL)
   const [subcategoryId, setSubcategoryId] = useState(ALL)
@@ -82,16 +84,18 @@ export default function AdminMenuPage() {
     try {
       // Category metadata (order, names, active flag) is optional, read-only, and
       // must never block the product list if that RPC is unavailable.
-      const [catalogRows, categoryRows, addonRows, addonRuleRows] = await Promise.all([
+      const [catalogRows, categoryRows, addonRows, addonRuleRows, addonSettings] = await Promise.all([
         getAdminCatalog(),
         getAdminMenuCategories().catch(() => null),
         getAdminMenuAddons().catch(() => null),
         getAdminProductAddons().catch(() => null),
+        getAddonSettingsAdmin().catch(() => null),
       ])
       setRows(catalogRows)
       if (categoryRows) setManagedCategories(categoryRows)
       if (addonRows) setAddons(addonRows)
       if (addonRuleRows) setAddonRules(addonRuleRows)
+      if (addonSettings) { setProductsAddonsOff(addonSettings.productsOff); setBlockedSizes(addonSettings.blockedSizes) }
       setError(null)
     } catch (loadError) {
       setError(friendlyCatalogError(loadError, 'تعذر تحميل الكتالوج'))
@@ -152,6 +156,16 @@ export default function AdminMenuPage() {
   const allProducts = useMemo(() => groupCatalogProducts(rows), [rows])
   // A stopped add-on is not offered to anyone, so it does not belong in the per-product list either.
   const activeAddons = useMemo(() => addons.filter((addon) => addon.is_active), [addons])
+  // The real cup sizes in his catalog, cheapest first: the shop-wide switch can never invent a size.
+  const shopSizes = useMemo(() => {
+    const totals = new Map<string, { sum: number; count: number }>()
+    for (const row of rows) {
+      if (!row.size) continue
+      const current = totals.get(row.size) ?? { sum: 0, count: 0 }
+      totals.set(row.size, { sum: current.sum + Number(row.unit_price ?? 0), count: current.count + 1 })
+    }
+    return [...totals.entries()].sort((a, b) => a[1].sum / a[1].count - b[1].sum / b[1].count).map(([size]) => size)
+  }, [rows])
   const searchIndex = useMemo(() => buildSearchIndex(allProducts), [allProducts])
   const categoryOptions = useMemo(() => buildCategoryOptions(allProducts, managedCategories), [allProducts, managedCategories])
   // Filtering is done in memory on the already-loaded catalog: no request per keystroke.
@@ -205,20 +219,20 @@ export default function AdminMenuPage() {
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         {error && <Alert>{error}</Alert>}
         {activeSection === 'categories' && <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />}
-        {activeSection === 'addons' && <AdminAddonManager onNotice={setNotice} />}
+        {activeSection === 'addons' && <AdminAddonManager onNotice={setNotice} sizes={shopSizes} />}
         {activeSection === 'products' && <>
           <div className="mb-2 flex items-center justify-between gap-2"><div><h2 className="font-bold">المنتجات</h2><p className="text-[11px] text-[#7c847b]">{products.length} منتج في الكتالوج</p></div><button type="button" onClick={() => setInactiveOnly((value) => !value)} aria-pressed={inactiveOnly} className={`min-h-8 shrink-0 rounded-full border px-3 text-[11px] font-bold ${inactiveOnly ? 'border-[#c5683e] bg-[#c5683e] text-white' : 'border-[#e5ded1] bg-white text-[#526157]'}`}>{inactiveOnly ? 'عرض الكل' : `المتوقفة (${products.filter((product) => !product.product_is_active).length})`}</button></div>
           {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
           {products.length === 0 && <p className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]">لا توجد منتجات في الكتالوج</p>}
           {products.length > 0 && visibleProducts.length === 0 && <div className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]"><SearchX className="mx-auto mb-3 h-8 w-8 text-[#a86028]" aria-hidden="true" /><p className="font-bold text-[#526157]">لا توجد منتجات مطابقة</p><p className="mt-1">جرّب كلمة أخرى{activeCategory !== ALL ? ' أو اعرض كل المنتجات' : ''}.</p><div className="mt-4 flex flex-wrap justify-center gap-2">{query.trim() && <button type="button" onClick={() => setQuery('')} className="rounded-full border border-[#e5ded1] px-4 py-2 text-xs font-bold text-[#526157]">مسح البحث</button>}{activeCategory !== ALL && <button type="button" onClick={() => { setCategoryId(ALL); setSubcategoryId(ALL) }} className="rounded-full bg-[#2f805e] px-4 py-2 text-xs font-bold text-white">عرض كل المنتجات</button>}</div></div>}
-          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{visibleProducts.map((product) => <ProductManager key={product.product_id} product={product} addons={activeAddons} rules={addonRules} onRefresh={refreshCatalog} onNotice={setNotice} />)}</div>
+          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{visibleProducts.map((product) => <ProductManager key={product.product_id} product={product} addons={activeAddons} rules={addonRules} addonsOff={productsAddonsOff.includes(product.product_id)} blockedSizes={blockedSizes} onRefresh={refreshCatalog} onNotice={setNotice} />)}</div>
         </>}
       </main>
     </div>
   )
 }
 
-function ProductManager({ product, addons, rules, onRefresh, onNotice }: { product: CatalogProduct; addons: AdminMenuAddon[]; rules: ProductAddonRule[]; onRefresh: () => Promise<void>; onNotice: (message: string) => void }) {
+function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRefresh, onNotice }: { product: CatalogProduct; addons: AdminMenuAddon[]; rules: ProductAddonRule[]; addonsOff: boolean; blockedSizes: string[]; onRefresh: () => Promise<void>; onNotice: (message: string) => void }) {
   const [name, setName] = useState(product.product_name)
   const [ingredients, setIngredients] = useState(product.sizes[0]?.ingredients ?? '')
   const [prices, setPrices] = useState<Record<string, string>>({})
@@ -232,23 +246,30 @@ function ProductManager({ product, addons, rules, onRefresh, onNotice }: { produ
   const productSizes = useMemo(() => product.sizes.map((row) => row.size), [product.sizes])
   /** Add-on id -> the sizes that still offer it. An empty list means the add-on is off for this product. */
   const [allowed, setAllowed] = useState<Record<string, string[]>>({})
+  /** The product switch: off for every size, and it wins over the checklist and the shop rule. */
+  const [noAddons, setNoAddons] = useState(addonsOff)
+
+  useEffect(() => { setNoAddons(addonsOff) }, [addonsOff])
+
+  // The sizes this product offers by default: everything the shop rule did not block.
+  const openSizes = useMemo(() => productSizes.filter((size) => !blockedSizes.includes(size)), [productSizes, blockedSizes])
 
   useEffect(() => {
     const next: Record<string, string[]> = {}
     for (const addon of addons) {
       const rule = rules.find((item) => item.productId === product.product_id && item.addonId === addon.id)
-      if (!rule) next[addon.id] = productSizes
+      if (!rule) next[addon.id] = openSizes
       else if (!rule.allowed) next[addon.id] = []
       else next[addon.id] = rule.allowedSizes ?? productSizes
     }
     setAllowed(next)
-  }, [addons, rules, product.product_id, productSizes])
+  }, [addons, rules, product.product_id, productSizes, openSizes])
 
   function addonsChanged() {
     return addons.some((addon) => {
       const rule = rules.find((item) => item.productId === product.product_id && item.addonId === addon.id)
-      const current = allowed[addon.id] ?? productSizes
-      const stored = !rule ? productSizes : rule.allowed ? (rule.allowedSizes ?? productSizes) : []
+      const current = allowed[addon.id] ?? openSizes
+      const stored = !rule ? openSizes : rule.allowed ? (rule.allowedSizes ?? productSizes) : []
       return current.length !== stored.length || current.some((size) => !stored.includes(size))
     })
   }
@@ -280,7 +301,10 @@ function ProductManager({ product, addons, rules, onRefresh, onNotice }: { produ
       await updateCatalogProduct({ productId: product.product_id, productName: name.trim(), categoryId: product.category_id, categoryName: product.category_name, ingredients: ingredients.trim(), subcategoryId: product.subcategory_id ?? undefined, subcategoryName: product.subcategory_name ?? undefined })
       for (const row of changed) await updateCatalogPrice(product.product_id, row.size, Number(prices[row.size]))
       await saveProductEnglish({ productId: product.product_id, nameEn, ingredientsEn, reviewed: true })
-      if (addonsChanged()) await saveProductAddons(product.product_id, allowed)
+      // While the product switch is on the checklist rows are left exactly as they were,
+      // so switching it back off restores them instead of resetting everything to checked.
+      if (noAddons !== addonsOff) await setProductAddonsOff(product.product_id, noAddons)
+      else if (!noAddons && addonsChanged()) await saveProductAddons(product.product_id, allowed)
       await onRefresh()
       onNotice(changed.length > 0 ? 'تم حفظ التغييرات والأسعار' : 'تم حفظ التغييرات')
       setError(null)
@@ -341,6 +365,7 @@ function ProductManager({ product, addons, rules, onRefresh, onNotice }: { produ
           <span className="min-w-0 truncate text-[13px] font-bold leading-5">{product.product_name}</span>
           {product.seasonal_price && <span className="shrink-0 rounded-full bg-[#fffaf0] px-1.5 text-[10px] font-bold text-[#b98236]">موسمي</span>}
           {!product.product_is_active && <span className="shrink-0 rounded-full bg-[#fff0e7] px-1.5 text-[10px] font-bold text-[#c5683e]">متوقف</span>}
+          {addonsOff && <span className="shrink-0 rounded-full bg-[#f1f0ea] px-1.5 text-[10px] font-bold text-[#7c847b]">بدون إضافات</span>}
           {priceSummary && <span className="mr-auto shrink-0 pl-1 text-[11px] font-bold text-[#a86028]" dir="ltr">{priceSummary}</span>}
         </button>
         {!product.product_is_active && <button type="button" onClick={() => setConfirming(true)} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
@@ -369,7 +394,15 @@ function ProductManager({ product, addons, rules, onRefresh, onNotice }: { produ
           <div className="rounded-lg bg-[#faf8f3] p-1.5">
             <div className="space-y-1">{product.sizes.map((row) => <SizeRow key={row.size} row={row} value={prices[row.size] ?? ''} onChange={(value) => setPrices((current) => ({ ...current, [row.size]: value }))} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />)}</div>
           </div>
-          <AddonChecklist addons={addons} productSizes={productSizes} allowed={allowed} onChange={setAllowed} disabled={saving} />
+          <div className="rounded-lg border border-[#eee8dd] bg-white p-2">
+            <label className="flex cursor-pointer items-center gap-2 text-[12px] font-bold text-[#20352a]">
+              <input type="checkbox" checked={noAddons} disabled={saving} onChange={(event) => setNoAddons(event.target.checked)} className="h-4 w-4 shrink-0 accent-[#c5683e]" />
+              <span className="min-w-0 flex-1">منتج بدون إضافات</span>
+            </label>
+            {noAddons
+              ? <p className="mt-1 text-[11px] leading-4 text-[#7c847b]">الإضافات متوقفة على المنتج ده في كل المقاسات. شيل العلامة عشان ترجع زي ما كانت.</p>
+              : <AddonChecklist addons={addons} productSizes={productSizes} lockedSizes={blockedSizes} allowed={allowed} onChange={setAllowed} disabled={saving} />}
+          </div>
           <button type="button" onClick={() => void saveAll()} disabled={saving} className="min-h-10 w-full rounded-lg bg-[#2f805e] px-3 text-sm font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ التغييرات'}</button>
           <AddSizeForm product={product} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />
           {error && <p className="rounded-lg bg-[#fff0e7] px-2.5 py-1.5 text-[11px] font-bold text-[#c5683e]">{error}</p>}
@@ -380,9 +413,10 @@ function ProductManager({ product, addons, rules, onRefresh, onNotice }: { produ
 }
 
 /** Every add-on is checked for every product until he unchecks it, and each one can be limited to some sizes. */
-function AddonChecklist({ addons, productSizes, allowed, onChange, disabled }: { addons: AdminMenuAddon[]; productSizes: string[]; allowed: Record<string, string[]>; onChange: (next: Record<string, string[]>) => void; disabled: boolean }) {
+function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, disabled }: { addons: AdminMenuAddon[]; productSizes: string[]; lockedSizes: string[]; allowed: Record<string, string[]>; onChange: (next: Record<string, string[]>) => void; disabled: boolean }) {
   if (addons.length === 0) return <div className="rounded-lg border border-dashed border-[#ded5c7] bg-[#fffdfa] p-2.5 text-[11px] text-[#7c847b]">مفيش إضافات في المنيو لسه، ضيفها من تبويب «إضافات المنتجات».</div>
-  const sizesOf = (id: string) => allowed[id] ?? productSizes
+  const openSizes = productSizes.filter((size) => !lockedSizes.includes(size))
+  const sizesOf = (id: string) => allowed[id] ?? openSizes
   const toggleSize = (id: string, size: string) => {
     const current = sizesOf(id)
     onChange({ ...allowed, [id]: current.includes(size) ? current.filter((item) => item !== size) : [...current, size] })
@@ -391,7 +425,7 @@ function AddonChecklist({ addons, productSizes, allowed, onChange, disabled }: {
   const toggleSizeForAll = (size: string) => {
     const next: Record<string, string[]> = { ...allowed }
     const restore = offForAll(size)
-    for (const addon of addons) next[addon.id] = restore ? productSizes : sizesOf(addon.id).filter((item) => item !== size)
+    for (const addon of addons) next[addon.id] = restore ? [...new Set([...sizesOf(addon.id), size])] : sizesOf(addon.id).filter((item) => item !== size)
     onChange(next)
   }
   return (
@@ -404,16 +438,17 @@ function AddonChecklist({ addons, productSizes, allowed, onChange, disabled }: {
           return (
             <div key={addon.id} className="rounded-md bg-[#faf8f3] px-2 py-1.5">
               <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[12px] font-bold text-[#20352a]">
-                <input type="checkbox" checked={on} disabled={disabled} onChange={(event) => onChange({ ...allowed, [addon.id]: event.target.checked ? productSizes : [] })} className="h-4 w-4 shrink-0 accent-[#2f805e]" />
+                <input type="checkbox" checked={on} disabled={disabled} onChange={(event) => onChange({ ...allowed, [addon.id]: event.target.checked ? openSizes : [] })} className="h-4 w-4 shrink-0 accent-[#2f805e]" />
                 <span className="min-w-0 flex-1 truncate">{addon.name}</span>
                 <span className="shrink-0 text-[11px] font-bold text-[#a86028]">{addon.price}</span>
               </label>
               {on && productSizes.length > 1 && (
                 <div className="mt-1 flex flex-wrap gap-1 pr-6">
                   {productSizes.map((size) => {
-                    const sizeOn = sizes.includes(size)
+                    const locked = lockedSizes.includes(size)
+                    const sizeOn = sizes.includes(size) && !locked
                     return (
-                      <button key={size} type="button" disabled={disabled} onClick={() => toggleSize(addon.id, size)} aria-pressed={sizeOn} aria-label={`${addon.name} على مقاس ${size}`} className={'min-h-7 rounded-full border px-2 text-[10px] font-bold disabled:opacity-50 ' + (sizeOn ? 'border-[#2f805e] bg-[#e3f2e8] text-[#2f805e]' : 'border-[#e5ded1] bg-white text-[#9aa39a] line-through')}>{size}</button>
+                      <button key={size} type="button" disabled={disabled || locked} onClick={() => toggleSize(addon.id, size)} aria-pressed={sizeOn} aria-label={locked ? `${size} متوقف للإضافات من إعدادات المضافة` : `${addon.name} على مقاس ${size}`} className={'min-h-7 rounded-full border px-2 text-[10px] font-bold disabled:opacity-50 ' + (locked ? 'border-[#f2d4c5] bg-[#fff5f0] text-[#c5683e] line-through' : sizeOn ? 'border-[#2f805e] bg-[#e3f2e8] text-[#2f805e]' : 'border-[#e5ded1] bg-white text-[#9aa39a] line-through')}>{size}</button>
                     )
                   })}
                 </div>
@@ -425,7 +460,7 @@ function AddonChecklist({ addons, productSizes, allowed, onChange, disabled }: {
       {productSizes.length > 1 && (
         <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-dashed border-[#e5ded1] pt-2">
           <span className="text-[10px] font-bold text-[#687268]">بدون إضافات على:</span>
-          {productSizes.map((size) => {
+          {openSizes.map((size) => {
             const off = offForAll(size)
             return (
               <button key={size} type="button" disabled={disabled} onClick={() => toggleSizeForAll(size)} aria-pressed={off} className={'min-h-7 rounded-full border px-2 text-[10px] font-bold disabled:opacity-50 ' + (off ? 'border-[#c5683e] bg-[#fff0e7] text-[#c5683e]' : 'border-[#e5ded1] bg-white text-[#526157]')}>{size}</button>
@@ -434,6 +469,7 @@ function AddonChecklist({ addons, productSizes, allowed, onChange, disabled }: {
         </div>
       )}
       <p className="mt-1.5 text-[10px] leading-4 text-[#7c847b]">شيل العلامة عشان الإضافة تختفي من المنتج. علامة المقاس معناها إن الإضافة متاحة على المقاس ده بس.</p>
+      {lockedSizes.length > 0 && <p className="mt-1 text-[10px] leading-4 text-[#c5683e]">المقاسات {lockedSizes.join(' و ')} متوقفة للإضافات من إعدادات «إضافات المنتجات»، فمش بتظهر هنا.</p>}
     </div>
   )
 }

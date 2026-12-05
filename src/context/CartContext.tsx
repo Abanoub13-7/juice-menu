@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CartAddonSnapshot, CartLine } from '../types/cart'
-import { DEFAULT_MENU_ADDONS, getMenuAddons, getMenuProductAddons, type MenuAddon, type ProductAddonRule } from '../lib/addons'
+import { DEFAULT_MENU_ADDONS, getMenuAddonRules, getMenuAddons, type MenuAddon, type AddonRules } from '../lib/addons'
 import { getCatalog, getMenuSizeLabels } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
@@ -68,7 +68,7 @@ function loadInitialLines(): CartLine[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>(loadInitialLines)
   const [availableAddons, setAvailableAddons] = useState<MenuAddon[]>(DEFAULT_MENU_ADDONS)
-  const [productAddonRules, setProductAddonRules] = useState<ProductAddonRule[]>([])
+  const [addonRules, setAddonRules] = useState<AddonRules>({ blockedSizes: [], productsOff: [], rules: [] })
   const [catalogNames, setCatalogNames] = useState<Map<string, { name: string; nameEn: string | null }>>(new Map())
   const [sizeLabelsEn, setSizeLabelsEn] = useState<Record<string, string>>({})
 
@@ -97,10 +97,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true
-    void getMenuProductAddons(getActiveShopId()).then((rules) => {
-      if (mounted) setProductAddonRules(rules)
+    void getMenuAddonRules(getActiveShopId()).then((rules) => {
+      if (mounted) setAddonRules(rules)
     }).catch(() => {
-      if (mounted) setProductAddonRules([])
+      if (mounted) setAddonRules({ blockedSizes: [], productsOff: [], rules: [] })
     })
     return () => { mounted = false }
   }, [])
@@ -145,16 +145,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => { mounted = false }
   }, [])
 
+  // The product switch wins, then the product's own row, then the shop-wide blocked sizes.
   const addonsForProduct = useCallback((productId: string, sizeLabel: string) => {
-    const rules = productAddonRules.filter((rule) => rule.productId === productId)
+    if (addonRules.productsOff.includes(productId)) return []
+    const rows = addonRules.rules.filter((rule) => rule.productId === productId)
     return availableAddons.filter((addon) => {
-      const rule = rules.find((item) => item.addonId === addon.id)
-      if (!rule) return true
+      const rule = rows.find((item) => item.addonId === addon.id)
+      if (!rule) return !addonRules.blockedSizes.includes(sizeLabel)
       if (!rule.allowed) return false
       if (!rule.allowedSizes) return true
       return rule.allowedSizes.includes(sizeLabel)
     })
-  }, [availableAddons, productAddonRules])
+  }, [availableAddons, addonRules])
 
   const addLine = useCallback<CartContextValue['addLine']>((input) => {
     const notes = input.notes?.trim().slice(0, 500) || undefined

@@ -96,12 +96,57 @@ function mapProductAddon(row: Record<string, unknown>): ProductAddonRule {
   }
 }
 
-/** The visitor side: only the pairs the owner has changed for this shop. */
-export async function getMenuProductAddons(shopId: string): Promise<ProductAddonRule[]> {
-  if (!supabase) return []
-  const { data, error } = await supabase.rpc('get_menu_product_addons', { p_slug: shopId })
-  if (error || !Array.isArray(data)) return []
-  return data.map((row: Record<string, unknown>) => mapProductAddon(row))
+/**
+ * Everything the menu needs to know about add-ons for one shop, in one read:
+ * the sizes that never get add-ons, the products switched off entirely, and the
+ * per-product rows the owner changed. No row and no switch means "offered".
+ */
+export interface AddonRules {
+  blockedSizes: string[]
+  productsOff: string[]
+  rules: ProductAddonRule[]
+}
+
+const NO_ADDON_RULES: AddonRules = { blockedSizes: [], productsOff: [], rules: [] }
+
+export async function getMenuAddonRules(shopId: string): Promise<AddonRules> {
+  if (!supabase) return NO_ADDON_RULES
+  const { data, error } = await supabase.rpc('get_menu_addon_rules', { p_slug: shopId })
+  if (error || !data || typeof data !== 'object') return NO_ADDON_RULES
+  const raw = data as Record<string, unknown>
+  return {
+    blockedSizes: Array.isArray(raw.blocked_sizes) ? (raw.blocked_sizes as string[]) : [],
+    productsOff: Array.isArray(raw.products_off) ? (raw.products_off as string[]) : [],
+    rules: Array.isArray(raw.rules) ? (raw.rules as Record<string, unknown>[]).map(mapProductAddon) : [],
+  }
+}
+
+/** The panel side of the two switches. */
+export async function getAddonSettingsAdmin(): Promise<{ blockedSizes: string[]; productsOff: string[] }> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase.rpc('get_addon_settings_admin', { p_shop_id: getActiveShopId() })
+  if (error || !data || typeof data !== 'object') throw new Error(error?.message ?? 'تعذر تحميل إعدادات الإضافات')
+  const raw = data as Record<string, unknown>
+  return {
+    blockedSizes: Array.isArray(raw.blocked_sizes) ? (raw.blocked_sizes as string[]) : [],
+    productsOff: Array.isArray(raw.products_off) ? (raw.products_off as string[]) : [],
+  }
+}
+
+export async function setAddonBlockedSizes(sizes: string[]): Promise<string[]> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase.rpc('admin_set_addon_blocked_sizes', { p_sizes: sizes, p_shop_id: getActiveShopId() })
+  if (error) throw new Error(error.message)
+  return Array.isArray(data) ? (data as string[]) : []
+}
+
+export async function setProductAddonsOff(productId: string, off: boolean): Promise<boolean> {
+  if (!supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase.rpc('admin_set_product_addons_off', {
+    p_product_id: productId, p_off: off, p_shop_id: getActiveShopId(),
+  })
+  if (error) throw new Error(error.message)
+  return Boolean(data)
 }
 
 export async function getAdminProductAddons(): Promise<ProductAddonRule[]> {

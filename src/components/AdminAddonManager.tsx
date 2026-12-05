@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check, Plus, RefreshCw, Trash2 } from 'lucide-react'
-import { createMenuAddon, deleteMenuAddon, getAdminMenuAddons, saveAddonEnglish, updateMenuAddon, type AdminMenuAddon } from '../lib/addons'
+import { createMenuAddon, deleteMenuAddon, getAddonSettingsAdmin, getAdminMenuAddons, saveAddonEnglish, setAddonBlockedSizes, updateMenuAddon, type AdminMenuAddon } from '../lib/addons'
 
-export default function AdminAddonManager({ onNotice }: { onNotice: (message: string) => void }) {
+export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (message: string) => void; sizes: string[] }) {
   const [addons, setAddons] = useState<AdminMenuAddon[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -12,11 +12,15 @@ export default function AdminAddonManager({ onNotice }: { onNotice: (message: st
   const [newName, setNewName] = useState('')
   const [newNameEn, setNewNameEn] = useState('')
   const [newPrice, setNewPrice] = useState('')
+  const [blockedSizes, setBlockedSizes] = useState<string[]>([])
+  const [confirmSize, setConfirmSize] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
-      setAddons(await getAdminMenuAddons())
+      const [rows, settings] = await Promise.all([getAdminMenuAddons(), getAddonSettingsAdmin().catch(() => null)])
+      setAddons(rows)
+      if (settings) setBlockedSizes(settings.blockedSizes)
       setError(null)
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'تعذر تحميل الإضافات')
@@ -63,6 +67,23 @@ export default function AdminAddonManager({ onNotice }: { onNotice: (message: st
     }
   }
 
+  /** One switch for the whole shop: a size that never gets add-ons, on every product. */
+  async function toggleBlockedSize(size: string) {
+    const next = blockedSizes.includes(size) ? blockedSizes.filter((item) => item !== size) : [...blockedSizes, size]
+    setSavingId('__sizes__')
+    try {
+      const saved = await setAddonBlockedSizes(next)
+      setBlockedSizes(saved)
+      setConfirmSize(null)
+      onNotice(saved.includes(size) ? `مفيش إضافات على المقاس ${size} في كل المنتجات` : `الإضافات رجعت على المقاس ${size}`)
+      setError(null)
+    } catch (sizeError) {
+      setError(sizeError instanceof Error ? sizeError.message : 'تعذر حفظ المقاسات')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
   async function remove(addon: AdminMenuAddon) {
     setSavingId(addon.id)
     try {
@@ -90,6 +111,32 @@ export default function AdminAddonManager({ onNotice }: { onNotice: (message: st
         </button>
       </div>
       {error && <p role="alert" className="mb-3 rounded-xl bg-[#fff0e7] px-3 py-2 text-xs font-bold text-[#c5683e]">{error}</p>}
+      {sizes.length > 1 && (
+        <div className="mb-3 rounded-xl border border-[#eee8dd] bg-[#faf8f3] p-3">
+          <p className="text-xs font-bold text-[#20352a]">بدون إضافات على المقاسات</p>
+          <p className="mt-0.5 text-[11px] leading-4 text-[#7c847b]">المقاس اللي تختاره هنا مفيش عليه إضافات في كل المنتجات. اختيار منتج واحد من محرر المنتج يغلب القاعدة دي.</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {sizes.map((size) => {
+              const off = blockedSizes.includes(size)
+              return (
+                <button key={size} type="button" onClick={() => (off ? void toggleBlockedSize(size) : setConfirmSize(size))} disabled={savingId === '__sizes__'} aria-pressed={off} aria-label={off ? `رجّع الإضافات على مقاس ${size}` : `بدون إضافات على مقاس ${size}`} className={'min-h-9 rounded-full border px-3 text-xs font-bold disabled:opacity-50 ' + (off ? 'border-[#c5683e] bg-[#fff0e7] text-[#c5683e]' : 'border-[#e5ded1] bg-white text-[#526157]')}>
+                  {off ? `${size} — بدون إضافات` : size}
+                </button>
+              )
+            })}
+          </div>
+          {confirmSize && (
+            <div className="mt-2 rounded-lg border border-[#f1dfbd] bg-[#fffaf0] p-2">
+              <p className="text-[11px] font-bold text-[#72552d]">مفيش إضافات على المقاس {confirmSize} في كل المنتجات؟</p>
+              <p className="mt-0.5 text-[10px] leading-4 text-[#9a8057]">هتختفي الإضافات من المقاس ده في كل منتج. تقدر ترجّعها بنفس الزرار.</p>
+              <div className="mt-1.5 flex gap-1.5">
+                <button type="button" onClick={() => void toggleBlockedSize(confirmSize)} disabled={savingId === '__sizes__'} className="flex-1 rounded-lg bg-[#c5683e] px-2 py-1.5 text-[11px] font-bold text-white disabled:opacity-50">تأكيد</button>
+                <button type="button" onClick={() => setConfirmSize(null)} className="flex-1 rounded-lg border border-[#e5ded1] bg-white px-2 py-1.5 text-[11px] font-bold text-[#526157]">إلغاء</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <div className="mb-3 rounded-xl border border-dashed border-[#ded5c7] bg-[#fffdfa] p-3">
         <p className="mb-2 text-xs font-bold text-[#20352a]">إضافة جديدة</p>
         <div className="grid gap-2 sm:grid-cols-2">
