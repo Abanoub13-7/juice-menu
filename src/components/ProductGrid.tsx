@@ -58,7 +58,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(function Produc
           <CategoryHeader category={cat} />
 
           {cat.products && cat.products.length > 0 && (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {cat.products.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -68,7 +68,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(function Produc
           {cat.subcategories?.map((sub) => (
               <div key={sub.id} className="mb-8 last:mb-0">
               <h3 className="mb-3 text-[15px] font-bold text-muted-42">{pick(sub.nameEn, sub.name)}</h3>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {sub.products.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
