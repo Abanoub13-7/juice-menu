@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useState } from 'react'
 import type { Category } from '../types/menu'
 import ProductCard from './ProductCard'
 import CategoryHeader from './CategoryHeader'
+import { useLanguage } from '../lib/language'
 
 interface ProductGridProps {
   categories: Category[]
@@ -35,6 +36,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(function Produc
   // The first categories paint with the page; the rest follow in small batches whenever the
   // phone is idle, so the menu is complete long before anyone scrolls to it but never blocks
   // the first screen.
+  const { pick } = useLanguage()
   const [mounted, setMounted] = useState(FIRST_BATCH)
   useEffect(() => {
     if (mounted >= categories.length) return
@@ -65,7 +67,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(function Produc
 
           {cat.subcategories?.map((sub) => (
               <div key={sub.id} className="mb-8 last:mb-0">
-              <h3 className="mb-3 text-[15px] font-bold text-muted-42">{sub.name}</h3>
+              <h3 className="mb-3 text-[15px] font-bold text-muted-42">{pick(sub.nameEn, sub.name)}</h3>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {sub.products.map((product) => (
                   <ProductCard key={product.id} product={product} />

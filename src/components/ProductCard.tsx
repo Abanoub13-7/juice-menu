@@ -98,7 +98,7 @@ function ProductCard({ product }: ProductCardProps) {
         )}
 
         <label className="block">
-          <span className="sr-only">ملاحظات على الطلب (اختياري)</span>
+          <span className="sr-only">{t('notes')}</span>
           <textarea
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
