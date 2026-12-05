@@ -32,7 +32,6 @@ import {
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { renderPdfPages } from '../lib/pdfPages'
 import MenuPdfPreview from '../components/MenuPdfPreview'
 import DeleteShopDialog from '../components/DeleteShopDialog'
 import QrPosterEditor from '../components/QrPosterEditor'
@@ -317,18 +316,21 @@ export default function PlatformShopPage() {
     setMenuNote(null)
     setError(null)
     try {
-      const response = await menuRequest(`shop=${encodeURIComponent(row.shop_id)}`)
-      const type = response.headers.get('content-type') ?? ''
-      if (!response.ok || !type.includes('application/pdf')) throw await menuFailure(response)
-      const file = await response.blob()
-      let pages: string[]
-      try {
-        pages = await renderPdfPages(file)
-      } catch {
-        throw new Error('الملف اتجهز بس معرفتش أعرضه')
-      }
+      // The file and the picture of its pages are asked for together, so he waits once; the
+      // file is kept in the page and saved from there when he presses the button.
+      const shop = encodeURIComponent(row.shop_id)
+      const [fileResponse, previewResponse] = await Promise.all([
+        menuRequest(`shop=${shop}`),
+        menuRequest(`shop=${shop}&mode=preview`),
+      ])
+      const type = fileResponse.headers.get('content-type') ?? ''
+      if (!fileResponse.ok || !type.includes('application/pdf')) throw await menuFailure(fileResponse)
+      if (!previewResponse.ok) throw await menuFailure(previewResponse)
+      const file = await fileResponse.blob()
+      const preview = (await previewResponse.json()) as { pages?: string[] }
+      if (!preview.pages?.length) throw new Error('الرد جه ناقص')
       setMenuPreviewError(null)
-      setMenuPreview({ pages, file, shop: row.shop_id })
+      setMenuPreview({ pages: preview.pages, file, shop: row.shop_id })
     } catch (failure) {
       setError(`تعذر تجهيز منيو المحل: ${failure instanceof Error ? failure.message : 'خطأ غير معروف'}. اضغط «صدّر» تاني.`)
     } finally {

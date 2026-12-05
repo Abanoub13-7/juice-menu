@@ -15,7 +15,6 @@
     "@sparticuz/chromium": "^131.0.1",
     "@supabase/supabase-js": "^2.45.4",
     "lucide-react": "^0.383.0",
-    "pdfjs-dist": "^4.10.38",
     "puppeteer-core": "^23.11.1",
     "qrcode": "^1.5.4",
     "qrcode.react": "^3.2.0",
