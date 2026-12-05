@@ -82,12 +82,25 @@ async function rpc(url: string, key: string, fn: string, body: unknown, token: s
 }
 
 function pdfResponse(pdf: Uint8Array, shopId: string): Response {
-  return new Response(pdf, {
+  // Sent as a stream: a response held in memory is cut at 4.5 MB by the platform, and a menu
+  // with full-resolution photos is larger than that. Streamed, the size is not limited.
+  const CHUNK = 64 * 1024
+  let offset = 0
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= pdf.byteLength) {
+        controller.close()
+        return
+      }
+      controller.enqueue(pdf.subarray(offset, offset + CHUNK))
+      offset += CHUNK
+    },
+  })
+  return new Response(body, {
     status: 200,
     headers: {
       'content-type': 'application/pdf',
       'content-disposition': `attachment; filename="${shopId}-menu-A3.pdf"`,
-      'content-length': String(pdf.byteLength),
       'cache-control': 'no-store',
     },
   })
@@ -152,6 +165,11 @@ async function route(request: Request): Promise<Response> {
       status: 200,
       headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
     })
+  }
+  // A 6 MB streamed answer, to show on the deployment itself that a response past the
+  // platform's 4.5 MB limit gets through when it is streamed.
+  if (url.searchParams.get('stream') === '1') {
+    return pdfResponse(new Uint8Array(6 * 1024 * 1024), 'stream-test')
   }
   const shopId = (url.searchParams.get('shop') || '').trim()
   if (!shopId) return fail(400, 'shop-required')
