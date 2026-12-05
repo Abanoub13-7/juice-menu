@@ -91,6 +91,47 @@ export interface PosterLayout {
 /** The poster's own size in the artwork's pixels, which every layout number is measured in. */
 export const POSTER_BASE = { w: BASE.w, h: BASE.h }
 
+/**
+ * Keeps a saved arrangement usable: a missing key, a bad number or a wrong type falls back to
+ * that element's default, so a layout saved by an older version still opens.
+ */
+export function normalisePosterLayout(value: unknown): PosterLayout {
+  const base = defaultPosterLayout()
+  if (!value || typeof value !== 'object') return base
+  const raw = value as Record<string, unknown>
+  const num = (input: unknown, fallback: number) => (typeof input === 'number' && Number.isFinite(input) ? input : fallback)
+  const read = (key: keyof PosterLayout) => {
+    const entry = raw[key]
+    if (!entry || typeof entry !== 'object') return null
+    return entry as Record<string, unknown>
+  }
+  const plain = (key: 'logo' | 'qr'): PosterItem => {
+    const source = read(key)
+    const fallback = base[key]
+    if (!source) return { ...fallback }
+    return {
+      x: num(source.x, fallback.x),
+      y: num(source.y, fallback.y),
+      size: num(source.size, fallback.size),
+      show: typeof source.show === 'boolean' ? source.show : fallback.show,
+    }
+  }
+  const named = (key: 'nameAr' | 'nameEn'): PosterNameItem => {
+    const source = read(key)
+    const fallback = base[key]
+    if (!source) return { ...fallback }
+    return {
+      x: num(source.x, fallback.x),
+      y: num(source.y, fallback.y),
+      size: num(source.size, fallback.size),
+      show: typeof source.show === 'boolean' ? source.show : fallback.show,
+      arc: typeof source.arc === 'boolean' ? source.arc : fallback.arc,
+      curvature: num(source.curvature, fallback.curvature),
+    }
+  }
+  return { logo: plain('logo'), qr: plain('qr'), nameAr: named('nameAr'), nameEn: named('nameEn') }
+}
+
 export function defaultPosterLayout(): PosterLayout {
   return {
     logo: { x: LOGO.cx, y: LOGO.cy, size: LOGO.size, show: true },

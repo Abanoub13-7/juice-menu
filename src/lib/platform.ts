@@ -467,3 +467,20 @@ export async function platformUpdateShop(shopId: string, patch: Record<string, s
   if (!data || typeof data !== 'object') return null
   return data as PlatformShopDetails
 }
+
+/** The arrangement saved from the QR poster editor, or null when this shop has none yet. */
+export async function platformShopPosterLayout(shopId: string): Promise<unknown> {
+  try {
+    const { data, error } = await client().rpc('platform_shop_poster_layout', { p_shop_id: shopId })
+    if (error) return null
+    return data ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Saves the arrangement from the QR poster editor. Throws with the database message. */
+export async function platformSaveShopPosterLayout(shopId: string, layout: unknown): Promise<void> {
+  const { error } = await client().rpc('platform_save_shop_poster_layout', { p_shop_id: shopId, p_layout: layout })
+  if (error) throw new Error(error.message)
+}

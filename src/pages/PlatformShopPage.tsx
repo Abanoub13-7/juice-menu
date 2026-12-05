@@ -12,6 +12,8 @@ import {
   duePhase,
   markShopPaid,
   platformOverview,
+  platformSaveShopPosterLayout,
+  platformShopPosterLayout,
   platformShopStats,
   resetAccountPassword,
   setShopSubscription,
@@ -108,6 +110,7 @@ export default function PlatformShopPage() {
   const [exporting, setExporting] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
   const [qrSvg, setQrSvg] = useState<string | null>(null)
+  const [savedLayout, setSavedLayout] = useState<unknown>(null)
   const [state, setState] = useState<ShopSubscriptionState | null>(null)
   const [subsReady, setSubsReady] = useState(false)
   const [theme, setTheme] = useState<ShopThemeState | null>(null)
@@ -215,6 +218,7 @@ export default function PlatformShopPage() {
       const svg = qrRef.current ? serializeQrSvg(qrRef.current) : null
       if (!svg) throw new Error('no-qr')
       setQrSvg(svg)
+      setSavedLayout(row ? await platformShopPosterLayout(row.shop_id) : null)
       setQrOpen(true)
     } catch {
       setError('تعذر تجهيز بوستر الـ QR')
@@ -658,6 +662,8 @@ export default function PlatformShopPage() {
           url={`${origin}/s/${row.shop_id}`}
           qrSvg={qrSvg}
           logoUrl={theme?.logo_url ?? null}
+          savedLayout={savedLayout}
+          onSave={(layout) => platformSaveShopPosterLayout(row.shop_id, layout)}
           onClose={() => setQrOpen(false)}
         />
       )}
