@@ -7,9 +7,21 @@
  * gate is about who may print it, not about what it contains.
  */
 
-import { buildMenuPdf, menuInputFrom, type MenuSource } from '../src/lib/menuPdfServer'
+import type { MenuSource } from '../src/lib/menuPdfServer'
 
 export const config = { maxDuration: 60 }
+
+/**
+ * The menu renderer is imported when a sheet is actually asked for, not when the function
+ * boots: it pulls in a headless browser, and a boot-time import of it is what turns any
+ * problem with that dependency into an empty FUNCTION_INVOCATION_FAILED instead of a
+ * message. Loaded this way, a failure is caught and reported.
+ */
+type Renderer = typeof import('../src/lib/menuPdfServer')
+
+async function renderer(): Promise<Renderer> {
+  return import('../src/lib/menuPdfServer')
+}
 
 function supabaseEnv() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || ''
@@ -82,6 +94,41 @@ async function route(request: Request): Promise<Response> {
   if (request.method !== 'GET') return fail(405, 'method-not-allowed')
 
   const url = new URL(request.url)
+
+  // A one-line report of what this deployment can and cannot load, so a failure here says
+  // which piece is missing instead of failing silently.
+  if (url.searchParams.get('diag') === '1') {
+    const report: Record<string, unknown> = {
+      node: typeof process === 'undefined' ? 'unknown' : process.version,
+      region: typeof process === 'undefined' ? '' : process.env.VERCEL_REGION ?? '',
+    }
+    try {
+      await renderer()
+      report.renderer = 'ok'
+    } catch (error) {
+      report.renderer = 'fail'
+      report.rendererError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+    }
+    try {
+      const chromium = (await import('@sparticuz/chromium')).default
+      report.chromium = 'ok'
+      report.chromiumPath = await chromium.executablePath()
+    } catch (error) {
+      report.chromium = 'fail'
+      report.chromiumError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+    }
+    try {
+      const puppeteer = (await import('puppeteer-core')).default
+      report.puppeteer = typeof puppeteer.launch === 'function' ? 'ok' : 'unexpected'
+    } catch (error) {
+      report.puppeteer = 'fail'
+      report.puppeteerError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+    }
+    return new Response(JSON.stringify(report), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    })
+  }
   const shopId = (url.searchParams.get('shop') || '').trim()
   if (!shopId) return fail(400, 'shop-required')
 
@@ -114,6 +161,7 @@ async function route(request: Request): Promise<Response> {
       const kept = printed.get(key)
       if (kept) return pdfResponse(kept.pdf, shopId)
     }
+    const { menuInputFrom, buildMenuPdf } = await renderer()
     const input = await menuInputFrom(source, shopId, url.origin)
     if (!input.sections.length) return fail(422, 'no-menu')
     const { pdf, pages, previews } = await buildMenuPdf(input, mode === 'preview')
