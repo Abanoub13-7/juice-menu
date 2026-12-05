@@ -20,12 +20,10 @@
     <meta property="og:locale" content="ar_EG" />
     <meta property="og:image" content="https://juice-menu-eight.vercel.app/og-image.png" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@400..700&family=Tajawal:wght@400;500;700;800&display=swap"
-      rel="stylesheet"
-    />
+    <!-- The Arabic face is served from our own host, so the first paint never waits on a
+         third-party stylesheet. The two weights the top of the menu uses are preloaded. -->
+    <link rel="preload" href="/fonts/tajawal-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/tajawal-arabic-700.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body style="background-color: rgb(var(--frame))">
     <div id="root"></div>

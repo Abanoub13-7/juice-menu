@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { menu } from '../data/menu'
 import { buildLiveCategories, getCatalog, getMenuCategories, type MenuCategory } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
+import type { Category } from '../types/menu'
 
 export function useLiveMenu() {
-  const [categories, setCategories] = useState(menu)
+  const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -21,7 +21,12 @@ export function useLiveMenu() {
           return [] as MenuCategory[]
         }),
       ])
-      setCategories(buildLiveCategories(rows, menu, managedCategories))
+      // The built-in menu is now only a stand-in for a shop whose catalog came back empty
+      // (an offline copy, or a shop that has not loaded anything yet). It is imported on
+      // demand, so the 18 KB of static menu never travels to a visitor who has the live one.
+      let fallback: Category[] = []
+      if (rows.length === 0) fallback = (await import('../data/menu')).menu
+      setCategories(buildLiveCategories(rows, fallback, managedCategories))
     } catch (err) {
       if (isSupabaseConfigured) {
         setCategories([])

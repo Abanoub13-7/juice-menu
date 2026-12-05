@@ -7,7 +7,6 @@ import SearchOverlay from '../components/SearchOverlay'
 import CartButton from '../components/CartButton'
 import CartDrawer from '../components/CartDrawer'
 import StoreInfo from '../components/StoreInfo'
-import { menu } from '../data/menu'
 import { useActiveSection } from '../hooks/useActiveSection'
 import { useLiveMenu } from '../hooks/useLiveMenu'
 import { ArrowDown, Leaf, ClipboardList, Clock3, ChevronLeft } from 'lucide-react'
@@ -30,8 +29,8 @@ export default function MenuPage() {
   const [cartOpen, setCartOpen] = useState(false)
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
   const [orderStatuses, setOrderStatuses] = useState<Record<string, OrderStatus | 'loading' | 'unavailable'>>({})
-  const { categories, error } = useLiveMenu()
-  const { activeId, registerSection, scrollToSection } = useActiveSection(menu[0].id)
+  const { categories, loading, error } = useLiveMenu()
+  const { activeId, registerSection, scrollToSection } = useActiveSection(categories[0]?.id ?? '')
   useEffect(() => {
     const refreshSavedOrders = () => setSavedOrders(getStoredCustomerOrders())
     refreshSavedOrders()
@@ -84,7 +83,7 @@ export default function MenuPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header onSearchOpen={() => setSearchOpen(true)} onStoreInfoOpen={scrollToStoreInfo} />
-      <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />
+      {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}
 
       {savedOrders.length > 0 && (
         <section dir="rtl" aria-label="طلباتك السابقة" className="mx-auto mt-4 w-full max-w-6xl px-4 sm:px-6">
@@ -162,7 +161,7 @@ export default function MenuPage() {
               <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-accent-74 backdrop-blur-sm"><Leaf className="h-3.5 w-3.5" /> طازة كل يوم</span>
               <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">طعم الفاكهة على أصوله</h2>
               <p className="mt-3 max-w-md text-sm leading-7 text-on-hero/80">اختار عصيرك المفضل، حدد الحجم، وخلّي طلبك علينا.</p>
-              <button type="button" onClick={() => scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
+              <button type="button" onClick={() => categories[0] && scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
                 تصفح المنيو <ArrowDown className="h-4 w-4" />
               </button>
             </div>
@@ -171,7 +170,9 @@ export default function MenuPage() {
       </section>
 
       <main className="flex-1 pb-24">
-        <ProductGrid categories={categories} registerSection={registerSection} />
+        {categories.length === 0 && loading
+          ? <div dir="rtl" className="mx-auto max-w-6xl px-4 py-24 text-center text-sm font-bold text-muted">جارِ تحميل المنيو...</div>
+          : <ProductGrid categories={categories} registerSection={registerSection} />}
 
         <StoreInfo />
       </main>

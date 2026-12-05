@@ -368,6 +368,24 @@ export async function uploadShopAsset(shopId: string, kind: 'logo' | 'cover', fi
   return data.publicUrl
 }
 
+/**
+ * Uploads a category image into the shop's own folder and returns its public URL.
+ * The resized copy and the original go side by side; only the resized one is linked.
+ */
+export async function uploadCategoryImage(shopId: string, file: File, suffix = ''): Promise<string> {
+  const sb = client()
+  const extension = (file.name.split('.').pop() || 'webp').toLowerCase().replace(/[^a-z0-9]/g, '') || 'webp'
+  const path = `${shopId}/category-${Date.now()}${suffix}.${extension}`
+  const { error } = await sb.storage.from(ASSET_BUCKET).upload(path, file, {
+    upsert: false,
+    cacheControl: '31536000',
+    contentType: file.type || undefined,
+  })
+  if (error) throw error
+  const { data } = await sb.storage.from(ASSET_BUCKET).getPublicUrl(path)
+  return data.publicUrl
+}
+
 /** Removes an uploaded file we no longer point at. Best effort: a leftover file is harmless. */
 export async function deleteShopAsset(url: string | null): Promise<void> {
   if (!url) return

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { ChevronDown, Minus, Plus, ShoppingBag } from 'lucide-react'
 import type { Product } from '../types/menu'
 import { useCart } from '../context/CartContext'
@@ -9,7 +9,7 @@ interface ProductCardProps {
   product: Product
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+function ProductCard({ product }: ProductCardProps) {
   const { addLine, availableAddons } = useCart()
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]?.label ?? '')
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
@@ -149,3 +149,5 @@ export default function ProductCard({ product }: ProductCardProps) {
     </article>
   )
 }
+
+export default memo(ProductCard)

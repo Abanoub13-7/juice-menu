@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { ShopProvider } from './context/ShopContext'
 import ShopLayout from './components/ShopLayout'
@@ -5,21 +6,34 @@ import LegacyRedirect from './components/LegacyRedirect'
 import ShopRedirect from './components/ShopRedirect'
 import LoadingScreen from './components/LoadingScreen'
 import MenuPage from './pages/MenuPage'
-import OrderPage from './pages/OrderPage'
-import BaristaLoginPage from './pages/BaristaLoginPage'
-import BaristaDashboardPage from './pages/BaristaDashboardPage'
-import AdminMenuPage from './pages/AdminMenuPage'
-import StaffPage from './pages/StaffPage'
-import LoginPage from './pages/LoginPage'
-import ShopsPage from './pages/ShopsPage'
-import CreateShopPage from './pages/CreateShopPage'
-import ChangePasswordPage from './pages/ChangePasswordPage'
-import PlatformPage from './pages/PlatformPage'
+// A walk-in customer only ever opens the menu, so the menu ships in the main bundle.
+// The shop board, the platform dashboard and the account pages are fetched when their
+// address is actually opened, which keeps the visitor's download to the menu alone.
+const OrderPage = lazy(() => import('./pages/OrderPage'))
+const BaristaLoginPage = lazy(() => import('./pages/BaristaLoginPage'))
+const BaristaDashboardPage = lazy(() => import('./pages/BaristaDashboardPage'))
+const AdminMenuPage = lazy(() => import('./pages/AdminMenuPage'))
+const StaffPage = lazy(() => import('./pages/StaffPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const ShopsPage = lazy(() => import('./pages/ShopsPage'))
+const CreateShopPage = lazy(() => import('./pages/CreateShopPage'))
+const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'))
+const PlatformPage = lazy(() => import('./pages/PlatformPage'))
+
+function PageFallback() {
+  return (
+    <div dir="rtl" className="flex min-h-[60vh] items-center justify-center text-sm font-bold text-muted">
+      جارِ التحميل...
+    </div>
+  )
+}
+
 
 export default function App() {
   return (
     <BrowserRouter>
       <ShopProvider>
+        <Suspense fallback={<PageFallback />}>
         <Routes>
           {/* One shop per address: /s/<slug>/... */}
           <Route path="/s/:slug" element={<ShopLayout />}>
@@ -53,6 +67,7 @@ export default function App() {
           <Route path="/admin/menu" element={<LegacyRedirect to="admin/menu" />} />
           <Route path="*" element={<LegacyRedirect />} />
         </Routes>
+        </Suspense>
         <LoadingScreen />
       </ShopProvider>
     </BrowserRouter>

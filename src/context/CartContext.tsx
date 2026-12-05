@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CartAddonSnapshot, CartLine } from '../types/cart'
-import { lookupProductSize } from '../lib/menuLookup'
 import { DEFAULT_MENU_ADDONS, getMenuAddons, type MenuAddon } from '../lib/addons'
 import { getCatalog } from '../lib/catalog'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -34,9 +33,10 @@ function loadInitialLines(): CartLine[] {
     const valid = parsed.filter((line): line is CartLine => {
       if (!line || typeof line !== 'object') return false
       const candidate = line as Partial<CartLine>
-      const trusted = !isSupabaseConfigured && typeof candidate.productId === 'string' && typeof candidate.sizeLabel === 'string'
-        ? lookupProductSize(candidate.productId, candidate.sizeLabel)
-        : true
+      // In a build without Supabase there is no live catalog to check a stored line
+      // against; that check now runs once after mount (see CartProvider) so the static
+      // menu it needs is not part of the visitor's download.
+      const trusted = typeof candidate.productId === 'string' && typeof candidate.sizeLabel === 'string'
       const validAddons = candidate.addons === undefined || (
         Array.isArray(candidate.addons) && candidate.addons.every((addon) =>
           addon && typeof addon.id === 'string' && typeof addon.name === 'string' &&
@@ -61,6 +61,19 @@ function loadInitialLines(): CartLine[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>(loadInitialLines)
   const [availableAddons, setAvailableAddons] = useState<MenuAddon[]>(DEFAULT_MENU_ADDONS)
+
+  // A build without a live catalog keeps the built-in menu as the only price list, so a
+  // line saved earlier is dropped if it is no longer in it. The menu module is fetched
+  // here, after the page is interactive, and never by a visitor on the live site.
+  useEffect(() => {
+    if (isSupabaseConfigured) return
+    let cancelled = false
+    void import('../lib/menuLookup').then(({ lookupProductSize }) => {
+      if (cancelled) return
+      setLines((current) => current.filter((line) => lookupProductSize(line.productId, line.sizeLabel)))
+    })
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     let mounted = true

@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 import { CatalogError, deleteMenuCategory, moveMenuCategory, saveMenuCategory, type MenuCategory } from '../lib/catalog'
+import { uploadCategoryImage } from '../lib/platform'
+import { getActiveShopId } from '../lib/shop'
+import { CATEGORY_IMAGE_MAX_SIDE, resizeToWebp } from '../lib/imageResize'
 
 const blankCategory = (sortOrder: number): MenuCategory => ({ id: '', name: '', image_url: null, sort_order: sortOrder, is_active: true })
 
@@ -16,6 +19,7 @@ function categoryError(error: unknown, fallback: string) {
 export default function CategoryManager({ categories, onRefresh, onNotice }: Props) {
   const [draft, setDraft] = useState<MenuCategory | null>(null)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const editing = Boolean(draft && categories.some((category) => category.id === draft.id))
 
@@ -24,6 +28,24 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
     try { await action(); await onRefresh(); onNotice(success); setError(null) }
     catch (actionError) { setError(categoryError(actionError, failure)) }
     finally { setSaving(false) }
+  }
+
+  async function uploadImage(file: File) {
+    if (!draft) return
+    setUploading(true)
+    setError(null)
+    try {
+      const shopId = getActiveShopId()
+      // The original is kept as uploaded; the menu links to the small copy.
+      await uploadCategoryImage(shopId, file, '-orig').catch(() => null)
+      const resized = await resizeToWebp(file)
+      const url = await uploadCategoryImage(shopId, resized.file)
+      setDraft((current) => (current ? { ...current, image_url: url } : current))
+    } catch {
+      setError('تعذر رفع الصورة، جرّب صورة أخرى')
+    } finally {
+      setUploading(false)
+    }
   }
 
   async function save() {
@@ -59,6 +81,13 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
           <label className="block text-xs font-bold text-[#687268]">معرف الفئة<input disabled={editing || saving} value={draft.id} onChange={(event) => setDraft({ ...draft, id: event.target.value })} placeholder="مثال: hot-drinks" dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm disabled:bg-[#faf8f3]" /></label>
           <label className="block text-xs font-bold text-[#687268]">اسم الفئة<input disabled={saving} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm" /></label>
           <label className="block text-xs font-bold text-[#687268]">رابط الصورة (اختياري)<input disabled={saving} value={draft.image_url ?? ''} onChange={(event) => setDraft({ ...draft, image_url: event.target.value })} type="url" dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] p-2 text-sm" /></label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-[#e5ded1] px-3 text-xs font-bold text-[#2f805e] ${saving || uploading ? 'opacity-50' : ''}`}>
+              {uploading ? 'جارِ رفع الصورة...' : 'أو ارفع صورة من الجهاز'}
+              <input type="file" accept="image/*" className="hidden" disabled={saving || uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadImage(file); event.target.value = '' }} />
+            </label>
+            <span className="text-[11px] text-[#7c847b]">تُصغَّر تلقائيًا إلى {CATEGORY_IMAGE_MAX_SIDE} بكسل بصيغة WebP، والأصل محفوظ.</span>
+          </div>
           <label className="flex items-center gap-2 text-sm"><input disabled={saving} type="checkbox" checked={draft.is_active} onChange={(event) => setDraft({ ...draft, is_active: event.target.checked })} />نشطة وتظهر للزوار</label>
           <div className="flex gap-2"><button type="button" onClick={() => { if (!saving) { setDraft(null); setError(null) } }} disabled={saving} className="rounded-xl border border-[#e5ded1] px-4 py-2 text-sm">إلغاء</button><button type="button" onClick={() => void save()} disabled={saving} className="rounded-xl bg-[#2f805e] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ'}</button></div>
         </div></div>
