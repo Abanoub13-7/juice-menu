@@ -280,6 +280,10 @@ export default function QrPosterEditor({
     setSelected(hit)
     const item = layoutRef.current[hit]
     dragRef.current = { key: hit, startX: point.x, startY: point.y, x: item.x, y: item.y }
+    // one history step for the whole drag: the layout as it was before the finger went down
+    setPast((history) => [...history.slice(-49), layoutRef.current])
+    setFuture([])
+    lastEdit.current = { key: 'drag', at: Date.now() }
     clearGuides()
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -299,8 +303,9 @@ export default function QrPosterEditor({
     if (nearX !== undefined) x = nearX
     if (nearY !== undefined) y = nearY
 
-    layoutRef.current = { ...layoutRef.current, [drag.key]: { ...item, x: Math.round(x), y: Math.round(y) } }
-    paint(DRAG_WIDTH)
+    const next = { ...layoutRef.current, [drag.key]: { ...item, x: Math.round(x), y: Math.round(y) } }
+    layoutRef.current = next
+    setLayout(next)
     drawGuides(nearX === undefined ? [] : [nearX], nearY === undefined ? [] : [nearY])
   }
 
@@ -308,7 +313,8 @@ export default function QrPosterEditor({
     if (!dragRef.current) return
     dragRef.current = null
     clearGuides()
-    commit({ ...layoutRef.current }, 'drag')
+    // the layout is already in state; the redraw at full width comes from the layout effect
+    lastEdit.current = { key: '', at: 0 }
   }
 
   const item = layout[selected]
