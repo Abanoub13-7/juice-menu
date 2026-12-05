@@ -12,6 +12,7 @@ import {
   duePhase,
   markShopPaid,
   platformOverview,
+  platformShopStats,
   resetAccountPassword,
   setShopSubscription,
   shopSubscriptionHistory,
@@ -19,6 +20,7 @@ import {
   shopThemeStates,
   subscribeToOrders,
   type PlatformShopRow,
+  type PlatformShopStats,
   type ResetResult,
   type ShopSubscriptionState,
   type ShopThemeState,
@@ -58,6 +60,10 @@ function lastOrderFigure(iso: string | null): { text: string; quiet: string | nu
   if (diff <= 0) return { text: `النهارده · ${time}`, quiet: null }
   if (diff === 1) return { text: `امبارح · ${time}`, quiet: null }
   return { text: `${dayMonth(day)} · ${time}`, quiet: diff >= 5 ? `بقاله ${count(diff)} أيام من غير طلب` : null }
+}
+
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString('ar-EG', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Cairo' })
 }
 
 function stamp(iso: string) {
@@ -101,6 +107,7 @@ export default function PlatformShopPage() {
   const [state, setState] = useState<ShopSubscriptionState | null>(null)
   const [subsReady, setSubsReady] = useState(false)
   const [theme, setTheme] = useState<ShopThemeState | null>(null)
+  const [stats, setStats] = useState<PlatformShopStats | null>(null)
   const [busySub, setBusySub] = useState(false)
   const [payBusy, setPayBusy] = useState(false)
   const [payNotice, setPayNotice] = useState<string | null>(null)
@@ -111,11 +118,13 @@ export default function PlatformShopPage() {
 
   const load = useCallback(async () => {
     try {
-      const [list, states, looks] = await Promise.all([
+      const [list, states, looks, figures] = await Promise.all([
         platformOverview(),
         shopSubscriptionStates().catch(() => null),
         shopThemeStates().catch(() => [] as ShopThemeState[]),
+        platformShopStats(shopId),
       ])
+      setStats(figures)
       const found = list.find((item) => item.shop_id === shopId) ?? null
       setRow(found)
       setMissing(!found)
@@ -354,15 +363,94 @@ export default function PlatformShopPage() {
               <p className="mt-0.5 font-display text-base font-bold">{money(row.revenue_today)}</p>
             </div>
             <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
+              <p className="text-[10px] text-[#687268]">إجمالي الطلبات</p>
+              <p className="mt-0.5 font-display text-xl font-bold">{stats ? count(stats.orders_total) : '—'}</p>
+            </div>
+            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
+              <p className="text-[10px] text-[#687268]">إجمالي الإيراد</p>
+              <p className="mt-0.5 font-display text-base font-bold">{stats ? money(stats.revenue_total) : '—'}</p>
+            </div>
+          </div>
+
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
               <p className="text-[10px] text-[#687268]">آخر طلب</p>
               <p className="mt-0.5 font-display text-sm font-bold">{lastOrder.text}</p>
+            </div>
+            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
+              <p className="text-[10px] text-[#687268]">متوسط الطلب (٣٠ يوم)</p>
+              <p className="mt-0.5 font-display text-sm font-bold">{stats ? money(stats.avg_order_30d) : '—'}</p>
+            </div>
+            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
+              <p className="text-[10px] text-[#687268]">أول طلب</p>
+              <p className="mt-0.5 font-display text-sm font-bold">{stats?.first_order_at ? shortDate(stats.first_order_at) : '—'}</p>
             </div>
             <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
               <p className="text-[10px] text-[#687268]">حسابات وصفوف المنيو</p>
               <p className="mt-0.5 font-display text-sm font-bold">{count(row.staff_count)} · {count(row.catalog_count)}</p>
             </div>
           </div>
+
           {lastOrder.quiet && <p className="mt-2 text-[11px] font-bold text-[#9b6b1f]">{lastOrder.quiet}</p>}
+
+          {stats && stats.by_day.length > 0 && (
+            <div className="mt-4">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <p className="text-[11px] font-bold text-[#20352a]">آخر ١٤ يوم</p>
+                <span className="text-[10px] text-[#687268]">{count(stats.orders_30d)} طلب في ٣٠ يوم · {money(stats.revenue_30d)}</span>
+              </div>
+              <div className="flex h-24 items-end justify-between gap-1">
+                {stats.by_day.slice(-14).map((point) => (
+                  <div key={point.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                    <div
+                      className={`w-full rounded-t-md ${point.orders > 0 ? 'bg-[#2f805e]' : 'bg-[#e8e0d2]'}`}
+                      style={{ height: `${Math.max(4, Math.round((point.orders / Math.max(1, ...stats.by_day.map((item) => item.orders))) * 72))}px` }}
+                      title={`${point.day}: ${point.orders}`}
+                    />
+                    <span className="truncate text-[9px] text-[#8a9187]">{point.day.slice(8)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {stats && Object.keys(stats.by_status).length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {([['new', 'جديد'], ['preparing', 'قيد التحضير'], ['ready', 'جاهز'], ['completed', 'مكتمل'], ['canceled', 'ملغي']] as [string, string][])
+                .filter(([key]) => (stats.by_status[key] ?? 0) > 0)
+                .map(([key, label]) => (
+                  <span key={key} className="rounded-full border border-[#eee8dd] px-2.5 py-1 text-[10px] text-[#687268]">
+                    {label} · {count(stats.by_status[key] ?? 0)}
+                  </span>
+                ))}
+            </div>
+          )}
+
+          {stats && stats.by_hour.length > 0 && (
+            <p className="mt-3 text-[11px] text-[#687268]">
+              أزحم وقت في ٣٠ يوم: {stats.by_hour.slice().sort((a, b) => b.orders - a.orders).slice(0, 2).map((slot) => `${String(slot.hour).padStart(2, '0')}:00 (${count(slot.orders)})`).join(' · ')}
+            </p>
+          )}
+
+          {stats && stats.top_products.length > 0 && (
+            <div className="mt-3 border-t border-[#f0ece2] pt-2">
+              <p className="mb-1 text-[11px] font-bold text-[#20352a]">الأكثر طلبًا في ٣٠ يوم</p>
+              <ul className="space-y-1">
+                {stats.top_products.slice(0, 5).map((product) => (
+                  <li key={product.product_id} className="flex items-baseline justify-between gap-2 text-[11px] text-[#20352a]">
+                    <span className="min-w-0 flex-1 truncate">{product.name}</span>
+                    <span className="shrink-0 text-[#687268]">{count(product.quantity)} · {money(product.revenue)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {!stats && (
+            <p className="mt-3 rounded-xl bg-[#f7f4ec] px-3 py-2 text-[10px] leading-relaxed text-[#687268]">
+              الأرقام التفصيلية (الإجمالي، آخر ٣٠ يوم، الأكثر طلبًا) بتظهر أول ما دالة الإحصائيات تتطبق على قاعدة البيانات.
+            </p>
+          )}
         </Section>
 
         {subsReady && (

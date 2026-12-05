@@ -400,3 +400,33 @@ export async function deleteShopAsset(url: string | null): Promise<void> {
     // the new value is already saved; a stale file left in the bucket is not worth a failure
   }
 }
+
+/** One shop's own figures, for the platform dashboard. Null when the function is not installed. */
+export interface PlatformShopStats {
+  shop_id: string
+  orders_total: number
+  revenue_total: number
+  orders_30d: number
+  revenue_30d: number
+  avg_order_30d: number
+  first_order_at: string | null
+  last_order_at: string | null
+  by_status: Record<string, number>
+  by_day: { day: string; orders: number; revenue: number }[]
+  by_hour: { hour: number; orders: number }[]
+  top_products: { product_id: string; name: string; quantity: number; revenue: number }[]
+}
+
+/**
+ * The shop's lifetime and 30-day figures. A platform admin only read; when the function is
+ * not installed yet this resolves null and the dashboard shows only what it already had.
+ */
+export async function platformShopStats(shopId: string): Promise<PlatformShopStats | null> {
+  try {
+    const { data, error } = await client().rpc('platform_shop_stats', { p_shop_id: shopId })
+    if (error || !data || typeof data !== 'object') return null
+    return data as PlatformShopStats
+  } catch {
+    return null
+  }
+}
