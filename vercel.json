@@ -2,7 +2,7 @@
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
   "functions": {
     "api/menu-pdf.ts": {
-      "memory": 1024,
+      "memory": 2048,
       "maxDuration": 60
     }
   }
