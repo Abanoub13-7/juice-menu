@@ -572,25 +572,27 @@ export default function PlatformShopPage() {
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <Link
               to={`/s/${row.shop_id}/barista`}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2f805e] px-4 text-xs font-bold text-white"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#2f805e] px-3 text-xs font-bold text-white"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               فتح المحل
             </Link>
-            <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]">
+            <a
+              href={menuUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#e5ded1] bg-white px-3 text-[11px] font-bold text-[#2f805e]"
+            >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              المنيو
+              فتح المنيو
             </a>
-          </div>
-
-          <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => void copy(menuUrl, 'link')}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#e5ded1] bg-white px-3 text-[11px] font-bold text-[#2f805e]"
             >
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               {copied === 'link' ? 'اتنسخ' : 'نسخ رابط المنيو'}
@@ -598,7 +600,7 @@ export default function PlatformShopPage() {
             <button
               type="button"
               onClick={() => void share(menuUrl, row.name_ar)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#e5ded1] bg-white px-3 text-[11px] font-bold text-[#2f805e]"
             >
               <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
               إرسال المنيو
@@ -606,10 +608,10 @@ export default function PlatformShopPage() {
             <button
               type="button"
               onClick={() => void copy(loginUrl, 'login')}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+              className="col-span-2 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#e5ded1] bg-white px-3 text-[11px] font-bold text-[#2f805e]"
             >
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              {copied === 'login' ? 'اتنسخ' : 'رابط دخول صاحب المحل'}
+              {copied === 'login' ? 'اتنسخ' : 'نسخ رابط دخول صاحب المحل'}
             </button>
           </div>
 
