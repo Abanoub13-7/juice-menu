@@ -289,8 +289,9 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
   /** What the save sends: only the add-ons he changed. An empty list switches one off. */
   function addonPayload() {
     const payload: Record<string, string[]> = {}
-    // Every size is stopped by the shop rule, so there is nothing here to decide.
-    if (openSizes.length === 0) return payload
+    // Every size this product has is stopped by the shop rule, so there is nothing to decide.
+    // A single-price product has no sizes at all, and its add-ons still switch on and off.
+    if (productSizes.length > 0 && openSizes.length === 0) return payload
     for (const addon of addons) {
       const choice = allowed[addon.id] ?? { on: true, sizes: openSizes }
       if (!choice.on || (productSizes.length > 0 && choice.sizes.length === 0)) { payload[addon.id] = []; continue }
