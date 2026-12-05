@@ -19,6 +19,7 @@ const ShopsPage = lazy(() => import('./pages/ShopsPage'))
 const CreateShopPage = lazy(() => import('./pages/CreateShopPage'))
 const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
+const PlatformShopPage = lazy(() => import('./pages/PlatformShopPage'))
 
 function PageFallback() {
   return (
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="/shops/new" element={<CreateShopPage />} />
           <Route path="/account/password" element={<ChangePasswordPage />} />
           <Route path="/platform" element={<PlatformPage />} />
+          <Route path="/platform/shop/:shopId" element={<PlatformShopPage />} />
 
           {/* Old addresses: redirect to the same page of the original shop (alharam). */}
           <Route path="/" element={<LegacyRedirect />} />

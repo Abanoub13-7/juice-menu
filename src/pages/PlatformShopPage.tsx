@@ -1,0 +1,580 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { QRCodeSVG } from 'qrcode.react'
+import { Check, Copy, ExternalLink, FileDown, KeyRound, LogIn, Share2, Trash2 } from 'lucide-react'
+import { getBaristaSession } from '../lib/baristaAuth'
+import { amIPlatformAdmin } from '../lib/staff'
+import {
+  addDays,
+  cairoToday,
+  dayMonth,
+  duePhase,
+  markShopPaid,
+  platformOverview,
+  resetAccountPassword,
+  setShopSubscription,
+  shopSubscriptionHistory,
+  shopSubscriptionStates,
+  shopThemeStates,
+  subscribeToOrders,
+  type PlatformShopRow,
+  type ResetResult,
+  type ShopSubscriptionState,
+  type ShopThemeState,
+  type SubscriptionEvent,
+  type SubscriptionReason,
+  type SubscriptionStatus,
+} from '../lib/platform'
+import { exportShopQrPdf, serializeQrSvg } from '../lib/qrPdf'
+import { isSupabaseConfigured } from '../lib/supabase'
+import DeleteShopDialog from '../components/DeleteShopDialog'
+import ShopThemePanel from '../components/ShopThemePanel'
+
+function money(value: number) {
+  return `${Number(value).toLocaleString('ar-EG', { maximumFractionDigits: 2 })} ج.م`
+}
+
+function count(value: number) {
+  return Number(value).toLocaleString('ar-EG')
+}
+
+function cairoDayOf(iso: string) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso))
+}
+
+/** The last order the way he reads it: today, yesterday, or the date, with a plain line when the shop has gone quiet. */
+function lastOrderFigure(iso: string | null): { text: string; quiet: string | null } {
+  if (!iso) return { text: 'لسه مفيش طلبات', quiet: null }
+  const day = cairoDayOf(iso)
+  const today = cairoToday()
+  const diff = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000)
+  const time = new Date(iso).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })
+  if (diff <= 0) return { text: `النهارده · ${time}`, quiet: null }
+  if (diff === 1) return { text: `امبارح · ${time}`, quiet: null }
+  return { text: `${dayMonth(day)} · ${time}`, quiet: diff >= 5 ? `بقاله ${count(diff)} أيام من غير طلب` : null }
+}
+
+function stamp(iso: string) {
+  return new Date(iso).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+function reasonText(reason: SubscriptionReason | null, status: SubscriptionStatus) {
+  if (reason === 'auto_due') return 'إيقاف تلقائي'
+  if (reason === 'payment') return 'دفعة'
+  return status === 'suspended' ? 'إيقاف يدوي' : 'تفعيل يدوي'
+}
+
+/** One titled block on the shop page, so every group of controls reads the same way. */
+function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-base font-bold">{title}</h2>
+        {hint && <span className="text-[11px] text-[#8a9187]">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** /platform/shop/:shopId: everything about one shop, split into sections instead of one long card. */
+export default function PlatformShopPage() {
+  const { shopId = '' } = useParams()
+  const navigate = useNavigate()
+  const [loading, setLoading] = useState(true)
+  const [allowed, setAllowed] = useState(false)
+  const [row, setRow] = useState<PlatformShopRow | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+  const [resetting, setResetting] = useState<string | null>(null)
+  const [reset, setReset] = useState<ResetResult | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleted, setDeleted] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [state, setState] = useState<ShopSubscriptionState | null>(null)
+  const [subsReady, setSubsReady] = useState(false)
+  const [theme, setTheme] = useState<ShopThemeState | null>(null)
+  const [busySub, setBusySub] = useState(false)
+  const [payBusy, setPayBusy] = useState(false)
+  const [payNotice, setPayNotice] = useState<string | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [history, setHistory] = useState<SubscriptionEvent[]>([])
+  const qrRef = useRef<HTMLDivElement | null>(null)
+  const refreshRef = useRef<() => void>(() => {})
+
+  const load = useCallback(async () => {
+    try {
+      const [list, states, looks] = await Promise.all([
+        platformOverview(),
+        shopSubscriptionStates().catch(() => null),
+        shopThemeStates().catch(() => [] as ShopThemeState[]),
+      ])
+      const found = list.find((item) => item.shop_id === shopId) ?? null
+      setRow(found)
+      setMissing(!found)
+      setSubsReady(states !== null)
+      setState((states ?? []).find((item) => item.shop_id === shopId) ?? null)
+      setTheme(looks.find((item) => item.shop_id === shopId) ?? null)
+      setError(null)
+    } catch {
+      setError('تعذر تحميل بيانات المحل')
+    }
+  }, [shopId])
+
+  useEffect(() => {
+    refreshRef.current = () => void load()
+  }, [load])
+
+  useEffect(() => {
+    let cancelled = false
+    async function check() {
+      if (!isSupabaseConfigured) {
+        setError('قاعدة البيانات مش متوصّلة حاليًا')
+        setLoading(false)
+        return
+      }
+      const session = await getBaristaSession()
+      if (!session) {
+        navigate('/login', { replace: true })
+        return
+      }
+      const isAdmin = await amIPlatformAdmin().catch(() => false)
+      if (cancelled) return
+      setAllowed(isAdmin)
+      if (isAdmin) await load()
+      if (!cancelled) setLoading(false)
+    }
+    void check()
+    return () => { cancelled = true }
+  }, [navigate, load])
+
+  useEffect(() => {
+    if (!allowed) return
+    const stop = subscribeToOrders(() => refreshRef.current())
+    return stop
+  }, [allowed])
+
+  async function copy(text: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(key)
+      window.setTimeout(() => setCopied(null), 2000)
+    } catch {
+      setError('مش قادر أنسخ، انسخ الرابط بإيدك')
+    }
+  }
+
+  async function newPassword(email: string) {
+    setResetting(email)
+    setError(null)
+    try {
+      setReset(await resetAccountPassword(email))
+    } catch {
+      setError('تعذر إنشاء كلمة مرور جديدة')
+    } finally {
+      setResetting(null)
+    }
+  }
+
+  async function share(url: string, shopName: string) {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: shopName, text: `منيو ${shopName}`, url })
+        return
+      }
+      await copy(url, 'share')
+    } catch {
+      // the share sheet was dismissed; nothing to report
+    }
+  }
+
+  async function downloadQr(target: PlatformShopRow) {
+    setExporting(true)
+    setError(null)
+    try {
+      const svg = qrRef.current ? serializeQrSvg(qrRef.current) : null
+      if (!svg) throw new Error('no-qr')
+      await exportShopQrPdf({
+        nameAr: target.name_ar,
+        nameEn: target.name_en,
+        slug: target.shop_id,
+        url: `${origin}/s/${target.shop_id}`,
+        qrSvg: svg,
+        logoUrl: theme?.logo_url ?? null,
+      })
+    } catch {
+      setError('تعذر تجهيز ملف الـ QR')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  async function toggleSubscription(target: PlatformShopRow) {
+    const next: SubscriptionStatus = state?.status === 'suspended' ? 'active' : 'suspended'
+    setBusySub(true)
+    setError(null)
+    try {
+      await setShopSubscription(target.shop_id, next)
+      await load()
+    } catch {
+      setError('تعذر تغيير حالة الاشتراك')
+    } finally {
+      setBusySub(false)
+    }
+  }
+
+  async function markPaid(target: PlatformShopRow) {
+    setPayBusy(true)
+    setError(null)
+    try {
+      const result = await markShopPaid(target.shop_id)
+      setPayNotice(result.due_on)
+      await load()
+    } catch {
+      setError('تعذر تسجيل الدفعة')
+    } finally {
+      setPayBusy(false)
+    }
+  }
+
+  async function openHistory(target: PlatformShopRow) {
+    if (historyOpen) {
+      setHistoryOpen(false)
+      return
+    }
+    setHistoryOpen(true)
+    try {
+      setHistory(await shopSubscriptionHistory(target.shop_id))
+    } catch {
+      setHistory([])
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#fbfaf6] px-6 text-sm text-[#687268]">جارِ التحميل...</div>
+    )
+  }
+
+  if (!allowed) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#fbfaf6] px-6 text-center">
+        <p className="text-sm text-[#687268]">الصفحة دي لصاحب المنصة بس</p>
+        <Link to="/shops" className="text-sm font-bold text-[#2f805e]">كل المحلات</Link>
+      </div>
+    )
+  }
+
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+
+  if (missing || !row) {
+    return (
+      <div className="min-h-screen bg-[#fbfaf6] px-4 py-6 text-[#20352a]">
+        <div className="mx-auto w-full max-w-3xl">
+          <Link to="/platform" className="text-[12px] font-bold text-[#2f805e]">رجوع للمحلات</Link>
+          <p className="mt-6 rounded-3xl border border-[#e8e0d2] bg-white px-4 py-6 text-center text-sm text-[#687268]">
+            {deleted ?? 'المحل ده مش موجود'}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  const menuUrl = `${origin}/s/${row.shop_id}`
+  const loginUrl = `${origin}/s/${row.shop_id}/barista/login`
+  const status: SubscriptionStatus = state?.status ?? 'active'
+  const suspended = status === 'suspended'
+  const grace = state?.grace_days ?? 0
+  const phase = duePhase(state?.due_on ?? null, grace, cairoToday())
+  const late = !suspended && (phase === 'due-today' || phase === 'grace' || phase === 'late')
+  const lastOrder = lastOrderFigure(row.last_order_at)
+  const dueLine = (() => {
+    if (!state?.due_on || phase === 'none') return 'مفيش استحقاق مسجّل'
+    const due = dayMonth(state.due_on)
+    const lastOpen = addDays(state.due_on, grace)
+    if (phase === 'upcoming') return `الاستحقاق الجاي: ${due}${grace > 0 ? ` · سماح ${count(grace)} يوم` : ''}`
+    if (phase === 'due-today') return `الاستحقاق النهارده · آخر يوم ${dayMonth(lastOpen)}`
+    if (phase === 'grace') {
+      return cairoToday() === lastOpen
+        ? 'آخر يوم سماح · هيتوقف تلقائي بكرة'
+        : `في فترة السماح · هيتوقف ${dayMonth(addDays(lastOpen, 1))}`
+    }
+    return 'متأخر · هيتوقف في التشغيل الجاي'
+  })()
+
+  return (
+    <div className="min-h-screen bg-[#fbfaf6] px-4 py-5 text-[#20352a] sm:py-8">
+      <div className="mx-auto w-full max-w-3xl">
+        <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#2f805e]">
+          ← كل المحلات
+        </Link>
+
+        <header className="mb-4 mt-3 flex items-center gap-3">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#e8e0d2] bg-white">
+            {theme?.logo_url
+              ? <img src={theme.logo_url} alt="" className="h-full w-full object-contain" />
+              : <span className="font-display text-lg text-[#8a9187]">{row.name_ar.slice(0, 1)}</span>}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words font-display text-xl font-bold leading-tight">{row.name_ar}</h1>
+            <p dir="ltr" className="truncate text-[11px] text-[#8a9187]">{row.name_en} · {row.shop_id}</p>
+          </div>
+          {subsReady && (
+            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+              suspended ? 'bg-[#fdecec] text-[#9b2c2c]' : late ? 'bg-[#fdf5e7] text-[#8a5a13]' : 'bg-[#eef5f1] text-[#2f805e]'
+            }`}>
+              {suspended ? 'موقوف' : late ? 'متأخر' : 'نشط'}
+            </span>
+          )}
+        </header>
+
+        {deleted && (
+          <div className="mb-4 rounded-2xl border border-[#cfe3d8] bg-[#f1f7f3] px-4 py-3">
+            <p className="text-sm font-bold text-[#20352a]">{deleted}</p>
+            <Link to="/platform" className="mt-1 inline-block text-[11px] font-bold text-[#2f805e]">رجوع للمحلات</Link>
+          </div>
+        )}
+        {error && <p className="mb-4 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
+
+        <Section title="الإحصائيات" hint="من نص الليل بتوقيت القاهرة">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-[#f5f0e4] px-3 py-2.5">
+              <p className="text-[10px] text-[#687268]">طلبات النهارده</p>
+              <p className="mt-0.5 font-display text-xl font-bold">{count(row.orders_today)}</p>
+            </div>
+            <div className="rounded-2xl bg-[#f5f0e4] px-3 py-2.5">
+              <p className="text-[10px] text-[#687268]">إيراد النهارده</p>
+              <p className="mt-0.5 font-display text-base font-bold">{money(row.revenue_today)}</p>
+            </div>
+            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
+              <p className="text-[10px] text-[#687268]">آخر طلب</p>
+              <p className="mt-0.5 font-display text-sm font-bold">{lastOrder.text}</p>
+            </div>
+            <div className="rounded-2xl border border-[#eee8dd] px-3 py-2.5">
+              <p className="text-[10px] text-[#687268]">حسابات وصفوف المنيو</p>
+              <p className="mt-0.5 font-display text-sm font-bold">{count(row.staff_count)} · {count(row.catalog_count)}</p>
+            </div>
+          </div>
+          {lastOrder.quiet && <p className="mt-2 text-[11px] font-bold text-[#9b6b1f]">{lastOrder.quiet}</p>}
+        </Section>
+
+        {subsReady && (
+          <Section title="الاشتراك">
+            <div className={`rounded-2xl border px-3 py-2.5 ${suspended ? 'border-[#f3d9d9] bg-[#fdecec]' : 'border-[#d8e7de] bg-[#f1f7f3]'}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[11px] font-bold ${suspended ? 'text-[#9b2c2c]' : 'text-[#2f805e]'}`}>
+                  {suspended ? 'الاشتراك موقوف' : 'الاشتراك نشط'}
+                </span>
+                <button
+                  type="button"
+                  disabled={busySub}
+                  onClick={() => void toggleSubscription(row)}
+                  className={`rounded-full border px-3 py-1.5 text-[11px] font-bold disabled:opacity-50 ${suspended ? 'border-[#2f805e] text-[#2f805e]' : 'border-[#e0a0a0] text-[#9b2c2c]'}`}
+                >
+                  {busySub ? 'بيتغيّر...' : suspended ? 'تفعيل الاشتراك' : 'إيقاف مؤقت'}
+                </button>
+              </div>
+              {suspended && state?.changed_at && (
+                <p className="mt-1 text-[10px] leading-relaxed text-[#9b2c2c]">
+                  {reasonText(state.last_reason ?? null, status)} — {state.last_reason === 'auto_due'
+                    ? `الاستحقاق كان ${state.due_on ? dayMonth(state.due_on) : '—'}`
+                    : `${stamp(state.changed_at)}${state.changed_by_email ? ` · ${state.changed_by_email}` : ''}${state.note ? ` · ${state.note}` : ''}`}
+                </p>
+              )}
+              {!suspended && (
+                <p className={`mt-1 text-[10px] leading-relaxed ${late ? 'text-[#9b6b1f]' : 'text-[#687268]'}`}>{dueLine}</p>
+              )}
+              <button
+                type="button"
+                disabled={payBusy}
+                onClick={() => void markPaid(row)}
+                className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#2f805e] px-3 text-[11px] font-bold text-white disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                {payBusy ? 'بنسجّل الدفعة...' : 'تم الدفع'}
+              </button>
+              {payNotice && <p className="mt-1 text-[10px] font-bold text-[#2f805e]">اتسجّلت · الاستحقاق الجاي {dayMonth(payNotice)}</p>}
+              <button
+                type="button"
+                onClick={() => void openHistory(row)}
+                className="mt-1 text-[10px] font-bold text-[#687268] underline"
+              >
+                {historyOpen ? 'إخفاء السجل' : 'سجل الاشتراك'}
+              </button>
+              {historyOpen && (
+                <ul className="mt-1 space-y-0.5">
+                  {history.length === 0 && <li className="text-[10px] text-[#687268]">مفيش تغييرات مسجّلة</li>}
+                  {history.map((event, index) => (
+                    <li key={`${event.changed_at}-${index}`} className="text-[10px] text-[#687268]">
+                      {reasonText(event.reason, event.status)} · {stamp(event.changed_at)}
+                      {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
+                      {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
+                      {event.note ? ` · ${event.note}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Section>
+        )}
+
+        <Section title="الحساب والروابط">
+          <div className="flex items-start gap-3">
+            <div ref={qrRef} className="shrink-0 rounded-2xl border border-[#e8e0d2] p-1.5">
+              <QRCodeSVG value={menuUrl} size={64} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="mb-1 text-[11px] text-[#687268]">إيميل صاحب المحل</p>
+              <div className="flex items-center gap-2">
+                <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-[#e5ded1] px-2 py-1.5 text-xs">
+                  {row.owner_emails ?? 'مفيش صاحب محل مسجّل'}
+                </span>
+                {row.owner_emails && (
+                  <button
+                    type="button"
+                    onClick={() => void copy(row.owner_emails as string, 'mail')}
+                    className="rounded-lg border border-[#e5ded1] px-2 py-1.5 text-[11px] font-bold text-[#2f805e]"
+                  >
+                    {copied === 'mail' ? 'اتنسخ' : 'نسخ'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link
+              to={`/s/${row.shop_id}/barista`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2f805e] px-4 text-xs font-bold text-white"
+            >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              فتح المحل
+            </Link>
+            <button
+              type="button"
+              onClick={() => void downloadQr(row)}
+              disabled={exporting}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+            >
+              <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+              {exporting ? 'بيتجهز...' : 'QR كـ PDF'}
+            </button>
+            <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]">
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              المنيو
+            </a>
+          </div>
+
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void copy(menuUrl, 'link')}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              {copied === 'link' ? 'اتنسخ' : 'نسخ رابط المنيو'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void share(menuUrl, row.name_ar)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              إرسال المنيو
+            </button>
+            <button
+              type="button"
+              onClick={() => void copy(loginUrl, 'login')}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#2f805e]"
+            >
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              {copied === 'login' ? 'اتنسخ' : 'رابط دخول صاحب المحل'}
+            </button>
+          </div>
+
+          {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-[#f0ece2] pt-3">
+              {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).map((email) => (
+                <button
+                  key={email}
+                  type="button"
+                  disabled={resetting === email}
+                  onClick={() => void newPassword(email)}
+                  className="rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+                >
+                  كلمة مرور جديدة
+                </button>
+              ))}
+            </div>
+          )}
+
+          {reset && (
+            <div className="mt-3 rounded-2xl border border-[#cfe3d8] bg-[#f1f7f3] px-3 py-2.5">
+              <p className="mb-1 text-xs font-bold text-[#20352a]">كلمة المرور الجديدة لـ {reset.email}</p>
+              <div className="flex items-center gap-2">
+                <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-[#cfe3d8] bg-white px-2 py-1.5 text-xs">
+                  {reset.password}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void copy(reset.password, 'new-pass')}
+                  className="rounded-lg border border-[#cfe3d8] bg-white px-2 py-1.5 text-[11px] font-bold text-[#2f805e]"
+                >
+                  {copied === 'new-pass' ? 'اتنسخ' : 'انسخ'}
+                </button>
+              </div>
+              <p className="mt-2 text-[11px] text-[#687268]">{reset.password_notice}</p>
+              {reset.sessions_warning && <p className="mt-1 text-[11px] text-[#9b2c2c]">{reset.sessions_warning}</p>}
+              <button type="button" onClick={() => setReset(null)} className="mt-2 text-[11px] font-bold text-[#2f805e]">
+                تمام، قفلتها
+              </button>
+            </div>
+          )}
+        </Section>
+
+        <Section title="الشكل والتصميم" hint="الشعار والغلاف والألوان">
+          <ShopThemePanel
+            shopId={row.shop_id}
+            nameAr={row.name_ar}
+            theme={theme}
+            onSaved={(saved) => setTheme(saved)}
+          />
+        </Section>
+
+        <Section title="إدارة المحل">
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-[#f0c9c9] px-3 py-1.5 text-[11px] font-bold text-[#9b2c2c]"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            حذف المحل
+          </button>
+        </Section>
+      </div>
+
+      {deleteOpen && (
+        <DeleteShopDialog
+          shop={row}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={(result) => {
+            setDeleteOpen(false)
+            setDeleted(
+              `اتحذف «${result.name_ar}»: ${count(result.deleted_products)} منتج، ${count(result.deleted_categories)} فئة، ` +
+              `${count(result.deleted_addons)} إضافة، ${count(result.deleted_staff)} حساب، ${count(result.deleted_orders)} طلب.`,
+            )
+            setRow(null)
+            setMissing(true)
+          }}
+        />
+      )}
+    </div>
+  )
+}
