@@ -60,7 +60,7 @@ const NAME = { cx: FRAME_CX, apex: 396, halfAngle: 60, maxWidth: 560, maxSize: 5
  * the line is sized to it: long names shrink until they fit, and a name that will not fit at
  * the smallest size is cut short rather than pushed over the frame.
  */
-const NAME_EN = { baseline: 452, maxWidth: 470, maxSize: 30, minSize: 15 }
+const NAME_EN = { baseline: 452, maxWidth: 470, maxSize: 30, minSize: 15, curvature: 60 }
 
 /**
  * Where everything sits on the poster, in the artwork's own pixels. The editor moves these
@@ -85,7 +85,7 @@ export interface PosterLayout {
   logo: PosterItem
   qr: PosterItem
   nameAr: PosterNameItem
-  nameEn: PosterItem
+  nameEn: PosterNameItem
 }
 
 /** The poster's own size in the artwork's pixels, which every layout number is measured in. */
@@ -96,7 +96,7 @@ export function defaultPosterLayout(): PosterLayout {
     logo: { x: LOGO.cx, y: LOGO.cy, size: LOGO.size, show: true },
     qr: { x: FRAME_CX, y: FRAME.y + FRAME.h / 2, size: Math.min(FRAME.w, FRAME.h) * 0.78, show: true },
     nameAr: { x: NAME.cx, y: NAME.apex, size: NAME.maxSize, show: true, arc: true, curvature: NAME.halfAngle },
-    nameEn: { x: NAME.cx, y: NAME_EN.baseline, size: NAME_EN.maxSize, show: true },
+    nameEn: { x: NAME.cx, y: NAME_EN.baseline, size: NAME_EN.maxSize, show: true, arc: false, curvature: NAME_EN.curvature },
   }
 }
 
@@ -122,13 +122,32 @@ function loadPoster(): Promise<HTMLImageElement> {
   return posterPromise
 }
 
+const svgCache = new Map<string, HTMLImageElement>()
+const logoCache = new Map<string, CanvasImageSource>()
+
 function loadSvg(svg: string): Promise<HTMLImageElement> {
+  // decoding the code's SVG is the most expensive thing in a redraw, so it is decoded once
+  const cached = svgCache.get(svg)
+  if (cached) return Promise.resolve(cached)
   return new Promise((resolve, reject) => {
     const image = new Image()
-    image.onload = () => resolve(image)
+    image.onload = () => {
+      svgCache.set(svg, image)
+      resolve(image)
+    }
     image.onerror = () => reject(new Error('qr-image'))
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
   })
+}
+
+/** The shop's mark with its rim peeled and its empty canvas trimmed, worked out once per URL. */
+async function loadLogoSource(url: string): Promise<CanvasImageSource> {
+  const cached = logoCache.get(url)
+  if (cached) return cached
+  const image = await loadImage(url)
+  const src = logoSource(image)
+  logoCache.set(url, src)
+  return src
 }
 
 /** Module count of the code, so it lands on whole modules and stays crisp in print. */
@@ -334,10 +353,9 @@ function logoSource(logo: HTMLImageElement): CanvasImageSource {
   }
 }
 
-function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, box: { x: number; y: number; size: number }) {
-  const src = logoSource(logo)
-  const sw = (src as HTMLCanvasElement).width || logo.width
-  const sh = (src as HTMLCanvasElement).height || logo.height
+function drawLogo(ctx: CanvasRenderingContext2D, src: CanvasImageSource, box: { x: number; y: number; size: number }) {
+  const sw = (src as HTMLCanvasElement).width || 0
+  const sh = (src as HTMLCanvasElement).height || 0
   const ratio = sw && sh ? sw / sh : 1
   const size = box.size
   const w = ratio > 1 ? size : size * ratio
@@ -351,7 +369,7 @@ function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, box: { 
  * column by column, so the Arabic joins survive and the letters keep even spacing along the
  * curve with the baseline following it.
  */
-function drawName(ctx: CanvasRenderingContext2D, name: string, item: PosterNameItem) {
+function drawName(ctx: CanvasRenderingContext2D, name: string, item: PosterNameItem, rtl: boolean) {
   let size = item.size
   ctx.font = `700 ${size}px ${SANS}`
   const wide = ctx.measureText(name).width || 1
@@ -366,7 +384,7 @@ function drawName(ctx: CanvasRenderingContext2D, name: string, item: PosterNameI
   const lineCtx = line.getContext('2d')
   if (!lineCtx) throw new Error('no-canvas')
   lineCtx.font = `700 ${size}px ${SANS}`
-  lineCtx.direction = 'rtl'
+  lineCtx.direction = rtl ? 'rtl' : 'ltr'
   lineCtx.textAlign = 'center'
   lineCtx.textBaseline = 'alphabetic'
   lineCtx.fillStyle = DESIGN_GREEN
@@ -416,12 +434,12 @@ function drawName(ctx: CanvasRenderingContext2D, name: string, item: PosterNameI
 }
 
 /** The name on one straight line, centred on the item's own point. */
-function drawNameFlat(ctx: CanvasRenderingContext2D, name: string, item: PosterItem) {
+function drawNameFlat(ctx: CanvasRenderingContext2D, name: string, item: PosterItem, rtl: boolean) {
   const text = name.trim()
   if (!text) return
   ctx.save()
   ctx.font = `700 ${item.size}px ${SANS}`
-  ctx.direction = 'rtl'
+  ctx.direction = rtl ? 'rtl' : 'ltr'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = DESIGN_GREEN
@@ -429,39 +447,6 @@ function drawNameFlat(ctx: CanvasRenderingContext2D, name: string, item: PosterI
   ctx.restore()
 }
 
-function drawNameEn(ctx: CanvasRenderingContext2D, name: string, item: PosterItem) {
-  const text = name.trim()
-  if (!text) return
-  let size = item.size
-  ctx.font = `600 ${size}px ${SANS}`
-  let wide = ctx.measureText(text).width || 1
-  if (wide > NAME_EN.maxWidth) {
-    size = Math.max(NAME_EN.minSize, Math.floor((size * NAME_EN.maxWidth) / wide))
-    ctx.font = `600 ${size}px ${SANS}`
-    wide = ctx.measureText(text).width || 1
-  }
-  let shown = text
-  if (wide > NAME_EN.maxWidth) {
-    while (shown.length > 1) {
-      shown = shown.slice(0, -1)
-      if (ctx.measureText(`${shown}…`).width <= NAME_EN.maxWidth) break
-    }
-    shown = `${shown.trimEnd()}…`
-  }
-  ctx.save()
-  ctx.font = `600 ${size}px ${SANS}`
-  ctx.direction = 'ltr'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = DESIGN_GREEN
-  ctx.fillText(shown, item.x, item.y)
-  ctx.restore()
-}
-
-/**
- * Draws the whole poster into any canvas. The live preview and the printed sheet both come
- * through here, so what he moves on the phone is exactly what leaves the PDF.
- */
 async function drawInto(canvas: HTMLCanvasElement, layout: PosterLayout, input: QrPdfInput): Promise<void> {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('no-canvas')
@@ -503,17 +488,20 @@ async function drawInto(canvas: HTMLCanvasElement, layout: PosterLayout, input: 
   // the shop's mark; without one the platform's stands in
   if (layout.logo.show) {
     try {
-      drawLogo(ctx, await loadImage(input.logoUrl || PLATFORM_LOGO), layout.logo)
+      drawLogo(ctx, await loadLogoSource(input.logoUrl || PLATFORM_LOGO), layout.logo)
     } catch {
       // a logo that will not load leaves the clear space it was going to stand on
     }
   }
 
   if (layout.nameAr.show) {
-    if (layout.nameAr.arc) drawName(ctx, input.nameAr, layout.nameAr)
-    else drawNameFlat(ctx, input.nameAr, layout.nameAr)
+    if (layout.nameAr.arc) drawName(ctx, input.nameAr, layout.nameAr, true)
+    else drawNameFlat(ctx, input.nameAr, layout.nameAr, true)
   }
-  if (layout.nameEn.show && input.nameEn) drawNameEn(ctx, input.nameEn, layout.nameEn)
+  if (layout.nameEn.show && input.nameEn) {
+    if (layout.nameEn.arc) drawName(ctx, input.nameEn, layout.nameEn, false)
+    else drawNameFlat(ctx, input.nameEn, layout.nameEn, false)
+  }
 }
 
 /** The poster as a JPEG data URL, at the size the PDF carries. */

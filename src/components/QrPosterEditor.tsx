@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Download, RotateCcw, X } from 'lucide-react'
+import { ArrowUpDown, Check, Download, RotateCcw, X } from 'lucide-react'
 import {
   POSTER_BASE,
   defaultPosterLayout,
@@ -21,11 +21,14 @@ const ELEMENTS: { key: ElementKey; label: string }[] = [
 const SIZES: Record<ElementKey, { min: number; max: number }> = {
   logo: { min: 60, max: 700 },
   qr: { min: 120, max: 700 },
-  nameAr: { min: 18, max: 140 },
-  nameEn: { min: 12, max: 90 },
+  nameAr: { min: 14, max: 140 },
+  nameEn: { min: 14, max: 140 },
 }
 
-/** A scratch context, only to measure the names for the hit boxes. */
+/** The preview is drawn at this width while a finger is down, and at full width afterwards. */
+const DRAG_WIDTH = 440
+const STILL_WIDTH = 760
+
 let measureCtx: CanvasRenderingContext2D | null = null
 function measure(text: string, size: number) {
   if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d')
@@ -35,9 +38,13 @@ function measure(text: string, size: number) {
 }
 
 /**
- * The poster editor: the blank design with the shop's logo, name and code laid on it, all of
- * them movable and resizable by hand, with the name either on an arc of a chosen depth or on
- * a straight line. The preview draws through the same renderer the PDF uses.
+ * The poster editor: the blank design with the shop's logo, both names and the code laid on
+ * it, all of them movable and resizable by hand, with either name on an arc of a chosen depth
+ * or on a straight line. The preview draws through the same renderer the PDF uses.
+ *
+ * A finger drag never goes through React state: the layout lives in a ref while the drag runs
+ * and the canvas is redrawn once per animation frame at a smaller size, so the poster follows
+ * the finger instead of lagging a frame behind every event.
  */
 export default function QrPosterEditor({
   nameAr,
@@ -62,8 +69,11 @@ export default function QrPosterEditor({
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const dragRef = useRef<{ key: ElementKey; startX: number; startY: number; x: number; y: number } | null>(null)
+  const layoutRef = useRef<PosterLayout>(layout)
+  const frameRef = useRef<number | null>(null)
   const drawToken = useRef(0)
+  const draggingRef = useRef(false)
+  const dragRef = useRef<{ key: ElementKey; startX: number; startY: number; x: number; y: number } | null>(null)
 
   const input: QrPdfInput = {
     nameAr,
@@ -74,50 +84,64 @@ export default function QrPosterEditor({
     logoUrl,
   }
 
-  // the preview follows the layout; a draw that finishes late never overwrites a newer one
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const token = ++drawToken.current
-    canvas.width = 760
-    canvas.height = Math.round((760 * POSTER_BASE.h) / POSTER_BASE.w)
-    void drawPosterPreview(canvas, layout, input).catch(() => {
-      if (token === drawToken.current) setError('تعذر رسم البوستر، جرّب تحديث الصفحة')
-    })
+  const paint = useCallback(
+    (width: number) => {
+      if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current)
+      frameRef.current = window.requestAnimationFrame(() => {
+        frameRef.current = null
+        const canvas = canvasRef.current
+        if (!canvas) return
+        if (canvas.width !== width) {
+          canvas.width = width
+          canvas.height = Math.round((width * POSTER_BASE.h) / POSTER_BASE.w)
+        }
+        const token = ++drawToken.current
+        void drawPosterPreview(canvas, layoutRef.current, input).catch(() => {
+          if (token === drawToken.current) setError('تعذر رسم البوستر، جرّب تحديث الصفحة')
+        })
+      })
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, qrSvg, logoUrl, nameAr, nameEn])
+    [qrSvg, logoUrl, nameAr, nameEn],
+  )
+
+  // anything that changes the layout outside a drag redraws at full width
+  useEffect(() => {
+    layoutRef.current = layout
+    paint(STILL_WIDTH)
+  }, [layout, paint])
+
+  function commit(next: PosterLayout) {
+    layoutRef.current = next
+    setLayout(next)
+  }
 
   /** Where each element sits on the artwork, so a finger can pick it. */
   const boxes = useCallback(() => {
+    const current = layoutRef.current
     const list: { key: ElementKey; x: number; y: number; w: number; h: number }[] = []
-    const arName = measure(nameAr, layout.nameAr.size)
-    const enName = measure(nameEn ?? '', layout.nameEn.size)
+    const arName = measure(nameAr, current.nameAr.size)
+    const enName = measure(nameEn ?? '', current.nameEn.size)
     list.push({
       key: 'nameAr',
-      x: layout.nameAr.x,
-      y: layout.nameAr.y - layout.nameAr.size * 0.7,
+      x: current.nameAr.x,
+      y: current.nameAr.y - current.nameAr.size * 0.7,
       w: Math.min(arName.w, 560),
-      h: layout.nameAr.size * 1.5,
+      h: current.nameAr.size * 1.6,
     })
     if (nameEn) {
       list.push({
         key: 'nameEn',
-        x: layout.nameEn.x,
-        y: layout.nameEn.y - layout.nameEn.size * 0.8,
-        w: Math.min(enName.w, 470),
-        h: layout.nameEn.size * 1.5,
+        x: current.nameEn.x,
+        y: current.nameEn.y - current.nameEn.size * 0.7,
+        w: Math.min(enName.w, 520),
+        h: current.nameEn.size * 1.6,
       })
     }
-    list.push({
-      key: 'logo',
-      x: layout.logo.x,
-      y: layout.logo.y,
-      w: layout.logo.size,
-      h: layout.logo.size,
-    })
-    list.push({ key: 'qr', x: layout.qr.x, y: layout.qr.y, w: layout.qr.size, h: layout.qr.size })
+    list.push({ key: 'logo', x: current.logo.x, y: current.logo.y, w: current.logo.size, h: current.logo.size })
+    list.push({ key: 'qr', x: current.qr.x, y: current.qr.y, w: current.qr.size, h: current.qr.size })
     return list
-  }, [layout, nameAr, nameEn])
+  }, [nameAr, nameEn])
 
   function toBase(event: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current
@@ -130,13 +154,11 @@ export default function QrPosterEditor({
   }
 
   function pick(point: { x: number; y: number }): ElementKey | null {
-    const order: ElementKey[] = ['nameEn', 'nameAr', 'logo', 'qr']
-    const all = boxes()
-    for (const key of order) {
-      const box = all.find((item) => item.key === key)
+    const current = layoutRef.current
+    for (const key of ['nameEn', 'nameAr', 'logo', 'qr'] as ElementKey[]) {
+      if (!current[key].show) continue
+      const box = boxes().find((item) => item.key === key)
       if (!box) continue
-      const shown = key === 'nameAr' ? layout.nameAr.show : key === 'nameEn' ? layout.nameEn.show : key === 'logo' ? layout.logo.show : layout.qr.show
-      if (!shown) continue
       if (
         point.x >= box.x - box.w / 2 &&
         point.x <= box.x + box.w / 2 &&
@@ -154,8 +176,9 @@ export default function QrPosterEditor({
     const hit = pick(point)
     if (!hit) return
     setSelected(hit)
-    const item = layout[hit]
+    const item = layoutRef.current[hit]
     dragRef.current = { key: hit, startX: point.x, startY: point.y, x: item.x, y: item.y }
+    draggingRef.current = true
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -165,29 +188,50 @@ export default function QrPosterEditor({
     const point = toBase(event)
     const x = Math.round(Math.max(0, Math.min(POSTER_BASE.w, drag.x + (point.x - drag.startX))))
     const y = Math.round(Math.max(0, Math.min(POSTER_BASE.h, drag.y + (point.y - drag.startY))))
-    setLayout((current) => ({ ...current, [drag.key]: { ...current[drag.key], x, y } }))
+    layoutRef.current = { ...layoutRef.current, [drag.key]: { ...layoutRef.current[drag.key], x, y } }
+    paint(DRAG_WIDTH)
   }
 
   function endDrag() {
+    if (!dragRef.current) return
     dragRef.current = null
+    draggingRef.current = false
+    commit({ ...layoutRef.current })
   }
 
   const item = layout[selected]
   const sizes = SIZES[selected]
+  const nameSelected = selected === 'nameAr' || selected === 'nameEn'
+  const nameItem = nameSelected ? layout[selected] : null
 
   function setSize(size: number) {
-    setLayout((current) => ({ ...current, [selected]: { ...current[selected], size } }))
+    commit({ ...layout, [selected]: { ...layout[selected], size } })
   }
 
   function toggleShown() {
-    setLayout((current) => ({ ...current, [selected]: { ...current[selected], show: !current[selected].show } }))
+    commit({ ...layout, [selected]: { ...layout[selected], show: !layout[selected].show } })
+  }
+
+  function toggleArc() {
+    if (!nameSelected) return
+    commit({ ...layout, [selected]: { ...layout[selected], arc: !layout[selected].arc } })
+  }
+
+  function setCurvature(curvature: number) {
+    if (!nameSelected) return
+    commit({ ...layout, [selected]: { ...layout[selected], curvature } })
+  }
+
+  /** Puts the English name where the Arabic one was, arc and all, and the other way round. */
+  function swapNames() {
+    commit({ ...layout, nameAr: { ...layout.nameEn }, nameEn: { ...layout.nameAr } })
   }
 
   async function exportPdf() {
     setExporting(true)
     setError(null)
     try {
-      await downloadPosterPdf(layout, input)
+      await downloadPosterPdf(layoutRef.current, input)
       setDone(true)
       window.setTimeout(() => setDone(false), 3000)
     } catch {
@@ -233,6 +277,14 @@ export default function QrPosterEditor({
                 {element.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={swapNames}
+              className="inline-flex items-center gap-1 rounded-full border border-[#cfe0d6] bg-[#f1f7f3] px-3 py-1.5 text-[11px] font-bold text-[#2f805e]"
+            >
+              <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+              بدّل الاسمين
+            </button>
           </div>
 
           <div className="mt-3 rounded-2xl border border-[#e5ded1] bg-white px-3 py-2.5">
@@ -250,43 +302,33 @@ export default function QrPosterEditor({
               className="mt-1 w-full accent-[#2f805e]"
             />
 
-            {selected === 'nameAr' && (
+            {nameItem && (
               <div className="mt-2 border-t border-[#f0ebe1] pt-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-[#687268]">نصف دائري</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setLayout((current) => ({
-                        ...current,
-                        nameAr: { ...current.nameAr, arc: !current.nameAr.arc },
-                      }))
-                    }
+                    onClick={toggleArc}
                     className={`rounded-full px-3 py-1 text-[11px] font-bold ${
-                      layout.nameAr.arc ? 'bg-[#2f805e] text-white' : 'border border-[#e5ded1] text-[#687268]'
+                      nameItem.arc ? 'bg-[#2f805e] text-white' : 'border border-[#e5ded1] text-[#687268]'
                     }`}
                   >
-                    {layout.nameAr.arc ? 'مفعّل' : 'مقفول'}
+                    {nameItem.arc ? 'مفعّل' : 'مقفول'}
                   </button>
                 </div>
-                {layout.nameAr.arc && (
+                {nameItem.arc && (
                   <>
                     <div className="mt-2 flex items-center justify-between">
                       <span className="text-[11px] font-bold text-[#687268]">درجة الدوران</span>
-                      <span className="text-[11px] font-bold text-[#20352a]">{Math.round(layout.nameAr.curvature)}°</span>
+                      <span className="text-[11px] font-bold text-[#20352a]">{Math.round(nameItem.curvature)}°</span>
                     </div>
                     <input
                       type="range"
                       dir="ltr"
                       min={8}
                       max={85}
-                      value={layout.nameAr.curvature}
-                      onChange={(event) =>
-                        setLayout((current) => ({
-                          ...current,
-                          nameAr: { ...current.nameAr, curvature: Number(event.target.value) },
-                        }))
-                      }
+                      value={nameItem.curvature}
+                      onChange={(event) => setCurvature(Number(event.target.value))}
                       className="mt-1 w-full accent-[#2f805e]"
                     />
                   </>
@@ -316,7 +358,7 @@ export default function QrPosterEditor({
         <div className="mx-auto flex w-full max-w-[430px] items-center gap-2">
           <button
             type="button"
-            onClick={() => setLayout(defaultPosterLayout())}
+            onClick={() => commit(defaultPosterLayout())}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#687268]"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
