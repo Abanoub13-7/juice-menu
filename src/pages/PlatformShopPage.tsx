@@ -32,6 +32,7 @@ import {
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import MenuExportProgress from '../components/MenuExportProgress'
 import MenuPdfPreview from '../components/MenuPdfPreview'
 import DeleteShopDialog from '../components/DeleteShopDialog'
 import QrPosterEditor from '../components/QrPosterEditor'
@@ -146,6 +147,8 @@ export default function PlatformShopPage() {
   const [exporting, setExporting] = useState(false)
   const [menuPreview, setMenuPreview] = useState<{ pages: string[]; file: Blob; shop: string } | null>(null)
   const [menuPreviewError, setMenuPreviewError] = useState<string | null>(null)
+  const [menuWorking, setMenuWorking] = useState(false)
+  const [menuFailure, setMenuFailure] = useState<string | null>(null)
   const [menuBusy, setMenuBusy] = useState(false)
   const [menuNote, setMenuNote] = useState<string | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
@@ -297,7 +300,7 @@ export default function PlatformShopPage() {
     }
   }
 
-  async function menuFailure(response: Response): Promise<Error> {
+  async function menuProblem(response: Response): Promise<Error> {
     let reason = ''
     try {
       reason = ((await response.json()) as { error?: string }).error ?? ''
@@ -313,6 +316,8 @@ export default function PlatformShopPage() {
   async function exportMenu() {
     if (!row) return
     setMenuBusy(true)
+    setMenuWorking(true)
+    setMenuFailure(null)
     setMenuNote(null)
     setError(null)
     try {
@@ -324,15 +329,16 @@ export default function PlatformShopPage() {
         menuRequest(`shop=${shop}&mode=preview`),
       ])
       const type = fileResponse.headers.get('content-type') ?? ''
-      if (!fileResponse.ok || !type.includes('application/pdf')) throw await menuFailure(fileResponse)
-      if (!previewResponse.ok) throw await menuFailure(previewResponse)
+      if (!fileResponse.ok || !type.includes('application/pdf')) throw await menuProblem(fileResponse)
+      if (!previewResponse.ok) throw await menuProblem(previewResponse)
       const file = await fileResponse.blob()
       const preview = (await previewResponse.json()) as { pages?: string[] }
       if (!preview.pages?.length) throw new Error('الرد جه ناقص')
       setMenuPreviewError(null)
       setMenuPreview({ pages: preview.pages, file, shop: row.shop_id })
+      setMenuWorking(false)
     } catch (failure) {
-      setError(`تعذر تجهيز منيو المحل: ${failure instanceof Error ? failure.message : 'خطأ غير معروف'}. اضغط «صدّر» تاني.`)
+      setMenuFailure(`تعذر تجهيز منيو المحل: ${failure instanceof Error ? failure.message : 'خطأ غير معروف'}.`)
     } finally {
       setMenuBusy(false)
     }
@@ -813,6 +819,18 @@ export default function PlatformShopPage() {
           savedLayout={savedLayout}
           onSave={(layout) => platformSaveShopPosterLayout(row.shop_id, layout)}
           onClose={() => setQrOpen(false)}
+        />
+      )}
+
+      {menuWorking && !menuPreview && (
+        <MenuExportProgress
+          shopName={row?.name_ar ?? row?.shop_id ?? ''}
+          failure={menuFailure}
+          onRetry={() => void exportMenu()}
+          onClose={() => {
+            setMenuWorking(false)
+            setMenuFailure(null)
+          }}
         />
       )}
 
