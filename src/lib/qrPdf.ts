@@ -5,7 +5,8 @@
  * rounded frame where the code goes, the SCAN TO VIEW MENU block under it, and clear space
  * above the frame. Nothing is baked into it - no code, no mark, no name - so the poster is
  * composed here: the shop's own code inside the frame, its own logo above it, and its own
- * name between the two. Every shop's poster comes out of this one path.
+ * name between the two - the Arabic name on the arc, the English one under it. Every shop's
+ * poster comes out of this one path.
  */
 
 export interface QrPdfInput {
@@ -52,7 +53,15 @@ const LOGO = { cx: FRAME_CX, cy: 215, size: 234 }
  * reads as deliberate instead of as a slightly bent line; the apex sits high enough to clear
  * the mark above it and the ends land clear of the frame's top border.
  */
-const NAME = { cx: FRAME_CX, apex: 420, halfAngle: 60, maxWidth: 560, maxSize: 66 }
+const NAME = { cx: FRAME_CX, apex: 396, halfAngle: 60, maxWidth: 560, maxSize: 58 }
+
+/**
+ * The English name, on one straight line under the Arabic one and above the frame. The band
+ * between the arc and the frame's top border is the only clear space left at that height, so
+ * the line is sized to it: long names shrink until they fit, and a name that will not fit at
+ * the smallest size is cut short rather than pushed over the frame.
+ */
+const NAME_EN = { baseline: 452, maxWidth: 470, maxSize: 30, minSize: 15 }
 
 /** The green the artwork itself draws its frame and its SCAN TO VIEW line in. */
 const DESIGN_GREEN = '#06660f'
@@ -369,6 +378,35 @@ function drawName(ctx: CanvasRenderingContext2D, name: string) {
   ctx.restore()
 }
 
+function drawNameEn(ctx: CanvasRenderingContext2D, name: string) {
+  const text = name.trim()
+  if (!text) return
+  let size = NAME_EN.maxSize
+  ctx.font = `600 ${size}px ${SANS}`
+  let wide = ctx.measureText(text).width || 1
+  if (wide > NAME_EN.maxWidth) {
+    size = Math.max(NAME_EN.minSize, Math.floor((size * NAME_EN.maxWidth) / wide))
+    ctx.font = `600 ${size}px ${SANS}`
+    wide = ctx.measureText(text).width || 1
+  }
+  let shown = text
+  if (wide > NAME_EN.maxWidth) {
+    while (shown.length > 1) {
+      shown = shown.slice(0, -1)
+      if (ctx.measureText(`${shown}…`).width <= NAME_EN.maxWidth) break
+    }
+    shown = `${shown.trimEnd()}…`
+  }
+  ctx.save()
+  ctx.font = `600 ${size}px ${SANS}`
+  ctx.direction = 'ltr'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = DESIGN_GREEN
+  ctx.fillText(shown, NAME.cx, NAME_EN.baseline)
+  ctx.restore()
+}
+
 async function drawPoster(input: QrPdfInput): Promise<string> {
   const canvas = document.createElement('canvas')
   canvas.width = CANVAS_W
@@ -424,6 +462,7 @@ async function drawPoster(input: QrPdfInput): Promise<string> {
     // a font that never resolves still leaves a usable page
   }
   drawName(ctx, input.nameAr)
+  if (input.nameEn) drawNameEn(ctx, input.nameEn)
 
   return canvas.toDataURL('image/jpeg', 0.95)
 }
