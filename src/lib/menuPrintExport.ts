@@ -1,14 +1,13 @@
 /**
- * Hands the owner the shop's printable menu.
+ * Prints the shop's menu sheet from the browser.
  *
- * The sheet is measured and built inside a hidden frame and then printed from that frame,
- * which is what keeps it off the app's own styles and gives it a real 420x297mm page box.
- * The browser's print sheet is where it becomes a PDF: on every platform that is the
- * "Save as PDF" destination, so the file the owner keeps is vector text at the sheet's own
- * size, not a picture of the page.
+ * The sheet is measured and built inside a hidden frame and printed from that frame, which
+ * keeps it off the app's own styles and gives it a real 420x297mm page box: the stylesheet
+ * carries `@page { size: 420mm 297mm; margin: 0 }`, so the print sheet opens on A3 landscape
+ * instead of whatever the device defaults to.
  *
- * The two passes are needed: column packing depends on the real height of every row, and
- * heights only exist after the browser has laid the rows out at the column width.
+ * Two passes are needed: column packing depends on the real height of every row, and heights
+ * only exist after the browser has laid the rows out at the column width.
  */
 
 import { measureHtml, pageCount, renderHtml, type MenuHeights, type MenuPrintInput } from './menuPrint'
@@ -17,7 +16,8 @@ function createFrame(): HTMLIFrameElement {
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')
   frame.setAttribute('tabindex', '-1')
-  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1240px;height:1754px;border:0;opacity:0;pointer-events:none'
+  frame.style.cssText =
+    'position:fixed;left:-10000px;top:0;width:1240px;height:1754px;border:0;opacity:0;pointer-events:none'
   document.body.appendChild(frame)
   return frame
 }
@@ -51,9 +51,8 @@ async function settle(doc: Document): Promise<void> {
   } catch {
     // an older engine without the font set: the stylesheet's own fallback applies
   }
-  const images = Array.from(doc.images)
   await Promise.all(
-    images.map(
+    Array.from(doc.images).map(
       (image) =>
         new Promise<void>((resolve) => {
           if (image.complete) {
@@ -78,12 +77,16 @@ function readHeights(doc: Document): MenuHeights {
   return heights
 }
 
-export interface MenuExportResult {
+export interface MenuSheet {
+  /** The sheet exactly as it prints. */
+  printHtml: string
+  /** The same sheet, scaled down to be looked at on a phone. */
+  previewHtml: string
   pages: number
 }
 
-/** Builds the shop's menu sheet and opens the print sheet on it. */
-export async function exportMenuPdf(input: MenuPrintInput): Promise<MenuExportResult> {
+/** Builds the sheet and measures it, without printing anything yet. */
+export async function prepareMenuSheet(input: MenuPrintInput): Promise<MenuSheet> {
   const frame = createFrame()
   try {
     const measureDoc = await write(frame, measureHtml(input))
@@ -91,21 +94,23 @@ export async function exportMenuPdf(input: MenuPrintInput): Promise<MenuExportRe
     const heights = readHeights(measureDoc)
     const pages = pageCount(input, heights)
     const printHtml = renderHtml(input, heights)
-    const printDoc = await write(frame, printHtml)
-    await settle(printDoc)
+    const previewHtml = printHtml.replace('</head>', '<style>html{background:#eee9dd}body{zoom:.34}</style></head>')
+    return { printHtml, previewHtml, pages }
+  } finally {
+    frame.remove()
+  }
+}
+
+/** Opens the device's print sheet on the menu, with the page box already A3 landscape. */
+export async function printMenuSheet(printHtml: string): Promise<void> {
+  const frame = createFrame()
+  try {
+    const doc = await write(frame, printHtml)
+    await settle(doc)
     const target = frame.contentWindow
     if (!target) throw new Error('frame-missing')
-    try {
-      target.focus()
-      target.print()
-    } catch {
-      // A browser that will not print a frame still gets the sheet, on its own tab, where
-      // its own print or share sheet can take it from there.
-      const url = URL.createObjectURL(new Blob([printHtml], { type: 'text/html' }))
-      window.open(url, '_blank', 'noopener')
-      window.setTimeout(() => URL.revokeObjectURL(url), 120000)
-    }
-    return { pages }
+    target.focus()
+    target.print()
   } finally {
     // The frame has to outlive the print call: the sheet is drawn from it.
     window.setTimeout(() => frame.remove(), 120000)

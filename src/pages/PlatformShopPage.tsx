@@ -31,9 +31,11 @@ import {
   type SubscriptionStatus,
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
-import { isSupabaseConfigured } from '../lib/supabase'
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { menuInputFrom, type MenuSource } from '../lib/menuInput'
+import { prepareMenuSheet, printMenuSheet, type MenuSheet } from '../lib/menuPrintExport'
 import DeleteShopDialog from '../components/DeleteShopDialog'
-import MenuPdfPreview from '../components/MenuPdfPreview'
+import MenuSheetPreview from '../components/MenuSheetPreview'
 import QrPosterEditor from '../components/QrPosterEditor'
 import ShopDetailsForm from '../components/ShopDetailsForm'
 import ShopThemePanel from '../components/ShopThemePanel'
@@ -146,7 +148,7 @@ export default function PlatformShopPage() {
   const [exporting, setExporting] = useState(false)
   const [menuBusy, setMenuBusy] = useState(false)
   const [menuNote, setMenuNote] = useState<string | null>(null)
-  const [menuPreview, setMenuPreview] = useState<{ pages: string[]; key: string; shop: string } | null>(null)
+  const [menuSheet, setMenuSheet] = useState<MenuSheet | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [qrSvg, setQrSvg] = useState<string | null>(null)
   const [savedLayout, setSavedLayout] = useState<unknown>(null)
@@ -281,60 +283,35 @@ export default function PlatformShopPage() {
     setMenuNote(null)
     setError(null)
     try {
-      const session = await getBaristaSession()
-      const token = session?.access_token
-      if (!token) throw new Error('sign-in-required')
-      const response = await fetch(`/api/menu-pdf?shop=${encodeURIComponent(row.shop_id)}&mode=preview`, {
-        headers: { authorization: `Bearer ${token}` },
-      })
-      if (!response.ok) throw new Error(response.status === 403 ? 'not-allowed' : 'render-failed')
-      const data = (await response.json()) as { pages: string[]; key: string; filename: string }
-      setMenuPreview({ pages: data.pages, key: data.key, shop: row.shop_id })
-    } catch (failure) {
-      const reason = failure instanceof Error ? failure.message : ''
-      setError(
-        reason === 'not-allowed'
-          ? 'التصدير متاح لصاحب المنصة بس'
-          : reason === 'sign-in-required'
-            ? 'سجّل الدخول تاني وجرب'
-            : 'تعذر تجهيز منيو المحل، جرب تاني',
-      )
+      if (!supabase) throw new Error('not-configured')
+      const { data, error: bundleError } = await supabase.rpc('get_menu_bundle', { p_slug: row.shop_id })
+      if (bundleError || !data) throw new Error('bundle-failed')
+      const input = await menuInputFrom(data as MenuSource, row.shop_id, window.location.origin)
+      if (!input.sections.length) throw new Error('no-menu')
+      const sheet = await prepareMenuSheet(input)
+      setMenuSheet(sheet)
+    } catch {
+      setError('تعذر تجهيز منيو المحل، جرب تاني')
     } finally {
       setMenuBusy(false)
     }
   }
 
-  /** The file the owner just looked at: the same PDF the preview was taken from. */
-  async function downloadMenu() {
-    if (!menuPreview) return
+  async function printMenu() {
+    if (!menuSheet) return
     setMenuBusy(true)
     setMenuNote(null)
     try {
-      const session = await getBaristaSession()
-      const token = session?.access_token
-      if (!token) throw new Error('sign-in-required')
-      const response = await fetch(
-        `/api/menu-pdf?shop=${encodeURIComponent(menuPreview.shop)}&key=${encodeURIComponent(menuPreview.key)}`,
-        { headers: { authorization: `Bearer ${token}` } },
-      )
-      if (!response.ok) throw new Error('render-failed')
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${menuPreview.shop}-menu-A3.pdf`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 20000)
-      setMenuPreview(null)
-      setMenuNote('الملف اتنزّل على جهازك.')
+      await printMenuSheet(menuSheet.printHtml)
+      setMenuNote('من شاشة الطباعة اختار «حفظ كـ PDF»، والمقاس A3 بالعرض جاهز.')
     } catch {
-      setError('تعذر تنزيل الملف، جرب تاني')
+      setError('تعذر فتح الطباعة، جرب تاني')
     } finally {
       setMenuBusy(false)
     }
   }
+
+
 
   async function toggleSubscription(target: PlatformShopRow) {
     const next: SubscriptionStatus = state?.status === 'suspended' ? 'active' : 'suspended'
@@ -794,14 +771,14 @@ export default function PlatformShopPage() {
         />
       )}
 
-      {menuPreview && (
-        <MenuPdfPreview
-          shopName={row?.name_ar ?? menuPreview.shop}
-          pages={menuPreview.pages}
+      {menuSheet && (
+        <MenuSheetPreview
+          shopName={row?.name_ar ?? row?.shop_id ?? ''}
+          previewHtml={menuSheet.previewHtml}
+          pages={menuSheet.pages}
           busy={menuBusy}
-          error={null}
-          onDownload={() => void downloadMenu()}
-          onClose={() => setMenuPreview(null)}
+          onPrint={() => void printMenu()}
+          onClose={() => setMenuSheet(null)}
         />
       )}
 

@@ -783,7 +783,12 @@ function document_(body: string, extraClass: string, input: MenuPrintInput): str
     : stylesheet(input)
   return (
     '<!doctype html><html dir="rtl" lang="ar">' +
-    `<head><meta charset="utf-8"><title>المنيو</title><style>${style}</style></head>` +
+    '<head><meta charset="utf-8">' +
+    `<title>${esc(input.shop.nameAr)} - منيو A3</title>` +
+    `<meta name="author" content="${esc(input.shop.nameAr)}">` +
+    `<meta name="description" content="منيو ${esc(input.shop.nameAr)} - مقاس A3 بالعرض">` +
+    `<meta name="generator" content="juice-menu">` +
+    `<style>${style}</style></head>` +
     `<body class="${extraClass}">${body}</body></html>`
   )
 }

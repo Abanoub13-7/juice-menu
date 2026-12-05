@@ -8,25 +8,13 @@
  * packer places them in columns - so the sheet is identical to the design it was approved in.
  */
 
-import QRCode from 'qrcode'
 import {
-  buildMenuSections,
-  menuPaletteFor,
   measureHtml,
   pageCount,
   renderHtml,
   type MenuHeights,
   type MenuPrintInput,
-  type MenuPrintShop,
 } from './menuPrint'
-
-export interface MenuSource {
-  /** The bundle from get_menu_bundle: the shop row, its catalog, categories and add-ons. */
-  shop: Record<string, unknown>
-  catalog: Record<string, unknown>[]
-  categories: Record<string, unknown>[]
-  addons: Record<string, unknown>[]
-}
 
 export interface MenuPdfResult {
   pdf: Uint8Array
@@ -41,43 +29,8 @@ export interface MenuPdfResult {
 const A3_WIDTH = '420mm'
 const A3_HEIGHT = '297mm'
 
-function text(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null
-}
-
 /** Builds the input the sheet needs from the shop's own rows. */
-export async function menuInputFrom(source: MenuSource, shopId: string, baseUrl: string): Promise<MenuPrintInput> {
-  const shop: MenuPrintShop = {
-    id: shopId,
-    nameAr: text(source.shop.name_ar) ?? shopId,
-    nameEn: text(source.shop.name_en),
-    phone: text(source.shop.phone),
-    address: text(source.shop.address),
-    logoUrl: text(source.shop.logo_url),
-    currencyLabel: text(source.shop.currency_label) ?? 'ج.م',
-  }
-  const sections = buildMenuSections({
-    shop: source.shop,
-    catalog: source.catalog,
-    categories: source.categories,
-    addons: source.addons,
-    size_labels: [],
-  })
-  const menuUrl = `${baseUrl.replace(/\/$/, '')}/s/${shopId}`
-  // The code is drawn here rather than taken from the page, so the server render carries it
-  // even when nothing is open in a browser. Level H keeps it readable behind the card's frame.
-  const qrSvg = await QRCode.toString(menuUrl, {
-    type: 'svg',
-    margin: 0,
-    errorCorrectionLevel: 'H',
-    width: 512,
-  })
-  const palette = menuPaletteFor(
-    text(source.shop.brand_color),
-    (source.shop.theme_overrides as Record<string, string> | null) ?? undefined,
-  )
-  return { shop, sections, palette, qrSvg, menuUrl, baseUrl }
-}
+export { menuInputFrom, type MenuSource } from './menuInput'
 
 function launchOptions(serverless: boolean, chromiumArgs: string[]) {
   return {
@@ -140,7 +93,9 @@ async function prepareImages(
               if (context) {
                 context.drawImage(image, 0, 0, width, height)
                 try {
-                  out[url] = { src: canvas.toDataURL('image/jpeg', 0.86), small: longest < 300 }
+                  // Lossless: a JPEG round trip would put compression artefacts on a photo
+                  // that is going to a printer. 220px across a 15mm frame is 372dpi.
+                  out[url] = { src: canvas.toDataURL('image/png'), small: longest < 300 }
                 } catch {
                   // a photo the page is not allowed to read stays as it is
                 }
