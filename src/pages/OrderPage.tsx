@@ -146,7 +146,7 @@ export default function OrderPage() {
             {order.items.map((item) => (
               <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
                 <div className="min-w-0 flex-1 break-words text-ink print:text-black">
-                  {englishNames.products[item.product_id] ?? item.product_name_snapshot} <span className="text-muted-55 print:text-black">({lang === 'en' ? (englishNames.sizes[item.size] ?? item.size) : item.size})</span>
+                  {englishNames.products[item.product_id] ?? item.product_name_snapshot} <span dir={lang === 'en' ? 'ltr' : undefined} className="text-muted-55 print:text-black">({lang === 'en' ? (englishNames.sizes[item.size] ?? item.size) : item.size})</span>
                   {item.addons?.length > 0 && <p className="mt-1 text-xs leading-5 text-brand-strong print:text-black"><span className="font-bold">{t('extrasLabel')}</span>{item.addons.map((addon) => (englishNames.addons[addon.id] ?? addon.name) + ' (+' + money(Number(addon.price)) + ')').join(lang === 'en' ? ', ' : '، ')}</p>}
                   {item.notes && <p className="mt-1 text-xs leading-5 text-muted print:text-black"><span className="font-bold">{t('notesLabel')}</span>{item.notes}</p>}
                 </div>
