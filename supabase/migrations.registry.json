@@ -205,6 +205,11 @@
       "version": "20261205140000",
       "name": "platform_shop_details",
       "md5": "e6f80103b597ae410c3d0939803ce1f6"
+    },
+    {
+      "version": "20261205150000",
+      "name": "shop_poster_layout",
+      "md5": "f66f47a1dea33afc341b813f8c34b437"
     }
   ]
 }
