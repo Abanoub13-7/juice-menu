@@ -213,8 +213,8 @@ export default function AdminDayPage() {
                 <button type="button" onClick={() => applyPeriod(today, today)} className={chip(isToday)}>النهارده</button>
                 <button type="button" onClick={() => applyPeriod(addDaysToDateString(today, -1), addDaysToDateString(today, -1))} className={chip(isYesterday)}>امبارح</button>
                 <button type="button" onClick={() => applyPeriod(addDaysToDateString(today, -6), today)} className={chip(isWeek)}>آخر ٧ أيام</button>
-                <button type="button" onClick={() => setPicking(picking === 'day' ? 'none' : 'day')} className={chip(picking === 'day')}>يوم معيّن</button>
-                <button type="button" onClick={() => setPicking(picking === 'range' ? 'none' : 'range')} className={chip(picking === 'range')}>من يوم ليوم</button>
+                <button type="button" onClick={() => setPicking('day')} className={chip(picking === 'day')}>يوم معيّن</button>
+                <button type="button" onClick={() => setPicking('range')} className={chip(picking === 'range')}>من يوم ليوم</button>
               </div>
 
               {picking === 'day' && (
