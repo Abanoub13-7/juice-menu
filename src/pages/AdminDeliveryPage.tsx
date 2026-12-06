@@ -301,7 +301,7 @@ export default function AdminDeliveryPage() {
           <div className="flex items-center justify-between gap-2 rounded-xl bg-[#fcfbf7] px-3 py-2">
             <span className="min-w-0 text-[11.5px] font-bold leading-5 text-[#667367]">
               {settings.latitude !== null && settings.longitude !== null
-                ? `${settings.latitude}, ${settings.longitude}`
+                ? <span dir="ltr">{`${settings.latitude}, ${settings.longitude}`}</span>
                 : 'مكان المحل مش متحدد لسه'}
             </span>
             <div className="flex shrink-0 items-center gap-1">
