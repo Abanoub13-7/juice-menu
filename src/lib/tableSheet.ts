@@ -119,41 +119,50 @@ async function drawPage(
   input: TableSheetInput,
 ) {
   const centerX = CANVAS_W / 2
+  const inset = 46
 
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
 
+  // The shop's own mark, blown up to fill the whole card and softened until it is
+  // the paper the card is printed on rather than a picture on it. Its pale
+  // background is knocked out first, so what shows is the mark's own colours.
+  if (logo) {
+    const mark = watermarkSource(logo)
+    const innerW = CANVAS_W - (inset + 14) * 2
+    const innerH = CANVAS_H - (inset + 14) * 2
+    const scale = Math.max(innerW / mark.width, innerH / mark.height)
+    const w = mark.width * scale
+    const h = mark.height * scale
+    ctx.save()
+    ctx.globalAlpha = 0.7
+    ctx.filter = 'blur(18px)'
+    ctx.drawImage(mark, centerX - w / 2, CANVAS_H / 2 - h / 2, w, h)
+    ctx.restore()
+  }
+
+  // A wash in the shop's colour over the top of it: the mark keeps its colour but
+  // calms down, and the type on top of it stays sharp. The bottom is the lightest,
+  // because that is where the card is held and looked at from close.
+  const wash = ctx.createLinearGradient(0, inset, 0, CANVAS_H - inset)
+  wash.addColorStop(0, hexToRgba(brand, 0.26))
+  wash.addColorStop(0.5, hexToRgba('#ffffff', 0.5))
+  wash.addColorStop(1, hexToRgba('#ffffff', 0.7))
+  ctx.fillStyle = wash
+  ctx.fillRect(inset, inset, CANVAS_W - inset * 2, CANVAS_H - inset * 2)
+
   // The frame: a hairline in the shop's colour with a soft wash inside it.
-  const inset = 46
   roundedRect(ctx, inset, inset, CANVAS_W - inset * 2, CANVAS_H - inset * 2, 42)
-  ctx.fillStyle = hexToRgba(brand, 0.035)
-  ctx.fill()
-  ctx.strokeStyle = hexToRgba(brand, 0.5)
-  ctx.lineWidth = 2.5
+  ctx.strokeStyle = hexToRgba(brand, 0.55)
+  ctx.lineWidth = 3
   ctx.stroke()
 
   // A second, finer line inside it: the card reads as printed stationery rather
   // than a coloured box.
   roundedRect(ctx, inset + 14, inset + 14, CANVAS_W - (inset + 14) * 2, CANVAS_H - (inset + 14) * 2, 32)
-  ctx.strokeStyle = hexToRgba(brand, 0.18)
+  ctx.strokeStyle = hexToRgba(brand, 0.28)
   ctx.lineWidth = 1.5
   ctx.stroke()
-
-  // The shop's mark, large, across the body of the card: softened so it reads as
-  // the paper the card is printed on. It never reaches the code itself - the code
-  // sits on its own opaque white plate below - so it cannot touch how it scans.
-  if (logo) {
-    const mark = watermarkSource(logo)
-    const box = 830
-    const scale = Math.min(box / mark.width, box / mark.height)
-    const w = mark.width * scale
-    const h = mark.height * scale
-    ctx.save()
-    ctx.globalAlpha = 0.3
-    ctx.filter = 'blur(10px)'
-    ctx.drawImage(mark, centerX - w / 2, 480 - h / 2, w, h)
-    ctx.restore()
-  }
 
   // One block, measured once and centred in the frame: the name, the table
   // number, the code and the line under it.
