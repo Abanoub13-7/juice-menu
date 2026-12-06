@@ -145,6 +145,28 @@ async function settle(page: { evaluate: <T>(fn: () => Promise<T>) => Promise<T> 
   })
 }
 
+/**
+ * The browser the sheet is printed in, pinned. `@sparticuz/chromium-min` ships no browser at
+ * all: it fetches this release pack into /tmp on the first request of an instance and runs it
+ * from there. The deployment therefore carries a small loader instead of a 58 MB binary,
+ * which is what used to make this function 68 MB on every deployment.
+ */
+const CHROMIUM_VERSION = '131.0.1'
+const CHROMIUM_PACK_URL =
+  `https://github.com/Sparticuz/chromium/releases/download/v${CHROMIUM_VERSION}/chromium-v${CHROMIUM_VERSION}-pack.tar`
+/** Fetching and unpacking the pack is the slow part of a cold start, so it is bounded. */
+const PACK_TIMEOUT_MS = 45_000
+
+function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label}: timed out after ${ms}ms`)), ms)
+    work.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error) => { clearTimeout(timer); reject(error) },
+    )
+  })
+}
+
 /** Prints the shop's sheet: measure, pack, then hand back the finished PDF. */
 export async function buildMenuPdf(input: MenuPrintInput, withPreviews = false): Promise<MenuPdfResult> {
   // Loaded here rather than at module scope: the browser binaries are only needed once a
@@ -152,12 +174,19 @@ export async function buildMenuPdf(input: MenuPrintInput, withPreviews = false):
   // down before it can say what went wrong.
   const serverless = Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL)
   const puppeteer = (await import('puppeteer-core')).default
-  const chromium = (await import('@sparticuz/chromium')).default
+  const chromium = (await import('@sparticuz/chromium-min')).default
   const options = launchOptions(serverless, chromium.args)
-  const browser = await puppeteer.launch({
-    ...options,
-    executablePath: serverless ? await chromium.executablePath() : options.executablePath,
-  })
+  let executablePath = options.executablePath
+  if (serverless) {
+    // A pack that cannot be fetched must say so, quickly and clearly, rather than leaving the
+    // request hanging until the platform kills it.
+    try {
+      executablePath = await withTimeout(chromium.executablePath(CHROMIUM_PACK_URL), PACK_TIMEOUT_MS, 'browser-unavailable')
+    } catch (error) {
+      throw new Error(`browser-unavailable: ${error instanceof Error ? error.message : 'unknown'}`)
+    }
+  }
+  const browser = await puppeteer.launch({ ...options, executablePath })
   try {
     const page = await browser.newPage()
     await prepareImages(page, input)

@@ -111,7 +111,11 @@ async function handle(request: Request): Promise<Response> {
   } catch (error) {
     // Anything unexpected still answers with a reason, so a failure in production is a
     // readable message rather than an empty server error.
-    return fail(500, `crash: ${error instanceof Error ? error.message : 'unknown'}`)
+    const reason = error instanceof Error ? error.message : 'unknown'
+    // The browser pack could not be fetched: the shop can try again in a minute, so this is
+    // a 503 with its own word, not a crash.
+    if (reason.includes('browser-unavailable')) return fail(503, 'browser-unavailable')
+    return fail(500, `crash: ${reason}`)
   }
 }
 
