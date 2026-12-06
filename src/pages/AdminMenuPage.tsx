@@ -209,17 +209,17 @@ export default function AdminMenuPage() {
       <ConsoleGlow />
       <StaffNav admin role={role} />
       <main className="relative z-10 mx-auto max-w-7xl">
-        <PageHeader
-          title="إعدادات المنيو"
-          subtitle="إدارة الفئات والمنتجات والإضافات من مكان واحد."
-          action={activeSection === 'products' ? <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 text-sm font-bold text-white/80 disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div> : undefined}
-        />
-        <OrderNotificationCenter />
         <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.045] p-2">
           <button type="button" onClick={() => setActiveSection('categories')} aria-current={activeSection === 'categories' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'categories' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إدارة الفئات</button>
           <button type="button" onClick={() => setActiveSection('products')} aria-current={activeSection === 'products' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'products' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إدارة المنتجات</button>
           <button type="button" onClick={() => setActiveSection('addons')} aria-current={activeSection === 'addons' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'addons' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إضافات المنتجات</button>
         </nav>
+        <PageHeader
+          title="إعدادات المنيو"
+          subtitle="إدارة الفئات والمنتجات والإضافات من مكان واحد."
+          action={activeSection === 'products' ? <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 text-[12px] font-bold text-white/80 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div> : undefined}
+        />
+        <OrderNotificationCenter />
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         {error && <Alert>{error}</Alert>}
         {activeSection === 'categories' && <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />}
@@ -618,7 +618,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
     catch (createError) { setError(friendlyCatalogError(createError, 'تعذر إضافة المنتج')) }
     finally { setSaving(false) }
   }
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff9f1c] px-4 text-sm font-bold text-white"><Plus className="h-4 w-4" aria-hidden="true" /> منتج جديد</button>
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#ff9f1c] px-3 text-[12.5px] font-bold text-[#07170f]"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> منتج جديد</button>
   return (
     <div className="w-full basis-full rounded-2xl border border-white/15 bg-white/[0.045] p-4 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">

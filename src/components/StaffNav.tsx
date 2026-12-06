@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { AlertTriangle, Bike, ClipboardList, LayoutDashboard, LogOut, QrCode, ReceiptText, Settings2, Store, Users } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
-import { useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
+import { useShopLogo, useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
 import { addDays, cairoToday, dayMonth, duePhase, shopBilling, type ShopBilling } from '../lib/platform'
 import type { ShopRole } from '../lib/staff'
 
@@ -20,6 +20,8 @@ export default function StaffNav({ admin, role }: Props) {
   const shop = useShopIfReady()
   const shopId = shop?.id
   const [billing, setBilling] = useState<ShopBilling | null>(null)
+  const logo = useShopLogo()
+  const [logoBroken, setLogoBroken] = useState(false)
   const [noticeRead, setNoticeRead] = useState(false)
   const noticeKey = billing?.due_on ? `sub-notice-${shopId}-${billing.due_on}` : ''
 
@@ -133,8 +135,10 @@ export default function StaffNav({ admin, role }: Props) {
           title="الطلبات — الصفحة الرئيسية للمحل"
           className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-[#8ee035]">
-            <Store className="h-4 w-4" aria-hidden="true" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.06] text-[#8ee035]">
+            {logoBroken
+              ? <Store className="h-4 w-4" aria-hidden="true" />
+              : <img src={logo} alt="" className="h-full w-full object-contain p-0.5" onError={() => setLogoBroken(true)} />}
           </span>
           <span className="min-w-0">
             <span className="block truncate font-display text-[17px] font-bold leading-tight text-[#eef6ea]">{storeConfig.nameAr}</span>
