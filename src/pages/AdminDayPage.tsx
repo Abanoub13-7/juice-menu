@@ -375,7 +375,7 @@ export default function AdminDayPage() {
                                   <span className="flex items-center gap-1.5">
                                     <span className="font-display text-[15px] font-bold text-[#eef6ea]">{formatOrderTime(order.created_at)}</span>
                                     <span className="text-[11px] font-bold text-[#9fb8a8]">
-                                      {order.table_number != null ? `طاولة ${count(order.table_number)}` : 'من المنيو'}
+                                      {order.table_number != null ? `طاولة ${count(order.table_number)}` : order.channel === 'delivery' ? 'توصيل' : 'من المنيو'}
                                     </span>
                                   </span>
                                   <span className="flex items-center gap-1.5">

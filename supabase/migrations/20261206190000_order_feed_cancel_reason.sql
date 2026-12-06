@@ -27,6 +27,7 @@ begin
       'updated_at', o.updated_at,
       'table_number', o.table_number,
       'table_session_id', o.table_session_id,
+      'channel', o.channel,
       'cancel_reason', o.cancel_reason,
       'cancelled_at', o.cancelled_at,
       'items', coalesce((
