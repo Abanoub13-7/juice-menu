@@ -251,7 +251,9 @@ export default function MenuPage() {
               <button type="button" onClick={() => categories[0] && scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
                 {t('browseMenu')} <ArrowDown className="h-4 w-4" />
               </button>
-              {delivery && (
+              {/* A menu opened from a table's code is dine-in for that table: delivery is
+                  not offered there at all, and the cart is the table's own. */}
+              {delivery && !tableSession && (
                 <button
                   type="button"
                   onClick={() => setCartOpen(true)}
@@ -280,7 +282,7 @@ export default function MenuPage() {
       <CartButton onOpen={() => setCartOpen(true)} />
 
       {searchOpen && <SearchOverlay categories={categories} onClose={() => setSearchOpen(false)} />}
-      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} delivery={delivery} />}
+      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} delivery={tableSession ? null : delivery} />}
 
       {ordersOpen && savedOrders.length > 0 && (
         <PreviousOrdersPanel orders={savedOrders} statuses={orderStatuses} onClose={closeOrders} />

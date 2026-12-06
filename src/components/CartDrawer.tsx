@@ -10,18 +10,6 @@ import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
 import type { TableSession } from '../lib/tables'
 
-const CART_MODE_KEY = 'juice-menu-cart-mode'
-
-/** The way the guest last chose to send, so reopening the cart keeps their answer. */
-function readCartMode(): 'table' | 'delivery' | null {
-  try {
-    const stored = window.sessionStorage.getItem(CART_MODE_KEY)
-    return stored === 'table' || stored === 'delivery' ? stored : null
-  } catch {
-    return null
-  }
-}
-
 interface CartDrawerProps {
   onClose: () => void
   /** The visit the guest opened by scanning their table. Null on the plain link,
@@ -41,21 +29,12 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
   const p = useShopPath()
   const { t, tf, money, lang, pick } = useLanguage()
 
-  // Which way this order leaves the shop. A guest at a table starts on the table;
-  // a guest on the plain link starts on delivery when the shop delivers. The
-  // choice sticks for the visit: closing and reopening the cart must not quietly
-  // put a table back on an order the guest already chose to send as delivery.
+  // The two entry points never mix. A menu opened from a table's code is that
+  // table's dine-in cart and offers nothing else; delivery lives on the plain shop
+  // link, which has no table. There is no switch between them, so a stale table
+  // session can never decide the channel behind the guest's back.
   const delivering = Boolean(delivery?.enabled)
-  const [mode, setModeState] = useState<'table' | 'delivery'>(() => {
-    const stored = readCartMode()
-    if (stored === 'delivery' && delivering) return 'delivery'
-    if (stored === 'table' && tableSession) return 'table'
-    return delivering && !tableSession ? 'delivery' : 'table'
-  })
-  const setMode = (next: 'table' | 'delivery') => {
-    setModeState(next)
-    try { window.sessionStorage.setItem(CART_MODE_KEY, next) } catch { /* private mode */ }
-  }
+  const mode: 'table' | 'delivery' = tableSession ? 'table' : 'delivery'
 
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -368,23 +347,6 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
             </p>
           )}
 
-          {delivering && tableSession && (
-            <div className="mb-2">
-            <div className="grid grid-cols-2 gap-1.5 rounded-full bg-paper-97 p-1">
-              <button type="button" onClick={() => setMode('table')} aria-pressed={mode === 'table'} className={'min-h-9 rounded-full text-[12.5px] font-bold ' + (mode === 'table' ? 'bg-white text-ink shadow-sm' : 'text-muted')}>
-                {L('على الطاولة', 'At the table')}
-              </button>
-              <button type="button" onClick={() => setMode('delivery')} aria-pressed={mode === 'delivery'} className={'min-h-9 rounded-full text-[12.5px] font-bold ' + (mode === 'delivery' ? 'bg-white text-ink shadow-sm' : 'text-muted')}>
-                {delivery?.name ?? L('توصيل', 'Delivery')}
-              </button>
-            </div>
-            <p role="status" className={'mt-1.5 text-center text-[11.5px] font-bold leading-5 ' + (mode === 'delivery' ? 'text-brand-strong' : 'text-muted')}>
-              {mode === 'delivery'
-                ? L(`هيتبعت دليفري — طاولة ${tableSession.table_number} مش هتتحسب`, `Sending as delivery — table ${tableSession.table_number} is not used`)
-                : L(`هيتبعت على طاولة ${tableSession.table_number}`, `Sending to table ${tableSession.table_number}`)}
-            </p>
-            </div>
-          )}
 
           {mode === 'table' ? (
             tableSession ? (
