@@ -164,10 +164,10 @@ export default function AdminDayPage() {
   }, [orders])
 
   if (!isSupabaseConfigured) {
-    return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">الشاشة غير متاحة — لم يتم ربط قاعدة البيانات بعد</div>
+    return <div className="flex min-h-screen items-center justify-center bg-white/[0.06] px-6 text-center text-[#9fb8a8]">الشاشة غير متاحة — لم يتم ربط قاعدة البيانات بعد</div>
   }
   if (checking) {
-    return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">جارِ التحقق من الدخول...</div>
+    return <div className="flex min-h-screen items-center justify-center bg-white/[0.06] px-6 text-center text-[#9fb8a8]">جارِ التحقق من الدخول...</div>
   }
 
   const manager = role === 'owner' || role === 'admin' || admin
@@ -177,28 +177,28 @@ export default function AdminDayPage() {
   const periodLabel = from === to ? dayLabel(from) : `${dayLabel(from)} لـ ${dayLabel(to)}`
 
   const chip = (active: boolean) =>
-    `min-h-9 rounded-full px-3 text-[12px] font-extrabold ${active ? 'bg-brand-strong text-white' : 'bg-white text-muted-50 border border-line'}`
+    `min-h-9 rounded-full px-3 text-[12px] font-extrabold ${active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.05] text-[#9fb8a8] border border-white/10'}`
 
   return (
-    <div className="min-h-screen bg-paper pb-16">
+    <div className="min-h-screen bg-[#07170f] pb-16">
       <StaffNav admin={admin} role={role} />
       <div className="mx-auto w-full max-w-3xl px-4 pt-5 sm:px-6">
-        <Link to={p('admin/dashboard')} className="inline-flex items-center gap-1 text-[12px] font-bold text-muted-50">
+        <Link to={p('admin/dashboard')} className="inline-flex items-center gap-1 text-[12px] font-bold text-[#9fb8a8]">
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> رجوع للوحة التحكم
         </Link>
-        <h1 className="mt-2 font-display text-2xl font-bold text-ink">الطلبات والمنتجات</h1>
-        <p className="mt-1 text-[13px] leading-6 text-muted-50">
+        <h1 className="mt-2 font-display text-2xl font-bold text-[#eef6ea]">الطلبات والمنتجات</h1>
+        <p className="mt-1 text-[13px] leading-6 text-[#9fb8a8]">
           {from ? periodLabel : ''} · اليوم من {count(BUSINESS_DAY_START_HOUR)} الصبح لـ {count(BUSINESS_DAY_START_HOUR)} الصبح.
         </p>
 
         {!manager && (
-          <p className="mt-5 rounded-2xl border border-line bg-white px-4 py-3 text-sm font-bold text-muted-50">الشاشة دي لصاحب المحل أو المدير.</p>
+          <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-[#9fb8a8]">الشاشة دي لصاحب المحل أو المدير.</p>
         )}
 
         {manager && (
           <>
             {/* The period: three presets he uses at closing, then any day or any stretch. */}
-            <div className="mt-4 rounded-2xl border border-line bg-white p-3">
+            <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] p-3">
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                 <button type="button" onClick={() => { setPicking('none'); applyPeriod(today, today) }} className={chip(isToday && picking === 'none')}>النهارده</button>
                 <button type="button" onClick={() => { setPicking('none'); applyPeriod(addDaysToDateString(today, -1), addDaysToDateString(today, -1)) }} className={chip(isYesterday && picking === 'none')}>امبارح</button>
@@ -209,7 +209,7 @@ export default function AdminDayPage() {
 
               {picking === 'day' && (
                 <label className="mt-3 flex items-center gap-2">
-                  <CalendarDays className="h-4 w-4 shrink-0 text-brand-strong" aria-hidden="true" />
+                  <CalendarDays className="h-4 w-4 shrink-0 text-[#8ee035]" aria-hidden="true" />
                   <input
                     type="date"
                     value={from === to ? from : today}
@@ -218,7 +218,7 @@ export default function AdminDayPage() {
                       const value = event.target.value
                       if (isValidDateString(value)) applyPeriod(value, value)
                     }}
-                    className="min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-[13px] font-bold text-ink"
+                    className="min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[13px] font-bold text-[#eef6ea]"
                   />
                 </label>
               )}
@@ -226,7 +226,7 @@ export default function AdminDayPage() {
               {picking === 'range' && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="block text-[11px] font-bold text-muted-50">من</span>
+                    <span className="block text-[11px] font-bold text-[#9fb8a8]">من</span>
                     <input
                       type="date"
                       value={from}
@@ -235,11 +235,11 @@ export default function AdminDayPage() {
                         const value = event.target.value
                         if (isValidDateString(value)) applyPeriod(value, to)
                       }}
-                      className="mt-1 min-h-11 w-full rounded-xl border border-line bg-paper px-2 text-[13px] font-bold text-ink"
+                      className="mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-2 text-[13px] font-bold text-[#eef6ea]"
                     />
                   </label>
                   <label className="block">
-                    <span className="block text-[11px] font-bold text-muted-50">لـ</span>
+                    <span className="block text-[11px] font-bold text-[#9fb8a8]">لـ</span>
                     <input
                       type="date"
                       value={to}
@@ -249,13 +249,13 @@ export default function AdminDayPage() {
                         const value = event.target.value
                         if (isValidDateString(value)) applyPeriod(from, value)
                       }}
-                      className="mt-1 min-h-11 w-full rounded-xl border border-line bg-paper px-2 text-[13px] font-bold text-ink"
+                      className="mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-2 text-[13px] font-bold text-[#eef6ea]"
                     />
                   </label>
                 </div>
               )}
 
-              <p className="mt-2 text-[11px] font-bold text-muted-50">
+              <p className="mt-2 text-[11px] font-bold text-[#9fb8a8]">
                 {from && to
                   ? from === to
                     ? `بتشوف يوم ${dayLabel(from)}`
@@ -265,58 +265,58 @@ export default function AdminDayPage() {
             </div>
 
             {error && (
-              <p className="mt-3 rounded-2xl border border-clay-500/30 bg-white px-4 py-3 text-sm font-bold text-clay-500">{error}</p>
+              <p className="mt-3 rounded-2xl border border-[#ff6b6b]/35 bg-white/[0.05] px-4 py-3 text-sm font-bold text-[#ffb4b4]">{error}</p>
             )}
 
             {loading && (
-              <p className="mt-8 text-center text-sm font-bold text-muted-50">بنجهّز الطلبات...</p>
+              <p className="mt-8 text-center text-sm font-bold text-[#9fb8a8]">بنجهّز الطلبات...</p>
             )}
 
             {!loading && (
               <>
                 <div className="mt-3 grid grid-cols-3 gap-2">
-                  <div className="rounded-2xl border border-line bg-white p-3 text-center">
-                    <p className="text-[10px] font-bold text-muted-50">طلبات</p>
-                    <p className="mt-1 font-display text-lg font-bold text-ink">{count(summary.orders)}</p>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-3 text-center">
+                    <p className="text-[10px] font-bold text-[#9fb8a8]">طلبات</p>
+                    <p className="mt-1 font-display text-lg font-bold text-[#eef6ea]">{count(summary.orders)}</p>
                   </div>
-                  <div className="rounded-2xl border border-line bg-white p-3 text-center">
-                    <p className="text-[10px] font-bold text-muted-50">وحدات</p>
-                    <p className="mt-1 font-display text-lg font-bold text-ink">{count(summary.units)}</p>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-3 text-center">
+                    <p className="text-[10px] font-bold text-[#9fb8a8]">وحدات</p>
+                    <p className="mt-1 font-display text-lg font-bold text-[#eef6ea]">{count(summary.units)}</p>
                   </div>
-                  <div className="rounded-2xl border border-line bg-white p-3 text-center">
-                    <p className="text-[10px] font-bold text-muted-50">إيراد</p>
-                    <p className="mt-1 font-display text-lg font-bold text-ink">{money(summary.revenue)}</p>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-3 text-center">
+                    <p className="text-[10px] font-bold text-[#9fb8a8]">إيراد</p>
+                    <p className="mt-1 font-display text-lg font-bold text-[#eef6ea]">{money(summary.revenue)}</p>
                   </div>
                 </div>
 
                 {/* The stock record: what the shop writes down at closing. */}
-                <section className="mt-3 rounded-2xl border border-line bg-white p-4">
-                  <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-ink">
-                    <Package className="h-4 w-4 text-brand-strong" aria-hidden="true" /> المنتجات المطلوبة
+                <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.05] p-4">
+                  <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#eef6ea]">
+                    <Package className="h-4 w-4 text-[#8ee035]" aria-hidden="true" /> المنتجات المطلوبة
                   </h2>
-                  <p className="mt-0.5 text-[11px] font-bold text-muted-50">
+                  <p className="mt-0.5 text-[11px] font-bold text-[#9fb8a8]">
                     كل منتج بالكمية اللي خرجت {from === to ? 'في اليوم ده' : 'في الفترة دي'}.
                   </p>
                   {products.length === 0 ? (
-                    <p className="mt-3 text-[12px] font-bold text-muted-50">مفيش طلبات في الفترة دي.</p>
+                    <p className="mt-3 text-[12px] font-bold text-[#9fb8a8]">مفيش طلبات في الفترة دي.</p>
                   ) : (
                     <>
-                      <ul className="mt-3 divide-y divide-line">
+                      <ul className="mt-3 divide-y divide-white/10">
                         {products.map((product) => (
                           <li key={`${product.name}-${product.size}`} className="flex items-center justify-between gap-2 py-2">
                             <span className="min-w-0">
-                              <span className="block truncate text-[13px] font-bold text-ink">{product.name}</span>
-                              <span className="block text-[11px] font-bold text-muted-50">
+                              <span className="block truncate text-[13px] font-bold text-[#eef6ea]">{product.name}</span>
+                              <span className="block text-[11px] font-bold text-[#9fb8a8]">
                                 {product.size} · {count(product.orders)} سطر · {money(product.revenue)}
                               </span>
                             </span>
-                            <span className="shrink-0 rounded-xl bg-brand-94b px-3 py-1 font-display text-base font-bold text-brand-strong">
+                            <span className="shrink-0 rounded-xl bg-[#8ee035]/12 px-3 py-1 font-display text-base font-bold text-[#8ee035]">
                               {count(product.quantity)}
                             </span>
                           </li>
                         ))}
                       </ul>
-                      <p className="mt-2 border-t border-line pt-2 text-[12px] font-extrabold text-ink">
+                      <p className="mt-2 border-t border-white/10 pt-2 text-[12px] font-extrabold text-[#eef6ea]">
                         إجمالي الوحدات {count(summary.units)} · {count(products.length)} منتج
                       </p>
                     </>
@@ -325,34 +325,34 @@ export default function AdminDayPage() {
 
                 {/* The orders themselves, day by day, in the order they came in. */}
                 <section className="mt-3">
-                  <h2 className="px-1 text-sm font-extrabold text-ink">الطلبات</h2>
+                  <h2 className="px-1 text-sm font-extrabold text-[#eef6ea]">الطلبات</h2>
                   {summary.orders === 0 ? (
-                    <p className="mt-2 rounded-2xl border border-line bg-white px-4 py-3 text-[12px] font-bold text-muted-50">مفيش طلبات في الفترة دي.</p>
+                    <p className="mt-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-[12px] font-bold text-[#9fb8a8]">مفيش طلبات في الفترة دي.</p>
                   ) : (
                     <div className="mt-2 space-y-3">
                       {groups.filter((group) => group.orders.length > 0).map((group) => (
                         <div key={group.date}>
                           {groups.length > 1 && (
                             <div className="mb-1.5 flex items-center justify-between px-1">
-                              <span className="text-[11px] font-extrabold text-muted-50">{dayLabel(group.date)}</span>
-                              <span className="text-[11px] font-bold text-muted-50">
+                              <span className="text-[11px] font-extrabold text-[#9fb8a8]">{dayLabel(group.date)}</span>
+                              <span className="text-[11px] font-bold text-[#9fb8a8]">
                                 {count(group.orders.length)} طلب · {money(group.orders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0))}
                               </span>
                             </div>
                           )}
                           <div className="space-y-2">
                             {group.orders.map((order) => (
-                              <article key={order.id} className="rounded-2xl border border-line bg-white p-3">
+                              <article key={order.id} className="rounded-2xl border border-white/10 bg-white/[0.05] p-3">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="flex items-center gap-1.5">
-                                    <span className="font-display text-[15px] font-bold text-ink">{formatOrderTime(order.created_at)}</span>
-                                    <span className="text-[11px] font-bold text-muted-50">
+                                    <span className="font-display text-[15px] font-bold text-[#eef6ea]">{formatOrderTime(order.created_at)}</span>
+                                    <span className="text-[11px] font-bold text-[#9fb8a8]">
                                       {order.table_number != null ? `طاولة ${count(order.table_number)}` : 'من المنيو'}
                                     </span>
                                   </span>
                                   <span className="flex items-center gap-1.5">
-                                    <span className="rounded-full bg-paper px-2 py-0.5 text-[10px] font-extrabold text-muted-50" dir="ltr">{order.display_code}</span>
-                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${order.status === 'completed' ? 'bg-paper text-muted-50' : 'bg-brand-94b text-brand-strong'}`}>
+                                    <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-extrabold text-[#9fb8a8]" dir="ltr">{order.display_code}</span>
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${order.status === 'completed' ? 'bg-white/[0.06] text-[#9fb8a8]' : 'bg-[#8ee035]/12 text-[#8ee035]'}`}>
                                       {ORDER_STATUS_LABELS_AR[order.status]}
                                     </span>
                                   </span>
@@ -360,15 +360,15 @@ export default function AdminDayPage() {
                                 <ul className="mt-2 space-y-1">
                                   {order.items.map((item) => (
                                     <li key={item.id} className="flex items-baseline justify-between gap-2 text-[12px]">
-                                      <span className="min-w-0 truncate font-bold text-ink">
-                                        {item.product_name_snapshot} <span className="text-muted-50">({item.size})</span>
-                                        {item.notes ? <span className="text-muted-50"> · {item.notes}</span> : null}
+                                      <span className="min-w-0 truncate font-bold text-[#eef6ea]">
+                                        {item.product_name_snapshot} <span className="text-[#9fb8a8]">({item.size})</span>
+                                        {item.notes ? <span className="text-[#9fb8a8]"> · {item.notes}</span> : null}
                                       </span>
-                                      <span className="shrink-0 font-extrabold text-muted-50">× {count(item.quantity)} · {money(item.subtotal)}</span>
+                                      <span className="shrink-0 font-extrabold text-[#9fb8a8]">× {count(item.quantity)} · {money(item.subtotal)}</span>
                                     </li>
                                   ))}
                                 </ul>
-                                <p className="mt-2 border-t border-line pt-2 text-[12px] font-extrabold text-ink">الإجمالي {money(order.total_amount)}</p>
+                                <p className="mt-2 border-t border-white/10 pt-2 text-[12px] font-extrabold text-[#eef6ea]">الإجمالي {money(order.total_amount)}</p>
                               </article>
                             ))}
                           </div>

@@ -317,7 +317,7 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
           <button
             type="button"
             onClick={onAdvance}
-            className="flex-1 rounded-full bg-[#ff9f1c] py-1.5 text-xs font-bold text-[#07170f] active:scale-95"
+            className="flex-1 rounded-full bg-[#8ee035] py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95"
           >
             {advanceLabel}
           </button>

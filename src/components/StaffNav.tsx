@@ -81,32 +81,32 @@ export default function StaffNav({ admin, role }: Props) {
   }, [])
 
   const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; activeClass: string }[] = [
-    { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true, activeClass: 'bg-[#2f805e] text-white' },
-    { to: p('admin/dashboard'), label: 'لوحة التحكم', icon: LayoutDashboard, show: manager, activeClass: 'bg-[#eef5f1] text-[#2f805e]' },
-    { to: p('admin/menu'), label: 'إعدادات المنيو', show: manager, activeClass: 'bg-[#f29a4a] text-[#392313]' },
-    { to: p('admin/tables'), label: 'الطاولات', icon: QrCode, show: manager, activeClass: 'bg-[#eef5f1] text-[#2f805e]' },
-    { to: p('admin/delivery'), label: 'التوصيل', icon: Bike, show: manager, activeClass: 'bg-[#eef5f1] text-[#2f805e]' },
-    { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager, activeClass: 'bg-[#eef5f1] text-[#2f805e]' },
+    { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true, activeClass: 'bg-[#8ee035] text-[#07170f]' },
+    { to: p('admin/dashboard'), label: 'لوحة التحكم', icon: LayoutDashboard, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
+    { to: p('admin/menu'), label: 'إعدادات المنيو', show: manager, activeClass: 'bg-[#ff9f1c] text-[#07170f]' },
+    { to: p('admin/tables'), label: 'الطاولات', icon: QrCode, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
+    { to: p('admin/delivery'), label: 'التوصيل', icon: Bike, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
+    { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
   ]
 
   return (
-    <header className="border-b border-[#e8e0d2] bg-white">
+    <header className="border-b border-white/10 bg-[#07170f]">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
         <div className="flex items-center justify-between gap-2 sm:contents">
-          <Link to={p('barista')} className="min-w-0 max-w-full font-display text-lg font-bold text-[#20352a] sm:text-xl">
+          <Link to={p('barista')} className="min-w-0 max-w-full font-display text-lg font-bold text-[#eef6ea] sm:text-xl">
             <span className="block truncate">{storeConfig.nameAr}</span>
             {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
-              <span dir="ltr" className="block truncate text-[11px] font-normal text-[#8a9187]">{storeConfig.nameEn}</span>
+              <span dir="ltr" className="block truncate text-[11px] font-normal text-[#7f9a88]">{storeConfig.nameEn}</span>
             )}
           </Link>
           <div className="flex shrink-0 items-center gap-2 sm:order-3">
             <div id="alert-sound-slot" className="flex shrink-0 items-center" />
             {platformAdmin && (
-              <Link to="/platform" aria-label="لوحة المنصة" title="لوحة المنصة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]">
+              <Link to="/platform" aria-label="لوحة المنصة" title="لوحة المنصة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]">
                 <Store className="h-4 w-4" aria-hidden="true" />
               </Link>
             )}
-            <button type="button" onClick={() => void signOutBarista()} aria-label="تسجيل الخروج" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]"><LogOut className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" onClick={() => void signOutBarista()} aria-label="تسجيل الخروج" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]"><LogOut className="h-4 w-4" aria-hidden="true" /></button>
           </div>
         </div>
         <nav className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-[13px] font-bold sm:order-2 sm:w-auto sm:flex-none sm:flex-nowrap sm:justify-end sm:gap-2 sm:text-sm" aria-label="تنقل الموظفين">
@@ -118,7 +118,7 @@ export default function StaffNav({ admin, role }: Props) {
                 key={section.to}
                 to={section.to}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 sm:min-h-10 sm:px-3 ${active ? section.activeClass : 'text-[#667367]'}`}
+                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 sm:min-h-10 sm:px-3 ${active ? section.activeClass : 'text-[#9fb8a8]'}`}
               >
                 {Icon && <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />} {section.label}
               </Link>
@@ -127,21 +127,21 @@ export default function StaffNav({ admin, role }: Props) {
         </nav>
       </div>
       {warning && !noticeRead && (
-        <div dir="rtl" className="border-t-2 border-[#e0a63c] bg-[#fdf5e7]">
+        <div dir="rtl" className="border-t-2 border-[#ff9f1c]/50 bg-[#ff9f1c]/10">
           <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e0a63c] text-white">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ff9f1c] text-[#07170f]">
                 <AlertTriangle className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-[13px] font-bold text-[#7a4c0e]">اشتراك المحل هيتوقف تلقائي</p>
-                <p className="mt-0.5 text-[12px] font-bold leading-relaxed text-[#8a5a13]">{warning}</p>
+                <p className="text-[13px] font-bold text-[#ffd7a1]">اشتراك المحل هيتوقف تلقائي</p>
+                <p className="mt-0.5 text-[12px] font-bold leading-relaxed text-[#ffd7a1]">{warning}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={dismissNotice}
-              className="min-h-9 shrink-0 rounded-full bg-[#7a4c0e] px-4 text-[12px] font-bold text-white"
+              className="min-h-9 shrink-0 rounded-full bg-[#ff9f1c] px-4 text-[12px] font-bold text-[#07170f]"
             >
               فهمت، كمّل
             </button>
@@ -149,12 +149,12 @@ export default function StaffNav({ admin, role }: Props) {
         </div>
       )}
       {warning && noticeRead && (
-        <div dir="rtl" className="border-t border-[#f0e0c0] bg-[#fdf5e7] px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#8a5a13]">
+        <div dir="rtl" className="border-t border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#ffd7a1]">
           {warning}
         </div>
       )}
       {suspended && (
-        <div dir="rtl" className="border-t border-[#f3d9d9] bg-[#fdecec] px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#9b2c2c]">
+        <div dir="rtl" className="border-t border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#ffb4b4]">
           اشتراك المحل موقوف مؤقتًا: الطلبات الجديدة متوقفة، والمنيو مش ظاهر للعملاء. كل بياناتك ومكانها زي ما هي.
         </div>
       )}
