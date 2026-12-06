@@ -18,28 +18,25 @@ const LABEL_BEARINGS = [90, 180, 270, 0]
  * streets as rings, so the owner sees exactly where deliveries start and what the
  * rings actually cover.
  *
- * The pin is draggable and the map itself can be tapped: either moves the point,
- * the rings follow it, and the form keeps the change until the owner saves it. The
- * point is only ever a shop setting here; no order is priced by this screen.
+ * This map is view only. Nothing on it moves the shop or saves anything: the pin is a
+ * map layer on the saved coordinates, it cannot be dragged, and a tap does nothing.
+ * The address is changed from the shop-location section, which is the only place that
+ * writes it. Zoom and pan stay, because looking at the rings is the whole point.
  */
 export default function ShopCoverageMap({
   lat,
   lng,
   areas,
-  onChange,
 }: {
   lat: number | null
   lng: number | null
   areas: DeliveryArea[]
-  onChange: (lat: number, lng: number) => void
 }) {
   const holder = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
   const pinRef = useRef<L.Marker | null>(null)
   const drawnRef = useRef<L.Layer[]>([])
   // The map is built once and draws from the latest values through refs.
-  const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
   const latRef = useRef(lat)
   latRef.current = lat
   const lngRef = useRef(lng)
@@ -119,9 +116,6 @@ export default function ShopCoverageMap({
       map = L.map(node, { zoomControl: true, scrollWheelZoom: false, attributionControl: false })
       addSatelliteLayers(map)
       map.setView([latRef.current ?? CAIRO[0], lngRef.current ?? CAIRO[1]], latRef.current != null ? 13 : 11)
-      map.on('click', (event: L.LeafletMouseEvent) => {
-        onChangeRef.current(Number(event.latlng.lat.toFixed(6)), Number(event.latlng.lng.toFixed(6)))
-      })
       // The shop's marker is a real map layer at its saved coordinates, so it moves with
       // the streets and always sits on the shop. What used to go wrong was the zoom: the
       // map scales around its own middle, so a shop off the middle slid out of frame.

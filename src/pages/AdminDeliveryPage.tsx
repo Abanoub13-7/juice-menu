@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
@@ -63,10 +63,6 @@ export default function AdminDeliveryPage() {
   /** The pin the shop had when this screen opened, to measure a move against. */
   const [loadedPin, setLoadedPin] = useState<{ lat: number; lng: number } | null>(null)
   const [pinMoveConfirm, setPinMoveConfirm] = useState(false)
-  /** The form as the server last had it, so a point marked on the map can be saved
-   *  without carrying along whatever else the owner is still editing. */
-  const lastSaved = useRef<DeliverySettings | null>(null)
-  const [pointSaving, setPointSaving] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -88,7 +84,6 @@ export default function AdminDeliveryPage() {
         const loaded = await getDeliverySettings(shop.id)
         if (cancelled) return
         setSettings(loaded)
-        lastSaved.current = loaded
         setLoadedPin(loaded.latitude !== null && loaded.longitude !== null ? { lat: loaded.latitude, lng: loaded.longitude } : null)
         setHours(hoursWithDefaults(loaded.hours))
         setAreas(loaded.areas)
@@ -135,40 +130,6 @@ export default function AdminDeliveryPage() {
     setSettings((current) => (current ? { ...current, ...changes } : current))
     setDirty(true)
     setNotice(null)
-  }
-
-  /**
-   * A point marked on the map is saved as soon as it is marked. He should not have to
-   * find the save button to make a place stick, and the coordinates are the one thing
-   * on this page a customer can never check for him afterwards.
-   *
-   * Only the point is written: the rest of the page keeps whatever he is editing,
-   * because the payload comes from the copy the server last had. A point that jumps
-   * kilometres away is the exception and still asks first.
-   */
-  async function markPoint(nextLat: number, nextLng: number) {
-    // Nothing else was waiting to be saved, so once the point lands the page is clean
-    // again; if he was mid-edit somewhere else, that edit keeps the save bar lit.
-    const nothingElsePending = !dirty
-    patch({ latitude: nextLat, longitude: nextLng })
-    const moved = loadedPin ? distanceKm({ lat: nextLat, lng: nextLng }, loadedPin) : null
-    if (moved !== null && moved > PIN_MOVE_WARN_KM) return
-    const base = lastSaved.current
-    if (!base || pointSaving) return
-    setPointSaving(true)
-    setError(null)
-    try {
-      const saved = await saveDeliverySettings({ ...base, latitude: nextLat, longitude: nextLng }, shop.id)
-      lastSaved.current = saved
-      setLoadedPin({ lat: nextLat, lng: nextLng })
-      setPinAccuracy(null)
-      if (nothingElsePending) setDirty(false)
-      setNotice('مكان المحل اتسجل على الخريطة')
-    } catch (saveError) {
-      setError(saveError instanceof DeliveryError ? saveError.userMessage : 'تعذر حفظ مكان المحل')
-    } finally {
-      setPointSaving(false)
-    }
   }
 
   function setDay(day: number, next: { open?: string; close?: string; closed?: boolean }) {
@@ -239,7 +200,6 @@ export default function AdminDeliveryPage() {
         longitude: saved.longitude === null || saved.longitude === undefined ? null : Number(saved.longitude),
       })
       setLoadedPin(saved.latitude === null || saved.latitude === undefined || saved.longitude === null || saved.longitude === undefined ? null : { lat: Number(saved.latitude), lng: Number(saved.longitude) })
-      lastSaved.current = saved
       setPinMoveConfirm(false)
       setPinAccuracy(null)
       setHours(hoursWithDefaults(saved.hours ?? {}))
@@ -269,7 +229,7 @@ export default function AdminDeliveryPage() {
   const pinAccuracyText = pinAccuracy === null ? null : `دقة المكان اللي الموبايل بعته: ±${pinAccuracy} متر`
   const pinProblem =
     settings && ((settings.latitude === null) !== (settings.longitude === null))
-      ? 'مكان المحل محتاج نقطة على الخريطة'
+      ? 'مكان المحل محتاج نقطة — استخدم «مكان المحل دلوقتي»'
       : settings && settings.latitude !== null && settings.longitude !== null &&
           (!(settings.latitude >= EGYPT.latMin && settings.latitude <= EGYPT.latMax) ||
            !(settings.longitude >= EGYPT.lngMin && settings.longitude <= EGYPT.lngMax))
@@ -339,13 +299,12 @@ export default function AdminDeliveryPage() {
           </div>
         </Card>
 
-        <Card title="مكان المحل" hint="كل المسافات بتتحسب من النقطة دي. حرّكها على باب المحل بالظبط.">
+        <Card title="مكان المحل" hint="كل المسافات بتتحسب من النقطة دي. حدّدها وانت واقف على باب المحل، وهي المكان الوحيد اللي بيتغيّر منه عنوان المحل.">
           <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
             <p className="text-[11.5px] font-bold leading-5 text-white/60">
               {settings.latitude !== null && settings.longitude !== null
                 ? 'مكان المحل متسجل على الخريطة'
-                : 'مكان المحل مش متحدد لسه — دوس على الخريطة تحت'}
-              {pointSaving && <span className="ms-2 text-[10.5px] text-[#8ee035]">بيتحفظ...</span>}
+                : 'مكان المحل مش متحدد لسه — دوس على «مكان المحل دلوقتي»'}
             </p>
             <div className="mt-2 flex items-center gap-1.5">
               <button
@@ -518,12 +477,10 @@ export default function AdminDeliveryPage() {
         </Card>
 
         <Card title="التغطية" hint="دواير بمقياس واحد من مكان المحل: كل دايرة أجرتها، واللي بره آخر دايرة مفيش توصيل ليه.">
-          <ShopCoverageMap
-            lat={settings.latitude}
-            lng={settings.longitude}
-            areas={areas}
-            onChange={(nextLat, nextLng) => void markPoint(nextLat, nextLng)}
-          />
+          <ShopCoverageMap lat={settings.latitude} lng={settings.longitude} areas={areas} />
+          <p className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[11.5px] font-bold leading-5 text-white/60">
+            الخريطة دي للعرض بس. مكان المحل بيتغيّر من «مكان المحل» فوق، والدوس على الخريطة مش بيحرّك الدبوس.
+          </p>
           <p className="text-[11px] leading-5 text-white/45">الطلب من غير لوكيشن بيتحسب بأعلى فئة، والمحل بيظبطها مع العميل في التليفون.</p>
         </Card>
 
