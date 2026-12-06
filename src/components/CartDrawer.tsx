@@ -8,6 +8,7 @@ import { DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, placeDelivery
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
+import { nextDeliveryOpening } from '../lib/deliveryHours'
 import type { TableSession } from '../lib/tables'
 
 interface CartDrawerProps {
@@ -58,6 +59,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const belowMinimum = mode === 'delivery' && total < minimum
   const phoneOk = isEgyptianMobile(phone)
   const openNow = delivery?.today?.open_now !== false
+  // A shut line says when it opens, the same reading the menu button uses.
+  const nextOpening = openNow || !delivery ? null : nextDeliveryOpening(delivery.hours)
   const cashOk = delivery?.payment_cash !== false
   const vodafoneOk = delivery?.payment_vodafone === true
 
@@ -234,7 +237,18 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           <div className="mt-3 flex flex-col gap-2 rounded-[18px] border border-line bg-white p-3">
             {!openNow && (
               <p role="status" className="rounded-xl bg-amber-100 px-3 py-2 text-[12px] font-bold text-amber-900">
-                {L('التوصيل مقفول دلوقتي، جرّب في مواعيد العمل.', 'Delivery is closed right now. Try again during opening hours.')}
+                {L(
+                  nextOpening
+                    ? nextOpening.inDays > 0
+                      ? `التوصيل مقفول دلوقتي، بيفتح بكرة ${nextOpening.label.ar}.`
+                      : `التوصيل مقفول دلوقتي، بيفتح ${nextOpening.label.ar}.`
+                    : 'التوصيل مقفول دلوقتي، جرّب في مواعيد العمل.',
+                  nextOpening
+                    ? nextOpening.inDays > 0
+                      ? `Delivery is closed right now. It opens tomorrow at ${nextOpening.label.en}.`
+                      : `Delivery is closed right now. It opens at ${nextOpening.label.en}.`
+                    : 'Delivery is closed right now. Try again during opening hours.',
+                )}
               </p>
             )}
             <label className="flex flex-col gap-1">
