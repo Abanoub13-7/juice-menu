@@ -35,26 +35,23 @@ const REMEMBERED_MAX = 4
 const SEARCH_PAUSE_MS = 700
 /** Nominatim asks for at most one request a second from a client. */
 const LOOKUP_GAP_MS = 1100
-const NOMINATIM = 'https://nominatim.openstreetmap.org'
 
 let lastLookupAt = 0
 
 /**
- * One request to the free OpenStreetMap geocoder: no key, nothing to expire.
- *
- * A browser cannot set its own User-Agent, so Nominatim sees the visitor's browser
- * and this site as the Referer, which is what their usage policy asks for in a
- * browser. What keeps it polite is here: a pause before every lookup and at least a
- * second between any two.
+ * A lookup through our own endpoint, which is the only thing that talks to the
+ * geocoder (api/geocode.ts). The pause here is a courtesy; the real ceiling lives
+ * on the server, where it can be held across every guest at once.
  */
-async function nominatim(path: string, params: Record<string, string>, signal: AbortSignal): Promise<unknown> {
+async function nominatim(kind: 'search' | 'reverse', params: Record<string, string>, signal: AbortSignal): Promise<unknown> {
   const wait = LOOKUP_GAP_MS - (Date.now() - lastLookupAt)
   if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait))
   if (signal.aborted) return null
   lastLookupAt = Date.now()
-  const response = await fetch(`${NOMINATIM}/${path}?${new URLSearchParams(params).toString()}`, {
+  // Our own endpoint, never the public geocoder: it carries the identifying header,
+  // holds the application-wide rate ceiling and caches each answer. See api/geocode.ts.
+  const response = await fetch(`/api/geocode?${new URLSearchParams({ kind, ...params }).toString()}`, {
     signal,
-    // A plain safelisted header: nothing here can trigger a preflight.
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) return null
@@ -455,6 +452,9 @@ export default function DeliveryMapPicker({
               <span className="min-w-0 text-[11.5px] font-bold leading-4 text-ink">{place.label}</span>
             </button>
           ))}
+          <p className="border-t border-line/60 px-2 py-1 text-[9.5px] leading-4 text-muted-55">
+            {say('نتايج البحث © مساهمو OpenStreetMap', 'Search results © OpenStreetMap contributors')}
+          </p>
         </div>
       )}
       <div ref={holder} className="relative z-0 h-[190px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
