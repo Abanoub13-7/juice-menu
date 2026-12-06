@@ -130,26 +130,35 @@ export function deliverySlots(
   if (!hours) return []
   const { day, minutes } = shopClock(timezone, at)
   const out: DeliverySlot[] = []
-  for (let offset = 0; offset <= 2; offset += 1) {
-    const weekday = (day + offset) % 7
+  // A trading day runs from its opening to its closing, even when the closing lands
+  // after midnight: a shop open 12:00-02:00 sells until 2 AM of the same day, so its
+  // 12:30 AM slots belong to today's list and not to tomorrow's. Yesterday's window is
+  // walked too, because at 12:30 AM the shop is still inside the day that opened at
+  // noon yesterday.
+  for (let offset = -1; offset <= 2; offset += 1) {
+    const weekday = ((day + offset) % 7 + 7) % 7
     const window = hours[String(weekday)]
     if (!window || window.closed) continue
     const open = minutesOfDay(window.open)
     const close = minutesOfDay(window.close)
     if (open < 0 || close < 0) continue
-    // A window that closes after midnight is offered up to midnight only, and the
-    // rest of it belongs to the next day's list.
-    const end = close > open ? close : 24 * 60
-    const first = offset === 0 ? Math.max(open, Math.ceil((minutes + 30) / 30) * 30) : open
-    for (let mark = first; mark <= end - 30; mark += 30) {
-      const clock = `${String(Math.floor(mark / 60)).padStart(2, '0')}:${String(mark % 60).padStart(2, '0')}`
-      const fromNow = offset * 1440 + mark - minutes
-      const dayWord = offset === 0 ? { ar: 'النهارده', en: 'today' } : offset === 1 ? { ar: 'بكرة', en: 'tomorrow' } : { ar: 'بعد بكرة', en: 'in two days' }
+    // How long the window stays open, counted straight through midnight when it
+    // closes later than it opens.
+    const length = close > open ? close - open : 24 * 60 - open + close
+    const word = offset <= 0 ? { ar: 'النهارده', en: 'today' } : offset === 1 ? { ar: 'بكرة', en: 'tomorrow' } : { ar: 'بعد بكرة', en: 'in two days' }
+    // Every half hour the shop is open, measured from today's midnight so a slot past
+    // midnight simply keeps counting.
+    for (let mark = open; mark <= open + length - 30; mark += 30) {
+      const fromMidnight = offset * 1440 + mark
+      // Nothing sooner than half an hour from now, so a guest never picks a time the
+      // kitchen cannot make.
+      if (fromMidnight < minutes + 30) continue
+      const clock = `${String(Math.floor((mark % 1440) / 60)).padStart(2, '0')}:${String(mark % 60).padStart(2, '0')}`
       const time = openingLabel(clock)
       out.push({
-        value: new Date(at.getTime() + fromNow * 60000).toISOString(),
-        inDays: offset,
-        label: { ar: `${dayWord.ar} ${time.ar}`, en: `${dayWord.en} ${time.en}` },
+        value: new Date(at.getTime() + (fromMidnight - minutes) * 60000).toISOString(),
+        inDays: Math.floor(fromMidnight / 1440),
+        label: { ar: `${word.ar} ${time.ar}`, en: `${word.en} ${time.en}` },
       })
     }
   }
