@@ -28,6 +28,7 @@ export default function AdminOrdersReviewPage() {
   const [checking, setChecking] = useState(true)
   const [allowed, setAllowed] = useState(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
+  const [cancelled, setCancelled] = useState<OrderWithItems[]>([])
   const [info, setInfo] = useState<Record<string, DeliveryOrderInfo>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -39,6 +40,8 @@ export default function AdminOrdersReviewPage() {
     // outside. Newest first, and only the ones still waiting for a decision.
     const allInfo = fresh.length ? await getDeliveryOrderInfo(fresh.map((order) => order.id)) : {}
     const waiting = fresh.filter((order) => order.status === 'new' && allInfo[order.id]?.channel === 'delivery')
+    // What was turned away, newest first, with the reason it was turned away for.
+    setCancelled(fresh.filter((order) => order.status === 'cancelled' && allInfo[order.id]?.channel === 'delivery'))
     setOrders(waiting)
     const kept: Record<string, DeliveryOrderInfo> = {}
     for (const order of waiting) if (allInfo[order.id]) kept[order.id] = allInfo[order.id]
@@ -229,6 +232,26 @@ export default function AdminOrdersReviewPage() {
             )
           })}
         </div>
+        {cancelled.length > 0 && (
+          <details className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <summary className="cursor-pointer text-sm font-extrabold text-white/70">ملغي ({cancelled.length})</summary>
+            <div className="mt-2 space-y-2">
+              {cancelled.map((order) => (
+                <div key={order.id} className="rounded-xl bg-black/25 px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-[12px] font-bold text-white/85">
+                    <span dir="ltr" className="font-mono text-[#8ee035]">{order.display_code}</span>
+                    <span className="text-white/45">
+                      {new Date(order.created_at).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                      {' · '}
+                      {Number(order.total_amount)} ج.م
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11.5px] font-bold text-[#ffcf8a]">{order.cancel_reason || 'من غير سبب مسجل'}</p>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
       </main>
     </div>
   )

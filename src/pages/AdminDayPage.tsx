@@ -139,15 +139,20 @@ export default function AdminDayPage() {
 
   const orders = useMemo(() => groups.flatMap((group) => group.orders.map((order) => ({ order, date: group.date }))), [groups])
 
+  // A cancelled order never happened as a sale: its money and its units stay out of
+  // «الإيراد» and out of the stock record, and it is listed on its own below.
+  const cancelled = useMemo(() => orders.filter((row) => row.order.status === 'cancelled'), [orders])
+
   const summary = useMemo(() => {
-    const revenue = orders.reduce((sum, row) => sum + Number(row.order.total_amount || 0), 0)
+    const sold = orders.filter((row) => row.order.status !== 'cancelled')
+    const revenue = sold.reduce((sum, row) => sum + Number(row.order.total_amount || 0), 0)
     const completed = orders.filter((row) => row.order.status === 'completed').length
-    const units = orders.reduce(
+    const units = sold.reduce(
       (sum, row) => sum + row.order.items.reduce((line, item) => line + Number(item.quantity || 0), 0),
       0,
     )
-    return { orders: orders.length, revenue, completed, live: orders.length - completed, units, days: groups.length }
-  }, [orders, groups.length])
+    return { orders: orders.length, revenue, completed, live: orders.length - completed, units, cancelled: cancelled.length, days: groups.length }
+  }, [orders, groups.length, cancelled.length])
 
   // The stock record: one line per product and size, biggest quantity first.
   const products = useMemo(() => {
@@ -291,6 +296,25 @@ export default function AdminDayPage() {
                   </div>
                 </div>
 
+                {cancelled.length > 0 && (
+                  <details className="mt-3 rounded-2xl border border-[#ff9f1c]/25 bg-[#ff9f1c]/10 p-4">
+                    <summary className="cursor-pointer text-sm font-extrabold text-[#ffcf8a]">
+                      ملغي ({count(cancelled.length)}) — مش داخل في الإيراد
+                    </summary>
+                    <div className="mt-2 space-y-2">
+                      {cancelled.map(({ order }) => (
+                        <div key={order.id} className="rounded-xl bg-black/25 px-3 py-2">
+                          <div className="flex items-center justify-between gap-2 text-[12px] font-bold text-[#eef6ea]">
+                            <span dir="ltr">{order.display_code}</span>
+                            <span>{formatOrderTime(order.created_at)} · {money(order.total_amount)}</span>
+                          </div>
+                          <p className="mt-1 text-[11.5px] font-bold text-[#ffcf8a]">{order.cancel_reason || 'من غير سبب مسجل'}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
                 {/* The stock record: what the shop writes down at closing. */}
                 <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.05] p-4">
                   <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#eef6ea]">
@@ -338,7 +362,7 @@ export default function AdminDayPage() {
                             <div className="mb-1.5 flex items-center justify-between px-1">
                               <span className="text-[11px] font-extrabold text-[#9fb8a8]">{dayLabel(group.date)}</span>
                               <span className="text-[11px] font-bold text-[#9fb8a8]">
-                                {count(group.orders.length)} طلب · {money(group.orders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0))}
+                                {count(group.orders.length)} طلب · {money(group.orders.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + Number(order.total_amount || 0), 0))}
                               </span>
                             </div>
                           )}
