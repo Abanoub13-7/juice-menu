@@ -341,10 +341,11 @@ export default function AdminDeliveryPage() {
 
         <Card title="مكان المحل" hint="كل المسافات بتتحسب من النقطة دي. حرّكها على باب المحل بالظبط.">
           <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-            <span className="min-w-0 text-[11.5px] font-bold leading-5 text-[rgba(238,246,234,0.6)]">
+            <span className="min-w-0 text-[11.5px] font-bold leading-5 text-white/60">
               {settings.latitude !== null && settings.longitude !== null
-                ? <span dir="ltr" className="text-[11px] text-[rgba(238,246,234,0.45)]">{`${settings.latitude}, ${settings.longitude}`}</span>
-                : 'مكان المحل مش متحدد لسه — دوس على الخريطة تحت'}{pointSaving && <span className="ms-2 text-[10.5px] text-[#8ee035]">بيتحفظ...</span>}
+                ? 'النقطة متسجلة على الخريطة'
+                : 'مكان المحل مش متحدد لسه — دوس على الخريطة تحت'}
+              {pointSaving && <span className="ms-2 text-[10.5px] text-[#8ee035]">بيتحفظ...</span>}
             </span>
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -361,16 +362,21 @@ export default function AdminDeliveryPage() {
                   href={`https://www.google.com/maps/search/?api=1&query=${settings.latitude},${settings.longitude}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border border-[rgba(255,255,255,0.15)] px-2.5 py-1.5 text-[11px] font-bold text-[rgba(238,246,234,0.7)]"
+                  className="rounded-full border border-[rgba(255,255,255,0.15)] px-2.5 py-1.5 text-[11px] font-bold text-white/70"
                 >
                   الخريطة
                 </a>
               )}
             </div>
           </div>
+          {settings.latitude !== null && settings.longitude !== null && (
+            <p className="px-1 text-[10.5px] leading-4 text-white/45">
+              الإحداثيات المحفوظة: <span dir="ltr">{`${settings.latitude}, ${settings.longitude}`}</span>
+            </p>
+          )}
           {locError && <p className="text-[11px] font-bold text-[#ffb4b4]">{locError}</p>}
           {pinAccuracyText && (
-            <p className="text-[11px] font-bold text-[rgba(238,246,234,0.6)]">{pinAccuracyText}</p>
+            <p className="text-[11px] font-bold text-white/60">{pinAccuracyText}</p>
           )}
           {pinProblem && (
             <p className="text-[11px] font-bold text-[#ffb4b4]">{pinProblem}</p>
@@ -439,7 +445,7 @@ export default function AdminDeliveryPage() {
 
         <Card title="المناطق وأجرة التوصيل" hint="كل منطقة ليها أجرتها. الأجرة دي اللي بتتضاف على الطلب.">
           <div className="flex flex-col gap-2">
-            {areas.length === 0 && <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-[rgba(238,246,234,0.5)]">مفيش مناطق لسه. ضيف منطقة عشان التوصيل يشتغل.</p>}
+            {areas.length === 0 && <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-white/50">مفيش مناطق لسه. ضيف منطقة عشان التوصيل يشتغل.</p>}
             {areas.map((area) => (
               <div key={area.id} className="rounded-xl border border-white/10 bg-white/[0.045] p-2">
                 <div className="flex items-center gap-1.5">
@@ -471,7 +477,7 @@ export default function AdminDeliveryPage() {
                 </div>
                 <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                   <label className="flex flex-col gap-0.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
-                    <span className="text-[10.5px] font-bold text-[rgba(238,246,234,0.55)]">أجرة التوصيل (ج.م)</span>
+                    <span className="text-[10.5px] font-bold text-white/50">أجرة التوصيل (ج.م)</span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -484,7 +490,7 @@ export default function AdminDeliveryPage() {
                     />
                   </label>
                   <label className="flex flex-col gap-0.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
-                    <span className="text-[10.5px] font-bold text-[rgba(238,246,234,0.55)]">لحد كام كيلو</span>
+                    <span className="text-[10.5px] font-bold text-white/50">لحد كام كيلو</span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -581,7 +587,7 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[12px] font-bold text-[rgba(238,246,234,0.6)]">{label}</span>
+      <span className="text-[12px] font-bold text-white/60">{label}</span>
       {children}
     </label>
   )
@@ -609,5 +615,5 @@ function SwitchRow({ label, hint, checked, onChange }: { label: string; hint?: s
 }
 
 function Message({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-sm text-[rgba(238,246,234,0.6)]"><div>{children}</div></div>
+  return <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-sm text-white/60"><div>{children}</div></div>
 }
