@@ -187,7 +187,7 @@ export default function AdminTablesPage() {
               </button>
               <p className="mt-2 flex items-center gap-1.5 text-[12px] leading-5 text-muted-50">
                 <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                A4، 12 كارت في الصفحة، كل كارت فيه اسم المحل ورقم الطاولة والكود. اطبعها وقصّها والصقها على الطاولة.
+                ورقة A4، كل طاولة في صفحة لوحدها: اسم المحل ورقم الطاولة والكود. اطبعها والصق كل واحدة على طاولتها.
               </p>
 
               {error && <p className="mt-3 rounded-xl bg-clay-500/15 px-3 py-2 text-[12.5px] font-bold text-clay-500">{error}</p>}
