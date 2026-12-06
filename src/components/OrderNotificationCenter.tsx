@@ -63,7 +63,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   // The control is rendered into the staff header, so it is always one tap away
   // without a floating button covering an order card.
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
-  const [panelPos, setPanelPos] = useState<{ top: number; right: number } | null>(null)
+  const [panelPos, setPanelPos] = useState<{ top: number; left: number } | null>(null)
   const chipRef = useRef<HTMLButtonElement | null>(null)
   const [activeSwipe, setActiveSwipe] = useState<Swipe | null>(null)
   // The finger's own speed, so a quick flick carries the alert away even when it
@@ -204,7 +204,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       return
     }
     const rect = chipRef.current?.getBoundingClientRect()
-    if (rect) setPanelPos({ top: rect.bottom + 6, right: Math.max(8, Math.round(window.innerWidth - rect.right)) })
+    if (rect) setPanelPos({ top: rect.bottom + 6, left: Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - 264)) })
     setSoundPanelOpen(true)
   }
 
@@ -259,7 +259,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
             {!soundEnabled && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-400" aria-hidden="true" />}
           </button>
           {soundPanelOpen && panelPos && (
-            <div style={{ top: panelPos.top, right: panelPos.right }} className="fixed z-[130] w-64 rounded-2xl border border-emerald-900/15 bg-white p-4 text-right text-brand-17 shadow-2xl" dir="rtl">
+            <div style={{ top: panelPos.top, left: panelPos.left }} className="fixed z-[130] w-64 rounded-2xl border border-emerald-900/15 bg-white p-4 text-right text-brand-17 shadow-2xl" dir="rtl">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {soundEnabled ? <Volume2 className="h-5 w-5 text-emerald-700" /> : <VolumeX className="h-5 w-5 text-slate-500" />}
