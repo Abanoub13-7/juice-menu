@@ -17,16 +17,7 @@ import {
   type ShopThemeState,
 } from '../lib/platform'
 import { isSupabaseConfigured } from '../lib/supabase'
-
-// Latin digits everywhere on this page: the owner reads them off his shop screens,
-// and an Arabic zero at hero size renders as a dot. Labels stay Arabic.
-function money(value: number) {
-  return `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.م`
-}
-
-function count(value: number) {
-  return Number(value).toLocaleString('en-US')
-}
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, LIME, Num, ORANGE, PANEL, count, money } from '../components/console'
 
 function cairoDayOf(iso: string) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -49,40 +40,6 @@ function lastOrderFigure(iso: string | null): { text: string; quiet: string | nu
   return { text: `${day}`, quiet: diff >= 5 ? `بقاله ${count(diff)} أيام من غير طلب` : null }
 }
 
-
-/** Counts up to the figure once, then follows it. Reduced motion shows the number at once. */
-function useCountUp(target: number, duration = 900) {
-  const [shown, setShown] = useState(0)
-  const from = useRef(0)
-  useEffect(() => {
-    const quiet = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (quiet) { from.current = target; setShown(target); return }
-    const start = performance.now()
-    const begin = from.current
-    let frame = 0
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration)
-      const eased = 1 - Math.pow(1 - t, 3)
-      const value = begin + (target - begin) * eased
-      setShown(value)
-      if (t < 1) frame = requestAnimationFrame(tick)
-      else from.current = target
-    }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [target, duration])
-  return shown
-}
-
-function Num({ value, format }: { value: number; format: (n: number) => string }) {
-  const shown = useCountUp(Number(value) || 0)
-  const decimals = Number.isInteger(Number(value)) ? 0 : 2
-  const rounded = decimals ? Math.round(shown * 100) / 100 : Math.round(shown)
-  return <span className="tabular-nums">{format(rounded)}</span>
-}
-
-const LIME = '#8ee035'
-const ORANGE = '#ff9f1c'
 
 function dayLabel(day: string) {
   return new Date(`${day}T00:00:00`).toLocaleDateString('ar-EG', { weekday: 'short' })
@@ -238,27 +195,14 @@ export default function PlatformPage() {
         ['آخر طلب', lastOrderFigure(stats?.last_order_at ?? null).text],
       ]
 
-  const panel = 'rounded-[28px] border border-white/10 bg-white/[0.045] p-4 backdrop-blur'
+  const panel = PANEL
   const chartH = 120
   const barW = 28
 
   return (
-    <div dir="rtl" className="relative min-h-screen overflow-hidden bg-[#07170f] px-4 pb-10 pt-5 text-[#eef6ea]">
-      <style>{`
-        @keyframes pf-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-        @keyframes pf-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-        @keyframes pf-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-        @keyframes pf-pulse{0%{box-shadow:0 0 0 0 rgba(142,224,53,.55)}100%{box-shadow:0 0 0 9px rgba(142,224,53,0)}}
-        @keyframes pf-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
-        .pf-rise{animation:pf-rise .6s cubic-bezier(.2,.8,.2,1) both}
-        .pf-grow{transform-origin:bottom;animation:pf-grow .8s cubic-bezier(.2,.8,.2,1) both}
-        .pf-fill{transform-origin:right;animation:pf-fill .9s cubic-bezier(.2,.8,.2,1) both}
-        .pf-live{animation:pf-pulse 1.8s ease-out infinite}
-        .pf-float{animation:pf-float 6s ease-in-out infinite}
-        @media (prefers-reduced-motion:reduce){.pf-rise,.pf-grow,.pf-fill,.pf-live,.pf-float{animation:none}}
-      `}</style>
-      <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#8ee035]/15 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -right-28 top-72 h-72 w-72 rounded-full bg-[#ff9f1c]/10 blur-3xl" />
+    <div dir="rtl" className={CONSOLE_PAGE}>
+      <ConsoleStyle />
+      <ConsoleGlow />
 
       <div className="relative mx-auto w-full max-w-3xl">
         <header className="pf-rise mb-5 flex items-center justify-between gap-3">

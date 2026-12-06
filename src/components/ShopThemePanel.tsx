@@ -127,7 +127,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
           onClick={() =>
             setPicker({ key: 'seed', title: 'لون المحل', value: isHexColor(color) ? color : '#2f805e' })
           }
-          className="h-10 w-12 shrink-0 rounded-lg border border-[#e5ded1] bg-white p-1"
+          className="h-10 w-12 shrink-0 rounded-lg border border-white/15 bg-white/5 p-1"
         >
           <span
             className="block h-full w-full rounded"
@@ -140,18 +140,18 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
           value={color}
           placeholder="#2f805e"
           onChange={(event) => setColor(event.target.value.trim())}
-          className="min-w-0 flex-1 rounded-lg border border-[#e5ded1] px-2 py-2 text-xs"
+          className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2 py-2 text-xs text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
         />
         <button
           type="button"
           onClick={() => setColor('')}
-          className="shrink-0 rounded-lg border border-[#e5ded1] px-2 py-2 text-[10px] font-bold text-[#687268]"
+          className="shrink-0 rounded-lg border border-white/15 bg-white/5 px-2 py-2 text-[10px] font-bold text-[#9fb8a8]"
         >
           الافتراضي
         </button>
       </div>
       {color && !isHexColor(color) && (
-        <p className="mt-1 text-[10px] font-bold text-[#9b2c2c]">اللون لازم يكون ٦ حروف زي ‎#2f805e</p>
+        <p className="mt-1 text-[10px] font-bold text-[#ffb4b4]">اللون لازم يكون ٦ حروف زي ‎#2f805e</p>
       )}
 
       {/* ready-made palettes. One tap fills the whole panel; after that every swatch below is
@@ -160,14 +160,14 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
         type="button"
         aria-expanded={showPresets}
         onClick={() => setShowPresets((value) => !value)}
-        className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-[#e5ded1] bg-white px-3 py-2.5 text-right"
+        className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-right"
       >
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#20352a]">
-          <Palette className="h-3.5 w-3.5 text-[#2f805e]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#eef6ea]">
+          <Palette className="h-3.5 w-3.5 text-[#8ee035]" aria-hidden="true" />
           اقتراحات ألوان جاهزة
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[#8a9187] transition-transform ${showPresets ? 'rotate-180' : ''}`}
+          className={`h-3.5 w-3.5 shrink-0 text-[#7f9a88] transition-transform ${showPresets ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
       </button>
@@ -188,7 +188,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
               }}
               className={
                 'rounded-xl border px-1.5 py-1.5 ' +
-                (active ? 'border-[#2f805e] bg-[#eef6f1]' : 'border-[#e5ded1] bg-white')
+                (active ? 'border-[#2f805e] bg-[#eef6f1]' : 'border-white/15 bg-white/5')
               }
             >
               <span className="flex justify-center gap-0.5">
@@ -200,7 +200,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
                   />
                 ))}
               </span>
-              <span className="mt-1 block text-[9px] font-bold leading-tight text-[#20352a]">{preset.label}</span>
+              <span className="mt-1 block text-[9px] font-bold leading-tight text-[#eef6ea]">{preset.label}</span>
             </button>
           )
         })}
@@ -214,13 +214,13 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
         type="button"
         aria-expanded={showTokens}
         onClick={() => setShowTokens((value) => !value)}
-        className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-[#e5ded1] bg-white px-3 py-2.5 text-right"
+        className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-right"
       >
-        <span className="text-[11px] font-bold text-[#20352a]">الألوان الفرعية</span>
+        <span className="text-[11px] font-bold text-[#eef6ea]">الألوان الفرعية</span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="text-[10px] text-[#8a9187]">تعديل كل لون لوحده</span>
+          <span className="text-[10px] text-[#7f9a88]">تعديل كل لون لوحده</span>
           <ChevronDown
-            className={`h-3.5 w-3.5 shrink-0 text-[#8a9187] transition-transform ${showTokens ? 'rotate-180' : ''}`}
+            className={`h-3.5 w-3.5 shrink-0 text-[#7f9a88] transition-transform ${showTokens ? 'rotate-180' : ''}`}
             aria-hidden="true"
           />
         </span>
@@ -230,21 +230,21 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
         {EDITABLE_TOKENS.map((token) => {
           const own = overrides[token.key]
           return (
-            <div key={token.key} className="flex items-center gap-1.5 rounded-lg border border-[#e5ded1] bg-white px-1.5 py-1">
+            <div key={token.key} className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-1.5 py-1">
               <button
                 type="button"
                 aria-label={token.label}
                 onClick={() =>
                   setPicker({ key: token.key, title: token.label, value: own ?? varsToHex(derived[token.key]) })
                 }
-                className="h-6 w-7 shrink-0 rounded border border-[#e5ded1] bg-white p-0.5"
+                className="h-6 w-7 shrink-0 rounded border border-white/15 bg-white/5 p-0.5"
               >
                 <span
                   className="block h-full w-full rounded-sm"
                   style={{ backgroundColor: own ?? varsToHex(derived[token.key]) }}
                 />
               </button>
-              <span className="min-w-0 flex-1 truncate text-[10px] font-bold text-[#20352a]">{token.label}</span>
+              <span className="min-w-0 flex-1 truncate text-[10px] font-bold text-[#eef6ea]">{token.label}</span>
               {own ? (
                 <button
                   type="button"
@@ -255,12 +255,12 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
                       return next
                     })
                   }
-                  className="shrink-0 text-[9px] font-bold text-[#2f805e] underline"
+                  className="shrink-0 text-[9px] font-bold text-[#8ee035] underline"
                 >
                   المشتق
                 </button>
               ) : (
-                <span className="shrink-0 text-[9px] text-[#a0a69e]">مشتق</span>
+                <span className="shrink-0 text-[9px] text-[#7f9a88]">مشتق</span>
               )}
             </div>
           )
@@ -285,11 +285,11 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
 
       {/* the logo */}
       <div className="mt-3 flex items-center gap-2">
-        <div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-lg border border-dashed border-[#ded5c7] bg-[#f7f3eb] px-1">
+        <div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-lg border border-dashed border-white/15 bg-white/5 px-1">
           {logo ? (
             <img src={logo} alt={`لوجو ${nameAr}`} className="max-h-10 w-auto max-w-full object-contain" />
           ) : (
-            <span className="text-[9px] text-[#8a9187]">اللوجو الأصلي</span>
+            <span className="text-[9px] text-[#7f9a88]">اللوجو الأصلي</span>
           )}
         </div>
         <div className="min-w-0 flex-1">
@@ -297,7 +297,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
             type="button"
             onClick={() => logoInput.current?.click()}
             disabled={uploading !== null}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[#e5ded1] px-2.5 text-[10px] font-bold text-[#2f805e] disabled:opacity-50"
+            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 px-2.5 text-[10px] font-bold text-[#8ee035] disabled:opacity-50"
           >
             <Upload className="h-3 w-3" aria-hidden="true" />
             {uploading === 'logo' ? 'بيرفع...' : logo ? 'تغيير اللوجو' : 'رفع لوجو'}
@@ -306,24 +306,24 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
             <button
               type="button"
               onClick={() => setLogo(null)}
-              className="ms-1 inline-flex min-h-8 items-center gap-1 rounded-full border border-[#e5ded1] px-2 text-[10px] font-bold text-[#9b2c2c]"
+              className="ms-1 inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 px-2 text-[10px] font-bold text-[#ffb4b4]"
             >
               <Trash2 className="h-3 w-3" aria-hidden="true" />
               شيل
             </button>
           )}
-          <p className="mt-1 text-[9px] leading-relaxed text-[#8a9187]">PNG أو SVG من غير خلفية، لحد ٣ ميجا</p>
+          <p className="mt-1 text-[9px] leading-relaxed text-[#7f9a88]">PNG أو SVG من غير خلفية، لحد ٣ ميجا</p>
         </div>
         <input ref={logoInput} type="file" accept={ACCEPT} className="hidden" onChange={(event) => void pick('logo', event)} />
       </div>
 
       {/* the cover */}
       <div className="mt-2 flex items-center gap-2">
-        <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#ded5c7] bg-[#f7f3eb]">
+        <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-white/15 bg-white/5">
           {cover ? (
             <img src={cover} alt={`غلاف ${nameAr}`} className="h-full w-full object-cover" />
           ) : (
-            <span className="text-[9px] text-[#8a9187]">مفيش غلاف</span>
+            <span className="text-[9px] text-[#7f9a88]">مفيش غلاف</span>
           )}
         </div>
         <div className="min-w-0 flex-1">
@@ -331,7 +331,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
             type="button"
             onClick={() => coverInput.current?.click()}
             disabled={uploading !== null}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[#e5ded1] px-2.5 text-[10px] font-bold text-[#2f805e] disabled:opacity-50"
+            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 px-2.5 text-[10px] font-bold text-[#8ee035] disabled:opacity-50"
           >
             <Upload className="h-3 w-3" aria-hidden="true" />
             {uploading === 'cover' ? 'بيرفع...' : cover ? 'تغيير الغلاف' : 'رفع غلاف'}
@@ -340,13 +340,13 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
             <button
               type="button"
               onClick={() => setCover(null)}
-              className="ms-1 inline-flex min-h-8 items-center gap-1 rounded-full border border-[#e5ded1] px-2 text-[10px] font-bold text-[#9b2c2c]"
+              className="ms-1 inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 px-2 text-[10px] font-bold text-[#ffb4b4]"
             >
               <Trash2 className="h-3 w-3" aria-hidden="true" />
               شيل
             </button>
           )}
-          <p className="mt-1 text-[9px] leading-relaxed text-[#8a9187]">صورة عرضية، بتظهر على الموبايل والكمبيوتر</p>
+          <p className="mt-1 text-[9px] leading-relaxed text-[#7f9a88]">صورة عرضية، بتظهر على الموبايل والكمبيوتر</p>
         </div>
         <input ref={coverInput} type="file" accept={ACCEPT} className="hidden" onChange={(event) => void pick('cover', event)} />
       </div>
@@ -356,7 +356,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
           type="button"
           onClick={() => void save()}
           disabled={saving || uploading !== null || !dirty}
-          className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2f805e] px-3 text-[11px] font-bold text-white disabled:opacity-50"
+          className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
         >
           <Check className="h-3.5 w-3.5" aria-hidden="true" />
           {saving ? 'بيحفظ...' : 'احفظ المظهر'}
@@ -365,14 +365,14 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
           type="button"
           onClick={resetAll}
           disabled={saving}
-          className="rounded-full border border-[#e5ded1] px-3 py-2 text-[10px] font-bold text-[#687268] disabled:opacity-50"
+          className="rounded-full border border-white/15 px-3 py-2 text-[10px] font-bold text-[#9fb8a8] disabled:opacity-50"
         >
           رجّع الأصلي
         </button>
       </div>
 
-      {notice && <p className="mt-1 text-[10px] font-bold text-[#2f805e]">{notice}</p>}
-      {error && <p className="mt-1 text-[10px] font-bold text-[#9b2c2c]">{error}</p>}
+      {notice && <p className="mt-1 text-[10px] font-bold text-[#8ee035]">{notice}</p>}
+      {error && <p className="mt-1 text-[10px] font-bold text-[#ffb4b4]">{error}</p>}
 
       <ColorPicker
         open={picker !== null}

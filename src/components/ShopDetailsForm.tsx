@@ -128,12 +128,12 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
   }
 
   if (loading) {
-    return <p className="text-[11px] text-[#8a9187]">جارِ تحميل بيانات المحل...</p>
+    return <p className="text-[11px] text-[#7f9a88]">جارِ تحميل بيانات المحل...</p>
   }
 
   if (!details) {
     return (
-      <p className="rounded-xl bg-[#f7f4ec] px-3 py-2 text-[10px] leading-relaxed text-[#687268]">
+      <p className="rounded-xl bg-white/5 px-3 py-2 text-[10px] leading-relaxed text-[#9fb8a8]">
         تعديل بيانات المحل بيشتغل أول ما دالة تعديل بيانات المحل تتطبق على قاعدة البيانات.
       </p>
     )
@@ -144,7 +144,7 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
       <div className="grid gap-2.5">
         {FIELDS.map((field) => (
           <label key={field.key} className="block">
-            <span className="mb-1 block text-[11px] font-bold text-[#687268]">{field.label}</span>
+            <span className="mb-1 block text-[11px] font-bold text-[#9fb8a8]">{field.label}</span>
             {field.long ? (
               <textarea
                 value={draft[field.key] ?? ''}
@@ -152,7 +152,7 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
                 rows={2}
                 placeholder={field.placeholder}
                 onChange={(event) => setField(field.key, event.target.value)}
-                className="w-full resize-y rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-[13px] leading-relaxed text-[#20352a] focus:border-[#2f805e] focus:outline-none"
+                className="w-full resize-y rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[13px] leading-relaxed text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
               />
             ) : (
               <input
@@ -160,22 +160,22 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
                 dir={field.dir}
                 placeholder={field.placeholder}
                 onChange={(event) => setField(field.key, event.target.value)}
-                className="w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-[13px] text-[#20352a] focus:border-[#2f805e] focus:outline-none"
+                className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[13px] text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
               />
             )}
-            {field.hint && <span className="mt-1 block text-[10px] leading-relaxed text-[#8a9187]">{field.hint}</span>}
+            {field.hint && <span className="mt-1 block text-[10px] leading-relaxed text-[#7f9a88]">{field.hint}</span>}
           </label>
         ))}
       </div>
 
-      {error && <p className="mt-2 rounded-xl bg-[#fdecec] px-3 py-2 text-[11px] text-[#9b2c2c]">{error}</p>}
+      {error && <p className="mt-2 rounded-xl bg-[#3b1616] px-3 py-2 text-[11px] text-[#ffb4b4]">{error}</p>}
 
       <div className="mt-3 flex items-center gap-2">
         <button
           type="button"
           onClick={() => void save()}
           disabled={!dirty || saving}
-          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2f805e] px-4 text-xs font-bold text-white disabled:opacity-40"
+          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-4 text-xs font-bold text-[#07170f] disabled:opacity-40"
         >
           <Check className="h-3.5 w-3.5" aria-hidden="true" />
           {saving ? 'بيتحفظ...' : dirty ? `حفظ التعديلات (${changed.length})` : 'مفيش تعديلات'}
@@ -184,12 +184,12 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
           <button
             type="button"
             onClick={() => setDraft(toDraft(details))}
-            className="rounded-full border border-[#e5ded1] px-3 py-2 text-[11px] font-bold text-[#687268]"
+            className="rounded-full border border-white/15 px-3 py-2 text-[11px] font-bold text-[#9fb8a8]"
           >
             رجّع
           </button>
         )}
-        {saved && <span className="text-[11px] font-bold text-[#2f805e]">اتحفظ</span>}
+        {saved && <span className="text-[11px] font-bold text-[#8ee035]">اتحفظ</span>}
       </div>
     </div>
   )
