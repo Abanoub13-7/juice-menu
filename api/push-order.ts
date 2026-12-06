@@ -6,9 +6,13 @@
  * secret is the whole authorization, and every function this route calls checks it
  * again in the database before answering.
  *
- * The payload is deliberately thin because it lands on a lock screen: the order code
- * and the total, nothing about the customer. Tapping it opens that order on the
- * console, ready to confirm.
+ * Every new order rings it, a table order and an online order alike: one alert path
+ * for the whole shop, the same one the console's own notice uses.
+ *
+ * The payload is deliberately thin because it lands on a lock screen: the order code,
+ * the total and which kind of order it is, nothing about the customer. Where the tap
+ * lands is the one thing that differs by kind: an online order opens the review card
+ * ready to confirm, a table order opens the board on that order.
  */
 
 import webpush from 'web-push'
@@ -43,11 +47,18 @@ async function rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
   return (text ? JSON.parse(text) : null) as T
 }
 
-type Claim = { first: boolean; code: string; total: number; shop_id: string } | null
+type Claim = {
+  first: boolean
+  code: string
+  total: number
+  shop_id: string
+  channel: string | null
+  table_number: number | null
+} | null
 type Sub = { endpoint: string; p256dh: string; auth: string }
 type Vapid = { public_key: string; private_key: string } | null
 
-export default async function handler(request: Request): Promise<Response> {
+async function handle(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
 
   const secret = request.headers.get('x-push-secret') ?? ''
@@ -79,10 +90,21 @@ export default async function handler(request: Request): Promise<Response> {
 
     webpush.setVapidDetails('mailto:abanoub@adminjuice.app', vapid.public_key, vapid.private_key)
 
+    const kind = claim.channel === 'delivery'
+      ? 'أونلاين'
+      : claim.table_number != null
+        ? `طاولة ${claim.table_number}`
+        : 'طاولة'
+    // An online order is confirmed from the review page; a table order is already on
+    // the board, so its tap goes straight there with that order in view.
+    const url = claim.channel === 'delivery'
+      ? `${SITE}/s/${claim.shop_id}/admin/orders?focus=${orderId}`
+      : `${SITE}/s/${claim.shop_id}/barista?focus=${orderId}`
+
     const payload = JSON.stringify({
-      title: 'طلب أونلاين جديد',
-      body: `${claim.code} · ${Number(claim.total).toLocaleString('en-US')} ج.م`,
-      url: `${SITE}/s/${claim.shop_id}/admin/orders?focus=${orderId}`,
+      title: claim.channel === 'delivery' ? 'طلب أونلاين جديد' : 'طلب جديد',
+      body: `${claim.code} · ${Number(claim.total).toLocaleString('en-US')} ج.م · ${kind}`,
+      url,
       tag: `order-${orderId}`,
     })
 
@@ -117,3 +139,10 @@ export default async function handler(request: Request): Promise<Response> {
     return json({ error: error instanceof Error ? error.message : 'unknown' }, 500)
   }
 }
+
+/**
+ * `{ fetch }`, not a bare function: the Node runtime reads a bare default export as the
+ * old (req, res) form, ignores the returned Response and lets the request hang until the
+ * platform times it out.
+ */
+export default { fetch: handle }

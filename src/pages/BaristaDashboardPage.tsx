@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Download } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
@@ -53,6 +53,37 @@ export default function BaristaDashboardPage() {
   const [deliveryInfo, setDeliveryInfo] = useState<Record<string, DeliveryOrderInfo>>({})
   const [printJob, setPrintJob] = useState<{ order: OrderWithItems; delivery: DeliveryOrderInfo | null; nonce: number } | null>(null)
   const navigate = useNavigate()
+
+  // A notification tap opens the board as ?focus=<order id>: that order is scrolled to
+  // and marked in its column, so the tap lands on the work and not just on the board.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const focusId = searchParams.get('focus')
+  const [focusNote, setFocusNote] = useState<string | null>(null)
+  const focusHandled = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!focusId || !orders.length || focusHandled.current === focusId) return
+    const target = orders.find((order) => order.id === focusId)
+    if (!target) {
+      setFocusNote(`الطلب مش على اللوحة دلوقتي — يمكن اتحرك لمرحلة مش ظاهرة هنا.`)
+      return
+    }
+    focusHandled.current = focusId
+    window.dispatchEvent(new CustomEvent('order-alert-opened', { detail: { orderId: focusId } }))
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = window.setTimeout(() => {
+      document.getElementById(`board-order-${focusId}`)?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [focusId, orders])
+
+  function clearFocus() {
+    const next = new URLSearchParams(searchParams)
+    next.delete('focus')
+    setSearchParams(next, { replace: true })
+    setFocusNote(null)
+    focusHandled.current = null
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -190,6 +221,13 @@ export default function BaristaDashboardPage() {
         </div>
       )}
 
+      {focusNote && (
+        <div className="mb-3 flex items-start justify-between gap-3 rounded-lg bg-[#8ee035]/10 px-3 py-2 text-[12.5px] font-bold leading-6 text-[#c8f08a]">
+          <p>{focusNote}</p>
+          <button type="button" onClick={clearFocus} aria-label="إغلاق" className="shrink-0 px-1">×</button>
+        </div>
+      )}
+
       {openTables.length > 0 && (
         <div className="mb-4 rounded-2xl border border-white/10 bg-white/[0.045] p-3">
           <div className="mb-2 flex items-center justify-between">
@@ -224,7 +262,11 @@ export default function BaristaDashboardPage() {
 
               <div className="flex flex-col gap-2">
                 {inColumn.map((order) => (
-                  <div key={order.id} className="flex flex-col gap-1">
+                  <div
+                    key={order.id}
+                    id={`board-order-${order.id}`}
+                    className={`flex flex-col gap-1 rounded-2xl transition ${focusId === order.id ? 'ring-2 ring-[#8ee035] shadow-[0_0_0_5px_rgba(142,224,53,0.16)]' : ''}`}
+                  >
                     <OrderCard
                       order={order}
                       delivery={deliveryInfo[order.id] ?? null}
