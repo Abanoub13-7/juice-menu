@@ -60,8 +60,9 @@ export default function AdminOrdersReviewPage() {
       const access = await shopAccess(shop.id)
       if (cancelled) return
       setRole(access.role)
-      // The cashier's seat is the owner or the admin. A barista never reviews.
-      const canReview = isAdminSession(session) || access.role === 'owner' || access.role === 'admin'
+      // The cashier's seat is the shop's owner or admin, and the platform owner
+      // inside any shop. A barista never reviews.
+      const canReview = access.canManage || isAdminSession(session)
       setAllowed(canReview)
       setChecking(false)
       if (canReview) {
