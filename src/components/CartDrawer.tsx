@@ -18,9 +18,11 @@ interface CartDrawerProps {
   /** The shop's delivery settings, when it delivers at all. Null hides delivery
    *  completely, so a shop that does not deliver looks exactly as it did. */
   delivery: PublicDelivery | null
+  /** True when this menu was reached from a table's own code, open or closed. */
+  tableMenu: boolean
 }
 
-export default function CartDrawer({ onClose, tableSession, delivery }: CartDrawerProps) {
+export default function CartDrawer({ onClose, tableSession, delivery, tableMenu }: CartDrawerProps) {
   const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames, sizeLabelsEn } = useCart()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -353,9 +355,13 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
               <p className="mb-2 text-center text-[12.5px] font-bold text-brand-strong">
                 {tf('tableChip', { n: String(tableSession.table_number) })}
               </p>
+            ) : tableMenu ? (
+              <p className="mb-2 rounded-lg bg-gold-300/25 px-3 py-2 text-center text-[12.5px] font-bold text-ink">
+                {L('الطاولة مش مفتوحة لسه · كلّم الكاشير يفتحها', 'This table is not open yet. Ask the cashier to open it.')}
+              </p>
             ) : (
               <p className="mb-2 rounded-lg bg-gold-300/25 px-3 py-2 text-center text-[12.5px] font-bold text-ink">
-                {delivering ? L('اختار التوصيل، أو امسح كود الطاولة لو قاعد في المحل.', 'Choose delivery, or scan your table code if you are sitting in.') : t('orderNeedsTable')}
+                {t('orderNeedsTable')}
               </p>
             )
           ) : null}

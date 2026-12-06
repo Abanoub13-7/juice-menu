@@ -292,7 +292,7 @@ export default function MenuPage() {
       <CartButton onOpen={() => setCartOpen(true)} />
 
       {searchOpen && <SearchOverlay categories={categories} onClose={() => setSearchOpen(false)} />}
-      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} delivery={tableMenu ? null : delivery} />}
+      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} delivery={tableMenu ? null : delivery} tableMenu={tableMenu} />}
 
       {ordersOpen && savedOrders.length > 0 && (
         <PreviousOrdersPanel orders={savedOrders} statuses={orderStatuses} onClose={closeOrders} />
