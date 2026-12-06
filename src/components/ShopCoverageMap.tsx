@@ -90,11 +90,11 @@ export default function ShopCoverageMap({
 
     const latlng: L.LatLngExpression = [la, ln]
     if (!pinRef.current) {
-      const marker = L.marker(latlng, { icon: SHOP_ICON, draggable: true }).addTo(map)
-      marker.on('dragend', () => {
-        const point = marker.getLatLng()
-        onChangeRef.current(Number(point.lat.toFixed(6)), Number(point.lng.toFixed(6)))
-      })
+      // The marker is not draggable on purpose. The shop's point is the fixed origin every
+      // delivery fee is measured from, and a drag that starts on the pin is how a finger
+      // panning the map used to drag the shop a kilometre away by accident. The point is
+      // moved by tapping the spot instead, which asks for the tap on purpose.
+      const marker = L.marker(latlng, { icon: SHOP_ICON, draggable: false }).addTo(map)
       pinRef.current = marker
     } else {
       pinRef.current.setLatLng(latlng)
