@@ -10,7 +10,7 @@ import PreviousOrdersPanel from '../components/PreviousOrdersPanel'
 import StoreInfo from '../components/StoreInfo'
 import { useActiveSection } from '../hooks/useActiveSection'
 import { useLiveMenu } from '../hooks/useLiveMenu'
-import { ArrowDown, Leaf } from 'lucide-react'
+import { ArrowDown, Bike, Leaf } from 'lucide-react'
 import { getStoredCustomerOrders, forgetCustomerOrder, type StoredCustomerOrder } from '../lib/customerOrderStorage'
 import { getOrderByToken } from '../lib/orders'
 import type { OrderStatus } from '../types/order'
@@ -18,6 +18,7 @@ import { useShopIfReady, useShopSubscription } from '../context/ShopContext'
 import ShopUnavailable from '../components/ShopUnavailable'
 import PhotoVeil from '../components/PhotoVeil'
 import { useLanguage } from '../lib/language'
+import { getPublicDelivery, type PublicDelivery } from '../lib/delivery'
 import { useLocation } from 'react-router-dom'
 import {
   forgetTableSession,
@@ -50,6 +51,15 @@ export default function MenuPage() {
   const [tableSession, setTableSession] = useState<TableSession | null>(() => storedTableSession())
   const [tableClosed, setTableClosed] = useState(false)
   const [tableRefused, setTableRefused] = useState(false)
+  // The shop's delivery settings, read once per shop. A shop that does not deliver,
+  // or a database without the delivery columns yet, simply gets null here.
+  const [delivery, setDelivery] = useState<PublicDelivery | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    if (!shop?.id) return
+    void getPublicDelivery(shop.id).then((value) => { if (!cancelled) setDelivery(value?.enabled ? value : null) })
+    return () => { cancelled = true }
+  }, [shop?.id])
   const { activeId, registerSection, scrollToSection } = useActiveSection(categories[0]?.id ?? '')
   useEffect(() => {
     const refreshSavedOrders = () => setSavedOrders(getStoredCustomerOrders())
@@ -241,6 +251,17 @@ export default function MenuPage() {
               <button type="button" onClick={() => categories[0] && scrollToSection(categories[0].id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-extrabold text-on-accent shadow-sm active:scale-95">
                 {t('browseMenu')} <ArrowDown className="h-4 w-4" />
               </button>
+              {delivery && (
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(true)}
+                  className="ms-2 mt-6 inline-flex items-center gap-2 rounded-full border border-white/40 px-5 py-3 text-sm font-extrabold text-on-hero active:scale-95"
+                >
+                  <Bike className="h-4 w-4" aria-hidden="true" />
+                  {delivery.name || 'توصيل'}
+                  {delivery.today?.open_now === false && <span className="text-[11px] font-bold opacity-80">(مقفول)</span>}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -259,7 +280,7 @@ export default function MenuPage() {
       <CartButton onOpen={() => setCartOpen(true)} />
 
       {searchOpen && <SearchOverlay categories={categories} onClose={() => setSearchOpen(false)} />}
-      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} />}
+      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} delivery={delivery} />}
 
       {ordersOpen && savedOrders.length > 0 && (
         <PreviousOrdersPanel orders={savedOrders} statuses={orderStatuses} onClose={closeOrders} />

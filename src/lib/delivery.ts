@@ -1,0 +1,281 @@
+/**
+ * Delivery for one shop: the settings the shop keeps, the settings a guest is
+ * allowed to see, and the call that places the order.
+ *
+ * The database decides everything that matters: whether delivery is switched on,
+ * whether it is open right now, whether the area is covered, whether the cart
+ * reaches the minimum, and the fee. The page only shows what it was told.
+ */
+import { supabase } from './supabase'
+import { getActiveShopId } from './shop'
+import type { CartLine } from '../types/cart'
+
+export class DeliveryError extends Error {
+  /** Arabic message safe to show to a customer. */
+  userMessage: string
+  constructor(userMessage: string, technicalMessage?: string) {
+    super(technicalMessage ?? userMessage)
+    this.userMessage = userMessage
+  }
+}
+
+function requireClient() {
+  if (!supabase) {
+    throw new DeliveryError('التوصيل غير مفعّل على هذا الجهاز حاليًا', 'Supabase is not configured')
+  }
+  return supabase
+}
+
+/** Where the guest is, as the phone reported it: the pin they shared, if any. */
+export interface DeliveryLocation {
+  lat: number
+  lng: number
+}
+
+/** Opens the pin in the map app on the phone that taps it. */
+export function mapLink(location: DeliveryLocation): string {
+  return `https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}`
+}
+
+export interface DeliveryArea {
+  id: string
+  name: string
+  fee: number
+  active?: boolean
+}
+
+/** One day of the week: a window, or closed. Keyed "0".."6" by the day of week,
+ *  where 0 is Sunday, the same numbering the database uses. */
+export interface DeliveryDay {
+  open?: string
+  close?: string
+  closed?: boolean
+}
+
+export type DeliveryHours = Record<string, DeliveryDay>
+
+/** Everything the shop edits, as the settings screen holds it. */
+export interface DeliverySettings {
+  enabled: boolean
+  name: string
+  minimum: number
+  hours: DeliveryHours
+  areas: DeliveryArea[]
+  payment_cash: boolean
+  payment_vodafone: boolean
+  vodafone_number: string
+  estimate: string
+}
+
+/** What a guest is shown: no inactive areas, no settings the shop keeps private. */
+export interface PublicDelivery {
+  enabled: boolean
+  name?: string
+  minimum?: number
+  areas?: { id: string; name: string; fee: number }[]
+  hours?: DeliveryHours
+  payment_cash?: boolean
+  payment_vodafone?: boolean
+  vodafone_number?: string
+  estimate?: string
+  today?: { day: number; window: DeliveryDay; open_now: boolean }
+}
+
+const DAY_NAMES_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+/** The Arabic week starts on Saturday, so the settings screen lists the days that way. */
+export const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5]
+
+export function dayName(dow: number, lang: 'ar' | 'en' = 'ar'): string {
+  return (lang === 'en' ? DAY_NAMES_EN : DAY_NAMES_AR)[dow] ?? String(dow)
+}
+
+/**
+ * The shop's delivery settings for a guest. A shop that has never touched delivery,
+ * or a database that has not had the delivery columns added yet, comes back as
+ * "off" rather than as an error: the menu keeps working either way.
+ */
+export async function getPublicDelivery(shopId = getActiveShopId()): Promise<PublicDelivery> {
+  const client = supabase
+  if (!client) return { enabled: false }
+  try {
+    const { data, error } = await client.rpc('public_delivery_settings', { p_shop_id: shopId })
+    if (error || !data) return { enabled: false }
+    return data as PublicDelivery
+  } catch {
+    return { enabled: false }
+  }
+}
+
+export async function getDeliverySettings(shopId = getActiveShopId()): Promise<DeliverySettings> {
+  const { data, error } = await requireClient().rpc('admin_get_delivery_settings', { p_shop_id: shopId })
+  if (error || !data) throw new DeliveryError('تعذر تحميل إعدادات التوصيل', error?.message)
+  const raw = data as DeliverySettings
+  return {
+    enabled: Boolean(raw.enabled),
+    name: raw.name ?? 'دليفري',
+    minimum: Number(raw.minimum ?? 0),
+    hours: raw.hours ?? {},
+    areas: Array.isArray(raw.areas) ? raw.areas : [],
+    payment_cash: raw.payment_cash !== false,
+    payment_vodafone: Boolean(raw.payment_vodafone),
+    vodafone_number: raw.vodafone_number ?? '',
+    estimate: raw.estimate ?? '',
+  }
+}
+
+export async function saveDeliverySettings(settings: DeliverySettings, shopId = getActiveShopId()): Promise<DeliverySettings> {
+  const { data, error } = await requireClient().rpc('admin_save_delivery_settings', {
+    p_shop_id: shopId,
+    p_settings: settings,
+  })
+  if (error || !data) throw new DeliveryError(refusalText(error?.message) ?? 'تعذر حفظ إعدادات التوصيل', error?.message)
+  return data as DeliverySettings
+}
+
+export interface DeliveryOrderInput {
+  lines: CartLine[]
+  name: string
+  phone: string
+  address: string
+  areaId: string
+  payment: 'cash' | 'vodafone_cash'
+  /** The pin the guest shared, when they pressed the location button. */
+  location?: DeliveryLocation | null
+}
+
+export interface PlacedDeliveryOrder {
+  id: string
+  public_token: string
+  display_code: string
+  total_amount: number
+  subtotal?: number
+  delivery_fee?: number
+  created_at: string
+  delivery_area?: string
+  payment_method?: string
+  delivery_confirmed?: boolean
+  customer_location?: DeliveryLocation | null
+}
+
+/** The server's refusal, said in words a customer reads on their phone. */
+function refusalText(technical?: string): string | null {
+  if (!technical) return null
+  if (technical.includes('Delivery is closed for this shop')) return 'التوصيل متوقف في المحل ده دلوقتي'
+  if (technical.includes('Delivery is closed right now')) return 'التوصيل مقفول دلوقتي، جرّب في مواعيد العمل'
+  if (technical.includes('This area is not covered for delivery')) return 'المنطقة دي مش متاحة للتوصيل'
+  if (technical.includes('Vodafone Cash is not available')) return 'فودافون كاش مش متاح دلوقتي'
+  if (technical.includes('Cash is not accepted')) return 'الدفع كاش مش متاح دلوقتي'
+  if (technical.includes('below the delivery minimum')) return 'الطلب أقل من الحد الأدنى للتوصيل'
+  if (technical.includes('valid phone number')) return 'رقم الموبايل مش مظبوط'
+  if (technical.includes('address is required')) return 'اكتب العنوان بالتفصيل'
+  if (technical.includes('Unknown payment method')) return 'اختار طريقة الدفع'
+  return null
+}
+
+export async function placeDeliveryOrder(input: DeliveryOrderInput, shopId = getActiveShopId()): Promise<PlacedDeliveryOrder> {
+  const client = requireClient()
+  if (input.lines.length === 0) throw new DeliveryError('السلة فارغة، ضيف حاجة الأول')
+
+  const items = input.lines.map((line) => ({
+    product_id: line.productId,
+    size: line.sizeLabel,
+    quantity: line.quantity,
+    notes: line.notes,
+    addon_ids: line.addons.map((addon) => addon.id),
+  }))
+  const { data, error } = await client.rpc('place_delivery_order', {
+    p_shop_id: shopId,
+    p_items: items,
+    p_customer_name: input.name.trim(),
+    p_customer_phone: input.phone.trim(),
+    p_customer_address: input.address.trim(),
+    p_area_id: input.areaId,
+    p_payment_method: input.payment,
+    p_customer_location: input.location ?? null,
+  })
+  if (error || !data) {
+    throw new DeliveryError(refusalText(error?.message) ?? 'تعذر إرسال الطلب، برجاء المحاولة تاني', error?.message)
+  }
+  return data as PlacedDeliveryOrder
+}
+
+export interface DeliveryOrderInfo {
+  id: string
+  channel: string | null
+  customer_name: string | null
+  customer_phone: string | null
+  customer_address: string | null
+  delivery_area: string | null
+  delivery_fee: number | null
+  payment_method: string | null
+  delivery_confirmed: boolean | null
+  customer_location: DeliveryLocation | null
+}
+
+/**
+ * The delivery details of the orders on the board, keyed by order id.
+ *
+ * The board's own feed comes from a function that predates delivery, so this reads
+ * the extra columns directly. Before the delivery columns exist the read fails and
+ * the board is exactly what it was: a shop that has not switched delivery on never
+ * sees a gap or an error.
+ */
+export async function getDeliveryOrderInfo(orderIds: string[]): Promise<Record<string, DeliveryOrderInfo>> {
+  if (!supabase || orderIds.length === 0) return {}
+  try {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('id,channel,customer_name,customer_phone,customer_address,delivery_area,delivery_fee,payment_method,delivery_confirmed,customer_location')
+      .in('id', orderIds.slice(0, 200))
+    if (error || !data) return {}
+    const map: Record<string, DeliveryOrderInfo> = {}
+    for (const row of data as DeliveryOrderInfo[]) {
+      if (row.channel === 'delivery') map[row.id] = row
+    }
+    return map
+  } catch {
+    return {}
+  }
+}
+
+
+/** What the guest's own order page shows about a delivery order, including whether
+ *  staff have confirmed it yet. Null for a table order or an unknown link. */
+export interface DeliveryTracking {
+  id: string
+  display_code: string
+  status: string
+  delivery_confirmed: boolean
+  customer_name: string | null
+  customer_phone: string | null
+  customer_address: string | null
+  customer_location: DeliveryLocation | null
+  delivery_area: string | null
+  delivery_fee: number | null
+  payment_method: string | null
+  total_amount: number
+  created_at: string
+  updated_at: string
+  shop?: { id: string; name_ar: string; name_en: string | null; phone: string | null }
+}
+
+export async function getDeliveryTracking(token: string): Promise<DeliveryTracking | null> {
+  const client = supabase
+  if (!client) return null
+  try {
+    const { data, error } = await client.rpc('public_delivery_tracking', { p_token: token })
+    if (error || !data) return null
+    return data as DeliveryTracking
+  } catch {
+    return null
+  }
+}
+
+/** Staff marks a delivery order confirmed after calling the customer. Until then
+ *  the order cannot move to preparing, and the server refuses the move itself. */
+export async function confirmDeliveryOrder(orderId: string): Promise<void> {
+  const { error } = await requireClient().rpc('staff_confirm_delivery_order', { p_order_id: orderId })
+  if (error) throw new DeliveryError('تعذر تأكيد الطلب', error.message)
+}

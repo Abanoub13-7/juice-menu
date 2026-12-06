@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useStoreConfig } from '../context/ShopContext'
 import type { OrderWithItems } from '../types/order'
 import { formatMoney, formatOrderDateTime, formatPlainNumber } from '../utils/format'
+import type { DeliveryOrderInfo } from '../lib/delivery'
 
 /**
  * Prints exactly one order's invoice.
@@ -12,7 +13,7 @@ import { formatMoney, formatOrderDateTime, formatPlainNumber } from '../utils/fo
  * whole app (#root) and show only this invoice, so the dashboard, other orders,
  * filters and buttons can never end up on paper. On screen the portal is hidden.
  */
-export default function OrderInvoicePrint({ order, onDone }: { order: OrderWithItems; onDone: () => void }) {
+export default function OrderInvoicePrint({ order, delivery, onDone }: { order: OrderWithItems; delivery?: DeliveryOrderInfo | null; onDone: () => void }) {
   const storeConfig = useStoreConfig()
   useEffect(() => {
     document.body.classList.add('printing-invoice')
@@ -44,6 +45,18 @@ export default function OrderInvoicePrint({ order, onDone }: { order: OrderWithI
           <div><dt>فاتورة طلب رقم</dt><dd className="invoice-num invoice-code">{order.display_code}</dd></div>
           <div><dt>التاريخ والوقت</dt><dd className="invoice-num">{formatOrderDateTime(order.created_at)}</dd></div>
         </dl>
+
+        {delivery && (
+          <dl className="invoice-meta">
+            <div><dt>نوع الطلب</dt><dd>دليفري</dd></div>
+            <div><dt>الاسم</dt><dd>{delivery.customer_name}</dd></div>
+            <div><dt>الموبايل</dt><dd className="invoice-num" dir="ltr">{delivery.customer_phone}</dd></div>
+            <div><dt>العنوان</dt><dd>{delivery.customer_address}{delivery.delivery_area ? ' — ' + delivery.delivery_area : ''}</dd></div>
+            <div><dt>الدفع</dt><dd>{delivery.payment_method === 'vodafone_cash' ? 'فودافون كاش' : 'كاش عند الاستلام'}</dd></div>
+            {delivery.delivery_fee ? <div><dt>أجرة التوصيل</dt><dd className="invoice-num">{formatPlainNumber(Number(delivery.delivery_fee))} ج.م</dd></div> : null}
+            {delivery.customer_location ? <div><dt>اللوكيشن</dt><dd className="invoice-num" dir="ltr">{delivery.customer_location.lat}, {delivery.customer_location.lng}</dd></div> : null}
+          </dl>
+        )}
 
         <div className="invoice-rule" />
 
@@ -81,7 +94,7 @@ export default function OrderInvoicePrint({ order, onDone }: { order: OrderWithI
         </div>
 
         <div className="invoice-rule" />
-        <p className="invoice-thanks">شكرًا لزيارتكم</p>
+        <p className="invoice-thanks">{delivery ? 'شكرًا لطلبكم' : 'شكرًا لزيارتكم'}</p>
       </article>
     </div>,
     document.body,

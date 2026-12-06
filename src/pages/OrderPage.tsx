@@ -14,6 +14,8 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { orderStatusLabel, ORDER_STATUS_SEQUENCE } from '../types/order'
 import { forgetCustomerOrder, getActiveCustomerOrderToken, setActiveCustomerOrderToken } from '../lib/customerOrderStorage'
 import { useShopPath } from '../context/ShopContext'
+import { getDeliveryTracking, mapLink, type DeliveryTracking } from '../lib/delivery'
+import { MapPin } from 'lucide-react'
 
 export default function OrderPage() {
   const p = useShopPath()
@@ -29,6 +31,9 @@ export default function OrderPage() {
   const [error, setError] = useState<{ key?: StringKey; text?: string } | null>(null)
   const [englishNames, setEnglishNames] = useState<{ products: Record<string, string>; addons: Record<string, string>; sizes: Record<string, string> }>({ products: {}, addons: {}, sizes: {} })
   const [retryKey, setRetryKey] = useState(0)
+  // A delivery order waits for the shop to call and confirm it. This reads that
+  // state (and the address and pin) on its own, so a table order is untouched.
+  const [tracking, setTracking] = useState<DeliveryTracking | null>(null)
 
   useEffect(() => {
     if (!token) {
@@ -62,6 +67,17 @@ export default function OrderPage() {
     load()
     return () => unsubscribe?.()
   }, [retryKey, token])
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    const load = () => {
+      void getDeliveryTracking(token).then((value) => { if (!cancelled) setTracking(value) })
+    }
+    load()
+    const timer = window.setInterval(load, 8000)
+    return () => { cancelled = true; window.clearInterval(timer) }
+  }, [token])
 
   // The order keeps the names it was placed with (Arabic). In English mode the current menu
   // supplies the English for the same product ids; anything it cannot match stays as placed.
@@ -115,6 +131,17 @@ export default function OrderPage() {
           <p className="text-[11px] text-muted-55 print:text-black">{lang === 'en' ? (order.shop?.name_ar ?? storeConfig.nameAr) : (order.shop?.name_en ?? storeConfig.nameEn)}</p>
         </div>
 
+        {tracking && !tracking.delivery_confirmed && (
+          <div role="status" className="mb-3 rounded-[20px] border border-amber-300 bg-amber-50 px-4 py-3 text-center print:hidden">
+            <p className="text-[13.5px] font-extrabold text-amber-900">{lang === 'en' ? 'Waiting for the shop to confirm' : 'الطلب مستني تأكيد المحل'}</p>
+            <p className="mt-1 text-[11.5px] font-bold leading-5 text-amber-800">
+              {lang === 'en'
+                ? 'They will call you to confirm before preparing it.'
+                : 'هنكلمك على الرقم اللي كتبته نتأكد من الطلب، وبعدها نبدأ نحضّره.'}
+            </p>
+          </div>
+        )}
+
         <div className="rounded-[24px] bg-white border border-line p-5 mb-4 shadow-sm print:border-black print:bg-white print:text-black">
           <div className="flex items-center justify-between mb-3">
             <div>
@@ -156,6 +183,20 @@ export default function OrderPage() {
               </div>
             ))}
           </div>
+
+          {tracking && (
+            <div className="mt-3 flex flex-col gap-1 border-t border-line pt-3 text-[12.5px] print:border-black">
+              <p className="text-muted print:text-black"><span className="font-bold">{lang === 'en' ? 'Address: ' : 'العنوان: '}</span>{tracking.customer_address}</p>
+              <p className="text-muted print:text-black"><span className="font-bold">{lang === 'en' ? 'Area: ' : 'المنطقة: '}</span>{tracking.delivery_area}{tracking.delivery_fee ? ' — ' + money(Number(tracking.delivery_fee)) : ''}</p>
+              <p className="text-muted print:text-black"><span className="font-bold">{lang === 'en' ? 'Phone: ' : 'الموبايل: '}</span><span dir="ltr">{tracking.customer_phone}</span></p>
+              <p className="text-muted print:text-black"><span className="font-bold">{lang === 'en' ? 'Payment: ' : 'الدفع: '}</span>{tracking.payment_method === 'vodafone_cash' ? (lang === 'en' ? 'Vodafone Cash' : 'فودافون كاش') : (lang === 'en' ? 'Cash on delivery' : 'كاش عند الاستلام')}</p>
+              {tracking.customer_location && (
+                <a href={mapLink(tracking.customer_location)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] font-bold text-brand-strong">
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {lang === 'en' ? 'Your pin' : 'اللوكيشن اللي بعتّه'}
+                </a>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center justify-between border-t border-line mt-3 pt-3 print:border-black">
             <span className="font-bold text-ink print:text-black">{t('total')}</span>

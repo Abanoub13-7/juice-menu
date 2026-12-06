@@ -14,6 +14,8 @@ import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { listOpenTables, type ShopTable } from '../lib/tables'
+import { confirmDeliveryOrder, getDeliveryOrderInfo, mapLink, type DeliveryOrderInfo } from '../lib/delivery'
+import { MapPin, Phone } from 'lucide-react'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -36,13 +38,17 @@ export default function BaristaDashboardPage() {
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [printJob, setPrintJob] = useState<{ order: OrderWithItems; nonce: number } | null>(null)
+  // The delivery details of the orders on the board, keyed by order id. A shop with
+  // delivery switched off never gets an entry here and the board is what it was.
+  const [deliveryInfo, setDeliveryInfo] = useState<Record<string, DeliveryOrderInfo>>({})
+  const [printJob, setPrintJob] = useState<{ order: OrderWithItems; delivery: DeliveryOrderInfo | null; nonce: number } | null>(null)
   const navigate = useNavigate()
 
   const refresh = useCallback(async () => {
     try {
       const fresh = await listOrders()
       setOrders(fresh)
+      setDeliveryInfo(await getDeliveryOrderInfo(fresh.map((order) => order.id)))
       // The open tables ride along with the feed, so the board shows who is
       // sitting down. Opening and closing a table belongs to the tables screen.
       setOpenTables(await listOpenTables())
@@ -100,6 +106,15 @@ export default function BaristaDashboardPage() {
     }
   }, [navigate, refresh, p])
 
+  async function handleConfirmDelivery(order: OrderWithItems) {
+    try {
+      await confirmDeliveryOrder(order.id)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تأكيد الطلب')
+    }
+  }
+
   async function handleAdvance(order: OrderWithItems) {
     try {
       await advanceOrderStatus(order.id, order.status)
@@ -133,7 +148,7 @@ export default function BaristaDashboardPage() {
       <StaffNav admin={admin} role={role} />
       <OrderNotificationCenter orders={orders} />
 
-      {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} onDone={() => setPrintJob(null)} />}
+      {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} delivery={printJob.delivery} onDone={() => setPrintJob(null)} />}
 
       {platformAdmin && (
         <div className="mb-4">
@@ -179,7 +194,14 @@ export default function BaristaDashboardPage() {
 
               <div className="flex flex-col gap-2">
                 {inColumn.map((order) => (
-                  <OrderCard key={order.id} order={order} onAdvance={() => handleAdvance(order)} onPrint={() => setPrintJob({ order, nonce: Date.now() })} />
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    delivery={deliveryInfo[order.id] ?? null}
+                    onConfirm={() => void handleConfirmDelivery(order)}
+                    onAdvance={() => handleAdvance(order)}
+                    onPrint={() => setPrintJob({ order, delivery: deliveryInfo[order.id] ?? null, nonce: Date.now() })}
+                  />
                 ))}
                 {inColumn.length === 0 && (
                   <p className="text-[12px] text-cream/30 text-center py-6">لا توجد طلبات</p>
@@ -194,10 +216,13 @@ export default function BaristaDashboardPage() {
   )
 }
 
-function OrderCard({ order, onAdvance, onPrint }: { order: OrderWithItems; onAdvance: () => void; onPrint: () => void }) {
+function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: OrderWithItems; delivery: DeliveryOrderInfo | null; onConfirm: () => void; onAdvance: () => void; onPrint: () => void }) {
   const advanceLabel = ADVANCE_LABEL[order.status]
   const nextIndex = ORDER_STATUS_SEQUENCE.indexOf(order.status) + 1
-  const canAdvance = nextIndex < ORDER_STATUS_SEQUENCE.length
+  // A delivery order is not prepared until the staff have called the customer and
+  // pressed confirm. The server refuses the move as well, so this only saves a tap.
+  const waitingConfirm = Boolean(delivery) && delivery?.delivery_confirmed === false
+  const canAdvance = nextIndex < ORDER_STATUS_SEQUENCE.length && !waitingConfirm
 
   return (
     <div className="rounded-lg bg-teal-800/60 border border-white/5 p-3 print:text-black print:bg-white">
@@ -206,6 +231,9 @@ function OrderCard({ order, onAdvance, onPrint }: { order: OrderWithItems; onAdv
           {order.display_code}
         </span>
         <span className="flex items-center gap-1.5">
+          {delivery ? (
+            <span className="rounded-md bg-emerald-300/25 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-100">دليفري</span>
+          ) : null}
           {order.table_number ? (
             <span className="rounded-md bg-gold-300/20 px-1.5 py-0.5 text-[11px] font-extrabold text-gold-200">طاولة {order.table_number}</span>
           ) : null}
@@ -225,12 +253,44 @@ function OrderCard({ order, onAdvance, onPrint }: { order: OrderWithItems; onAdv
         ))}
       </div>
 
+      {delivery && (
+        <div className="mb-2 rounded-lg bg-teal-950/40 px-2 py-1.5 text-[11.5px] leading-5 text-cream/85">
+          {waitingConfirm && <p className="mb-1 rounded-md bg-amber-300/20 px-1.5 py-0.5 text-[10.5px] font-extrabold text-amber-100">بانتظار التأكيد — كلّم العميل الأول</p>}
+          <p className="font-bold text-cream">{delivery.customer_name}</p>
+          {delivery.customer_phone && (
+            <a href={'tel:' + delivery.customer_phone} dir="ltr" className="inline-flex items-center gap-1 font-bold text-gold-200">
+              <Phone className="h-3 w-3" aria-hidden="true" /> {delivery.customer_phone}
+            </a>
+          )}
+          {delivery.customer_address && <p className="mt-0.5">{delivery.customer_address}</p>}
+          <p className="text-cream/60">
+            {delivery.delivery_area}
+            {delivery.delivery_fee ? ' · توصيل ' + delivery.delivery_fee + ' ج.م' : ''}
+            {delivery.payment_method === 'vodafone_cash' ? ' · فودافون كاش' : ' · كاش'}
+          </p>
+          {delivery.customer_location && (
+            <a href={mapLink(delivery.customer_location)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-300/20 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-100">
+              <MapPin className="h-3 w-3" aria-hidden="true" /> افتح اللوكيشن
+            </a>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center justify-between mb-2">
         <StatusBadge status={order.status} />
         <span className="font-bold text-sm text-gold-200">{order.total_amount} ج.م</span>
       </div>
 
       <div className="flex gap-1.5">
+        {waitingConfirm && (
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="flex-1 rounded-full bg-emerald-400 py-1.5 text-xs font-extrabold text-teal-950 active:scale-95"
+          >
+            تأكيد الطلب
+          </button>
+        )}
         {canAdvance && advanceLabel && (
           <button
             type="button"
