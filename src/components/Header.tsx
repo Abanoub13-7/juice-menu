@@ -1,16 +1,31 @@
-import { Search, MapPin, Languages } from 'lucide-react'
+import { Search, MapPin, Languages, ClipboardList, Utensils } from 'lucide-react'
 import { useShopLogo, useStoreConfig } from '../context/ShopContext'
 import { useLanguage } from '../lib/language'
 
 interface HeaderProps {
   onSearchOpen: () => void
   onStoreInfoOpen: () => void
+  /** The table this phone is ordering from, when it came in on a table code. */
+  tableNumber?: number | null
+  /** Orders this phone placed, when there are any to look back at. */
+  ordersCount?: number
+  ordersOpen?: boolean
+  onOrdersOpen?: () => void
+  ordersButtonRef?: React.Ref<HTMLButtonElement>
 }
 
-export default function Header({ onSearchOpen, onStoreInfoOpen }: HeaderProps) {
+export default function Header({
+  onSearchOpen,
+  onStoreInfoOpen,
+  tableNumber = null,
+  ordersCount = 0,
+  ordersOpen = false,
+  onOrdersOpen,
+  ordersButtonRef,
+}: HeaderProps) {
   const storeConfig = useStoreConfig()
   const logo = useShopLogo()
-  const { t, pick, toggle, lang } = useLanguage()
+  const { t, tf, pick, toggle, lang } = useLanguage()
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6">
@@ -63,11 +78,36 @@ export default function Header({ onSearchOpen, onStoreInfoOpen }: HeaderProps) {
           </button>
         </div>
       </div>
+      {/* The shop's address, and on the same line the two things a guest at a table needs:
+          the table the order will go to and the orders they already sent. Both are chips on
+          this line rather than bars of their own, so the menu starts that much higher, and
+          they stay on screen because the header is sticky. */}
       <div className="mx-auto flex max-w-6xl items-center gap-1.5 px-3 pb-2 text-[11px] text-muted-55 sm:px-6">
-        <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+        <MapPin className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
         {/* The address follows the language like the name does: the English line when the shop
             has one and the menu is in English, the Arabic one otherwise. */}
-        <span className="line-clamp-2 min-w-0 sm:line-clamp-1">{pick(storeConfig.addressEn, storeConfig.address)}</span>
+        <span className="min-w-0 flex-1 truncate">{pick(storeConfig.addressEn, storeConfig.address)}</span>
+        {tableNumber ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-94b px-2 py-0.5 text-[10px] font-extrabold text-brand-strong">
+            <Utensils className="h-3 w-3" aria-hidden="true" />
+            {tf('tableChip', { n: String(tableNumber) })}
+          </span>
+        ) : null}
+        {ordersCount > 0 && onOrdersOpen ? (
+          <button
+            ref={ordersButtonRef}
+            type="button"
+            onClick={onOrdersOpen}
+            aria-haspopup="dialog"
+            aria-expanded={ordersOpen}
+            aria-label={`${t('previousOrders')} · ${ordersCount}`}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-86 bg-white px-2 py-0.5 text-[10px] font-bold text-brand-strong transition-colors hover:bg-paper-95 active:scale-95"
+          >
+            <ClipboardList className="h-3 w-3" aria-hidden="true" />
+            {t('previousOrdersShort')}
+            <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-brand-94b px-1 text-[10px] font-extrabold text-brand-strong">{ordersCount}</span>
+          </button>
+        ) : null}
       </div>
     </header>
   )

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ClipboardList, Download } from 'lucide-react'
-import TableStateDialog from '../components/TableStateDialog'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -15,7 +14,7 @@ import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { shopAccess, type ShopRole } from '../lib/staff'
-import { closeTable, listOpenTables, TableError, type ShopTable } from '../lib/tables'
+import { listOpenTables, type ShopTable } from '../lib/tables'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
   new: 'ابدأ التحضير',
@@ -33,7 +32,6 @@ export default function BaristaDashboardPage() {
   const [admin, setAdmin] = useState(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
-  const [closingTable, setClosingTable] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showReport, setShowReport] = useState(false)
   const [printJob, setPrintJob] = useState<{ order: OrderWithItems; nonce: number } | null>(null)
@@ -44,23 +42,13 @@ export default function BaristaDashboardPage() {
       const fresh = await listOrders()
       setOrders(fresh)
       // The open tables ride along with the feed, so the board shows who is
-      // sitting down and can close a table once the guests leave.
+      // sitting down. Opening and closing a table belongs to the tables screen.
       setOpenTables(await listOpenTables())
       setError(null)
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
     }
   }, [])
-
-  const handleCloseTable = useCallback(async (tableNumber: number) => {
-    setClosingTable(null)
-    try {
-      await closeTable(tableNumber)
-      await refresh()
-    } catch (err) {
-      setError(err instanceof TableError ? err.userMessage : 'تعذر إغلاق الطاولة')
-    }
-  }, [refresh])
 
   useEffect(() => {
     let unsubscribeFeed: (() => void) | undefined
@@ -181,14 +169,6 @@ export default function BaristaDashboardPage() {
               <div key={table.table_number} className="flex items-center gap-2 rounded-xl bg-teal-800/70 px-2.5 py-1.5">
                 <span className="text-[13px] font-bold text-gold-200">طاولة {table.table_number}</span>
                 <span className="text-[11px] text-cream/50">{table.orders_count} طلب</span>
-                <button
-                  type="button"
-                  onClick={() => setClosingTable(table.table_number)}
-                  aria-label={`إغلاق طاولة ${table.table_number}`}
-                  className="rounded-full border border-clay-500/50 px-2 py-0.5 text-[11px] font-extrabold text-clay-200 active:scale-95"
-                >
-                  إغلاق الطاولة
-                </button>
               </div>
             ))}
           </div>
@@ -220,14 +200,6 @@ export default function BaristaDashboardPage() {
       </>
       )}
 
-      {closingTable !== null && (
-        <TableStateDialog
-          tableNumber={closingTable}
-          mode="close"
-          onCancel={() => setClosingTable(null)}
-          onConfirm={() => void handleCloseTable(closingTable)}
-        />
-      )}
     </div>
   )
 }

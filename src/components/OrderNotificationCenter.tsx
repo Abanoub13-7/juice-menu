@@ -39,12 +39,32 @@ function playAlert() {
   window.setTimeout(() => void context.close(), 1200)
 }
 
+/** True when the phone asks for less motion: the alert then arrives and leaves
+ *  without travelling, instead of animating. */
+function usePrefersReducedMotion() {
+  const [reduce, setReduce] = useState(false)
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setReduce(query.matches)
+    sync()
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
+  }, [])
+  return reduce
+}
+
+type Swipe = { id: string; deltaX: number; dragging: boolean; pointerId: number }
+
 export default function OrderNotificationCenter({ orders: suppliedOrders }: Props) {
   const [fetchedOrders, setFetchedOrders] = useState<OrderWithItems[]>([])
   const [notices, setNotices] = useState<Notice[]>([])
   const [soundPanelOpen, setSoundPanelOpen] = useState(false)
-  const [activeSwipe, setActiveSwipe] = useState<{ id: string; startX: number; deltaX: number; pointerId: number } | null>(null)
-  const activeSwipeRef = useRef<{ id: string; startX: number; deltaX: number; pointerId: number } | null>(null)
+  const [activeSwipe, setActiveSwipe] = useState<Swipe | null>(null)
+  // The finger's own speed, so a quick flick carries the alert away even when it
+  // has not travelled far. Smoothed over the last few samples, never a single one.
+  const swipeRef = useRef<{ id: string; startX: number; lastX: number; lastT: number; velocity: number; pointerId: number } | null>(null)
+  const settleTimer = useRef<number | null>(null)
+  const reduceMotion = usePrefersReducedMotion()
   const [dismissedNotices, setDismissedNotices] = useState<Record<string, number>>({})
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try { return scopedGet(SOUND_KEY) !== 'off' } catch { return true }
@@ -174,6 +194,27 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
 
   function dismissNotice(id: string) {
     setNotices((current) => current.filter((item) => item.id !== id))
+    setDismissedNotices((items) => { const next = { ...items }; delete next[id]; return next })
+  }
+
+  /** Leaves the way a phone notification does: a smooth slide out, then gone. */
+  function dismissWithMotion(id: string, direction: 1 | -1) {
+    if (reduceMotion) {
+      dismissNotice(id)
+      return
+    }
+    setDismissedNotices((items) => ({ ...items, [id]: direction }))
+    window.setTimeout(() => dismissNotice(id), 320)
+  }
+
+  /** Back to rest when the drag was not enough to count. */
+  function settleBack(id: string, pointerId: number) {
+    setActiveSwipe({ id, deltaX: 0, dragging: false, pointerId })
+    if (settleTimer.current) window.clearTimeout(settleTimer.current)
+    settleTimer.current = window.setTimeout(() => {
+      setActiveSwipe((current) => (current && current.id === id ? null : current))
+      settleTimer.current = null
+    }, 420)
   }
 
   return (
@@ -220,52 +261,78 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
               role="status"
               style={{
                 transform: dismissedNotices[notice.id]
-                  ? `translate3d(${dismissedNotices[notice.id] * 120}%, 0, 0)`
+                  ? `translate3d(${dismissedNotices[notice.id] * 110}%, 0, 0)`
                   : activeSwipe?.id === notice.id
                     ? `translate3d(${activeSwipe.deltaX}px, 0, 0)`
                     : undefined,
-                opacity: dismissedNotices[notice.id] ? 0 : activeSwipe?.id === notice.id ? Math.max(0.45, 1 - Math.abs(activeSwipe.deltaX) / 320) : 1,
-                transition: activeSwipe?.id === notice.id ? 'none' : 'transform 220ms cubic-bezier(.2,.8,.2,1), opacity 220ms ease',
-                willChange: activeSwipe?.id === notice.id || Boolean(dismissedNotices[notice.id]) ? 'transform, opacity' : undefined,
+                opacity: dismissedNotices[notice.id] ? 0 : 1,
+                // Under the finger the alert tracks it exactly; released, it either glides
+                // back to rest or continues off the screen. No overshoot, no bounce.
+                transition: reduceMotion
+                  ? 'none'
+                  : activeSwipe?.id === notice.id && activeSwipe.dragging
+                    ? 'none'
+                    : dismissedNotices[notice.id]
+                      ? 'transform 300ms cubic-bezier(.32,.72,0,1), opacity 260ms ease-out'
+                      : 'transform 340ms cubic-bezier(.22,1,.36,1)',
+                willChange: activeSwipe?.id === notice.id || dismissedNotices[notice.id] ? 'transform, opacity' : undefined,
               }}
               onPointerDown={(event) => {
                 if (event.button !== 0) return
-                const swipe = { id: notice.id, startX: event.clientX, deltaX: 0, pointerId: event.pointerId }
-                activeSwipeRef.current = swipe
+                const now = performance.now()
+                swipeRef.current = {
+                  id: notice.id,
+                  startX: event.clientX,
+                  lastX: event.clientX,
+                  lastT: now,
+                  velocity: 0,
+                  pointerId: event.pointerId,
+                }
                 event.currentTarget.setPointerCapture(event.pointerId)
-                setActiveSwipe(swipe)
+                if (settleTimer.current) { window.clearTimeout(settleTimer.current); settleTimer.current = null }
+                setActiveSwipe({ id: notice.id, deltaX: 0, dragging: true, pointerId: event.pointerId })
               }}
               onPointerMove={(event) => {
-                const current = activeSwipeRef.current
+                const current = swipeRef.current
                 if (!current || current.id !== notice.id || current.pointerId !== event.pointerId) return
-                const next = { ...current, deltaX: event.clientX - current.startX }
-                activeSwipeRef.current = next
-                setActiveSwipe(next)
+                const now = performance.now()
+                const elapsed = now - current.lastT
+                if (elapsed > 0) {
+                  // A moving average, so one jittery sample cannot fling the alert away.
+                  const instant = (event.clientX - current.lastX) / elapsed
+                  current.velocity = current.velocity * 0.7 + instant * 0.3
+                  current.lastX = event.clientX
+                  current.lastT = now
+                }
+                setActiveSwipe({ id: notice.id, deltaX: event.clientX - current.startX, dragging: true, pointerId: event.pointerId })
               }}
               onPointerUp={(event) => {
-                const current = activeSwipeRef.current
+                const current = swipeRef.current
                 if (!current || current.id !== notice.id || current.pointerId !== event.pointerId) return
                 const deltaX = event.clientX - current.startX
-                activeSwipeRef.current = null
-                setActiveSwipe(null)
-                if (Math.abs(deltaX) > 64) {
-                  setDismissedNotices((items) => ({ ...items, [notice.id]: deltaX > 0 ? 1 : -1 }))
-                  window.setTimeout(() => {
-                    dismissNotice(notice.id)
-                    setDismissedNotices((items) => { const next = { ...items }; delete next[notice.id]; return next })
-                  }, 220)
+                const velocity = current.velocity
+                const width = event.currentTarget.getBoundingClientRect().width || 320
+                swipeRef.current = null
+                const direction: 1 | -1 = deltaX === 0 ? (velocity >= 0 ? 1 : -1) : deltaX > 0 ? 1 : -1
+                const flung = Math.abs(velocity) > 0.45 && velocity * direction > 0 && Math.abs(deltaX) > 16
+                const travelled = Math.abs(deltaX) > Math.min(120, width * 0.32)
+                if (flung || travelled) {
+                  setActiveSwipe(null)
+                  dismissWithMotion(notice.id, direction)
+                } else {
+                  settleBack(notice.id, event.pointerId)
                 }
               }}
               onPointerCancel={(event) => {
-                if (activeSwipeRef.current?.id === notice.id && activeSwipeRef.current.pointerId === event.pointerId) {
-                  activeSwipeRef.current = null
-                  setActiveSwipe(null)
+                if (swipeRef.current?.id === notice.id && swipeRef.current.pointerId === event.pointerId) {
+                  swipeRef.current = null
+                  settleBack(notice.id, event.pointerId)
                 }
               }}
               onLostPointerCapture={(event) => {
-                if (activeSwipeRef.current?.id === notice.id && activeSwipeRef.current.pointerId === event.pointerId) {
-                  activeSwipeRef.current = null
-                  setActiveSwipe(null)
+                if (swipeRef.current?.id === notice.id && swipeRef.current.pointerId === event.pointerId) {
+                  swipeRef.current = null
+                  settleBack(notice.id, event.pointerId)
                 }
               }}
             >
@@ -292,7 +359,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
                     <span className="font-bold text-brand-17">{notice.total} ج.م</span>
                   </div>
                 </div>
-                <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => dismissNotice(notice.id)} aria-label="إغلاق التنبيه" className="rounded-full p-2 text-muted-47 transition hover:bg-black/5 hover:text-brand-17"><X className="h-4 w-4" aria-hidden="true" /></button>
+                <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => dismissWithMotion(notice.id, 1)} aria-label="إغلاق التنبيه" className="rounded-full p-2 text-muted-47 transition hover:bg-black/5 hover:text-brand-17"><X className="h-4 w-4" aria-hidden="true" /></button>
               </div>
               <div className="flex items-center gap-2 border-t border-line-88 bg-paper-95b px-4 py-2 text-[11px] text-muted-43b">
                 <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
@@ -303,7 +370,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
           ))}
         </div>
       )}
-      <style>{`@keyframes order-alert-enter { from { opacity: 0; transform: translateY(-12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } } .order-alert-enter { animation: order-alert-enter .28s ease-out both; } @media (prefers-reduced-motion: reduce) { .order-alert-enter { animation: none; } }`}</style>
+      <style>{`@keyframes order-alert-enter { from { opacity: 0; transform: translate3d(0, -14px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } } .order-alert-enter { animation: order-alert-enter 340ms cubic-bezier(.22,1,.36,1) both; } @media (prefers-reduced-motion: reduce) { .order-alert-enter { animation: none; } }`}</style>
     </>
   )
 }
