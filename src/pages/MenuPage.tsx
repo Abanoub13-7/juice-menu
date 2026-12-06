@@ -273,7 +273,7 @@ export default function MenuPage() {
                   className="ms-2 mt-6 inline-flex items-center gap-2 rounded-full border border-white/40 px-5 py-3 text-sm font-extrabold text-on-hero active:scale-95"
                 >
                   <Bike className="h-4 w-4" aria-hidden="true" />
-                  {delivery.name || 'توصيل'}
+                  {pick('Delivery', delivery.name || 'توصيل')}
                   {delivery.today?.open_now === false && (
                     <span className="text-[11px] font-bold opacity-80">
                       {deliveryOpening
