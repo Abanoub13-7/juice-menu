@@ -219,6 +219,15 @@ export default function OrderPage() {
               {t('printSave')}
             </button>
           </div>
+          {/* The guest lands here after ordering and the only other exit is the
+              browser's back button. */}
+          <button
+            type="button"
+            onClick={() => navigate(p('menu'))}
+            className="mt-2 w-full rounded-full py-2 text-center text-[13px] font-bold text-brand-strong active:scale-95"
+          >
+            {lang === 'en' ? 'Back to the menu' : 'رجوع للمنيو'}
+          </button>
         </div>
       </div>
     </div>

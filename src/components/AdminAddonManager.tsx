@@ -123,8 +123,9 @@ export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (mess
             {loading ? 'بنحمّل الإضافات...' : `${addons.length} ${addons.length === 1 ? 'إضافة' : 'إضافات'} · ${live} ظاهرة للزوار`} · دوس على أي إضافة تفتح تفاصيلها
           </p>
         </div>
-        <button type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث الإضافات" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#526157] disabled:opacity-50">
+        <button type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث الإضافات" className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#526157] disabled:opacity-50">
           <RefreshCw className={'h-4 w-4 ' + (loading ? 'animate-spin' : '')} />
+          <span>تحديث</span>
         </button>
       </div>
 
@@ -140,7 +141,7 @@ export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (mess
             {sizes.map((size) => {
               const off = blockedSizes.includes(size)
               return (
-                <button key={size} type="button" onClick={() => (off ? void toggleBlockedSize(size) : setConfirmSize(size))} disabled={savingId === '__sizes__'} aria-pressed={off} aria-label={off ? `رجّع الإضافات على مقاس ${size}` : `بدون إضافات على مقاس ${size}`} className={'min-h-8 rounded-full border px-2.5 text-[11px] font-bold disabled:opacity-50 ' + (off ? 'border-[#c5683e] bg-[#fff0e7] text-[#c5683e]' : 'border-[#e5ded1] bg-white text-[#526157]')}>
+                <button key={size} type="button" onClick={() => (off ? void toggleBlockedSize(size) : setConfirmSize(size))} disabled={savingId === '__sizes__'} aria-pressed={off} aria-label={off ? `رجّع الإضافات على مقاس ${size}` : `بدون إضافات على مقاس ${size}`} className={'min-h-8 rounded-full border px-2.5 text-[11px] font-bold disabled:opacity-50 ' + (off ? 'border-[#e8e0d2] bg-[#f7f5f0] text-[#9a8f7e]' : 'border-[#2f805e] bg-[#eaf4ee] text-[#2f805e]')}>
                   {off ? `${size} — موقوفة` : size}
                 </button>
               )
