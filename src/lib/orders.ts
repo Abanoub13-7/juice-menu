@@ -130,12 +130,18 @@ export function subscribeToOrder(token: string, onChange: (order: OrderWithItems
 /** Fetches the most recent orders (all statuses) for this shop, newest first — the barista dashboard's main feed.
  *  Requires a signed-in session that is a member of the shop: `list_orders_shop`
  *  checks `shop_members` server-side, so a logged-out visitor gets an error
- *  instead of someone else's orders. The browser never reads the tables directly. */
-export async function listOrders(limit = 100): Promise<OrderWithItems[]> {
+ *  instead of someone else's orders. The browser never reads the tables directly.
+ *
+ *  `finalSince` keeps yesterday's finished work off the board: when it is given, an
+ *  order that is already completed or delivered comes back only if it was created at
+ *  or after it. The board passes the start of the current trading day; a caller that
+ *  omits it gets every order, which is what the cashier's queue wants. */
+export async function listOrders(limit = 100, finalSince?: string | null): Promise<OrderWithItems[]> {
   const client = requireClient()
   const { data, error } = await client.rpc('list_orders_shop', {
     p_shop_id: getActiveShopId(),
     p_limit: limit,
+    p_final_since: finalSince ?? null,
   })
 
   if (error) throw new OrderError('تعذر تحميل الطلبات', error.message)
@@ -191,10 +197,72 @@ export async function deleteOrder(orderId: string): Promise<string> {
   return String(data ?? '')
 }
 
-export async function deleteCompletedOrders(): Promise<number> {
-  const { data, error } = await requireClient().rpc('admin_delete_completed_orders', {
+/** The archive keeps this many months of completed orders before the cleanup offers to
+ *  delete them. One number: the button's text, the confirm dialog and the database
+ *  call all read it, so they cannot disagree about the window. */
+export const ARCHIVE_RETENTION_MONTHS = 3
+
+/** One page of «كل الطلبات». */
+export const ARCHIVE_PAGE_SIZE = 50
+
+export interface ArchiveOrderRow {
+  id: string
+  display_code: string
+  created_at: string
+  channel: string | null
+  table_number: number | null
+  customer_name: string | null
+  customer_phone: string | null
+  total_amount: number
+  status: OrderStatus
+  /** The staff member who last moved the order, or the driver link when the delivery
+   *  was the one that moved it. Null for orders older than the audit table. */
+  handled_by: string | null
+}
+
+export interface ArchiveQuery {
+  /** ISO instants, already resolved to trading-day boundaries by the caller. */
+  from?: string | null
+  to?: string | null
+  status?: OrderStatus | null
+  channel?: string | null
+  search?: string | null
+}
+
+/** Read-only: one page of the shop's orders, newest first, with the total behind the
+ *  current filter. `list_orders_archive` checks the membership server-side. */
+export async function listOrderArchive(
+  query: ArchiveQuery,
+  offset = 0,
+  limit = ARCHIVE_PAGE_SIZE,
+): Promise<{ total: number; rows: ArchiveOrderRow[] }> {
+  const client = requireClient()
+  const search = query.search?.trim()
+  const { data, error } = await client.rpc('list_orders_archive', {
     p_shop_id: getActiveShopId(),
+    p_from: query.from ?? null,
+    p_to: query.to ?? null,
+    p_status: query.status ?? null,
+    p_channel: query.channel ?? null,
+    p_search: search ? search : null,
+    p_limit: limit,
+    p_offset: offset,
   })
-  if (error) throw new OrderError('تعذر حذف الطلبات المكتملة', error.message)
+  if (error) throw new OrderError('تعذر تحميل الطلبات', error.message)
+  const payload = (data ?? {}) as { total?: number; rows?: ArchiveOrderRow[] }
+  return { total: Number(payload.total ?? 0), rows: payload.rows ?? [] }
+}
+
+/** Deletes the shop's completed orders older than the retention window, and answers
+ *  how many went. Only the shop's owner or the platform admin: the database refuses
+ *  everyone else, and it never touches an order that is not completed. These rows are
+ *  the shop's revenue history, so the CSV exported just before this call is the record
+ *  that outlives them. */
+export async function deleteOldCompletedOrders(months = ARCHIVE_RETENTION_MONTHS): Promise<number> {
+  const { data, error } = await requireClient().rpc('delete_completed_orders_older_than', {
+    p_shop_id: getActiveShopId(),
+    p_months: months,
+  })
+  if (error) throw new OrderError('تعذر حذف الطلبات القديمة', error.message)
   return Number(data ?? 0)
 }

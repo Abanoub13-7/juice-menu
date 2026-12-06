@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Download } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
-import { advanceOrderStatus, deleteCompletedOrders, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
+import { advanceOrderStatus, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
+import { startOfBusinessDay, todayInBusinessZone } from '../lib/dailyReport'
 import type { OrderStatus, OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR, nextOrderStatus } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
@@ -55,7 +56,11 @@ export default function BaristaDashboardPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const fresh = await listOrders()
+      // The board carries the work still in hand, plus the finished orders of the
+      // trading day it is in. Yesterday's completed and delivered orders are history:
+      // they live in «كل الطلبات» now, and the board is what the staff work from.
+      const finalSince = startOfBusinessDay(todayInBusinessZone()).toISOString()
+      const fresh = await listOrders(100, finalSince)
       // The order feed carries no channel, so the delivery details say which orders
       // came from outside. An online order waits at the cashier: the board reads only
       // what the cashier confirmed, and a cancelled order is not work either.
@@ -156,22 +161,6 @@ export default function BaristaDashboardPage() {
     }
   }
 
-  async function handleDeleteCompleted() {
-    const typed = window.prompt('هيتحذف كل الطلبات المكتملة في المحل نهائيًا ومش هينفع نرجّعها.\nاكتب كلمة «حذف» للتأكيد.')
-    if (typed === null) return
-    if (typed.trim() !== 'حذف') {
-      setError('التأكيد مش مطابق، مفيش حاجة اتحذفت')
-      return
-    }
-    try {
-      const removed = await deleteCompletedOrders()
-      await refresh()
-      window.alert(`تم حذف ${removed} طلب مكتمل`)
-    } catch (err) {
-      setError(err instanceof OrderError ? err.userMessage : 'تعذر حذف الطلبات المكتملة')
-    }
-  }
-
   if (!isSupabaseConfigured) {
     return <Centered>لوحة الباريستا غير متاحة — لم يتم ربط قاعدة البيانات بعد (راجع README)</Centered>
   }
@@ -224,7 +213,12 @@ export default function BaristaDashboardPage() {
           return (
             <div key={status} className="rounded-xl bg-white/[0.045] border border-white/5 p-3">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-bold text-sm">{ORDER_STATUS_LABELS_AR[status]}</h2>
+                <h2 className="font-bold text-sm">
+                  {ORDER_STATUS_LABELS_AR[status]}
+                  {(status === 'completed' || status === 'delivered') && (
+                    <span className="ms-1 text-[10px] font-normal text-[#eef6ea]/40">النهارده</span>
+                  )}
+                </h2>
                 <span className="text-[11px] text-[#eef6ea]/40">{inColumn.length}</span>
               </div>
 
@@ -245,9 +239,6 @@ export default function BaristaDashboardPage() {
                 ))}
                 {inColumn.length === 0 && (
                   <p className="text-[12px] text-[#eef6ea]/30 text-center py-6">لا توجد طلبات</p>
-                )}
-                {status === 'completed' && platformAdmin && (
-                  <button type="button" onClick={() => void handleDeleteCompleted()} className="mt-1 min-h-9 w-full rounded-lg border border-white/10 px-2 text-[11px] font-bold text-[#eef6ea]/35 transition hover:bg-white/5 hover:text-[#ff9b9b]">حذف كل الطلبات المكتملة</button>
                 )}
               </div>
             </div>
