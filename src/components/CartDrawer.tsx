@@ -48,6 +48,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const [payment, setPayment] = useState<'cash' | 'vodafone_cash'>(delivery?.payment_cash === false ? 'vodafone_cash' : 'cash')
   const [location, setLocation] = useState<DeliveryLocation | null>(null)
   const [locating, setLocating] = useState(false)
+  // A point counts only after the guest confirms it: a thumb scrolling the sheet
+  // used to be able to move the map and change the address under them.
+  const [placeConfirmed, setPlaceConfirmed] = useState(false)
   const [locError, setLocError] = useState<string | null>(null)
   const [when, setWhen] = useState<'asap' | 'later'>('asap')
   const [slot, setSlot] = useState('')
@@ -103,6 +106,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocation({ lat: Number(position.coords.latitude.toFixed(6)), lng: Number(position.coords.longitude.toFixed(6)) })
+        setPlaceConfirmed(false)
         setLocating(false)
       },
       () => {
@@ -125,6 +129,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       }
       if (address.trim().length < 5) return setError(L('اكتب العنوان بالتفصيل', 'Enter the full address'))
       if (!areaId && !location) return setError(L('اختار المنطقة أو ابعت مكانك', 'Choose your area or share your pin'))
+      if (location && !placeConfirmed) return setError(L('أكّد المكان على الخريطة الأول', 'Confirm your point on the map first'))
       if (outsideRange) return setError(L('العنوان ده بره نطاق التوصيل', 'This address is outside the delivery range'))
       if (belowMinimum) return setError(L('الطلب أقل من الحد الأدنى للتوصيل', 'Order is below the delivery minimum'))
       if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
@@ -169,7 +174,12 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     }
   }
 
-  const canSubmit = !submitting && !outsideRange && !belowMinimum && isSupabaseConfigured && (mode === 'delivery' ? openNow : Boolean(tableSession))
+  const canSubmit =
+    !submitting &&
+    !outsideRange &&
+    !belowMinimum &&
+    isSupabaseConfigured &&
+    (mode === 'delivery' ? openNow && (!location || placeConfirmed) : Boolean(tableSession))
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('cartReview')} className="fixed inset-0 z-40 flex flex-col justify-end bg-ink/45 sm:items-center sm:justify-center sm:p-6">
@@ -338,8 +348,22 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                   shop={shopPoint}
                   bands={mapBands}
                   value={location}
+                  // Saved points belong to this shop, on this device only.
+                  rememberKey={`jm.deliveryPoints.${window.location.pathname}`}
+                  priceFor={(point) => {
+                    const km = distanceKm(shopPoint, point)
+                    const band = [...areas]
+                      .filter((item) => Number(item.radius_km ?? 0) > 0)
+                      .sort((a, b) => Number(a.radius_km) - Number(b.radius_km))
+                      .find((item) => km <= Number(item.radius_km))
+                    return band ? { km, fee: Number(band.fee ?? 0) } : null
+                  }}
+                  locked={placeConfirmed}
+                  onConfirm={() => setPlaceConfirmed(true)}
+                  onUnlock={() => setPlaceConfirmed(false)}
                   onPick={(point) => {
                     setLocation(point)
+                    setPlaceConfirmed(false)
                     setLocError(null)
                   }}
                 />
@@ -357,7 +381,14 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                   <span className="text-[11.5px] font-bold text-brand-strong">
                     {pinKm != null ? `${pinKm.toFixed(1)} ${L('كم', 'km')} · ${money(fee)}` : L('الأجرة بتتحدد من النقطة', 'The fee comes from the point')}
                   </span>
-                  <button type="button" onClick={() => setLocation(null)} className="shrink-0 rounded-full border border-brand-strong/30 px-2 py-1 text-[10.5px] font-bold text-brand-strong">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocation(null)
+                      setPlaceConfirmed(false)
+                    }}
+                    className="shrink-0 rounded-full border border-brand-strong/30 px-2 py-1 text-[10.5px] font-bold text-brand-strong"
+                  >
                     {L('إزالة', 'Remove')}
                   </button>
                 </div>
