@@ -19,6 +19,7 @@ import {
   groupCatalogProducts,
   setProductActive,
   setProductSeasonalPrice,
+  setProductPosition,
   setSizeActive,
   updateCatalogPrice,
   updateCatalogProduct,
@@ -35,9 +36,9 @@ import { useShop, useShopPath } from '../context/ShopContext'
 import { shopAccess, type ShopRole } from '../lib/staff'
 
 type SizeDraft = { id: number; size: string; price: string }
-type CategoryChoice = { id: string; name: string; subcategories: { id: string; name: string }[] }
+type CategoryChoice = { id: string; name: string; subcategories: { id: string; name: string }[]; products: { id: string; name: string }[] }
 
-const fallbackCategories: CategoryChoice[] = menu.map((category) => ({ id: category.id, name: category.name, subcategories: category.subcategories ?? [] }))
+const fallbackCategories: CategoryChoice[] = menu.map((category) => ({ id: category.id, name: category.name, subcategories: category.subcategories ?? [], products: [] }))
 
 function friendlyCatalogError(error: unknown, fallback: string) {
   if (!(error instanceof CatalogError)) return fallback
@@ -69,14 +70,6 @@ export default function AdminMenuPage() {
   const [categoryId, setCategoryId] = useState(ALL)
   const [subcategoryId, setSubcategoryId] = useState(ALL)
   const [activeSection, setActiveSection] = useState<'categories' | 'products' | 'addons'>('products')
-  const productCategories = useMemo<CategoryChoice[]>(() => {
-    const source = managedCategories.length > 0 ? managedCategories : fallbackCategories
-    return source.map((category) => ({
-      id: category.id,
-      name: category.name,
-      subcategories: menu.find((item) => item.id === category.id)?.subcategories ?? [],
-    }))
-  }, [managedCategories])
   const navigate = useNavigate()
 
   async function refreshCatalog() {
@@ -154,6 +147,18 @@ export default function AdminMenuPage() {
   }, [navigate, p, shop.id])
 
   const allProducts = useMemo(() => groupCatalogProducts(rows), [rows])
+  const productCategories = useMemo<CategoryChoice[]>(() => {
+    const source = managedCategories.length > 0 ? managedCategories : fallbackCategories
+    return source.map((category) => ({
+      id: category.id,
+      name: category.name,
+      subcategories: menu.find((item) => item.id === category.id)?.subcategories ?? [],
+      // Where a new product can sit is decided by the products already in the category.
+      products: allProducts
+        .filter((product) => product.category_id === category.id)
+        .map((product) => ({ id: product.product_id, name: product.product_name })),
+    }))
+  }, [allProducts, managedCategories])
   // A stopped add-on is not offered to anyone, so it does not belong in the per-product list either.
   const activeAddons = useMemo(() => addons.filter((addon) => addon.is_active), [addons])
   // The real cup sizes in his catalog, cheapest first: the shop-wide switch can never invent a size.
@@ -578,6 +583,8 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
   const [seasonalPrice, setSeasonalPrice] = useState(false)
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '')
   const [subcategoryId, setSubcategoryId] = useState('')
+  // 'end' is where a new product always used to go; the rest is his choice.
+  const [place, setPlace] = useState('end')
   const [sizes, setSizes] = useState<SizeDraft[]>([{ id: 1, size: '', price: '' }])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -611,6 +618,11 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
       const createdRows = await createCatalogProduct({ productName: name.trim(), categoryId: category.id, categoryName: category.name, ingredients: ingredients.trim(), subcategoryId: subcategoryId || undefined, subcategoryName: subcategories.find((item) => item.id === subcategoryId)?.name, sizes: normalizedSizes })
       const generatedId = createdRows[0]?.product_id
       if (!generatedId) throw new Error('لم يتم إرجاع معرف المنتج من قاعدة البيانات')
+      if (place !== 'end') {
+        const ids = category.products.map((product) => product.id)
+        const wanted = place === 'start' ? 1 : ids.indexOf(place.slice(6)) + 2
+        await setProductPosition(generatedId, wanted).catch(() => undefined)
+      }
       if (seasonalPrice) await setProductSeasonalPrice(generatedId, true)
       if (nameEn.trim()) await saveProductEnglish({ productId: generatedId, nameEn, ingredientsEn, reviewed: true })
       setName(''); setIngredients(''); setNameEn(''); setIngredientsEn(''); enTouchedRef.current = false; setSeasonalPrice(false); setSizes([{ id: 1, size: '', price: '' }]); setOpen(false); setError(null); await onCreated(generatedId)
@@ -630,6 +642,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
         <label className="text-xs font-bold text-white/60">الاسم بالإنجليزي<span className="mr-1 text-[10px] font-normal text-[#ffcf8a]">(يُملأ تلقائيًا، عدّله لو غلط)</span><input value={nameEn} onChange={(event) => { enTouchedRef.current = true; setNameEn(event.target.value) }} dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 px-3 py-2 text-sm" /></label>
         <label className="text-xs font-bold text-white/60">الفئة<select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId('') }} className="mt-1 w-full rounded-xl border border-white/15 bg-white/[0.045] px-3 py-2 text-sm">{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {subcategories.length > 0 && <label className="text-xs font-bold text-white/60">التصنيف الفرعي<select value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-white/[0.045] px-3 py-2 text-sm"><option value="">بدون تصنيف فرعي</option>{subcategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        <label className="text-xs font-bold text-white/60">مكانه في الفئة<select value={place} onChange={(event) => setPlace(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-white/[0.045] px-3 py-2 text-sm"><option value="end">آخر الفئة</option><option value="start">أول الفئة</option>{category?.products.map((product) => <option key={product.id} value={`after:${product.id}`}>بعد: {product.name}</option>)}</select></label>
         <label className="text-xs font-bold text-white/60">المكونات<input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 px-3 py-2 text-sm" /></label>
         <label className="text-xs font-bold text-white/60">المكونات بالإنجليزي<input value={ingredientsEn} onChange={(event) => setIngredientsEn(event.target.value)} dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 px-3 py-2 text-sm" /></label>
         {name.trim() && translateMenuName(name).missing.length > 0 && <p className="text-[10px] text-[#ffcf8a] sm:col-span-2">كلمات لم تُترجم: {translateMenuName(name).missing.join('، ')} — اكتب الترجمة الصح في حقل الإنجليزي.</p>}

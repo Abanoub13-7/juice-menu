@@ -135,13 +135,13 @@ export default function StaffNav({ admin, role }: Props) {
           title="الطلبات — الصفحة الرئيسية للمحل"
           className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.06] text-[#8ee035]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.06] text-[#8ee035] sm:h-9 sm:w-9">
             {logoBroken
               ? <Store className="h-4 w-4" aria-hidden="true" />
               : <img src={logo} alt="" className="h-full w-full object-contain p-0.5" onError={() => setLogoBroken(true)} />}
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-display text-[17px] font-bold leading-tight text-[#eef6ea]">{storeConfig.nameAr}</span>
+            <span className="block truncate font-display text-[15px] font-bold leading-tight text-[#eef6ea] sm:text-[17px]">{storeConfig.nameAr}</span>
             {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
               <span dir="ltr" className="block truncate text-[10.5px] font-normal leading-tight text-[#7f9a88]">{storeConfig.nameEn}</span>
             )}
@@ -154,7 +154,7 @@ export default function StaffNav({ admin, role }: Props) {
               to="/platform"
               aria-label="لوحة المنصة"
               title="لوحة المنصة"
-              className="flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-2.5 text-[11.5px] font-bold text-[#cfe3d3]"
+              className="flex h-8 items-center gap-1.5 rounded-full border border-white/15 px-2 text-[11px] font-bold text-[#cfe3d3] sm:h-9 sm:px-2.5 sm:text-[11.5px]"
             >
               <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">المنصة</span>
@@ -164,7 +164,7 @@ export default function StaffNav({ admin, role }: Props) {
             to={p('')}
             aria-label="منيو المحل للزوار"
             title="منيو المحل للزوار"
-            className="flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-2.5 text-[11.5px] font-bold text-[#cfe3d3]"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-white/15 px-2 text-[11px] font-bold text-[#cfe3d3] sm:h-9 sm:px-2.5 sm:text-[11.5px]"
           >
             <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">المنيو</span>
@@ -174,7 +174,7 @@ export default function StaffNav({ admin, role }: Props) {
             onClick={() => void signOutBarista()}
             aria-label="تسجيل الخروج"
             title="تسجيل الخروج"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3] sm:h-9 sm:w-9"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>

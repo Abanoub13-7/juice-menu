@@ -6,7 +6,7 @@ import type { OrderWithItems } from '../types/order'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
 
 type Props = { orders?: OrderWithItems[] }
-type Notice = { id: string; code: string; createdAt: string; total: number; table: number | null }
+type Notice = { id: string; code: string; createdAt: string; total: number; table: number | null; count?: number }
 
 const SOUND_KEY = 'juice-menu-order-alert-sound'
 const SEEN_ORDERS_KEY = 'juice-menu-seen-order-ids'
@@ -153,15 +153,27 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     saveSeenOrderIds(nextKnown)
     setNotices((current) => {
       const existing = new Set(current.map((item) => item.id))
-      const added = freshOrders.filter((order) => !existing.has(order.id)).map((order) => ({
-        id: order.id,
-        code: order.display_code,
-        createdAt: order.created_at,
-        total: order.total_amount,
-        // The table is what the barista acts on; the code alone means looking it up.
-        table: order.table_number ?? null,
-      }))
-      return [...added, ...current].slice(0, 8)
+      // One card per order is right when one order lands. A browser that has been
+      // away comes back to several at once, and a stack of them covers the page, so
+      // a batch arrives as one card that says how many and shows the newest.
+      const added = freshOrders.length > 2
+        ? [{
+            id: `summary-${freshOrders[0].id}-${freshOrders.length}`,
+            code: freshOrders[freshOrders.length - 1].display_code,
+            createdAt: freshOrders[freshOrders.length - 1].created_at,
+            total: freshOrders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0),
+            table: null,
+            count: freshOrders.length,
+          }]
+        : freshOrders.filter((order) => !existing.has(order.id)).map((order) => ({
+            id: order.id,
+            code: order.display_code,
+            createdAt: order.created_at,
+            total: order.total_amount,
+            // The table is what the barista acts on; the code alone means looking it up.
+            table: order.table_number ?? null,
+          }))
+      return [...added, ...current].slice(0, 3)
     })
     if (soundEnabled) {
       pendingSounds.current += freshOrders.length
@@ -374,11 +386,11 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-display text-base font-extrabold">وصل طلب جديد!</p>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">طلب جديد</span>
+                    <p className="font-display text-base font-extrabold">{notice.count && notice.count > 1 ? `وصلت ${notice.count} طلبات جديدة` : 'وصل طلب جديد!'}</p>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">{notice.count && notice.count > 1 ? 'دفعة واحدة' : 'طلب جديد'}</span>
                   </div>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-36">
-                    <span>رقم الطلب <b dir="ltr" className="font-mono text-accent-ink-38">{notice.code}</b></span>
+                    <span>{notice.count && notice.count > 1 ? 'آخر طلب' : 'رقم الطلب'} <b dir="ltr" className="font-mono text-accent-ink-38">{notice.code}</b></span>
                     {notice.table ? (
                       <span className="rounded-md bg-emerald-700 px-2 py-0.5 text-[12px] font-extrabold text-white">طاولة {notice.table}</span>
                     ) : null}

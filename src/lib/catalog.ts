@@ -232,6 +232,20 @@ async function catalogMutation(name: string, args: Record<string, unknown>): Pro
   return parseCatalogResponse([data], null)[0]
 }
 
+/**
+ * Put a product at a chosen place among its category's products. 1 is the first
+ * place and null is the end. Only that category is renumbered, so nothing else in
+ * the catalog moves and every other product keeps its place.
+ */
+export async function setProductPosition(productId: string, position: number | null): Promise<void> {
+  const { error } = await requireClient().rpc('admin_set_product_position', {
+    p_product_id: productId,
+    p_position: position,
+    p_shop_id: getActiveShopId(),
+  })
+  if (error) throw new CatalogError('تعذر تحديد مكان المنتج', error.message)
+}
+
 export async function setProductSeasonalPrice(productId: string, seasonalPrice: boolean): Promise<void> {
   const { error } = await requireClient().rpc('admin_set_product_seasonal_price', { p_product_id: productId, p_seasonal_price: seasonalPrice, p_shop_id: getActiveShopId() })
   if (error) throw new CatalogError('تعذر تحديث حالة السعر الموسمي', error.message)
