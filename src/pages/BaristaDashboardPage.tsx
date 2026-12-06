@@ -164,7 +164,7 @@ export default function BaristaDashboardPage() {
   const columns: OrderStatus[] = ['new', 'preparing', 'ready', 'completed']
 
   return (
-    <div className="min-h-screen bg-teal-950 px-3 pb-3 pt-5 text-cream sm:px-4 sm:pb-4 sm:pt-6">
+    <div className="min-h-screen bg-[#07170f] px-3 pb-3 pt-5 text-[#eef6ea] sm:px-4 sm:pb-4 sm:pt-6">
       <StaffNav admin={admin} role={role} />
       <OrderNotificationCenter orders={orders} />
 
@@ -172,7 +172,7 @@ export default function BaristaDashboardPage() {
 
 
       {error && (
-        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-clay-500/15 px-3 py-2 text-sm text-clay-500">
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-[#ff6b6b]/15 px-3 py-2 text-sm text-[#ffb4b4]">
           <p>{error}</p>
           <button type="button" onClick={refresh} className="shrink-0 font-bold underline">
             إعادة المحاولة
@@ -181,16 +181,16 @@ export default function BaristaDashboardPage() {
       )}
 
       {openTables.length > 0 && (
-        <div className="mb-4 rounded-2xl border border-white/10 bg-teal-900/60 p-3">
+        <div className="mb-4 rounded-2xl border border-white/10 bg-white/[0.045] p-3">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-sm font-bold">الطاولات المفتوحة</h2>
-            <span className="text-[11px] text-cream/40">{openTables.length}</span>
+            <span className="text-[11px] text-[#eef6ea]/40">{openTables.length}</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {openTables.map((table) => (
-              <div key={table.table_number} className="flex items-center gap-2 rounded-xl bg-teal-800/70 px-2.5 py-1.5">
-                <span className="text-[13px] font-bold text-gold-200">طاولة {table.table_number}</span>
-                <span className="text-[11px] text-cream/50">{table.orders_count} طلب</span>
+              <div key={table.table_number} className="flex items-center gap-2 rounded-xl bg-white/[0.06] px-2.5 py-1.5">
+                <span className="text-[13px] font-bold text-[#c8f08a]">طاولة {table.table_number}</span>
+                <span className="text-[11px] text-[#eef6ea]/50">{table.orders_count} طلب</span>
               </div>
             ))}
           </div>
@@ -201,10 +201,10 @@ export default function BaristaDashboardPage() {
         {columns.map((status) => {
           const inColumn = orders.filter((o) => o.status === status)
           return (
-            <div key={status} className="rounded-xl bg-teal-900/60 border border-white/5 p-3">
+            <div key={status} className="rounded-xl bg-white/[0.045] border border-white/5 p-3">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-bold text-sm">{ORDER_STATUS_LABELS_AR[status]}</h2>
-                <span className="text-[11px] text-cream/40">{inColumn.length}</span>
+                <span className="text-[11px] text-[#eef6ea]/40">{inColumn.length}</span>
               </div>
 
               <div className="flex flex-col gap-2">
@@ -218,15 +218,15 @@ export default function BaristaDashboardPage() {
                       onPrint={() => setPrintJob({ order, delivery: deliveryInfo[order.id] ?? null, nonce: Date.now() })}
                     />
                     {status === 'completed' && platformAdmin && (
-                      <button type="button" onClick={() => void handleDeleteOrder(order)} className="self-end rounded-lg px-2 py-1 text-[10px] font-bold text-cream/30 transition hover:text-clay-400">حذف الطلب {order.display_code}</button>
+                      <button type="button" onClick={() => void handleDeleteOrder(order)} className="self-end rounded-lg px-2 py-1 text-[10px] font-bold text-[#eef6ea]/30 transition hover:text-[#ff9b9b]">حذف الطلب {order.display_code}</button>
                     )}
                   </div>
                 ))}
                 {inColumn.length === 0 && (
-                  <p className="text-[12px] text-cream/30 text-center py-6">لا توجد طلبات</p>
+                  <p className="text-[12px] text-[#eef6ea]/30 text-center py-6">لا توجد طلبات</p>
                 )}
                 {status === 'completed' && platformAdmin && (
-                  <button type="button" onClick={() => void handleDeleteCompleted()} className="mt-1 min-h-9 w-full rounded-lg border border-white/10 px-2 text-[11px] font-bold text-cream/35 transition hover:bg-white/5 hover:text-clay-400">حذف كل الطلبات المكتملة</button>
+                  <button type="button" onClick={() => void handleDeleteCompleted()} className="mt-1 min-h-9 w-full rounded-lg border border-white/10 px-2 text-[11px] font-bold text-[#eef6ea]/35 transition hover:bg-white/5 hover:text-[#ff9b9b]">حذف كل الطلبات المكتملة</button>
                 )}
               </div>
             </div>
@@ -247,19 +247,19 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
   const canAdvance = nextIndex < ORDER_STATUS_SEQUENCE.length && !waitingConfirm
 
   return (
-    <div className="rounded-lg bg-teal-800/60 border border-white/5 p-3 print:text-black print:bg-white">
+    <div className="rounded-lg bg-white/[0.06] border border-white/5 p-3 print:text-black print:bg-white">
       <div className="flex items-center justify-between mb-1.5">
-        <span dir="ltr" className="font-mono text-xs font-bold text-gold-300">
+        <span dir="ltr" className="font-mono text-xs font-bold text-[#8ee035]">
           {order.display_code}
         </span>
         <span className="flex items-center gap-1.5">
           {delivery ? (
-            <span className="rounded-md bg-emerald-300/25 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-100">دليفري</span>
+            <span className="rounded-md bg-[#8ee035]/20 px-1.5 py-0.5 text-[11px] font-extrabold text-[#c8f08a]">دليفري</span>
           ) : null}
           {order.table_number ? (
-            <span className="rounded-md bg-gold-300/20 px-1.5 py-0.5 text-[11px] font-extrabold text-gold-200">طاولة {order.table_number}</span>
+            <span className="rounded-md bg-[#8ee035]/15 px-1.5 py-0.5 text-[11px] font-extrabold text-[#c8f08a]">طاولة {order.table_number}</span>
           ) : null}
-          <span className="text-[10.5px] text-cream/40">
+          <span className="text-[10.5px] text-[#eef6ea]/40">
             {new Date(order.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
           </span>
         </span>
@@ -267,31 +267,31 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
 
       <div className="flex flex-col gap-0.5 mb-2">
         {order.items.map((item) => (
-          <div key={item.id} className="text-[13px] text-cream/90">
-            <p>{item.product_name_snapshot} <span className="text-cream/50">({item.size})</span> × {item.quantity}</p>
-            {item.addons?.length > 0 && <p className="mt-1 rounded-md bg-emerald-300/10 px-2 py-1 text-[11px] leading-5 text-emerald-100"><span className="font-bold">الإضافات: </span>{item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</p>}
-            {item.notes && <p className="mt-1 rounded-md bg-gold-300/10 px-2 py-1 text-[11px] leading-5 text-gold-200"><span className="font-bold">ملاحظات: </span>{item.notes}</p>}
+          <div key={item.id} className="text-[13px] text-[#eef6ea]/90">
+            <p>{item.product_name_snapshot} <span className="text-[#eef6ea]/50">({item.size})</span> × {item.quantity}</p>
+            {item.addons?.length > 0 && <p className="mt-1 rounded-md bg-emerald-300/10 px-2 py-1 text-[11px] leading-5 text-[#c8f08a]"><span className="font-bold">الإضافات: </span>{item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</p>}
+            {item.notes && <p className="mt-1 rounded-md bg-[#ff9f1c]/10 px-2 py-1 text-[11px] leading-5 text-[#c8f08a]"><span className="font-bold">ملاحظات: </span>{item.notes}</p>}
           </div>
         ))}
       </div>
 
       {delivery && (
-        <div className="mb-2 rounded-lg bg-teal-950/40 px-2 py-1.5 text-[11.5px] leading-5 text-cream/85">
+        <div className="mb-2 rounded-lg bg-[#07170f]/40 px-2 py-1.5 text-[11.5px] leading-5 text-[#eef6ea]/85">
           {waitingConfirm && <p className="mb-1 rounded-md bg-amber-300/20 px-1.5 py-0.5 text-[10.5px] font-extrabold text-amber-100">بانتظار التأكيد — كلّم العميل الأول</p>}
-          <p className="font-bold text-cream">{delivery.customer_name}</p>
+          <p className="font-bold text-[#eef6ea]">{delivery.customer_name}</p>
           {delivery.customer_phone && (
-            <a href={'tel:' + delivery.customer_phone} dir="ltr" className="inline-flex items-center gap-1 font-bold text-gold-200">
+            <a href={'tel:' + delivery.customer_phone} dir="ltr" className="inline-flex items-center gap-1 font-bold text-[#c8f08a]">
               <Phone className="h-3 w-3" aria-hidden="true" /> {delivery.customer_phone}
             </a>
           )}
           {delivery.customer_address && <p className="mt-0.5">{delivery.customer_address}</p>}
-          <p className="text-cream/60">
+          <p className="text-[#eef6ea]/60">
             {delivery.delivery_area}
             {delivery.delivery_fee ? ' · توصيل ' + delivery.delivery_fee + ' ج.م' : ''}
             {delivery.payment_method === 'vodafone_cash' ? ' · فودافون كاش' : ' · كاش'}
           </p>
           {delivery.customer_location && (
-            <a href={mapLink(delivery.customer_location)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-300/20 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-100">
+            <a href={mapLink(delivery.customer_location)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-300/20 px-2 py-0.5 text-[10.5px] font-extrabold text-[#c8f08a]">
               <MapPin className="h-3 w-3" aria-hidden="true" /> افتح اللوكيشن
             </a>
           )}
@@ -300,7 +300,7 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
 
       <div className="flex items-center justify-between mb-2">
         <StatusBadge status={order.status} />
-        <span className="font-bold text-sm text-gold-200">{order.total_amount} ج.م</span>
+        <span className="font-bold text-sm text-[#c8f08a]">{order.total_amount} ج.م</span>
       </div>
 
       <div className="flex gap-1.5">
@@ -308,7 +308,7 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
           <button
             type="button"
             onClick={onConfirm}
-            className="flex-1 rounded-full bg-emerald-400 py-1.5 text-xs font-extrabold text-teal-950 active:scale-95"
+            className="flex-1 rounded-full bg-emerald-400 py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95"
           >
             تأكيد الطلب
           </button>
@@ -317,7 +317,7 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
           <button
             type="button"
             onClick={onAdvance}
-            className="flex-1 rounded-full bg-gold-400 py-1.5 text-xs font-bold text-teal-950 active:scale-95"
+            className="flex-1 rounded-full bg-[#ff9f1c] py-1.5 text-xs font-bold text-[#07170f] active:scale-95"
           >
             {advanceLabel}
           </button>
@@ -326,7 +326,7 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
           type="button"
           onClick={onPrint}
           aria-label="تحميل الفاتورة PDF" title="تحميل الفاتورة PDF"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-950/60 border border-white/10 text-cream/70 active:scale-95"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#07170f]/60 border border-white/10 text-[#eef6ea]/70 active:scale-95"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -336,5 +336,5 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
 }
 
 function Centered({ children }: { children: ReactNode }) {
-  return <div className="min-h-screen flex items-center justify-center px-6 text-center text-cream/70 text-sm">{children}</div>
+  return <div className="min-h-screen flex items-center justify-center px-6 text-center text-[#eef6ea]/70 text-sm">{children}</div>
 }
