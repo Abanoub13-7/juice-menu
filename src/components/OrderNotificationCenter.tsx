@@ -219,20 +219,23 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
 
   return (
     <>
-      {/* Always-visible slim side handle; opens the sound controls on demand. */}
-      <div className="fixed right-3 top-[52%] z-[120] -translate-y-1/2 sm:top-[30%]" dir="rtl">
+      {/* The sound control sits in the page flow instead of floating: a floating
+          handle covered the order code on the right edge of every card. */}
+      <div className="relative mb-3 flex justify-start" dir="rtl">
         <button
           type="button"
           onClick={() => setSoundPanelOpen((open) => !open)}
           aria-label="إعدادات صوت إشعارات الطلبات"
           title="صوت إشعارات الطلبات"
-          className={`group flex h-11 w-11 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur-sm transition-transform duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 sm:h-12 sm:w-12 ${soundEnabled ? 'bg-emerald-800/70 text-white' : 'bg-slate-700/70 text-white'}`}
+          aria-expanded={soundPanelOpen}
+          className={`flex min-h-11 items-center gap-2 rounded-full border px-4 shadow-sm transition-transform duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${soundEnabled ? 'border-emerald-500/40 bg-emerald-800/70 text-white' : 'border-amber-400/50 bg-slate-700/70 text-white'}`}
         >
-          {soundEnabled ? <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" /> : <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />}
-          <span className="absolute -left-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-amber-400" aria-hidden="true" />
+          {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+          <span className="text-xs font-bold">{soundEnabled ? 'صوت التنبيهات مفعّل' : 'الصوت مكتوم'}</span>
+          {!soundEnabled && <span className="h-2.5 w-2.5 rounded-full bg-amber-400" aria-hidden="true" />}
         </button>
         {soundPanelOpen && (
-          <div className="absolute right-0 top-[4.5rem] w-64 rounded-l-2xl border border-emerald-900/15 bg-white p-4 text-right text-brand-17 shadow-2xl" dir="rtl">
+          <div className="absolute right-0 top-[3.5rem] z-[120] w-64 rounded-2xl border border-emerald-900/15 bg-white p-4 text-right text-brand-17 shadow-2xl" dir="rtl">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {soundEnabled ? <Volume2 className="h-5 w-5 text-emerald-700" /> : <VolumeX className="h-5 w-5 text-slate-500" />}
