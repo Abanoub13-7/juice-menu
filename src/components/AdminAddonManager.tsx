@@ -120,7 +120,7 @@ export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (mess
         <div className="min-w-0">
           <h2 className="font-bold text-[#20352a]">إدارة إضافات المنتجات</h2>
           <p className="mt-0.5 text-[11px] leading-4 text-[#7c847b]">
-            {loading ? 'بنحمّل الإضافات...' : `${addons.length} إضافة · ${live} ظاهرة للزوار`} · دوس على أي إضافة تفتح تفاصيلها
+            {loading ? 'بنحمّل الإضافات...' : `${addons.length} ${addons.length === 1 ? 'إضافة' : 'إضافات'} · ${live} ظاهرة للزوار`} · دوس على أي إضافة تفتح تفاصيلها
           </p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث الإضافات" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#526157] disabled:opacity-50">
