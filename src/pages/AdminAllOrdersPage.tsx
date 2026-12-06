@@ -25,9 +25,13 @@ import { ORDER_STATUS_LABELS_AR, type OrderStatus } from '../types/order'
  *
  * Three questions: what happened on a day, what happened to one order he is holding a
  * receipt for, and how far back the history goes before it can be cleared. The table
- * never writes. The one write on this page is the cleanup at the bottom, and it only
- * unlocks after the export has been downloaded: those rows are the shop's revenue
- * history, so the file is the record that outlives them.
+ * never writes. The one write on this page is the cleanup at the bottom.
+ *
+ * The cleanup has its own window, the same one the database deletes: completed orders
+ * older than the retention window. It unlocks only after a file of exactly that window
+ * has been downloaded and the file's row count matches the window's row count, so a
+ * small export of today's orders can never authorise clearing older history that was
+ * never exported.
  */
 
 function count(value: number): string {
@@ -100,14 +104,23 @@ export default function AdminAllOrdersPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  // The cleanup: the export has to finish in this session before the delete unlocks,
-  // so nobody can delete a window they have not saved first.
-  const [exported, setExported] = useState(0)
+  // The general export is a tool of its own; it never unlocks the cleanup.
+  const [filteredExport, setFilteredExport] = useState(0)
   const [exporting, setExporting] = useState(false)
+  // The cleanup: how many orders the database would delete right now, and how many of
+  // them the downloaded file actually carried. The delete stays shut until the two
+  // numbers are equal, so the file always covers everything it removes.
+  const [purgeCount, setPurgeCount] = useState<number | null>(null)
+  const [purgeExported, setPurgeExported] = useState<number | null>(null)
+  const [purgeExporting, setPurgeExporting] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   const canDelete = role === 'owner' || admin
+  // The delete opens only when a downloaded file carried exactly the rows the database
+  // would remove. A narrower file leaves it shut: the export is the only record that
+  // outlives those orders, so it has to cover every one of them.
+  const purgeReady = purgeCount !== null && purgeCount > 0 && purgeExported === purgeCount
 
   const load = useCallback(async (query: ArchiveQuery, pageIndex: number) => {
     setLoading(true)
@@ -149,6 +162,7 @@ export default function AdminAllOrdersPage() {
     if (!allowed) return
     void load(applied, page)
   }, [allowed, applied, page, load])
+
 
   // A date is a trading day, the same one the day report uses: it starts at the shop's
   // own hour, so an order at 1 AM belongs to the night before.
@@ -211,12 +225,51 @@ export default function AdminAllOrdersPage() {
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
-      setExported(collected.length)
-      setNotice(`تم تنزيل ${count(collected.length)} طلب في ملف CSV.`)
+      setFilteredExport(collected.length)
+      setNotice(`تم تنزيل ${count(collected.length)} طلب في ملف CSV. الملف ملخص لكل طلب، مش نسخة تصلح ترجّع منها الطلبات.`)
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تصدير الطلبات')
     } finally {
       setExporting(false)
+    }
+  }
+
+  /** Downloads the cleanup window itself, which is the only file that unlocks the
+   *  delete. Paged the same way the general export is, so the count is the whole
+   *  window and not just the page on screen. */
+  async function exportPurgeWindow() {
+    setPurgeExporting(true)
+    setError(null)
+    try {
+      const collected: ArchiveOrderRow[] = []
+      let offset = 0
+      for (let guard = 0; guard < 200; guard += 1) {
+        const chunk = await listOrderArchive(purgeQuery, offset, 200)
+        collected.push(...chunk.rows)
+        offset += chunk.rows.length
+        if (chunk.rows.length < 200 || collected.length >= chunk.total) break
+      }
+      const csv = [CSV_HEADERS.join(','), ...collected.map(rowToCsv)].join('\r\n')
+      const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `orders-${shop.id}-${todayInBusinessZone()}-cleanup.csv`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      setPurgeExported(collected.length)
+      const live = await refreshPurgeCount()
+      setNotice(
+        live !== null && live === collected.length
+          ? `تم تنزيل ${count(collected.length)} طلب — دول بالظبط اللي الحذف هيمسحهم.`
+          : `تم تنزيل ${count(collected.length)} طلب، بس العدد اتغيّر بعد التنزيل. نزّل الملف تاني.`,
+      )
+    } catch (err) {
+      setError(err instanceof OrderError ? err.userMessage : 'تعذر تصدير الطلبات')
+    } finally {
+      setPurgeExporting(false)
     }
   }
 
@@ -225,8 +278,13 @@ export default function AdminAllOrdersPage() {
     try {
       const removed = await deleteOldCompletedOrders(ARCHIVE_RETENTION_MONTHS)
       setConfirming(false)
-      setExported(0)
-      setNotice(`تم حذف ${count(removed)} طلب مكتمل أقدم من ${count(ARCHIVE_RETENTION_MONTHS)} شهور.`)
+      setPurgeExported(null)
+      const left = await refreshPurgeCount()
+      setNotice(
+        left
+          ? `تم حذف ${count(removed)} طلب مكتمل أقدم من ${windowLabel}، وفاضل ${count(left)} لسه في النافذة دي.`
+          : `تم حذف ${count(removed)} طلب مكتمل أقدم من ${windowLabel}.`,
+      )
       await load(applied, page)
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر حذف الطلبات القديمة')
@@ -237,6 +295,30 @@ export default function AdminAllOrdersPage() {
   }
 
   const windowLabel = useMemo(() => `${count(ARCHIVE_RETENTION_MONTHS)} شهور`, [])
+
+  /** The window `delete_completed_orders_older_than` removes: completed orders created
+   *  before now minus the retention window. The archive filter treats `to` as an
+   *  exclusive upper bound, which is the same comparison the delete makes. */
+  const purgeQuery = useMemo<ArchiveQuery>(() => {
+    const cutoff = new Date()
+    cutoff.setMonth(cutoff.getMonth() - ARCHIVE_RETENTION_MONTHS)
+    return { to: cutoff.toISOString(), status: 'completed' }
+  }, [])
+
+  const refreshPurgeCount = useCallback(async () => {
+    try {
+      const result = await listOrderArchive(purgeQuery, 0, 1)
+      setPurgeCount(result.total)
+      return result.total
+    } catch {
+      setPurgeCount(null)
+      return null
+    }
+  }, [purgeQuery])
+  useEffect(() => {
+    if (!allowed) return
+    void refreshPurgeCount()
+  }, [allowed, refreshPurgeCount])
 
   if (!isSupabaseConfigured) {
     return <Centered>السجل غير متاح — لم يتم ربط قاعدة البيانات بعد</Centered>
@@ -386,36 +468,72 @@ export default function AdminAllOrdersPage() {
           </button>
         </div>
 
-        {/* The cleanup. Export first, delete second: the file is the only record left. */}
+        {/* The cleanup. Its file and its delete are the same window, by construction. */}
         <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
           <h2 className="text-[13px] font-extrabold text-[#eef6ea]">تنزيل السجل وتنظيف القديم</h2>
           <p className="mt-1 text-[12px] leading-6 text-[#9fb8a8]">
-            الأول نزّل الطلبات اللي في الفلتر فوق كملف CSV، وبعد ما التنزيل يبدأ تقدر تحذف الطلبات المكتملة الأقدم من {windowLabel}.
+            الحذف بيمسح الطلبات المكتملة الأقدم من {windowLabel} بس. عشان يفتح، نزّل ملف بنفس الطلبات دي بالظبط،
+            والفلتر اللي فوق مش بيفتحه.
           </p>
+          <p className="mt-1 text-[11.5px] leading-6 text-[#ffcf8a]">
+            الملف ده ملخص: فيه كود كل طلب ووقته وإجماليه وحالته. مش فيه أصناف الطلب ولا سجل السواق، والاتنين بيتحذفوا مع
+            الطلب ومش بيرجعوا من الملف.
+          </p>
+
+          <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+            <p className="text-[12px] font-bold text-[#eef6ea]">
+              {purgeCount === null
+                ? 'بنحسب الطلبات القديمة...'
+                : purgeCount === 0
+                  ? `مفيش طلبات مكتملة أقدم من ${windowLabel}، فمفيش حاجة تتحذف.`
+                  : `${count(purgeCount)} طلب مكتمل أقدم من ${windowLabel} جاهزين للتنظيف.`}
+            </p>
+            {purgeExported !== null && (
+              <p className="mt-1 text-[11.5px] font-bold text-[#9fb8a8]">
+                الملف اللي نزّلته فيه {count(purgeExported)} طلب
+                {purgeCount !== null && purgeExported !== purgeCount ? ' — العدد مش مطابق، نزّله تاني.' : '.'}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void exportPurgeWindow()}
+            disabled={purgeExporting || purgeCount === null || purgeCount === 0}
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-[13px] font-extrabold text-[#c8f08a] disabled:opacity-40"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {purgeExporting ? 'بننزّل الملف...' : 'تنزيل ملف الطلبات القديمة'}
+          </button>
+
           <button
             type="button"
             onClick={() => void exportCsv()}
             disabled={exporting}
-            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-[13px] font-extrabold text-[#c8f08a] disabled:opacity-50"
+            className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-[12px] font-bold text-[#9fb8a8] disabled:opacity-50"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            {exporting ? 'بننزّل الملف...' : 'تنزيل CSV للفلتر الحالي'}
+            {exporting ? 'بننزّل الملف...' : 'تنزيل CSV للفلتر الحالي (مش بيفتح الحذف)'}
           </button>
-          {exported > 0 && <p className="mt-2 text-[11px] font-bold text-[#9fb8a8]">اتنزّل {count(exported)} طلب في الملف.</p>}
+          {filteredExport > 0 && (
+            <p className="mt-2 text-[11px] font-bold text-[#9fb8a8]">اتنزّل {count(filteredExport)} طلب في ملف الفلتر.</p>
+          )}
 
           {canDelete && (
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              disabled={exported === 0}
+              disabled={!purgeReady}
               className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#ff6b6b]/40 px-3 text-[13px] font-extrabold text-[#ffb4b4] disabled:opacity-35"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               حذف المكتملة الأقدم من {windowLabel}
             </button>
           )}
-          {canDelete && exported === 0 && (
-            <p className="mt-2 text-[11px] font-bold text-[#9fb8a8]">الحذف مقفول لحد ما تنزّل الملف الأول.</p>
+          {canDelete && !purgeReady && purgeCount !== null && purgeCount > 0 && (
+            <p className="mt-2 text-[11px] font-bold text-[#9fb8a8]">
+              الحذف مقفول لحد ما ملف الطلبات القديمة ينزل ويطابق العدد ({count(purgeCount)} طلب).
+            </p>
           )}
         </div>
       </div>
@@ -428,9 +546,14 @@ export default function AdminAllOrdersPage() {
               ده بيمسح نهائي طلبات مكتملة قديمة من قاعدة البيانات، ومش ممكن الرجوع فيه.
             </p>
             <p className="mt-2 text-[12.5px] leading-6 text-[#ffb4b4]">
-              الطلبات دي هي سجل الإيراد بتاع المحل: بعد الحذف تقرير اليوم والأرقام القديمة هتتغيّر، وملف الـ CSV اللي نزّلته هو النسخة الوحيدة اللي هتفضل.
+              الطلبات دي هي سجل الإيراد بتاع المحل: بعد الحذف تقرير اليوم والأرقام القديمة هتتغيّر.
+            </p>
+            <p className="mt-2 text-[12.5px] leading-6 text-[#cfe3d3]">
+              الملف اللي نزّلته ملخص لكل طلب (الكود والوقت والإجمالي والحالة). أصناف الطلب وسجل السواق مش في الملف،
+              وبيتحذفوا مع الطلب ومش بيرجعوا منه.
             </p>
             <p className="mt-2 text-[12px] font-bold text-[#9fb8a8]">
+              هيتحذف {purgeCount === null ? '—' : count(purgeCount)} طلب بالظبط، نفس عدد اللي في الملف.
               الطلبات اللي مش مكتملة مش هتتلمس، والحد {windowLabel} بس.
             </p>
             <div className="mt-4 flex gap-2">

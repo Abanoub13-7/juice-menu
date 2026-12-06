@@ -122,20 +122,30 @@ export default function ShopCoverageMap({
       map.on('click', (event: L.LeafletMouseEvent) => {
         onChangeRef.current(Number(event.latlng.lat.toFixed(6)), Number(event.latlng.lng.toFixed(6)))
       })
-      // Zooming holds the shop's own point where it is. The area under the pin is what
-      // the owner is reading, and a plain zoom drifts it out of frame: every ring grows
-      // away from the map's centre, not from the shop.
-      const holdPoint = () => {
-        if (!map) return
+      // The shop's marker is a real map layer at its saved coordinates, so it moves with
+      // the streets and always sits on the shop. What used to go wrong was the zoom: the
+      // map scales around its own middle, so a shop off the middle slid out of frame.
+      // Here the zoom is re-pinned instead: the shop keeps the same pixel it had before
+      // the zoom, and a pan is left completely alone, so the owner can look anywhere on
+      // the rings and come back to a pin that never moved off its building.
+      let anchor: L.Point | null = null
+      map.on('zoomstart', () => {
+        const m = map
         const la = latRef.current
         const ln = lngRef.current
-        if (la == null || ln == null) return
-        const centre = map.getCenter()
-        if (Math.abs(centre.lat - la) < 1e-7 && Math.abs(centre.lng - ln) < 1e-7) return
-        map.setView([la, ln], map.getZoom(), { animate: false })
-      }
-      map.on('zoomend', holdPoint)
-      map.on('resize', holdPoint)
+        anchor = m && la != null && ln != null ? m.latLngToContainerPoint([la, ln]) : null
+      })
+      map.on('zoomend', () => {
+        const m = map
+        const la = latRef.current
+        const ln = lngRef.current
+        const from = anchor
+        anchor = null
+        if (!m || !from || la == null || ln == null) return
+        const delta = m.latLngToContainerPoint([la, ln]).subtract(from)
+        if (Math.abs(delta.x) < 0.5 && Math.abs(delta.y) < 0.5) return
+        m.panBy(delta, { animate: false })
+      })
       mapRef.current = map
       draw(map)
       // The whole coverage is framed, so all four rings are in view at once.
