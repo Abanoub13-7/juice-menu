@@ -42,6 +42,9 @@ export interface DeliveryArea {
   name: string
   fee: number
   active?: boolean
+  /** The outer edge of this band, in km from the shop. A band with no radius is
+   *  only picked by hand, by a guest who would not share their place. */
+  radius_km?: number | null
 }
 
 /** One day of the week: a window, or closed. Keyed "0".."6" by the day of week,
@@ -65,6 +68,9 @@ export interface DeliverySettings {
   payment_vodafone: boolean
   vodafone_number: string
   estimate: string
+  /** The shop's own pin: every band is measured from it. */
+  latitude: number | null
+  longitude: number | null
 }
 
 /** What a guest is shown: no inactive areas, no settings the shop keeps private. */
@@ -72,12 +78,14 @@ export interface PublicDelivery {
   enabled: boolean
   name?: string
   minimum?: number
-  areas?: { id: string; name: string; fee: number }[]
+  areas?: { id: string; name: string; fee: number; radius_km?: number | null }[]
   hours?: DeliveryHours
   payment_cash?: boolean
   payment_vodafone?: boolean
   vodafone_number?: string
   estimate?: string
+  latitude?: number | null
+  longitude?: number | null
   today?: { day: number; window: DeliveryDay; open_now: boolean }
 }
 
@@ -122,6 +130,8 @@ export async function getDeliverySettings(shopId = getActiveShopId()): Promise<D
     payment_vodafone: Boolean(raw.payment_vodafone),
     vodafone_number: raw.vodafone_number ?? '',
     estimate: raw.estimate ?? '',
+    latitude: raw.latitude === null || raw.latitude === undefined ? null : Number(raw.latitude),
+    longitude: raw.longitude === null || raw.longitude === undefined ? null : Number(raw.longitude),
   }
 }
 
@@ -209,6 +219,7 @@ export interface DeliveryOrderInfo {
   customer_address: string | null
   delivery_area: string | null
   delivery_fee: number | null
+  delivery_distance_km: number | null
   payment_method: string | null
   delivery_confirmed: boolean | null
   customer_location: DeliveryLocation | null
@@ -227,7 +238,7 @@ export async function getDeliveryOrderInfo(orderIds: string[]): Promise<Record<s
   try {
     const { data, error } = await supabase
       .from('orders')
-      .select('id,channel,customer_name,customer_phone,customer_address,delivery_area,delivery_fee,payment_method,delivery_confirmed,customer_location')
+      .select('id,channel,customer_name,customer_phone,customer_address,delivery_area,delivery_fee,delivery_distance_km,payment_method,delivery_confirmed,customer_location')
       .in('id', orderIds.slice(0, 200))
     if (error || !data) return {}
     const map: Record<string, DeliveryOrderInfo> = {}
@@ -254,6 +265,7 @@ export interface DeliveryTracking {
   customer_location: DeliveryLocation | null
   delivery_area: string | null
   delivery_fee: number | null
+  delivery_distance_km: number | null
   payment_method: string | null
   total_amount: number
   created_at: string

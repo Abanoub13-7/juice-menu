@@ -46,7 +46,8 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
   const L = (ar: string, en: string) => (lang === 'en' ? en : ar)
   const areas = delivery?.areas ?? []
   const area = areas.find((item) => item.id === areaId) ?? null
-  const fee = mode === 'delivery' ? Number(area?.fee ?? 0) : 0
+  // A shared pin decides the band on the server, so the page stops guessing a fee.
+  const fee = mode === 'delivery' && !location ? Number(area?.fee ?? 0) : 0
   const minimum = Number(delivery?.minimum ?? 0)
   const total = subtotal + fee
   const belowMinimum = mode === 'delivery' && total < minimum
@@ -82,7 +83,7 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
       if (name.trim().length < 2) return setError(L('اكتب اسمك', 'Enter your name'))
       if (!/^[0-9+ ]{7,24}$/.test(phone.trim())) return setError(L('رقم الموبايل مش مظبوط', 'Enter a valid phone number'))
       if (address.trim().length < 5) return setError(L('اكتب العنوان بالتفصيل', 'Enter the full address'))
-      if (!areaId) return setError(L('اختار المنطقة', 'Choose your area'))
+      if (!areaId && !location) return setError(L('اختار المنطقة أو ابعت مكانك', 'Choose your area or share your pin'))
       if (belowMinimum) return setError(L('الطلب أقل من الحد الأدنى للتوصيل', 'Order is below the delivery minimum'))
       if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
       if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
@@ -266,6 +267,11 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
             </div>
             {locError && <p className="text-[11px] font-bold text-clay-500">{locError}</p>}
 
+            {location ? (
+              <p className="rounded-xl bg-brand-94 px-3 py-2 text-[11.5px] font-bold text-brand-strong">
+                {L('المنطقة وأجرة التوصيل بتتحدد من مكانك', 'Your band and delivery fee come from your pin')}
+              </p>
+            ) : (
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('المنطقة', 'Area')}</span>
               <select
@@ -279,6 +285,7 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
                 ))}
               </select>
             </label>
+            )}
 
             <div className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('طريقة الدفع', 'Payment')}</span>
@@ -348,8 +355,8 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
           </div>
           {mode === 'delivery' && (
             <div className="mb-1 flex items-center justify-between text-[13px] text-muted-50">
-              <span>{L('التوصيل', 'Delivery')}{area ? ' · ' + area.name : ''}</span>
-              <span>{area ? money(fee) : '—'}</span>
+              <span>{L('التوصيل', 'Delivery')}{area && !location ? ' · ' + area.name : ''}</span>
+              <span>{location ? L('من مكانك', 'from your pin') : area ? money(fee) : '—'}</span>
             </div>
           )}
           <div className="mb-2 flex items-center justify-between">

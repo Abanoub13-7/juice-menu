@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bike, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
+import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
@@ -45,6 +45,8 @@ export default function AdminDeliveryPage() {
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [locating, setLocating] = useState(false)
+  const [locError, setLocError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -77,6 +79,32 @@ export default function AdminDeliveryPage() {
     void boot()
     return () => { cancelled = true }
   }, [navigate, p, shop.id])
+
+  // The owner is standing in his own shop when he does this, so the phone's own
+  // position is the most accurate pin there is: no map to fight on a 390px screen.
+  function useCurrentPlace() {
+    setLocError(null)
+    if (!('geolocation' in navigator)) {
+      setLocError('الجهاز ده مش بيدعم تحديد المكان')
+      return
+    }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        patch({
+          latitude: Number(position.coords.latitude.toFixed(6)),
+          longitude: Number(position.coords.longitude.toFixed(6)),
+        })
+        setLocating(false)
+        setNotice('اتسجل مكان المحل من الموبايل — احفظ عشان يتحفظ')
+      },
+      () => {
+        setLocating(false)
+        setLocError('مقدرناش نجيب مكانك، جرّب تاني أو اكتب الإحداثيات')
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    )
+  }
 
   function patch(changes: Partial<DeliverySettings>) {
     setSettings((current) => (current ? { ...current, ...changes } : current))
@@ -137,6 +165,8 @@ export default function AdminDeliveryPage() {
         payment_vodafone: Boolean(saved.payment_vodafone),
         vodafone_number: saved.vodafone_number ?? '',
         estimate: saved.estimate ?? '',
+        latitude: saved.latitude === null || saved.latitude === undefined ? null : Number(saved.latitude),
+        longitude: saved.longitude === null || saved.longitude === undefined ? null : Number(saved.longitude),
       })
       setHours(hoursWithDefaults(saved.hours ?? {}))
       setAreas(Array.isArray(saved.areas) ? saved.areas : [])
@@ -223,6 +253,60 @@ export default function AdminDeliveryPage() {
           </div>
         </Card>
 
+        <Card title="مكان المحل" hint="كل المسافات بتتحسب من النقطة دي. حرّكها على باب المحل بالظبط.">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#fcfbf7] px-3 py-2">
+            <span className="min-w-0 text-[11.5px] font-bold leading-5 text-[#667367]">
+              {settings.latitude !== null && settings.longitude !== null
+                ? `${settings.latitude}, ${settings.longitude}`
+                : 'مكان المحل مش متحدد لسه'}
+            </span>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={useCurrentPlace}
+                disabled={locating}
+                className="inline-flex items-center gap-1 rounded-full bg-[#2f805e] px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+              >
+                <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                {locating ? 'بيجيب...' : 'مكان المحل دلوقتي'}
+              </button>
+              {settings.latitude !== null && settings.longitude !== null && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${settings.latitude},${settings.longitude}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full border border-[#e5ded1] px-2.5 py-1.5 text-[11px] font-bold text-[#526157]"
+                >
+                  الخريطة
+                </a>
+              )}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="خط العرض">
+              <input
+                dir="ltr"
+                inputMode="decimal"
+                value={settings.latitude ?? ''}
+                onChange={(event) => patch({ latitude: event.target.value === '' ? null : Number(event.target.value) })}
+                placeholder="29.98832"
+                className="h-11 w-full rounded-xl border border-[#e5ded1] bg-white px-3 text-sm font-bold outline-none focus:border-[#2f805e]"
+              />
+            </Field>
+            <Field label="خط الطول">
+              <input
+                dir="ltr"
+                inputMode="decimal"
+                value={settings.longitude ?? ''}
+                onChange={(event) => patch({ longitude: event.target.value === '' ? null : Number(event.target.value) })}
+                placeholder="31.14309"
+                className="h-11 w-full rounded-xl border border-[#e5ded1] bg-white px-3 text-sm font-bold outline-none focus:border-[#2f805e]"
+              />
+            </Field>
+          </div>
+          {locError && <p className="text-[11px] font-bold text-[#a8552a]">{locError}</p>}
+        </Card>
+
         <Card title="مواعيد التوصيل" hint="كل يوم له موعده، والجمعة لوحدها زي باقي الأيام.">
           <div className="flex flex-col gap-1.5">
             {WEEK_ORDER.map((day) => {
@@ -277,10 +361,13 @@ export default function AdminDeliveryPage() {
         </Card>
 
         <Card title="المناطق وأجرة التوصيل" hint="كل منطقة ليها أجرتها. الأجرة دي اللي بتتضاف على الطلب.">
+          <div className="mb-1 grid grid-cols-[minmax(0,1fr)_64px_64px_auto_auto] gap-1.5 px-2 text-[10.5px] font-bold text-[#9aa39a]">
+            <span>المنطقة</span><span className="text-center">الأجرة</span><span className="text-center">لحد كم</span><span>متاحة</span><span />
+          </div>
           <div className="flex flex-col gap-2">
             {areas.length === 0 && <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-[#7c847b]">مفيش مناطق لسه. ضيف منطقة عشان التوصيل يشتغل.</p>}
             {areas.map((area) => (
-              <div key={area.id} className="grid grid-cols-[minmax(0,1fr)_84px_auto_auto] items-center gap-1.5 rounded-xl border border-[#eee7da] bg-white p-2">
+              <div key={area.id} className="grid grid-cols-[minmax(0,1fr)_64px_64px_auto_auto] items-center gap-1.5 rounded-xl border border-[#eee7da] bg-white p-2">
                 <input
                   value={area.name}
                   onChange={(event) => updateArea(area.id, { name: event.target.value })}
@@ -297,6 +384,17 @@ export default function AdminDeliveryPage() {
                   onChange={(event) => updateArea(area.id, { fee: Number(event.target.value) })}
                   aria-label={`أجرة ${area.name || 'المنطقة'}`}
                   className="h-10 w-full rounded-lg border border-[#e5ded1] px-2 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]"
+                />
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.5"
+                  value={area.radius_km ?? ''}
+                  onChange={(event) => updateArea(area.id, { radius_km: event.target.value === '' ? null : Number(event.target.value) })}
+                  placeholder="كم"
+                  aria-label={`بعد ${area.name || 'المنطقة'} بالكيلومتر`}
+                  className="h-10 w-full rounded-lg border border-[#e5ded1] px-1 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]"
                 />
                 <button
                   type="button"
