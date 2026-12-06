@@ -54,6 +54,7 @@ export default function OrderInvoicePrint({ order, delivery, onDone }: { order: 
             <div><dt>العنوان</dt><dd>{delivery.customer_address}{delivery.delivery_area ? ' — ' + delivery.delivery_area : ''}</dd></div>
             <div><dt>الدفع</dt><dd>{delivery.payment_method === 'vodafone_cash' ? 'فودافون كاش' : 'كاش عند الاستلام'}</dd></div>
             {delivery.delivery_fee ? <div><dt>أجرة التوصيل</dt><dd className="invoice-num">{formatPlainNumber(Number(delivery.delivery_fee))} ج.م</dd></div> : null}
+            {delivery.requested_for ? <div><dt>وقت الطلب</dt><dd className="invoice-num">{new Date(delivery.requested_for).toLocaleString('ar-EG', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</dd></div> : null}
             {delivery.customer_location ? <div><dt>اللوكيشن</dt><dd className="invoice-num" dir="ltr">{delivery.customer_location.lat}, {delivery.customer_location.lng}</dd></div> : null}
           </dl>
         )}

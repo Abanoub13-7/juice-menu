@@ -244,6 +244,13 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
   // A delivery order is not prepared until the staff have called the customer and
   // pressed confirm. The server refuses the move as well, so this only saves a tap.
   const waitingConfirm = Boolean(delivery) && delivery?.delivery_confirmed === false
+  // A time the guest asked for. A later day is said out loud, so nobody starts
+  // cooking an 8 PM order at noon.
+  const wanted = delivery?.requested_for ? new Date(delivery.requested_for) : null
+  const wantedTime = wanted ? wanted.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : null
+  const wantedDay = wanted && wanted.toDateString() !== new Date().toDateString()
+    ? wanted.toLocaleDateString('ar-EG', { weekday: 'long' })
+    : null
   const canAdvance = nextIndex < ORDER_STATUS_SEQUENCE.length && !waitingConfirm
 
   return (
@@ -293,6 +300,11 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
             {delivery.delivery_fee ? ' · توصيل ' + delivery.delivery_fee + ' ج.م' : ''}
             {delivery.payment_method === 'vodafone_cash' ? ' · فودافون كاش' : ' · كاش'}
           </p>
+          {wantedTime && (
+            <p className="mt-1 rounded-md bg-[#8ee035]/15 px-1.5 py-0.5 text-[11px] font-extrabold text-[#c8f08a]">
+              مطلوب الساعة {wantedTime}{wantedDay ? ' — ' + wantedDay : ''}
+            </p>
+          )}
           {delivery.customer_location && (
             <a href={mapLink(delivery.customer_location)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-300/20 px-2 py-0.5 text-[10.5px] font-extrabold text-[#c8f08a]">
               <MapPin className="h-3 w-3" aria-hidden="true" /> افتح اللوكيشن

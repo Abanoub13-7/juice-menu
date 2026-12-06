@@ -8,7 +8,7 @@ import { distanceKm, DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, p
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
-import { nextDeliveryOpening } from '../lib/deliveryHours'
+import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
 import DeliveryMapPicker from './DeliveryMapPicker'
 import type { TableSession } from '../lib/tables'
 
@@ -49,6 +49,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const [location, setLocation] = useState<DeliveryLocation | null>(null)
   const [locating, setLocating] = useState(false)
   const [locError, setLocError] = useState<string | null>(null)
+  const [when, setWhen] = useState<'asap' | 'later'>('asap')
+  const [slot, setSlot] = useState('')
 
   const L = (ar: string, en: string) => (lang === 'en' ? en : ar)
   const areas = delivery?.areas ?? []
@@ -57,6 +59,10 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const shopPoint = delivery && delivery.latitude != null && delivery.longitude != null
     ? { lat: Number(delivery.latitude), lng: Number(delivery.longitude) }
     : null
+  // Only times inside the shop's own hours are offered, so a closed shop never
+  // shows a bookable slot. The server judges the moment again before it saves.
+  const slots = deliverySlots(delivery?.hours)
+  const chosenSlot = slot || slots[0]?.value || ''
   const mapBands = areas
     .filter((item) => Number(item.radius_km ?? 0) > 0)
     .map((item) => ({ km: Number(item.radius_km), fee: Number(item.fee ?? 0), name: item.name }))
@@ -123,6 +129,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       if (belowMinimum) return setError(L('الطلب أقل من الحد الأدنى للتوصيل', 'Order is below the delivery minimum'))
       if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
       if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
+      if (when === 'later' && !chosenSlot) return setError(L('اختار وقت للطلب', 'Pick a time for the order'))
     }
 
     submitLock.current = true
@@ -137,6 +144,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           areaId,
           payment,
           location,
+          requestedFor: when === 'later' ? chosenSlot : null,
         })
         rememberCustomerOrder(order)
         clearCart()
@@ -395,6 +403,44 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               </div>
               {payment === 'vodafone_cash' && delivery?.vodafone_number && (
                 <p dir="ltr" className="rounded-lg bg-brand-94 px-2 py-1.5 text-center text-[12px] font-extrabold text-brand-strong">{delivery.vodafone_number}</p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-bold text-muted-55">{L('وقت الطلب', 'When')}</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWhen('asap')}
+                  aria-pressed={when === 'asap'}
+                  className={'min-h-11 rounded-xl border px-2 text-[12.5px] font-bold ' + (when === 'asap' ? 'border-brand bg-brand text-on-brand' : 'border-line bg-white text-muted')}
+                >
+                  {L('في أقرب وقت', 'As soon as possible')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWhen('later')}
+                  aria-pressed={when === 'later'}
+                  disabled={slots.length === 0}
+                  className={'min-h-11 rounded-xl border px-2 text-[12.5px] font-bold disabled:opacity-40 ' + (when === 'later' ? 'border-brand bg-brand text-on-brand' : 'border-line bg-white text-muted')}
+                >
+                  {L('وقت أحدده', 'Pick a time')}
+                </button>
+              </div>
+              {when === 'later' && slots.length > 0 && (
+                <select
+                  value={chosenSlot}
+                  onChange={(event) => setSlot(event.target.value)}
+                  aria-label={L('وقت الطلب', 'Order time')}
+                  className="h-11 rounded-xl border border-line bg-white px-2 text-sm font-bold text-ink outline-none focus:border-brand"
+                >
+                  {slots.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label[lang === 'en' ? 'en' : 'ar']}</option>
+                  ))}
+                </select>
+              )}
+              {when === 'later' && slots.length === 0 && (
+                <span className="text-[11px] font-bold text-muted-55">{L('مفيش مواعيد متاحة دلوقتي', 'No times available right now')}</span>
               )}
             </div>
 

@@ -187,6 +187,8 @@ export interface DeliveryOrderInput {
   payment: 'cash' | 'vodafone_cash'
   /** The pin the guest shared, when they pressed the location button. */
   location?: DeliveryLocation | null
+  /** The moment the guest asked for, when they did not want it as soon as possible. */
+  requestedFor?: string | null
 }
 
 export interface PlacedDeliveryOrder {
@@ -239,6 +241,7 @@ export async function placeDeliveryOrder(input: DeliveryOrderInput, shopId = get
     p_area_id: input.areaId,
     p_payment_method: input.payment,
     p_customer_location: input.location ?? null,
+    p_requested_for: input.requestedFor ?? null,
   })
   if (error || !data) {
     throw new DeliveryError(refusalText(error?.message) ?? 'تعذر إرسال الطلب، برجاء المحاولة تاني', error?.message)
@@ -258,6 +261,7 @@ export interface DeliveryOrderInfo {
   payment_method: string | null
   delivery_confirmed: boolean | null
   customer_location: DeliveryLocation | null
+  requested_for?: string | null
 }
 
 /**

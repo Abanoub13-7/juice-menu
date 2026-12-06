@@ -107,3 +107,51 @@ export function nextDeliveryOpening(
   }
   return null
 }
+
+export interface DeliverySlot {
+  /** The moment the guest is asking for, as an ISO string. */
+  value: string
+  label: { ar: string; en: string }
+  inDays: number
+}
+
+/**
+ * The times a guest can ask for: every half hour inside the shop's own delivery
+ * hours, from a little ahead of now to closing, for today and the next two days.
+ * A shut day offers nothing, so a shop that is closed never shows a bookable slot.
+ * The server judges the moment again against the same hours, so a stale page
+ * cannot slip a closed time through.
+ */
+export function deliverySlots(
+  hours: DeliveryWeek | undefined,
+  timezone: string = SHOP_TIMEZONE,
+  at: Date = new Date(),
+): DeliverySlot[] {
+  if (!hours) return []
+  const { day, minutes } = shopClock(timezone, at)
+  const out: DeliverySlot[] = []
+  for (let offset = 0; offset <= 2; offset += 1) {
+    const weekday = (day + offset) % 7
+    const window = hours[String(weekday)]
+    if (!window || window.closed) continue
+    const open = minutesOfDay(window.open)
+    const close = minutesOfDay(window.close)
+    if (open < 0 || close < 0) continue
+    // A window that closes after midnight is offered up to midnight only, and the
+    // rest of it belongs to the next day's list.
+    const end = close > open ? close : 24 * 60
+    const first = offset === 0 ? Math.max(open, Math.ceil((minutes + 30) / 30) * 30) : open
+    for (let mark = first; mark <= end - 30; mark += 30) {
+      const clock = `${String(Math.floor(mark / 60)).padStart(2, '0')}:${String(mark % 60).padStart(2, '0')}`
+      const fromNow = offset * 1440 + mark - minutes
+      const dayWord = offset === 0 ? { ar: 'النهارده', en: 'today' } : offset === 1 ? { ar: 'بكرة', en: 'tomorrow' } : { ar: 'بعد بكرة', en: 'in two days' }
+      const time = openingLabel(clock)
+      out.push({
+        value: new Date(at.getTime() + fromNow * 60000).toISOString(),
+        inDays: offset,
+        label: { ar: `${dayWord.ar} ${time.ar}`, en: `${dayWord.en} ${time.en}` },
+      })
+    }
+  }
+  return out
+}
