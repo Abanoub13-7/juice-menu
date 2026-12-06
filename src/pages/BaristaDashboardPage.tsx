@@ -278,6 +278,9 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
       {delivery && (
         <div className="mb-2 rounded-lg bg-[#07170f]/40 px-2 py-1.5 text-[11.5px] leading-5 text-[#eef6ea]/85">
           {waitingConfirm && <p className="mb-1 rounded-md bg-amber-300/20 px-1.5 py-0.5 text-[10.5px] font-extrabold text-amber-100">بانتظار التأكيد — كلّم العميل الأول</p>}
+          {!delivery.customer_location && (
+            <p className="mb-1 rounded-md bg-[#ff9f1c]/20 px-1.5 py-0.5 text-[10.5px] font-extrabold leading-4 text-[#ffcf8a]">من غير لوكيشن — العميل اختار المنطقة، أكّد العنوان والأجرة قبل ما السواق يطلع</p>
+          )}
           <p className="font-bold text-[#eef6ea]">{delivery.customer_name}</p>
           {delivery.customer_phone && (
             <a href={'tel:' + delivery.customer_phone} dir="ltr" className="inline-flex items-center gap-1 font-bold text-[#c8f08a]">

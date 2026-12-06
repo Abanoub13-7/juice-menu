@@ -51,7 +51,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
 
   const L = (ar: string, en: string) => (lang === 'en' ? en : ar)
   const areas = delivery?.areas ?? []
-  const area = areas.find((item) => item.id === areaId) ?? null
   // The server prices a shared pin from the shop's own point. The cart has to show
   // that same band and fee before the guest sends, not a guessed one, or the total
   // on screen and the total charged disagree.
@@ -63,10 +62,15 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     .sort((a, b) => Number(a.radius_km) - Number(b.radius_km))
     .find((item) => pinKm <= Number(item.radius_km)) ?? null
   const outsideRange = mode === 'delivery' && pinKm != null && !pinBand
-  const fee = mode === 'delivery' ? Number((location ? pinBand?.fee : area?.fee) ?? 0) : 0
+  // A pin is priced from the distance it proves. With no pin nothing proves where
+  // the guest is, so the order carries the highest band the shop has: the same rule
+  // the database applies, and the shop sets the right band on the confirm call.
+  const highestFee = areas.reduce((top, item) => Math.max(top, Number(item.fee ?? 0)), 0)
+  const fee = mode === 'delivery' ? (location ? Number(pinBand?.fee ?? 0) : highestFee) : 0
   const minimum = Number(delivery?.minimum ?? 0)
   const total = subtotal + fee
-  const belowMinimum = mode === 'delivery' && total < minimum
+  // The database weighs the items alone against the minimum, so the page does too.
+  const belowMinimum = mode === 'delivery' && subtotal < minimum
   const phoneOk = isEgyptianMobile(phone)
   const openNow = delivery?.today?.open_now !== false
   // A shut line says when it opens, the same reading the menu button uses.
@@ -148,7 +152,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     }
   }
 
-  const canSubmit = !submitting && !outsideRange && isSupabaseConfigured && (mode === 'delivery' ? openNow : Boolean(tableSession))
+  const canSubmit = !submitting && !outsideRange && !belowMinimum && isSupabaseConfigured && (mode === 'delivery' ? openNow : Boolean(tableSession))
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('cartReview')} className="fixed inset-0 z-40 flex flex-col justify-end bg-ink/45 sm:items-center sm:justify-center sm:p-6">
@@ -338,9 +342,15 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               >
                 <option value="">{L('اختار المنطقة', 'Choose your area')}</option>
                 {areas.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name} — {money(Number(item.fee))}</option>
+                  <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
               </select>
+              <span className="text-[11px] font-bold text-muted-55">
+                {L(
+                  'من غير لوكيشن بنحسب أعلى فئة توصيل، والمحل بيظبط الأجرة معاك في التليفون',
+                  'Without your pin the highest band is charged, and the shop sets the real fee on the call',
+                )}
+              </span>
             </label>
             )}
 
@@ -406,8 +416,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           </div>
           {mode === 'delivery' && (
             <div className="mb-1 flex items-center justify-between text-[13px] text-muted-50">
-              <span>{L('التوصيل', 'Delivery')}{location ? (pinBand ? ' · ' + pinBand.name : '') : area ? ' · ' + area.name : ''}</span>
-              <span>{location ? (outsideRange ? L('بره النطاق', 'out of range') : money(fee)) : area ? money(fee) : '—'}</span>
+              <span>{L('التوصيل', 'Delivery')}{location && pinBand ? ' · ' + pinBand.name : ''}</span>
+              <span>{location && outsideRange ? L('بره النطاق', 'out of range') : money(fee)}</span>
             </div>
           )}
           <div className="mb-2 flex items-center justify-between">

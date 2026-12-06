@@ -263,18 +263,15 @@ export interface DeliveryOrderInfo {
 /**
  * The delivery details of the orders on the board, keyed by order id.
  *
- * The board's own feed comes from a function that predates delivery, so this reads
- * the extra columns directly. Before the delivery columns exist the read fails and
- * the board is exactly what it was: a shop that has not switched delivery on never
- * sees a gap or an error.
+ * The orders table is closed to shop accounts, so this asks a function that hands
+ * back only the delivery columns of the caller's own shop. Before the delivery
+ * columns exist the read fails and the board is exactly what it was: a shop that
+ * has not switched delivery on never sees a gap or an error.
  */
 export async function getDeliveryOrderInfo(orderIds: string[]): Promise<Record<string, DeliveryOrderInfo>> {
   if (!supabase || orderIds.length === 0) return {}
   try {
-    const { data, error } = await supabase
-      .from('orders')
-      .select('id,channel,customer_name,customer_phone,customer_address,delivery_area,delivery_fee,delivery_distance_km,payment_method,delivery_confirmed,customer_location')
-      .in('id', orderIds.slice(0, 200))
+    const { data, error } = await supabase.rpc('list_order_delivery_info', { p_order_ids: orderIds.slice(0, 200) })
     if (error || !data) return {}
     const map: Record<string, DeliveryOrderInfo> = {}
     for (const row of data as DeliveryOrderInfo[]) {
