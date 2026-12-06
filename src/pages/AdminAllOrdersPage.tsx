@@ -300,8 +300,17 @@ export default function AdminAllOrdersPage() {
    *  before now minus the retention window. The archive filter treats `to` as an
    *  exclusive upper bound, which is the same comparison the delete makes. */
   const purgeQuery = useMemo<ArchiveQuery>(() => {
-    const cutoff = new Date()
+    // Same arithmetic as `now() - make_interval(months => n)`: step back the month and
+    // clamp the day, so a cutoff on the 29th-31st lands where the database lands and the
+    // file's row count can equal the delete's row count instead of failing shut for no
+    // reason.
+    const now = new Date()
+    const day = now.getDate()
+    const cutoff = new Date(now.getTime())
+    cutoff.setDate(1)
     cutoff.setMonth(cutoff.getMonth() - ARCHIVE_RETENTION_MONTHS)
+    const lastDay = new Date(cutoff.getFullYear(), cutoff.getMonth() + 1, 0).getDate()
+    cutoff.setDate(Math.min(day, lastDay))
     return { to: cutoff.toISOString(), status: 'completed' }
   }, [])
 
