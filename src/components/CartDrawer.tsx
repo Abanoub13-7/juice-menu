@@ -9,6 +9,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
 import { nextDeliveryOpening } from '../lib/deliveryHours'
+import DeliveryMapPicker from './DeliveryMapPicker'
 import type { TableSession } from '../lib/tables'
 
 interface CartDrawerProps {
@@ -51,6 +52,14 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
 
   const L = (ar: string, en: string) => (lang === 'en' ? en : ar)
   const areas = delivery?.areas ?? []
+  // The shop's own point is the centre of the map, and its bands are the rings the
+  // guest sees, so a point on the map reads as a band before the order is sent.
+  const shopPoint = delivery && delivery.latitude != null && delivery.longitude != null
+    ? { lat: Number(delivery.latitude), lng: Number(delivery.longitude) }
+    : null
+  const mapBands = areas
+    .filter((item) => Number(item.radius_km ?? 0) > 0)
+    .map((item) => ({ km: Number(item.radius_km), fee: Number(item.fee ?? 0), name: item.name }))
   // The server prices a shared pin from the shop's own point. The cart has to show
   // that same band and fee before the guest sends, not a guessed one, or the total
   // on screen and the total charged disagree.
@@ -296,19 +305,16 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               <textarea value={address} onChange={(event) => setAddress(event.target.value)} rows={2} className="rounded-xl border border-line bg-white px-3 py-2 text-sm font-bold text-ink outline-none focus:border-brand" />
             </label>
 
-            {/* The pin is optional and rides beside the written address: the staff can
-                open it on the map, and the written address still works without it. */}
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-paper-97 px-3 py-2">
-              <span className="min-w-0 text-[11.5px] font-bold leading-5 text-muted">
-                {location
-                  ? L('اللوكيشن اتسجل مع الطلب', 'Your pin is attached')
-                  : L('تقدر تبعت مكانك على الخريطة كمان', 'You can also share your pin')}
-              </span>
-              {location ? (
-                <button type="button" onClick={() => setLocation(null)} className="shrink-0 rounded-full border border-line px-3 py-1.5 text-[11px] font-bold text-muted">
-                  {L('إزالة', 'Remove')}
-                </button>
-              ) : (
+            {/* The map is how a guest says where the order goes: tap it, drag the
+                pin, and the fee follows. The device location only centres the map on
+                them, and the written address stays required beside it. */}
+            <div className="flex flex-col gap-1.5 rounded-xl bg-paper-97 p-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 text-[11.5px] font-bold leading-5 text-muted">
+                  {location
+                    ? L('اللوكيشن اتسجل مع الطلب', 'Your pin is attached')
+                    : L('دوس على الخريطة عند مكانك', 'Tap the map where you are')}
+                </span>
                 <button
                   type="button"
                   onClick={shareLocation}
@@ -316,42 +322,61 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                   className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-[11px] font-bold text-on-brand disabled:opacity-50"
                 >
                   <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  {locating ? L('بيجيب...', 'Locating...') : L('شارك اللوكيشن', 'Share location')}
+                  {locating ? L('بيجيب...', 'Locating...') : L('مكاني دلوقتي', 'My location')}
                 </button>
+              </div>
+              {shopPoint ? (
+                <DeliveryMapPicker
+                  shop={shopPoint}
+                  bands={mapBands}
+                  value={location}
+                  onPick={(point) => {
+                    setLocation(point)
+                    setLocError(null)
+                  }}
+                />
+              ) : (
+                <p className="rounded-lg bg-white px-2 py-2 text-[11.5px] font-bold text-muted">
+                  {L('المحل مش حاطط مكانه، اختار المنطقة تحت', 'The shop has no map point yet. Pick your area below.')}
+                </p>
               )}
-            </div>
-            {locError && <p className="text-[11px] font-bold text-clay-500">{locError}</p>}
-
-            {location ? (
-              outsideRange ? (
-                <p className="rounded-xl bg-clay-500/15 px-3 py-2 text-[11.5px] font-bold text-clay-500">
-                  {L('العنوان ده بره نطاق التوصيل، كلّم المحل', 'This address is outside the delivery range. Please call the shop.')}
+              {location && (outsideRange ? (
+                <p className="rounded-lg bg-clay-500/15 px-2 py-1.5 text-[11.5px] font-bold text-clay-500">
+                  {L('النقطة دي بره نطاق التوصيل، حرّك الدبوس أو كلّم المحل', 'This point is outside the delivery range. Move the pin or call the shop.')}
                 </p>
               ) : (
-                <p className="rounded-xl bg-brand-94 px-3 py-2 text-[11.5px] font-bold text-brand-strong">
-                  {pinKm != null ? `${pinKm.toFixed(1)} ${L('كم', 'km')} · ${money(fee)}` : L('المنطقة وأجرة التوصيل بتتحدد من مكانك', 'Your band and delivery fee come from your pin')}
-                </p>
-              )
-            ) : (
-            <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-muted-55">{L('المنطقة', 'Area')}</span>
-              <select
-                value={areaId}
-                onChange={(event) => setAreaId(event.target.value)}
-                className="h-11 rounded-xl border border-line bg-white px-2 text-sm font-bold text-ink outline-none focus:border-brand"
-              >
-                <option value="">{L('اختار المنطقة', 'Choose your area')}</option>
-                {areas.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </select>
-              <span className="text-[11px] font-bold text-muted-55">
-                {L(
-                  'من غير لوكيشن بنحسب أعلى فئة توصيل، والمحل بيظبط الأجرة معاك في التليفون',
-                  'Without your pin the highest band is charged, and the shop sets the real fee on the call',
-                )}
-              </span>
-            </label>
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-brand-94 px-2 py-1.5">
+                  <span className="text-[11.5px] font-bold text-brand-strong">
+                    {pinKm != null ? `${pinKm.toFixed(1)} ${L('كم', 'km')} · ${money(fee)}` : L('الأجرة بتتحدد من النقطة', 'The fee comes from the point')}
+                  </span>
+                  <button type="button" onClick={() => setLocation(null)} className="shrink-0 rounded-full border border-brand-strong/30 px-2 py-1 text-[10.5px] font-bold text-brand-strong">
+                    {L('إزالة', 'Remove')}
+                  </button>
+                </div>
+              ))}
+              {locError && <p className="text-[11px] font-bold text-clay-500">{locError}</p>}
+            </div>
+
+            {!location && (
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-muted-55">{L('المنطقة', 'Area')}</span>
+                <select
+                  value={areaId}
+                  onChange={(event) => setAreaId(event.target.value)}
+                  className="h-11 rounded-xl border border-line bg-white px-2 text-sm font-bold text-ink outline-none focus:border-brand"
+                >
+                  <option value="">{L('اختار المنطقة', 'Choose your area')}</option>
+                  {areas.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+                <span className="text-[11px] font-bold text-muted-55">
+                  {L(
+                    'من غير لوكيشن بنحسب أعلى فئة توصيل، والمحل بيظبط الأجرة معاك في التليفون',
+                    'Without your pin the highest band is charged, and the shop sets the real fee on the call',
+                  )}
+                </span>
+              </label>
             )}
 
             <div className="flex flex-col gap-1">
