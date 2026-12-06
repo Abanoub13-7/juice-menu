@@ -316,14 +316,18 @@ export default function PlatformPage() {
           </div>
           {full && (
             <div className="relative mt-4">
-              <div className="relative flex h-3 w-full items-center overflow-hidden rounded-full bg-white/10" role="img" aria-label="حالة طلبات النهارده">
+              <div
+                className={`relative flex w-full items-center overflow-hidden rounded-full ${statusTotal === 0 ? 'h-5 bg-white/[0.16]' : 'h-3 bg-white/10'}`}
+                role="img"
+                aria-label="حالة طلبات النهارده"
+              >
                 {statusTotal > 0
                   ? statusItems.map(([label, value, color]) => value > 0 && (
                       <div key={label} className="pf-fill h-full" style={{ width: `${(value / statusTotal) * 100}%`, background: color }} />
                     ))
                   : null}
                 {statusTotal === 0 && (
-                  <span className="absolute inset-x-0 text-center text-[9px] font-bold leading-none text-[#7f9a88]">لسه مفيش طلبات النهارده</span>
+                  <span className="absolute inset-x-0 text-center text-[10px] font-bold leading-none text-[#eef6ea]">لسه مفيش طلبات النهارده</span>
                 )}
               </div>
               <div className="mt-3 grid grid-cols-4 gap-2 text-center">
@@ -366,7 +370,7 @@ export default function PlatformPage() {
                           background: point.orders === 0 ? 'rgba(255,255,255,.12)' : isToday ? `linear-gradient(${ORANGE},#ffcf7a)` : `linear-gradient(${LIME},#3f8f2a)`,
                         }}
                       />
-                      <span className={`truncate text-[10px] ${isToday ? 'font-bold text-[#ff9f1c]' : 'text-[#7f9a88]'}`}>{dayLabel(point.day)}</span>
+                      <span className={`truncate text-[11px] ${isToday ? 'font-extrabold text-[#ffb347]' : 'font-bold text-[#dceadf]'}`}>{dayLabel(point.day)}</span>
                     </div>
                   )
                 })}
