@@ -19,7 +19,6 @@ const PAGE_H = 841.89
 const SANS = '"Tajawal", "Reem Kufi", "Segoe UI", "Noto Naskh Arabic", sans-serif'
 
 const INK = '#20352a'
-const MUTED = '#667367'
 const FALLBACK_BRAND = '#2f805e'
 
 export interface TableSheetInput {
