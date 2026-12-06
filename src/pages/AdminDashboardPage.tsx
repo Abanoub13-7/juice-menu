@@ -6,7 +6,8 @@ import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { addDaysToDateString, listOrdersForDay, todayInBusinessZone } from '../lib/dailyReport'
+import { addDaysToDateString, listOrdersForDay, startOfZonedDay, todayInBusinessZone } from '../lib/dailyReport'
+import { listOrders } from '../lib/orders'
 import { listOpenTables, type ShopTable } from '../lib/tables'
 import { BUSINESS_TIME_ZONE, formatMoney } from '../utils/format'
 import type { OrderWithItems } from '../types/order'
@@ -60,6 +61,9 @@ export default function AdminDashboardPage() {
   const [admin, setAdmin] = useState(false)
   const [days, setDays] = useState<DaySlice[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
+  // The day report does not carry the table number, so where an order came from is
+  // read from the same feed the board uses.
+  const [feed, setFeed] = useState<OrderWithItems[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -68,12 +72,14 @@ export default function AdminDashboardPage() {
     try {
       const today = todayInBusinessZone()
       const dates = Array.from({ length: DAYS }, (_, index) => addDaysToDateString(today, -index))
-      const [slices, tables] = await Promise.all([
+      const [slices, tables, liveFeed] = await Promise.all([
         Promise.all(dates.map(async (date) => ({ date, orders: await listOrdersForDay(date) }))),
         listOpenTables(shop.id),
+        listOrders(100),
       ])
       setDays(slices)
       setOpenTables(tables)
+      setFeed(liveFeed)
       setError(null)
     } catch {
       setError('تعذر تحميل الأرقام، جرّب تحديث الصفحة')
@@ -161,9 +167,11 @@ export default function AdminDashboardPage() {
   )
 
   const channels = useMemo(() => {
-    const onTable = today.filter((order) => order.table_number != null).length
-    return { onTable, fromMenu: today.length - onTable }
-  }, [today])
+    const start = startOfZonedDay(todayInBusinessZone()).getTime()
+    const todays = feed.filter((order) => new Date(order.created_at).getTime() >= start)
+    const onTable = todays.filter((order) => order.table_number != null).length
+    return { onTable, fromMenu: todays.length - onTable }
+  }, [feed])
 
   if (!isSupabaseConfigured) {
     return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">لوحة التحكم غير متاحة — لم يتم ربط قاعدة البيانات بعد</div>
@@ -240,9 +248,9 @@ export default function AdminDashboardPage() {
                   <p className="mt-1 text-[12px] font-bold text-muted-50">
                     أكتر وقت: {hours.busiest.map((bucket) => `${count(bucket.hour)}:٠٠ (${count(bucket.orders)})`).join(' · ')}
                   </p>
-                  <div className="mt-3 flex items-end gap-[3px]" dir="ltr">
+                  <div className="mt-3 flex w-full items-end gap-[3px] overflow-hidden" dir="ltr">
                     {hours.buckets.map((orders, hour) => (
-                      <div key={hour} className="flex-1" title={`${hour}:00 · ${orders}`}>
+                      <div key={hour} className="min-w-0 flex-1" title={`${hour}:00 · ${orders}`}>
                         <div
                           className={`w-full rounded-t-sm ${orders === hours.peak ? 'bg-brand-strong' : 'bg-brand-strong/35'}`}
                           style={{ height: `${Math.max(3, Math.round((orders / hours.peak) * 48))}px` }}
