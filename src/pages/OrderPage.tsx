@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { orderStatusLabel, ORDER_STATUS_SEQUENCE } from '../types/order'
 import { forgetCustomerOrder, getActiveCustomerOrderToken, setActiveCustomerOrderToken } from '../lib/customerOrderStorage'
 import { useShopPath } from '../context/ShopContext'
+import { storedTableToken } from '../lib/tables'
 import { getDeliveryTracking, mapLink, type DeliveryTracking } from '../lib/delivery'
 import { MapPin } from 'lucide-react'
 
@@ -223,7 +224,12 @@ export default function OrderPage() {
               browser's back button. */}
           <button
             type="button"
-            onClick={() => navigate(p('menu'))}
+            onClick={() => {
+              // A guest who came from a table's card goes back to that table, so the
+              // card's own token goes back in the link.
+              const tableToken = storedTableToken()
+              navigate(tableToken ? `${p('menu')}?t=${tableToken}` : p('menu'))
+            }}
             className="mt-2 w-full rounded-full py-2 text-center text-[13px] font-bold text-brand-strong active:scale-95"
           >
             {lang === 'en' ? 'Back to the menu' : 'رجوع للمنيو'}

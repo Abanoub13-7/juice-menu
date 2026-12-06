@@ -28,7 +28,9 @@ import {
   rememberTableSession,
   storedTableSession,
   tableFromSearch,
-  isTableVisit,
+  clearTableVisit,
+  forgetTableToken,
+  rememberTableToken,
   markTableVisit,
   tableSessionStatus,
   type TableSession,
@@ -55,7 +57,7 @@ export default function MenuPage() {
   const [tableSession, setTableSession] = useState<TableSession | null>(() => storedTableSession())
   // A menu reached from a table's code is that table's menu, even while the table
   // is closed: it offers no delivery, because delivery is the plain link's job.
-  const tableMenu = Boolean(tableTokenFromSearch(location.search)) || isTableVisit()
+  const tableMenu = Boolean(tableTokenFromSearch(location.search))
   const [tableClosed, setTableClosed] = useState(false)
   const [tableRefused, setTableRefused] = useState(false)
   /** An old card carried the table number. The number stopped being a key. */
@@ -123,6 +125,7 @@ export default function MenuPage() {
         // This tab arrived from a table's own card, so the visit is that table's
         // from here on, including after a trip to the order page and back.
         markTableVisit()
+        rememberTableToken(token)
         try {
           const session = await openTableSessionByToken(token)
           if (cancelled) return
@@ -140,20 +143,14 @@ export default function MenuPage() {
         }
         return
       }
-      // No table in the link. A plain shop link is delivery and browsing only, so
-      // it carries nothing about tables: the only visit it continues is one this
-      // tab opened from a table's code a moment ago, not a session left behind by
-      // an earlier scan. Anything else stays out of the cart and out of the header.
-      const stored = storedTableSession()
-      if (!stored || !isTableVisit()) return
-      const status = await tableSessionStatus(stored.session_id)
-      if (cancelled) return
-      if (status === 'open') setTableSession(stored)
-      else {
-        forgetTableSession()
-        setTableSession(null)
-        setTableClosed(status === 'closed')
-      }
+      // A plain shop link is a delivery menu and nothing else. It never continues a
+      // visit: whatever this tab remembers from an earlier scan is dropped here, so
+      // the link cannot show a table label or take an order on someone's table.
+      forgetTableSession()
+      forgetTableToken()
+      clearTableVisit()
+      setTableSession(null)
+      if (scanned) setLegacyCode(true)
     }
 
     void resolveTable()

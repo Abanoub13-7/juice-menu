@@ -168,6 +168,28 @@ export function isTableVisit(): boolean {
   try { return window.sessionStorage.getItem(VISIT_KEY) === '1' } catch { return false }
 }
 
+/** Drops the visit marker. A load with no token in its link does this first, so a
+ *  plain shop link can never inherit a table from an earlier scan in this tab. */
+export function clearTableVisit(): void {
+  try { window.sessionStorage.removeItem(VISIT_KEY) } catch { /* private mode */ }
+}
+
+/** The token of the card this tab scanned, kept only so an in-app trip to the
+ *  order page and back can put the same table's code back in the link. */
+const TOKEN_KEY = 'juice-menu-table-token'
+
+export function rememberTableToken(token: string): void {
+  try { window.sessionStorage.setItem(TOKEN_KEY, token) } catch { /* private mode */ }
+}
+
+export function storedTableToken(): string | null {
+  try { return window.sessionStorage.getItem(TOKEN_KEY) } catch { return null }
+}
+
+export function forgetTableToken(): void {
+  try { window.sessionStorage.removeItem(TOKEN_KEY) } catch { /* private mode */ }
+}
+
 /** The code on a table's card: the table's own token, never the table number. */
 export function tableTokenFromSearch(search: string): string | null {
   const value = new URLSearchParams(search).get('t')
