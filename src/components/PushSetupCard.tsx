@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Bell, BellRing, Loader2, BellOff } from 'lucide-react'
 import { PANEL } from './console'
 import { getActiveShopId } from '../lib/shop'
-import { PUSH_MESSAGES_AR, disablePush, enablePush, pushState, type PushState } from '../lib/push'
+import { PUSH_MESSAGES_AR, disablePush, enablePush, onPushState, pushState, type PushState } from '../lib/push'
 
 /**
  * Turn order notifications on for this phone, from the page they belong to.
@@ -16,10 +16,12 @@ export default function PushSetupCard() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // The bell in the header listens to the same answer, so enabling from either place
+  // updates both without a reload.
   useEffect(() => {
-    let cancelled = false
-    void pushState().then((value) => { if (!cancelled) setState(value) }).catch(() => { if (!cancelled) setState('off') })
-    return () => { cancelled = true }
+    const off = onPushState(setState)
+    void pushState().catch(() => undefined)
+    return off
   }, [])
 
   const toggle = useCallback(async () => {

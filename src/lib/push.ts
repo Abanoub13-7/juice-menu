@@ -56,7 +56,11 @@ function keyBytes(base64: string): Uint8Array {
 async function registration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration('/')
   if (existing) return existing
-  return navigator.serviceWorker.register('/sw.js', { scope: '/' })
+  const created = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+  // pushManager.subscribe() needs an active worker, not merely a registered one:
+  // called too early it throws InvalidStateError and the first enable silently fails.
+  await withTimeout(navigator.serviceWorker.ready, 8000)
+  return created
 }
 
 async function currentUserId(): Promise<string> {
@@ -125,7 +129,29 @@ async function saveSubscription(subscription: PushSubscription, shopId: string, 
  * control would say off), then confirm the row - and if the row is missing while the
  * subscription is there, put it back instead of reporting off.
  */
-export async function pushState(): Promise<PushState> {
+type PushListener = (state: PushState) => void
+const listeners = new Set<PushListener>()
+let latest: PushState | null = null
+
+/** The last answer any control got, so a second control renders it without asking again. */
+export function pushStateSnapshot(): PushState | null {
+  return latest
+}
+
+/** Both the bell and the card listen here: enabling from one lights up the other. */
+export function onPushState(listener: PushListener): () => void {
+  listeners.add(listener)
+  if (latest) listener(latest)
+  return () => { listeners.delete(listener) }
+}
+
+function publish(state: PushState): PushState {
+  latest = state
+  listeners.forEach((listener) => listener(state))
+  return state
+}
+
+async function readPushState(): Promise<PushState> {
   if (!supported()) return needsHomeScreenInstall() ? 'ios-install' : 'unsupported'
   if (needsHomeScreenInstall()) return 'ios-install'
   if (Notification.permission === 'denied') return 'denied'
@@ -162,8 +188,13 @@ export async function pushState(): Promise<PushState> {
   }
 }
 
+/** The current answer, published so every control on the page agrees. */
+export async function pushState(): Promise<PushState> {
+  return publish(await readPushState())
+}
+
 /** Asks for permission, registers the worker, subscribes, and saves the row. */
-export async function enablePush(shopId = getActiveShopId()): Promise<PushState> {
+async function enablePushNow(shopId: string): Promise<PushState> {
   if (!supported()) return needsHomeScreenInstall() ? 'ios-install' : 'unsupported'
   if (needsHomeScreenInstall()) return 'ios-install'
   if (!supabase) return 'unsupported'
@@ -184,8 +215,12 @@ export async function enablePush(shopId = getActiveShopId()): Promise<PushState>
   return 'subscribed'
 }
 
+export async function enablePush(shopId = getActiveShopId()): Promise<PushState> {
+  return publish(await enablePushNow(shopId))
+}
+
 /** Unsubscribes this device and forgets its row. */
-export async function disablePush(): Promise<PushState> {
+async function disablePushNow(): Promise<PushState> {
   if (!supported() || !supabase) return 'unsupported'
   const subscription = await currentSubscription().catch(() => null)
   if (!subscription) return 'off'
@@ -194,6 +229,10 @@ export async function disablePush(): Promise<PushState> {
   const userId = await currentUserId().catch(() => '')
   if (userId) await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint).eq('user_id', userId)
   return 'off'
+}
+
+export async function disablePush(): Promise<PushState> {
+  return publish(await disablePushNow())
 }
 
 export const PUSH_MESSAGES_AR: Record<PushState, string> = {
