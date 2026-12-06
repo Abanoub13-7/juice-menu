@@ -56,6 +56,16 @@ export function isEgyptianMobile(raw: string): boolean {
   return !/^(.)\1{8}$/.test(digits.slice(2))
 }
 
+/** Straight-line kilometres between two points, the same formula the database uses
+ *  to pick a delivery band. */
+export function distanceKm(a: DeliveryLocation, b: DeliveryLocation): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180
+  const dLat = rad(b.lat - a.lat)
+  const dLng = rad(b.lng - a.lng)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 6371 * 2 * Math.asin(Math.sqrt(h))
+}
+
 /** Opens the pin in the map app on the phone that taps it. */
 export function mapLink(location: DeliveryLocation): string {
   return `https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}`

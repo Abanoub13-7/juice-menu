@@ -9,6 +9,7 @@ import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import {
   dayName,
   getDeliverySettings,
+  distanceKm,
   saveDeliverySettings,
   WEEK_ORDER,
   type DeliveryArea,
@@ -30,6 +31,13 @@ function hoursWithDefaults(hours: DeliveryHours): DeliveryHours {
   return next
 }
 
+/** A shop that moves more than this in one edit is almost certainly a mis-tap or a
+ *  pin dropped somewhere else, so the card says how far before it saves. */
+const PIN_MOVE_WARN_KM = 5
+
+/** Egypt, roughly: anything outside this box is not a shop pin at all. */
+const EGYPT = { latMin: 22, latMax: 32, lngMin: 24, lngMax: 36 }
+
 export default function AdminDeliveryPage() {
   const p = useShopPath()
   const shop = useShop()
@@ -47,6 +55,11 @@ export default function AdminDeliveryPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
   const [locError, setLocError] = useState<string | null>(null)
+  /** How precise the phone said its own fix was, in metres. */
+  const [pinAccuracy, setPinAccuracy] = useState<number | null>(null)
+  /** The pin the shop had when this screen opened, to measure a move against. */
+  const [loadedPin, setLoadedPin] = useState<{ lat: number; lng: number } | null>(null)
+  const [pinMoveConfirm, setPinMoveConfirm] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -68,6 +81,7 @@ export default function AdminDeliveryPage() {
         const loaded = await getDeliverySettings(shop.id)
         if (cancelled) return
         setSettings(loaded)
+        setLoadedPin(loaded.latitude !== null && loaded.longitude !== null ? { lat: loaded.latitude, lng: loaded.longitude } : null)
         setHours(hoursWithDefaults(loaded.hours))
         setAreas(loaded.areas)
       } catch (loadError) {
@@ -95,6 +109,7 @@ export default function AdminDeliveryPage() {
           latitude: Number(position.coords.latitude.toFixed(6)),
           longitude: Number(position.coords.longitude.toFixed(6)),
         })
+        setPinAccuracy(Math.round(position.coords.accuracy))
         setLocating(false)
         setNotice('اتسجل مكان المحل من الموبايل — احفظ عشان يتحفظ')
       },
@@ -107,6 +122,8 @@ export default function AdminDeliveryPage() {
   }
 
   function patch(changes: Partial<DeliverySettings>) {
+    // Any new pin is a new question, so a confirmation never carries over.
+    setPinMoveConfirm(false)
     setSettings((current) => (current ? { ...current, ...changes } : current))
     setDirty(true)
     setNotice(null)
@@ -139,6 +156,17 @@ export default function AdminDeliveryPage() {
 
   async function handleSave() {
     if (!settings || saving) return
+    if (pinProblem) {
+      setError(pinProblem)
+      return
+    }
+    // A pin that jumps kilometres away moves every band with it, so it is never
+    // saved on a single tap: the first tap says how far, the second one means it.
+    if (pinMoveKm !== null && pinMoveKm > PIN_MOVE_WARN_KM && !pinMoveConfirm) {
+      setPinMoveConfirm(true)
+      setError(null)
+      return
+    }
     const named = areas.filter((area) => area.name.trim() !== '')
     if (named.length !== areas.length) {
       setError('كل منطقة محتاجة اسم')
@@ -168,6 +196,9 @@ export default function AdminDeliveryPage() {
         latitude: saved.latitude === null || saved.latitude === undefined ? null : Number(saved.latitude),
         longitude: saved.longitude === null || saved.longitude === undefined ? null : Number(saved.longitude),
       })
+      setLoadedPin(saved.latitude === null || saved.latitude === undefined || saved.longitude === null || saved.longitude === undefined ? null : { lat: Number(saved.latitude), lng: Number(saved.longitude) })
+      setPinMoveConfirm(false)
+      setPinAccuracy(null)
       setHours(hoursWithDefaults(saved.hours ?? {}))
       setAreas(Array.isArray(saved.areas) ? saved.areas : [])
       setDirty(false)
@@ -192,6 +223,19 @@ export default function AdminDeliveryPage() {
   if (loading) return <Message>جارِ تحميل إعدادات التوصيل...</Message>
   if (!settings) return <Message>تعذر تحميل إعدادات التوصيل</Message>
 
+  const pinAccuracyText = pinAccuracy === null ? null : `دقة المكان اللي الموبايل بعته: ±${pinAccuracy} متر`
+  const pinProblem =
+    settings && ((settings.latitude === null) !== (settings.longitude === null))
+      ? 'اكتب خط العرض وخط الطول الاتنين، أو سيبهم فاضيين'
+      : settings && settings.latitude !== null && settings.longitude !== null &&
+          (!(settings.latitude >= EGYPT.latMin && settings.latitude <= EGYPT.latMax) ||
+           !(settings.longitude >= EGYPT.lngMin && settings.longitude <= EGYPT.lngMax))
+        ? 'الإحداثيات دي برّه مصر — راجعها'
+        : null
+  const pinMoveKm =
+    settings && settings.latitude !== null && settings.longitude !== null && loadedPin
+      ? distanceKm({ lat: settings.latitude, lng: settings.longitude }, loadedPin)
+      : null
   const todayDow = new Date().getDay()
 
   return (
@@ -305,6 +349,18 @@ export default function AdminDeliveryPage() {
             </Field>
           </div>
           {locError && <p className="text-[11px] font-bold text-[#a8552a]">{locError}</p>}
+          {pinAccuracyText && (
+            <p className="text-[11px] font-bold text-[#667367]">{pinAccuracyText}</p>
+          )}
+          {pinProblem && (
+            <p className="text-[11px] font-bold text-[#a8552a]">{pinProblem}</p>
+          )}
+          {pinMoveKm !== null && pinMoveKm > PIN_MOVE_WARN_KM && (
+            <p role="status" className="rounded-xl bg-[#fdf3d8] px-3 py-2 text-[11.5px] font-bold leading-5 text-[#8a5a12]">
+              المكان الجديد بعيد عن مكان المحل الحالي بـ {pinMoveKm.toFixed(1)} كم، وكل مناطق التوصيل هتتحسب من المكان الجديد.
+              {pinMoveConfirm ? ' دوس «حفظ» تاني لو ده المكان الصح.' : ''}
+            </p>
+          )}
         </Card>
 
         <Card title="مواعيد التوصيل" hint="كل يوم له موعده، والجمعة لوحدها زي باقي الأيام.">
@@ -472,7 +528,7 @@ export default function AdminDeliveryPage() {
             disabled={saving || !dirty}
             className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#2f805e] px-4 text-sm font-extrabold text-white active:scale-[0.98] disabled:opacity-40"
           >
-            <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'جارِ الحفظ...' : dirty ? 'حفظ إعدادات التوصيل' : 'كل حاجة محفوظة'}
+            <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'جارِ الحفظ...' : !dirty ? 'كل حاجة محفوظة' : pinMoveConfirm ? 'أيوة، احفظ المكان الجديد' : 'حفظ إعدادات التوصيل'}
           </button>
         </div>
       </div>
