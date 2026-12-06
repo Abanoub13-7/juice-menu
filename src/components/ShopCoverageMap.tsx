@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { DeliveryArea } from '../lib/delivery'
+import { addRing, addSatelliteLayers, SHOP_ICON } from '../lib/mapTiles'
 
 const RING_TINTS = ['#eef7f1', '#dcefe4', '#c9e7d7', '#b4dcc8', '#9dd0b7']
 
@@ -65,20 +66,17 @@ export default function ShopCoverageMap({
 
     bands.forEach((area, index) => {
       const km = Number(area.radius_km)
-      const ring = L.circle([la, ln], {
-        radius: km * 1000,
-        color: '#2f805e',
-        weight: 1.5,
-        opacity: 0.55,
-        fillColor: RING_TINTS[index % RING_TINTS.length],
-        fillOpacity: 0.18,
-        interactive: false,
-      }).addTo(map)
-      drawnRef.current.push(ring)
+      for (const layer of addRing(map, [la, ln], km * 1000, RING_TINTS[index % RING_TINTS.length])) {
+        drawnRef.current.push(layer)
+      }
       // The fee rides on its own ring, on its own bearing, so no two chips collide.
       const bearing = (LABEL_BEARINGS[index % LABEL_BEARINGS.length] * Math.PI) / 180
-      const dLat = (km / 111.32) * Math.cos(bearing)
-      const dLng = (km / (111.32 * Math.max(0.2, Math.cos((la * Math.PI) / 180)))) * Math.sin(bearing)
+      // On a phone the inner rings are only a few pixels wide, so a chip is pushed
+      // out to a readable distance rather than sitting on top of the next one.
+      const outerKm = Math.max(...bands.map((band) => Number(band.radius_km ?? 0)))
+      const labelKm = Math.max(km, outerKm * 0.26)
+      const dLat = (labelKm / 111.32) * Math.cos(bearing)
+      const dLng = (labelKm / (111.32 * Math.max(0.2, Math.cos((la * Math.PI) / 180)))) * Math.sin(bearing)
       const label = L.marker([la + dLat, ln + dLng], {
         interactive: false,
         icon: L.divIcon({
@@ -92,13 +90,7 @@ export default function ShopCoverageMap({
 
     const latlng: L.LatLngExpression = [la, ln]
     if (!pinRef.current) {
-      const icon = L.divIcon({
-        className: '',
-        html: '<div style="width:18px;height:18px;border-radius:9999px;background:#2f805e;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)"></div>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
-      })
-      const marker = L.marker(latlng, { icon, draggable: true }).addTo(map)
+      const marker = L.marker(latlng, { icon: SHOP_ICON, draggable: true }).addTo(map)
       marker.on('dragend', () => {
         const point = marker.getLatLng()
         onChangeRef.current(Number(point.lat.toFixed(6)), Number(point.lng.toFixed(6)))
@@ -125,10 +117,7 @@ export default function ShopCoverageMap({
       }
       if ((node as unknown as { _leaflet_id?: number })._leaflet_id) return
       map = L.map(node, { zoomControl: true, scrollWheelZoom: false, attributionControl: true })
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 18,
-        attribution: '© OpenStreetMap',
-      }).addTo(map)
+      addSatelliteLayers(map)
       map.setView([latRef.current ?? CAIRO[0], lngRef.current ?? CAIRO[1]], latRef.current != null ? 13 : 11)
       map.on('click', (event: L.LeafletMouseEvent) => {
         onChangeRef.current(Number(event.latlng.lat.toFixed(6)), Number(event.latlng.lng.toFixed(6)))
@@ -168,5 +157,5 @@ export default function ShopCoverageMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lng, areas])
 
-  return <div ref={holder} className="relative z-0 h-[240px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
+  return <div ref={holder} className="relative z-0 h-[300px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
 }

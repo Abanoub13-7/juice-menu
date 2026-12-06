@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { DeliveryLocation } from '../lib/delivery'
+import { addRing, addSatelliteLayers, GUEST_ICON, SHOP_ICON } from '../lib/mapTiles'
 
 export interface MapBand {
   /** Outer edge of the band, in kilometres from the shop. */
@@ -34,7 +35,7 @@ export default function DeliveryMapPicker({
 }) {
   const holder = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
-  const pinRef = useRef<L.CircleMarker | null>(null)
+  const pinRef = useRef<L.Marker | null>(null)
   // The map is built once, so it reads the latest callback and pin through refs.
   const onPickRef = useRef(onPick)
   onPickRef.current = onPick
@@ -59,34 +60,11 @@ export default function DeliveryMapPicker({
       if ((node as unknown as { _leaflet_id?: number })._leaflet_id) return
 
       map = L.map(node, { zoomControl: false, scrollWheelZoom: false, attributionControl: true })
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 18,
-        minZoom: 11,
-        attribution: '© OpenStreetMap',
-      }).addTo(map)
+      addSatelliteLayers(map)
 
       const sorted = [...bands].sort((a, b) => b.km - a.km)
-      let outermost: L.Circle | null = null
-      for (const band of sorted) {
-        const ring = L.circle([shop.lat, shop.lng], {
-          radius: band.km * 1000,
-          color: '#2f805e',
-          weight: 1,
-          opacity: 0.45,
-          fillColor: '#2f805e',
-          fillOpacity: 0.04,
-          interactive: false,
-        }).addTo(map)
-        if (!outermost) outermost = ring
-      }
-      L.circleMarker([shop.lat, shop.lng], {
-        radius: 5,
-        color: '#2f805e',
-        weight: 2,
-        fillColor: '#2f805e',
-        fillOpacity: 1,
-        interactive: false,
-      }).addTo(map)
+      for (const band of sorted) addRing(map, [shop.lat, shop.lng], band.km * 1000, '#2f805e')
+      L.marker([shop.lat, shop.lng], { icon: SHOP_ICON, interactive: false }).addTo(map)
 
       map.invalidateSize()
 
@@ -100,7 +78,7 @@ export default function DeliveryMapPicker({
 
       // The whole coverage is framed by hand: a circle's own bounds are a map
       // projection question, and a plain box needs none of it.
-      if (outermost) {
+      if (sorted.length > 0) {
         const outerKm = sorted[0].km
         const dLat = outerKm / 111.32
         const dLng = outerKm / (111.32 * Math.max(0.2, Math.cos((shop.lat * Math.PI) / 180)))
@@ -114,13 +92,7 @@ export default function DeliveryMapPicker({
 
       const current = valueRef.current
       if (current) {
-        pinRef.current = L.circleMarker([current.lat, current.lng], {
-          radius: 8,
-          color: '#c5683e',
-          weight: 3,
-          fillColor: '#ffffff',
-          fillOpacity: 1,
-        }).addTo(map)
+        pinRef.current = L.marker([current.lat, current.lng], { icon: GUEST_ICON, interactive: false }).addTo(map)
       }
 
       mapRef.current = map
@@ -156,16 +128,11 @@ export default function DeliveryMapPicker({
     if (pinRef.current) {
       pinRef.current.setLatLng(latlng)
     } else {
-      pinRef.current = L.circleMarker(latlng, {
-        radius: 8,
-        color: '#c5683e',
-        weight: 3,
-        fillColor: '#ffffff',
-        fillOpacity: 1,
-      }).addTo(map)
+      pinRef.current = L.marker(latlng, { icon: GUEST_ICON, interactive: false }).addTo(map)
     }
-    // A point from the device shortcut can be anywhere, so bring it into view.
-    map.setView(latlng, Math.max(map.getZoom(), 15))
+    // A point from the device shortcut can be anywhere, so bring it into view;
+    // a tap on the map never moves the view, so the rings stay where they were.
+    if (!map.getBounds().contains(latlng)) map.setView(latlng, Math.max(map.getZoom(), 15))
   }, [value])
 
   return <div ref={holder} className="relative z-0 h-[190px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />

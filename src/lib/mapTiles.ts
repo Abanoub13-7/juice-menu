@@ -1,0 +1,56 @@
+import L from 'leaflet'
+
+/**
+ * The base map: Esri World Imagery with their reference labels laid over it, so
+ * street names stay readable on the photo. No key and no account, the same as the
+ * tiles it replaces; the credit line the service asks for is kept on the map.
+ *
+ * If the labels service is ever unavailable the photo still shows, so the map
+ * degrades to imagery only rather than to nothing.
+ */
+const IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+const LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
+export const MAP_CREDIT = 'Tiles © Esri — Esri, Maxar, Earthstar Geographics'
+
+export function addSatelliteLayers(map: L.Map) {
+  L.tileLayer(IMAGERY, { maxZoom: 18, minZoom: 10, zIndex: 1, attribution: MAP_CREDIT }).addTo(map)
+  L.tileLayer(LABELS, { maxZoom: 18, minZoom: 10, zIndex: 2 }).addTo(map)
+}
+
+/** A ring that reads on a photo: a dark halo under a light line. */
+export function addRing(map: L.Map, center: L.LatLngExpression, radiusMeters: number, tint: string) {
+  const halo = L.circle(center, {
+    radius: radiusMeters,
+    color: '#0b1a12',
+    weight: 6,
+    opacity: 0.55,
+    fill: false,
+    interactive: false,
+  }).addTo(map)
+  const line = L.circle(center, {
+    radius: radiusMeters,
+    color: '#f2fff7',
+    weight: 2,
+    opacity: 0.95,
+    fillColor: tint,
+    fillOpacity: 0.12,
+    interactive: false,
+  }).addTo(map)
+  return [halo, line] as L.Layer[]
+}
+
+/** The shop's point: green on a white ring, with a dark rim so it holds on a photo. */
+export const SHOP_ICON = L.divIcon({
+  className: '',
+  html: '<div style="width:16px;height:16px;border-radius:9999px;background:#2f805e;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 1px 6px rgba(0,0,0,.5)"></div>',
+  iconSize: [16, 16],
+  iconAnchor: [8, 8],
+})
+
+/** The guest's point: orange, so it never reads as the shop. */
+export const GUEST_ICON = L.divIcon({
+  className: '',
+  html: '<div style="width:18px;height:18px;border-radius:9999px;background:#ff7a1a;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 1px 6px rgba(0,0,0,.5)"></div>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+})
