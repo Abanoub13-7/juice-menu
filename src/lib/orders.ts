@@ -168,6 +168,13 @@ export async function advanceOrderStatus(orderId: string, currentStatus: OrderSt
   if (error) throw new OrderError('تعذر تحديث حالة الطلب', error.message)
 }
 
+/** Delete one order by id. Platform admin only; the database enforces it. */
+export async function deleteOrder(orderId: string): Promise<string> {
+  const { data, error } = await requireClient().rpc('admin_delete_order', { p_order_id: orderId })
+  if (error) throw new OrderError('تعذر حذف الطلب', error.message)
+  return String(data ?? '')
+}
+
 export async function deleteCompletedOrders(): Promise<number> {
   const { data, error } = await requireClient().rpc('admin_delete_completed_orders', {
     p_shop_id: getActiveShopId(),

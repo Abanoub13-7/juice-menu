@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Download } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
-import { advanceOrderStatus, deleteCompletedOrders, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
+import { advanceOrderStatus, deleteCompletedOrders, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
@@ -124,8 +124,28 @@ export default function BaristaDashboardPage() {
     }
   }
 
+  async function handleDeleteOrder(order: OrderWithItems) {
+    const typed = window.prompt(`هتحذف الطلب ${order.display_code} نهائيًا ومش هينفع نرجّعه.\nاكتب كود الطلب للتأكيد.`)
+    if (typed === null) return
+    if (typed.trim().toUpperCase() !== order.display_code.toUpperCase()) {
+      setError('الكود مش مطابق، الطلب زي ما هو')
+      return
+    }
+    try {
+      await deleteOrder(order.id)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof OrderError ? err.userMessage : 'تعذر حذف الطلب')
+    }
+  }
+
   async function handleDeleteCompleted() {
-    if (!window.confirm('هل أنت متأكد من حذف جميع الطلبات المكتملة؟ لا يمكن التراجع عن هذا الإجراء.')) return
+    const typed = window.prompt('هيتحذف كل الطلبات المكتملة في المحل نهائيًا ومش هينفع نرجّعها.\nاكتب كلمة «حذف» للتأكيد.')
+    if (typed === null) return
+    if (typed.trim() !== 'حذف') {
+      setError('التأكيد مش مطابق، مفيش حاجة اتحذفت')
+      return
+    }
     try {
       const removed = await deleteCompletedOrders()
       await refresh()
@@ -189,14 +209,18 @@ export default function BaristaDashboardPage() {
 
               <div className="flex flex-col gap-2">
                 {inColumn.map((order) => (
-                  <OrderCard
-                    key={order.id}
-                    order={order}
-                    delivery={deliveryInfo[order.id] ?? null}
-                    onConfirm={() => void handleConfirmDelivery(order)}
-                    onAdvance={() => handleAdvance(order)}
-                    onPrint={() => setPrintJob({ order, delivery: deliveryInfo[order.id] ?? null, nonce: Date.now() })}
-                  />
+                  <div key={order.id} className="flex flex-col gap-1">
+                    <OrderCard
+                      order={order}
+                      delivery={deliveryInfo[order.id] ?? null}
+                      onConfirm={() => void handleConfirmDelivery(order)}
+                      onAdvance={() => void handleAdvance(order)}
+                      onPrint={() => setPrintJob({ order, delivery: deliveryInfo[order.id] ?? null, nonce: Date.now() })}
+                    />
+                    {status === 'completed' && platformAdmin && (
+                      <button type="button" onClick={() => void handleDeleteOrder(order)} className="self-end rounded-lg px-2 py-1 text-[10px] font-bold text-cream/30 transition hover:text-clay-400">حذف الطلب {order.display_code}</button>
+                    )}
+                  </div>
                 ))}
                 {inColumn.length === 0 && (
                   <p className="text-[12px] text-cream/30 text-center py-6">لا توجد طلبات</p>
