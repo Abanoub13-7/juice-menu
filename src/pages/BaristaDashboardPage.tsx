@@ -12,7 +12,7 @@ import StaffNav from '../components/StaffNav'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { shopAccess, type ShopRole } from '../lib/staff'
+import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { listOpenTables, type ShopTable } from '../lib/tables'
 
 const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
@@ -29,6 +29,10 @@ export default function BaristaDashboardPage() {
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [authed, setAuthed] = useState(false)
   const [admin, setAdmin] = useState(false)
+  // Deleting the shop's completed orders is the platform owner's control, not the
+  // shop's: it destroys the shop's own history. The server refuses it for anyone
+  // else, and the button is hidden so a shop owner never reaches for it.
+  const [platformAdmin, setPlatformAdmin] = useState(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -46,6 +50,14 @@ export default function BaristaDashboardPage() {
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
     }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void amIPlatformAdmin()
+      .catch(() => false)
+      .then((value) => { if (!cancelled) setPlatformAdmin(value) })
+    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
@@ -123,7 +135,7 @@ export default function BaristaDashboardPage() {
 
       {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} onDone={() => setPrintJob(null)} />}
 
-      {admin && (
+      {platformAdmin && (
         <div className="mb-4">
           <button type="button" onClick={() => void handleDeleteCompleted()} className="min-h-12 w-full rounded-2xl border border-clay-500/50 px-4 text-xs font-bold text-clay-500 hover:bg-clay-500/10 sm:w-auto">حذف كل الطلبات المكتملة</button>
         </div>
