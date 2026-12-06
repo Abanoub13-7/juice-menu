@@ -49,6 +49,8 @@ export interface OrderRecord {
   updated_at: string
   /** The table this order was placed from, when it came from a table card. */
   table_number?: number | null
+  /** How the order left the shop: 'delivery', or null/'table' for dine-in. */
+  channel?: string | null
   table_session_id?: string | null
 }
 
