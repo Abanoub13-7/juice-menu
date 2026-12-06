@@ -204,10 +204,7 @@ export default function AdminMenuPage() {
 
   const products = allProducts
   return (
-    // The console ground is dark, but the product card and the add-ons screen keep
-    // their own approved look, so the page's default text colour stays the light
-    // theme's ink and every shell element that needs white says so itself.
-    <div dir="rtl" className={CONSOLE_PAGE} style={{ color: '#20352a' }}>
+    <div dir="rtl" className={CONSOLE_PAGE}>
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
@@ -389,60 +386,60 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
     .join(' / ')
 
   return (
-    <article className="overflow-hidden rounded-xl border border-[#e8e0d2] bg-white">
+    <article className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.045]">
       <div className="flex min-h-9 items-center gap-1 px-2.5 pr-12">
         <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1.5 text-right">
-          <ChevronDown className={`h-4 w-4 shrink-0 text-[#8c948a] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+          <ChevronDown className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
           <span className="min-w-0 truncate text-[13px] font-bold leading-5">{product.product_name}</span>
-          {product.seasonal_price && <span className="shrink-0 rounded-full bg-[#fffaf0] px-1.5 text-[10px] font-bold text-[#b98236]">موسمي</span>}
-          {!product.product_is_active && <span className="shrink-0 rounded-full bg-[#fff0e7] px-1.5 text-[10px] font-bold text-[#c5683e]">متوقف</span>}
-          {addonsOff && <span className="shrink-0 rounded-full bg-[#f1f0ea] px-1.5 text-[10px] font-bold text-[#7c847b]">بدون إضافات</span>}
-          {priceSummary && <span className="mr-auto shrink-0 pl-1 text-[11px] font-bold text-[#a86028]" dir="ltr">{priceSummary}</span>}
+          {product.seasonal_price && <span className="shrink-0 rounded-full bg-[#ff9f1c]/15 px-1.5 text-[10px] font-bold text-[#ffcf8a]">موسمي</span>}
+          {!product.product_is_active && <span className="shrink-0 rounded-full bg-[#ff9f1c]/15 px-1.5 text-[10px] font-bold text-[#ff9f1c]">متوقف</span>}
+          {addonsOff && <span className="shrink-0 rounded-full bg-white/10 px-1.5 text-[10px] font-bold text-white/50">بدون إضافات</span>}
+          {priceSummary && <span className="mr-auto shrink-0 pl-1 text-[11px] font-bold text-[#ffcf8a]" dir="ltr">{priceSummary}</span>}
         </button>
-        {!product.product_is_active && <button type="button" onClick={() => setConfirming(true)} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+        {!product.product_is_active && <button type="button" onClick={() => setConfirming(true)} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#ff9f1c]/30 text-[#ff9f1c] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
       </div>
       {confirming && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f2d4c5] bg-[#fff5f0] px-2.5 py-2">
-          <p className="text-[11px] font-bold text-[#c5683e]">حذف «{product.product_name}» نهائيًا؟</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-2.5 py-2">
+          <p className="text-[11px] font-bold text-[#ff9f1c]">حذف «{product.product_name}» نهائيًا؟</p>
           <div className="flex gap-1.5">
-            <button type="button" onClick={() => void removeProduct()} disabled={saving} className="rounded-lg bg-[#c5683e] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50">حذف نهائي</button>
-            <button type="button" onClick={() => setConfirming(false)} disabled={saving} className="rounded-lg border border-[#e5ded1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#526157]">إلغاء</button>
+            <button type="button" onClick={() => void removeProduct()} disabled={saving} className="rounded-lg bg-[#ff9f1c] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50">حذف نهائي</button>
+            <button type="button" onClick={() => setConfirming(false)} disabled={saving} className="rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-1 text-[11px] font-bold text-white/70">إلغاء</button>
           </div>
         </div>
       )}
       {open && (
-        <div className="border-t border-[#eee8dd] bg-[#fffdfa] px-2.5 pr-12 pb-2">
-          <section className="border-b border-[#f1ece1] py-1.5">
+        <div className="border-t border-white/10 bg-white/[0.06] px-2.5 pr-12 pb-2">
+          <section className="border-b border-white/10 py-1.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-bold text-[#8c948a]">الأسعار</p>
+              <p className="text-[10px] font-bold text-white/40">الأسعار</p>
               <div className="flex items-center gap-1.5">
-                <label className="flex cursor-pointer items-center gap-1 text-[10px] font-bold text-[#72552d]"><input type="checkbox" checked={product.seasonal_price} onChange={(event) => void toggleSeasonalPrice(event.target.checked)} disabled={saving} className="h-4 w-4 accent-[#b98236]" />موسمي</label>
-                <button type="button" onClick={() => void toggleProduct()} disabled={saving} className={`h-7 rounded-md border px-1.5 text-[10px] font-bold disabled:opacity-50 ${product.product_is_active ? 'border-[#f2d4c5] text-[#c5683e]' : 'border-[#cfe3d5] text-[#2f805e]'}`}>{product.product_is_active ? 'إيقاف المنتج' : 'تفعيل المنتج'}</button>
+                <label className="flex cursor-pointer items-center gap-1 text-[10px] font-bold text-white/70"><input type="checkbox" checked={product.seasonal_price} onChange={(event) => void toggleSeasonalPrice(event.target.checked)} disabled={saving} className="h-4 w-4 accent-[#b98236]" />موسمي</label>
+                <button type="button" onClick={() => void toggleProduct()} disabled={saving} className={`h-7 rounded-md border px-1.5 text-[10px] font-bold disabled:opacity-50 ${product.product_is_active ? 'border-[#ff9f1c]/30 text-[#ff9f1c]' : 'border-white/10 text-[#b9ef7a]'}`}>{product.product_is_active ? 'إيقاف المنتج' : 'تفعيل المنتج'}</button>
               </div>
             </div>
-            <div className="mt-1 divide-y divide-[#f4efe6] overflow-hidden rounded-lg border border-[#eee8dd] bg-white">
+            <div className="mt-1 divide-y divide-[#f4efe6] overflow-hidden rounded-lg border border-white/10 bg-white/[0.045]">
               {product.sizes.map((row) => <SizeRow key={row.size} row={row} value={prices[row.size] ?? ''} onChange={(value) => setPrices((current) => ({ ...current, [row.size]: value }))} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />)}
             </div>
           </section>
-          <section className="space-y-1 border-b border-[#f1ece1] py-1.5">
-            <p className="text-[10px] font-bold text-[#8c948a]">بيانات المنتج</p>
-            <label className="flex items-center gap-1.5"><span className="w-14 shrink-0 text-[10px] font-bold text-[#8c948a]">الاسم</span><input value={name} onChange={(event) => setName(event.target.value)} className="min-w-0 flex-1 rounded-md border border-[#e5ded1] px-2 py-1 text-[13px] font-bold outline-none focus:border-[#2f805e]" /></label>
-            <label className="flex items-center gap-1.5"><span className="w-14 shrink-0 text-[10px] font-bold text-[#8c948a]">المكونات</span><input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="min-w-0 flex-1 rounded-md border border-[#e5ded1] px-2 py-1 text-[12px] outline-none focus:border-[#2f805e]" /></label>
-            <label className="flex items-center gap-1.5"><span className="w-14 shrink-0 text-[10px] font-bold text-[#8c948a]">EN</span><input value={nameEn} onChange={(event) => setNameEn(event.target.value)} dir="ltr" className="min-w-0 flex-1 rounded-md border border-[#e5ded1] px-2 py-1 text-[12px] outline-none focus:border-[#2f805e]" /></label>
-            <label className="flex items-center gap-1.5"><span className="w-14 shrink-0 text-[10px] font-bold text-[#8c948a]">EN مقادير</span><input value={ingredientsEn} onChange={(event) => setIngredientsEn(event.target.value)} dir="ltr" className="min-w-0 flex-1 rounded-md border border-[#e5ded1] px-2 py-1 text-[12px] outline-none focus:border-[#2f805e]" /></label>
+          <section className="space-y-1 border-b border-white/10 py-1.5">
+            <p className="text-[10px] font-bold text-white/40">بيانات المنتج</p>
+            <label className="flex items-center gap-1.5"><span className="w-14 shrink-0 text-[10px] font-bold text-white/40">الاسم</span><input value={name} onChange={(event) => setName(event.target.value)} className="min-w-0 flex-1 rounded-md border border-white/15 px-2 py-1 text-[13px] font-bold outline-none focus:border-[#8ee035]" /></label>
+            <label className="flex items-center gap-1.5"><span className="w-14 shrink-0 text-[10px] font-bold text-white/40">المكونات</span><input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="min-w-0 flex-1 rounded-md border border-white/15 px-2 py-1 text-[12px] outline-none focus:border-[#8ee035]" /></label>
+            <label className="flex items-center gap-1.5"><span className="w-14 shrink-0 text-[10px] font-bold text-white/40">EN</span><input value={nameEn} onChange={(event) => setNameEn(event.target.value)} dir="ltr" className="min-w-0 flex-1 rounded-md border border-white/15 px-2 py-1 text-[12px] outline-none focus:border-[#8ee035]" /></label>
+            <label className="flex items-center gap-1.5"><span className="w-14 shrink-0 text-[10px] font-bold text-white/40">EN مقادير</span><input value={ingredientsEn} onChange={(event) => setIngredientsEn(event.target.value)} dir="ltr" className="min-w-0 flex-1 rounded-md border border-white/15 px-2 py-1 text-[12px] outline-none focus:border-[#8ee035]" /></label>
           </section>
-          <section className="border-b border-[#f1ece1] py-1.5">
+          <section className="border-b border-white/10 py-1.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-bold text-[#8c948a]">الإضافات</p>
-              <label className="flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[#20352a]"><input type="checkbox" checked={noAddons} disabled={saving} onChange={(event) => setNoAddons(event.target.checked)} className="h-4 w-4 accent-[#c5683e]" />منتج بدون إضافات</label>
+              <p className="text-[10px] font-bold text-white/40">الإضافات</p>
+              <label className="flex cursor-pointer items-center gap-1 text-[11px] font-bold text-white"><input type="checkbox" checked={noAddons} disabled={saving} onChange={(event) => setNoAddons(event.target.checked)} className="h-4 w-4 accent-[#c5683e]" />منتج بدون إضافات</label>
             </div>
             {noAddons
-              ? <p className="mt-1 text-[10px] leading-4 text-[#7c847b]">الإضافات متوقفة على المنتج ده في كل المقاسات. شيل العلامة عشان ترجع زي ما كانت.</p>
+              ? <p className="mt-1 text-[10px] leading-4 text-white/50">الإضافات متوقفة على المنتج ده في كل المقاسات. شيل العلامة عشان ترجع زي ما كانت.</p>
               : <AddonChecklist addons={addons} productSizes={productSizes} lockedSizes={blockedSizes} allowed={allowed} onChange={setAllowed} disabled={saving} />}
           </section>
           <AddSizeForm product={product} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />
-          {error && <p className="mt-1.5 rounded-lg bg-[#fff0e7] px-2 py-1 text-[10px] font-bold text-[#c5683e]">{error}</p>}
-          <button type="button" onClick={() => void saveAll()} disabled={saving} className="mt-1.5 min-h-9 w-full rounded-lg bg-[#2f805e] px-3 text-[13px] font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ التغييرات'}</button>
+          {error && <p className="mt-1.5 rounded-lg bg-[#ff9f1c]/15 px-2 py-1 text-[10px] font-bold text-[#ff9f1c]">{error}</p>}
+          <button type="button" onClick={() => void saveAll()} disabled={saving} className="mt-1.5 min-h-9 w-full rounded-lg bg-[#8ee035] px-3 text-[13px] font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ التغييرات'}</button>
         </div>
       )}
     </article>
@@ -453,7 +450,7 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
 function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, disabled }: { addons: AdminMenuAddon[]; productSizes: string[]; lockedSizes: string[]; allowed: Record<string, { on: boolean; sizes: string[] }>; onChange: (next: Record<string, { on: boolean; sizes: string[] }>) => void; disabled: boolean }) {
   /** Which add-on has its size chips open. Closed by default so the list stays short. */
   const [openId, setOpenId] = useState<string | null>(null)
-  if (addons.length === 0) return <p className="mt-1 text-[10px] text-[#7c847b]">مفيش إضافات في المنيو لسه، ضيفها من تبويب «إضافات المنتجات».</p>
+  if (addons.length === 0) return <p className="mt-1 text-[10px] text-white/50">مفيش إضافات في المنيو لسه، ضيفها من تبويب «إضافات المنتجات».</p>
   const openSizes = productSizes.filter((size) => !lockedSizes.includes(size))
   const choiceOf = (id: string) => allowed[id] ?? { on: true, sizes: openSizes }
   const setChoice = (id: string, choice: { on: boolean; sizes: string[] }) => onChange({ ...allowed, [id]: choice })
@@ -473,7 +470,7 @@ function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, 
   }
   return (
     <div className="mt-1">
-      <div className="divide-y divide-[#f4efe6] overflow-hidden rounded-lg border border-[#eee8dd] bg-white">
+      <div className="divide-y divide-[#f4efe6] overflow-hidden rounded-lg border border-white/10 bg-white/[0.045]">
         {addons.map((addon) => {
           const choice = choiceOf(addon.id)
           const canNarrow = choice.on && openSizes.length > 1
@@ -484,12 +481,12 @@ function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, 
               <div className="flex min-h-8 items-center gap-1">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5">
                   <input type="checkbox" checked={choice.on} disabled={disabled} onChange={(event) => setChoice(addon.id, { on: event.target.checked, sizes: event.target.checked ? openSizes : [] })} className="h-3.5 w-3.5 shrink-0 accent-[#2f805e]" />
-                  <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-[#20352a]">{addon.name}</span>
-                  {narrowed && <span className="shrink-0 rounded bg-[#f6f1e6] px-1 text-[9px] font-bold text-[#a86028]">{choice.sizes.join(' ')}</span>}
-                  <span className="shrink-0 text-[10px] font-bold text-[#a86028]">{addon.price}</span>
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-white">{addon.name}</span>
+                  {narrowed && <span className="shrink-0 rounded bg-white/5 px-1 text-[9px] font-bold text-[#ffcf8a]">{choice.sizes.join(' ')}</span>}
+                  <span className="shrink-0 text-[10px] font-bold text-[#ffcf8a]">{addon.price}</span>
                 </label>
                 {canNarrow && (
-                  <button type="button" onClick={() => setOpenId(expanded ? null : addon.id)} aria-expanded={expanded} aria-label={`مقاسات ${addon.name}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#8c948a]">
+                  <button type="button" onClick={() => setOpenId(expanded ? null : addon.id)} aria-expanded={expanded} aria-label={`مقاسات ${addon.name}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/40">
                     <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </button>
                 )}
@@ -500,7 +497,7 @@ function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, 
                     const locked = lockedSizes.includes(size)
                     const sizeOn = choice.sizes.includes(size) && !locked
                     return (
-                      <button key={size} type="button" disabled={disabled || locked} onClick={() => toggleSize(addon.id, size)} aria-pressed={sizeOn} aria-label={locked ? `${size} متوقف للإضافات من إعدادات المضافة` : `${addon.name} على مقاس ${size}`} className={'h-7 rounded-full border px-1.5 text-[10px] font-bold disabled:opacity-50 ' + (locked ? 'border-[#f2d4c5] bg-[#fff5f0] text-[#c5683e] line-through' : sizeOn ? 'border-[#2f805e] bg-[#e3f2e8] text-[#2f805e]' : 'border-[#e5ded1] bg-white text-[#9aa39a] line-through')}>{size}</button>
+                      <button key={size} type="button" disabled={disabled || locked} onClick={() => toggleSize(addon.id, size)} aria-pressed={sizeOn} aria-label={locked ? `${size} متوقف للإضافات من إعدادات المضافة` : `${addon.name} على مقاس ${size}`} className={'h-7 rounded-full border px-1.5 text-[10px] font-bold disabled:opacity-50 ' + (locked ? 'border-[#ff9f1c]/30 bg-[#ff9f1c]/10 text-[#ff9f1c] line-through' : sizeOn ? 'border-[#8ee035] bg-[#8ee035]/10 text-[#b9ef7a]' : 'border-white/15 bg-white/[0.045] text-white/40 line-through')}>{size}</button>
                     )
                   })}
                 </div>
@@ -511,18 +508,18 @@ function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, 
       </div>
       {openSizes.length > 1 && (
         <div className="mt-1 flex flex-wrap items-center gap-1">
-          <span className="text-[9px] font-bold text-[#8c948a]">بدون إضافات على:</span>
+          <span className="text-[9px] font-bold text-white/40">بدون إضافات على:</span>
           {openSizes.map((size) => {
             const off = offForAll(size)
             return (
-              <button key={size} type="button" disabled={disabled} onClick={() => toggleSizeForAll(size)} aria-pressed={off} className={'h-7 rounded-full border px-1.5 text-[10px] font-bold disabled:opacity-50 ' + (off ? 'border-[#c5683e] bg-[#fff0e7] text-[#c5683e]' : 'border-[#e5ded1] bg-white text-[#526157]')}>{size}</button>
+              <button key={size} type="button" disabled={disabled} onClick={() => toggleSizeForAll(size)} aria-pressed={off} className={'h-7 rounded-full border px-1.5 text-[10px] font-bold disabled:opacity-50 ' + (off ? 'border-[#ff9f1c] bg-[#ff9f1c]/15 text-[#ff9f1c]' : 'border-white/15 bg-white/[0.045] text-white/70')}>{size}</button>
             )
           })}
         </div>
       )}
-      <p className="mt-1 text-[9px] leading-3.5 text-[#8c948a]">{productSizes.length > 1 ? 'شيل العلامة عشان الإضافة تختفي من المنتج، وافتح المقاسات عشان تحددها لمقاس معين.' : 'شيل العلامة عشان الإضافة تختفي من المنتج.'}</p>
-      {lockedSizes.length > 0 && <p className="mt-0.5 text-[9px] leading-3.5 text-[#c5683e]">{lockedSizes.join(' و ')} متوقفة للإضافات من إعدادات «إضافات المنتجات».</p>}
-      {productSizes.length === 0 && <p className="mt-0.5 text-[9px] leading-3.5 text-[#8c948a]">سعر واحد من غير مقاسات، فالإضافات بتتاح على طول.</p>}
+      <p className="mt-1 text-[9px] leading-3.5 text-white/40">{productSizes.length > 1 ? 'شيل العلامة عشان الإضافة تختفي من المنتج، وافتح المقاسات عشان تحددها لمقاس معين.' : 'شيل العلامة عشان الإضافة تختفي من المنتج.'}</p>
+      {lockedSizes.length > 0 && <p className="mt-0.5 text-[9px] leading-3.5 text-[#ff9f1c]">{lockedSizes.join(' و ')} متوقفة للإضافات من إعدادات «إضافات المنتجات».</p>}
+      {productSizes.length === 0 && <p className="mt-0.5 text-[9px] leading-3.5 text-white/40">سعر واحد من غير مقاسات، فالإضافات بتتاح على طول.</p>}
     </div>
   )
 }
@@ -539,8 +536,8 @@ function SizeRow({ row, value, onChange, disabled, onRefresh, onNotice, onError 
   return (
     <div className={`flex items-center gap-1.5 px-2 py-1 ${row.is_active ? '' : 'opacity-60'}`}>
       <span className="w-8 shrink-0 text-center text-[11px] font-bold">{row.size}</span>
-      <input type="number" min="0.01" step="0.01" value={value} onChange={(event) => onChange(event.target.value)} className="min-w-0 flex-1 rounded-md border border-[#e5ded1] px-2 py-0.5 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]" aria-label={`سعر ${row.product_name} حجم ${row.size}`} />
-      <button type="button" onClick={() => void toggleSize()} disabled={disabled || saving} aria-label={row.is_active ? `تعطيل المقاس ${row.size}` : `تفعيل المقاس ${row.size}`} className={`h-7 shrink-0 rounded-md border px-1.5 text-[10px] font-bold disabled:opacity-50 ${row.is_active ? 'border-[#f2d4c5] text-[#c5683e]' : 'border-[#cfe3d5] text-[#2f805e]'}`}>{row.is_active ? 'إيقاف' : 'تشغيل'}</button>
+      <input type="number" min="0.01" step="0.01" value={value} onChange={(event) => onChange(event.target.value)} className="min-w-0 flex-1 rounded-md border border-white/15 px-2 py-0.5 text-center text-[13px] font-bold outline-none focus:border-[#8ee035]" aria-label={`سعر ${row.product_name} حجم ${row.size}`} />
+      <button type="button" onClick={() => void toggleSize()} disabled={disabled || saving} aria-label={row.is_active ? `تعطيل المقاس ${row.size}` : `تفعيل المقاس ${row.size}`} className={`h-7 shrink-0 rounded-md border px-1.5 text-[10px] font-bold disabled:opacity-50 ${row.is_active ? 'border-[#ff9f1c]/30 text-[#ff9f1c]' : 'border-white/10 text-[#b9ef7a]'}`}>{row.is_active ? 'إيقاف' : 'تشغيل'}</button>
     </div>
   )
 }
@@ -562,10 +559,10 @@ function AddSizeForm({ product, disabled, onRefresh, onNotice, onError }: { prod
   }
   return (
     <form onSubmit={(event) => void submit(event)} className="flex items-center gap-1.5 py-1.5">
-      <span className="w-14 shrink-0 text-[10px] font-bold text-[#8c948a]">مقاس جديد</span>
-      <input value={size} onChange={(event) => setSize(event.target.value)} placeholder="المقاس" aria-label="اسم المقاس الجديد" className="min-w-0 flex-1 rounded-md border border-[#e5ded1] px-2 py-1 text-[12px]" />
-      <input value={price} onChange={(event) => setPrice(event.target.value)} placeholder="السعر" inputMode="decimal" aria-label="سعر المقاس الجديد" className="w-16 shrink-0 rounded-md border border-[#e5ded1] px-2 py-1 text-[12px]" />
-      <button type="submit" disabled={disabled || saving} className="flex h-7 shrink-0 items-center gap-0.5 rounded-md bg-[#f29a4a] px-2 text-[11px] font-bold text-[#392313] disabled:opacity-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />إضافة</button>
+      <span className="w-14 shrink-0 text-[10px] font-bold text-white/40">مقاس جديد</span>
+      <input value={size} onChange={(event) => setSize(event.target.value)} placeholder="المقاس" aria-label="اسم المقاس الجديد" className="min-w-0 flex-1 rounded-md border border-white/15 px-2 py-1 text-[12px]" />
+      <input value={price} onChange={(event) => setPrice(event.target.value)} placeholder="السعر" inputMode="decimal" aria-label="سعر المقاس الجديد" className="w-16 shrink-0 rounded-md border border-white/15 px-2 py-1 text-[12px]" />
+      <button type="submit" disabled={disabled || saving} className="flex h-7 shrink-0 items-center gap-0.5 rounded-md bg-[#ff9f1c] px-2 text-[11px] font-bold text-white disabled:opacity-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />إضافة</button>
     </form>
   )
 }
@@ -620,25 +617,25 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
     catch (createError) { setError(friendlyCatalogError(createError, 'تعذر إضافة المنتج')) }
     finally { setSaving(false) }
   }
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#f29a4a] px-4 text-sm font-bold text-[#392313]"><Plus className="h-4 w-4" aria-hidden="true" /> منتج جديد</button>
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff9f1c] px-4 text-sm font-bold text-white"><Plus className="h-4 w-4" aria-hidden="true" /> منتج جديد</button>
   return (
-    <div className="w-full basis-full rounded-2xl border border-[#e5ded1] bg-white p-4 shadow-sm">
+    <div className="w-full basis-full rounded-2xl border border-white/15 bg-white/[0.045] p-4 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">
-        <div><h2 className="font-bold">إضافة منتج جديد</h2><p className="mt-1 text-xs text-[#7c847b]">اكتب الاسم والمقاسات، والتعديل يظهر في المنيو فورًا.</p></div>
-        <button type="button" onClick={close} disabled={saving} className="text-sm font-bold text-[#687268]">إلغاء</button>
+        <div><h2 className="font-bold">إضافة منتج جديد</h2><p className="mt-1 text-xs text-white/50">اكتب الاسم والمقاسات، والتعديل يظهر في المنيو فورًا.</p></div>
+        <button type="button" onClick={close} disabled={saving} className="text-sm font-bold text-white/60">إلغاء</button>
       </div>
       <form onSubmit={(event) => void submit(event)} className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-bold text-[#687268]">اسم المنتج<input required value={name} onChange={(event) => { const value = event.target.value; setName(value); fillEnglish(value) }} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
-        <label className="text-xs font-bold text-[#687268]">الاسم بالإنجليزي<span className="mr-1 text-[10px] font-normal text-[#9a8057]">(يُملأ تلقائيًا، عدّله لو غلط)</span><input value={nameEn} onChange={(event) => { enTouchedRef.current = true; setNameEn(event.target.value) }} dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
-        <label className="text-xs font-bold text-[#687268]">الفئة<select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId('') }} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm">{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        {subcategories.length > 0 && <label className="text-xs font-bold text-[#687268]">التصنيف الفرعي<select value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] bg-white px-3 py-2 text-sm"><option value="">بدون تصنيف فرعي</option>{subcategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-        <label className="text-xs font-bold text-[#687268]">المكونات<input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
-        <label className="text-xs font-bold text-[#687268]">المكونات بالإنجليزي<input value={ingredientsEn} onChange={(event) => setIngredientsEn(event.target.value)} dir="ltr" className="mt-1 w-full rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /></label>
-        {name.trim() && translateMenuName(name).missing.length > 0 && <p className="text-[10px] text-[#a86028] sm:col-span-2">كلمات لم تُترجم: {translateMenuName(name).missing.join('، ')} — اكتب الترجمة الصح في حقل الإنجليزي.</p>}
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#f1dfbd] bg-[#fffaf0] px-3 py-3 text-xs text-[#72552d] sm:col-span-2"><input type="checkbox" checked={seasonalPrice} onChange={(event) => setSeasonalPrice(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[#b98236]" /><span><span className="block font-bold">السعر يتغير حسب الموسم</span><span className="mt-1 block text-[11px] text-[#9a8057]">سيظهر للعميل تنبيه صغير بجوار اسم المنتج</span></span></label>
-        <div className="sm:col-span-2"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold text-[#687268]">المقاسات والأسعار</p><button type="button" onClick={addSize} className="text-xs font-bold text-[#2f805e]">+ إضافة مقاس</button></div><div className="space-y-2">{sizes.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2"><input required value={item.size} onChange={(event) => updateSize(item.id, 'size', event.target.value)} placeholder="المقاس" className="min-w-0 rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" /><input required type="number" min="0.01" step="0.01" value={item.price} onChange={(event) => updateSize(item.id, 'price', event.target.value)} placeholder="السعر" className="min-w-0 rounded-xl border border-[#e5ded1] px-3 py-2 text-sm" />{sizes.length > 1 ? <button type="button" onClick={() => removeSize(item.id)} aria-label="حذف المقاس" className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#f2d4c5] text-[#c5683e]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button> : <span />}</div>)}</div></div>
-        {error && <p className="rounded-xl bg-[#fff0e7] px-3 py-2 text-xs font-bold text-[#c5683e] sm:col-span-2">{error}</p>}
-        <button type="submit" disabled={!canSubmit || saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2f805e] px-5 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">{saving ? 'جارِ الإضافة...' : <><Check className="h-4 w-4" aria-hidden="true" /> حفظ المنتج</>}</button>
+        <label className="text-xs font-bold text-white/60">اسم المنتج<input required value={name} onChange={(event) => { const value = event.target.value; setName(value); fillEnglish(value) }} className="mt-1 w-full rounded-xl border border-white/15 px-3 py-2 text-sm" /></label>
+        <label className="text-xs font-bold text-white/60">الاسم بالإنجليزي<span className="mr-1 text-[10px] font-normal text-[#ffcf8a]">(يُملأ تلقائيًا، عدّله لو غلط)</span><input value={nameEn} onChange={(event) => { enTouchedRef.current = true; setNameEn(event.target.value) }} dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 px-3 py-2 text-sm" /></label>
+        <label className="text-xs font-bold text-white/60">الفئة<select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId('') }} className="mt-1 w-full rounded-xl border border-white/15 bg-white/[0.045] px-3 py-2 text-sm">{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        {subcategories.length > 0 && <label className="text-xs font-bold text-white/60">التصنيف الفرعي<select value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-white/[0.045] px-3 py-2 text-sm"><option value="">بدون تصنيف فرعي</option>{subcategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        <label className="text-xs font-bold text-white/60">المكونات<input value={ingredients} onChange={(event) => setIngredients(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 px-3 py-2 text-sm" /></label>
+        <label className="text-xs font-bold text-white/60">المكونات بالإنجليزي<input value={ingredientsEn} onChange={(event) => setIngredientsEn(event.target.value)} dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 px-3 py-2 text-sm" /></label>
+        {name.trim() && translateMenuName(name).missing.length > 0 && <p className="text-[10px] text-[#ffcf8a] sm:col-span-2">كلمات لم تُترجم: {translateMenuName(name).missing.join('، ')} — اكتب الترجمة الصح في حقل الإنجليزي.</p>}
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#ff9f1c]/25 bg-[#ff9f1c]/15 px-3 py-3 text-xs text-white/70 sm:col-span-2"><input type="checkbox" checked={seasonalPrice} onChange={(event) => setSeasonalPrice(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[#b98236]" /><span><span className="block font-bold">السعر يتغير حسب الموسم</span><span className="mt-1 block text-[11px] text-[#ffcf8a]">سيظهر للعميل تنبيه صغير بجوار اسم المنتج</span></span></label>
+        <div className="sm:col-span-2"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold text-white/60">المقاسات والأسعار</p><button type="button" onClick={addSize} className="text-xs font-bold text-[#b9ef7a]">+ إضافة مقاس</button></div><div className="space-y-2">{sizes.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2"><input required value={item.size} onChange={(event) => updateSize(item.id, 'size', event.target.value)} placeholder="المقاس" className="min-w-0 rounded-xl border border-white/15 px-3 py-2 text-sm" /><input required type="number" min="0.01" step="0.01" value={item.price} onChange={(event) => updateSize(item.id, 'price', event.target.value)} placeholder="السعر" className="min-w-0 rounded-xl border border-white/15 px-3 py-2 text-sm" />{sizes.length > 1 ? <button type="button" onClick={() => removeSize(item.id)} aria-label="حذف المقاس" className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#ff9f1c]/30 text-[#ff9f1c]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button> : <span />}</div>)}</div></div>
+        {error && <p className="rounded-xl bg-[#ff9f1c]/15 px-3 py-2 text-xs font-bold text-[#ff9f1c] sm:col-span-2">{error}</p>}
+        <button type="submit" disabled={!canSubmit || saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#8ee035] px-5 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">{saving ? 'جارِ الإضافة...' : <><Check className="h-4 w-4" aria-hidden="true" /> حفظ المنتج</>}</button>
       </form>
     </div>
   )

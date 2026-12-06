@@ -115,44 +115,44 @@ export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (mess
   const live = addons.filter((addon) => addon.is_active).length
 
   return (
-    <section dir="rtl" className="mb-5 rounded-2xl border border-[#e8e0d2] bg-white p-3 shadow-sm sm:p-4">
+    <section dir="rtl" className="mb-5 rounded-2xl border border-white/10 bg-white/[0.045] p-3 shadow-sm sm:p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-bold text-[#20352a]">إدارة إضافات المنتجات</h2>
-          <p className="mt-0.5 text-[11px] leading-4 text-[#7c847b]">
+          <h2 className="font-bold text-white">إدارة إضافات المنتجات</h2>
+          <p className="mt-0.5 text-[11px] leading-4 text-white/50">
             {loading ? 'بنحمّل الإضافات...' : `${addons.length} ${addons.length === 1 ? 'إضافة' : 'إضافات'} · ${live} ظاهرة للزوار`} · دوس على أي إضافة تفتح تفاصيلها
           </p>
         </div>
-        <button type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث الإضافات" className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#e5ded1] px-3 text-[11px] font-bold text-[#526157] disabled:opacity-50">
+        <button type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث الإضافات" className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[11px] font-bold text-white/70 disabled:opacity-50">
           <RefreshCw className={'h-4 w-4 ' + (loading ? 'animate-spin' : '')} />
           <span>تحديث</span>
         </button>
       </div>
 
-      {error && <p role="alert" className="mt-2 rounded-xl bg-[#fff0e7] px-3 py-2 text-xs font-bold text-[#c5683e]">{error}</p>}
+      {error && <p role="alert" className="mt-2 rounded-xl bg-[#ff9f1c]/15 px-3 py-2 text-xs font-bold text-[#ff9f1c]">{error}</p>}
 
       {sizes.length > 1 && (
-        <div className="mt-3 rounded-xl border border-[#eee8dd] bg-[#faf8f3] p-2.5">
+        <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="text-[11px] font-bold text-[#20352a]">بدون إضافات على المقاسات</p>
-            <p className="text-[10px] text-[#9a8057]">قاعدة على كل المنتجات</p>
+            <p className="text-[11px] font-bold text-white">بدون إضافات على المقاسات</p>
+            <p className="text-[10px] text-[#ffcf8a]">قاعدة على كل المنتجات</p>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {sizes.map((size) => {
               const off = blockedSizes.includes(size)
               return (
-                <button key={size} type="button" onClick={() => (off ? void toggleBlockedSize(size) : setConfirmSize(size))} disabled={savingId === '__sizes__'} aria-pressed={off} aria-label={off ? `رجّع الإضافات على مقاس ${size}` : `بدون إضافات على مقاس ${size}`} className={'min-h-8 rounded-full border px-2.5 text-[11px] font-bold disabled:opacity-50 ' + (off ? 'border-[#e8e0d2] bg-[#f7f5f0] text-[#9a8f7e]' : 'border-[#2f805e] bg-[#eaf4ee] text-[#2f805e]')}>
+                <button key={size} type="button" onClick={() => (off ? void toggleBlockedSize(size) : setConfirmSize(size))} disabled={savingId === '__sizes__'} aria-pressed={off} aria-label={off ? `رجّع الإضافات على مقاس ${size}` : `بدون إضافات على مقاس ${size}`} className={'min-h-8 rounded-full border px-2.5 text-[11px] font-bold disabled:opacity-50 ' + (off ? 'border-white/10 bg-white/5 text-white/50' : 'border-[#8ee035] bg-white/[0.04] text-[#b9ef7a]')}>
                   {off ? `${size} — موقوفة` : size}
                 </button>
               )
             })}
           </div>
           {confirmSize && (
-            <div className="mt-2 rounded-lg border border-[#f1dfbd] bg-[#fffaf0] p-2">
-              <p className="text-[11px] font-bold text-[#72552d]">مفيش إضافات على المقاس {confirmSize} في كل المنتجات؟</p>
+            <div className="mt-2 rounded-lg border border-[#ff9f1c]/25 bg-[#ff9f1c]/15 p-2">
+              <p className="text-[11px] font-bold text-white/70">مفيش إضافات على المقاس {confirmSize} في كل المنتجات؟</p>
               <div className="mt-1.5 flex gap-1.5">
-                <button type="button" onClick={() => void toggleBlockedSize(confirmSize)} disabled={savingId === '__sizes__'} className="flex-1 rounded-lg bg-[#c5683e] px-2 py-1.5 text-[11px] font-bold text-white disabled:opacity-50">تأكيد</button>
-                <button type="button" onClick={() => setConfirmSize(null)} className="flex-1 rounded-lg border border-[#e5ded1] bg-white px-2 py-1.5 text-[11px] font-bold text-[#526157]">إلغاء</button>
+                <button type="button" onClick={() => void toggleBlockedSize(confirmSize)} disabled={savingId === '__sizes__'} className="flex-1 rounded-lg bg-[#ff9f1c] px-2 py-1.5 text-[11px] font-bold text-white disabled:opacity-50">تأكيد</button>
+                <button type="button" onClick={() => setConfirmSize(null)} className="flex-1 rounded-lg border border-white/15 bg-white/[0.045] px-2 py-1.5 text-[11px] font-bold text-white/70">إلغاء</button>
               </div>
             </div>
           )}
@@ -164,36 +164,36 @@ export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (mess
         type="button"
         onClick={() => setShowNew((open) => !open)}
         aria-expanded={showNew}
-        className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-[#ded5c7] bg-[#fffdfa] px-3 py-2.5 text-right"
+        className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-white/15 bg-white/[0.06] px-3 py-2.5 text-right"
       >
-        <span className="text-xs font-bold text-[#20352a]">إضافة جديدة</span>
-        <span className="flex items-center gap-1 text-[11px] font-bold text-[#8a9187]">
+        <span className="text-xs font-bold text-white">إضافة جديدة</span>
+        <span className="flex items-center gap-1 text-[11px] font-bold text-white/45">
           {showNew ? 'إغلاق' : 'فتح'}
           <ChevronDown className={'h-4 w-4 transition-transform ' + (showNew ? 'rotate-180' : '')} aria-hidden="true" />
         </span>
       </button>
 
       {showNew && (
-        <div className="mt-2 rounded-xl border border-[#ded5c7] bg-[#fffdfa] p-2.5">
+        <div className="mt-2 rounded-xl border border-white/15 bg-white/[0.06] p-2.5">
           <div className="grid gap-2 sm:grid-cols-3">
-            <label className="block text-[11px] font-bold text-[#687268]">اسم الإضافة
-              <input value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={80} placeholder="إضافة تمر" className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm text-[#20352a]" />
+            <label className="block text-[11px] font-bold text-white/60">اسم الإضافة
+              <input value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={80} placeholder="إضافة تمر" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm text-white" />
             </label>
-            <label className="block text-[11px] font-bold text-[#687268]">الاسم بالإنجليزي
-              <input value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} maxLength={80} dir="ltr" placeholder="Add dates" className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm text-[#20352a]" />
+            <label className="block text-[11px] font-bold text-white/60">الاسم بالإنجليزي
+              <input value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} maxLength={80} dir="ltr" placeholder="Add dates" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm text-white" />
             </label>
-            <label className="block text-[11px] font-bold text-[#687268]">السعر بالجنيه
-              <input type="number" min="0" step="0.01" value={newPrice} onChange={(event) => setNewPrice(event.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm font-bold text-[#20352a]" />
+            <label className="block text-[11px] font-bold text-white/60">السعر بالجنيه
+              <input type="number" min="0" step="0.01" value={newPrice} onChange={(event) => setNewPrice(event.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm font-bold text-white" />
             </label>
           </div>
-          <button type="button" onClick={() => void create()} disabled={creating} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#f29a4a] px-3 text-xs font-bold text-[#392313] disabled:opacity-50 sm:w-auto sm:px-5">
+          <button type="button" onClick={() => void create()} disabled={creating} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#ff9f1c] px-3 text-xs font-bold text-white disabled:opacity-50 sm:w-auto sm:px-5">
             <Plus className="h-4 w-4" aria-hidden="true" /> {creating ? 'جارِ الإضافة...' : 'إضافة'}
           </button>
         </div>
       )}
 
       {loading ? (
-        <p className="py-4 text-center text-xs text-[#7c847b]">جارِ تحميل الإضافات...</p>
+        <p className="py-4 text-center text-xs text-white/50">جارِ تحميل الإضافات...</p>
       ) : (
         <div className="mt-2.5 space-y-2">
           {addons.map((addon) => (
@@ -230,57 +230,57 @@ function AddonRow({ addon, expanded, onToggle, saving, onSave, confirming, onAsk
   }, [addon.name, addon.nameEn, addon.price, addon.is_active])
 
   return (
-    <article className={'overflow-hidden rounded-xl border bg-[#faf8f3] transition-colors ' + (expanded ? 'border-[#cfd9cf]' : 'border-[#eee8dd]')}>
+    <article className={'overflow-hidden rounded-xl border bg-white/[0.03] transition-colors ' + (expanded ? 'border-white/15' : 'border-white/10')}>
       {/* The closed line: everything he scans the list for, in one tap-sized row. */}
       <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-right">
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-bold text-[#20352a]">{addon.name}</span>
-          <span dir="ltr" className="mt-0.5 block truncate text-left text-[11px] text-[#8a9187]">{addon.nameEn || '—'}</span>
+          <span className="block truncate text-[13px] font-bold text-white">{addon.name}</span>
+          <span dir="ltr" className="mt-0.5 block truncate text-left text-[11px] text-white/45">{addon.nameEn || '—'}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
-          <span className="rounded-lg border border-[#e5ded1] bg-white px-2 py-0.5 text-[11px] font-extrabold text-[#20352a]">{addon.price} ج.م</span>
-          <span className={'rounded-full px-2 py-0.5 text-[10px] font-extrabold ' + (addon.is_active ? 'bg-[#eaf4ee] text-[#2f805e]' : 'bg-[#fff0e7] text-[#c5683e]')}>
+          <span className="rounded-lg border border-white/15 bg-white/[0.045] px-2 py-0.5 text-[11px] font-extrabold text-white">{addon.price} ج.م</span>
+          <span className={'rounded-full px-2 py-0.5 text-[10px] font-extrabold ' + (addon.is_active ? 'bg-white/[0.04] text-[#b9ef7a]' : 'bg-[#ff9f1c]/15 text-[#ff9f1c]')}>
             {addon.is_active ? 'متاحة للزوار' : 'موقوفة'}
           </span>
-          <ChevronDown className={'h-4 w-4 text-[#8a9187] transition-transform ' + (expanded ? 'rotate-180' : '')} aria-hidden="true" />
+          <ChevronDown className={'h-4 w-4 text-white/45 transition-transform ' + (expanded ? 'rotate-180' : '')} aria-hidden="true" />
         </span>
       </button>
 
       <form
         onSubmit={(event) => { event.preventDefault(); onSave({ ...addon, name, nameEn, price: Number(price), is_active: isActive }) }}
-        className={(expanded ? 'block' : 'hidden') + ' border-t border-[#eee8dd] p-3'}
+        className={(expanded ? 'block' : 'hidden') + ' border-t border-white/10 p-3'}
       >
         <div className="grid gap-2 sm:grid-cols-3">
-          <label className="block text-[11px] font-bold text-[#687268]">اسم الإضافة
-            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm text-[#20352a]" />
+          <label className="block text-[11px] font-bold text-white/60">اسم الإضافة
+            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm text-white" />
           </label>
-          <label className="block text-[11px] font-bold text-[#687268]">الاسم بالإنجليزي
-            <input value={nameEn} onChange={(event) => setNameEn(event.target.value)} maxLength={80} dir="ltr" className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm text-[#20352a]" />
+          <label className="block text-[11px] font-bold text-white/60">الاسم بالإنجليزي
+            <input value={nameEn} onChange={(event) => setNameEn(event.target.value)} maxLength={80} dir="ltr" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm text-white" />
           </label>
-          <label className="block text-[11px] font-bold text-[#687268]">السعر بالجنيه
-            <input type="number" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-1 w-full rounded-lg border border-[#e5ded1] bg-white px-2.5 py-2 text-sm font-bold text-[#20352a]" />
+          <label className="block text-[11px] font-bold text-white/60">السعر بالجنيه
+            <input type="number" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm font-bold text-white" />
           </label>
         </div>
         <div className="mt-2.5 flex items-center justify-between gap-2">
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#526157]">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-white/70">
             <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="h-4 w-4 accent-[#2f805e]" />
             متاحة للزوار
           </label>
           <div className="flex items-center gap-1.5">
             {!isActive && !confirming && (
-              <button type="button" onClick={onAskDelete} disabled={saving} aria-label={`حذف ${addon.name}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#f2d4c5] text-[#c5683e] disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" onClick={onAskDelete} disabled={saving} aria-label={`حذف ${addon.name}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#ff9f1c]/30 text-[#ff9f1c] disabled:opacity-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
             )}
-            <button type="submit" disabled={saving} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#2f805e] px-4 text-xs font-bold text-white disabled:opacity-50">
+            <button type="submit" disabled={saving} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#8ee035] px-4 text-xs font-bold text-white disabled:opacity-50">
               <Check className="h-4 w-4" /> {saving ? 'جارِ الحفظ...' : 'حفظ'}
             </button>
           </div>
         </div>
         {confirming && (
-          <div className="mt-2 rounded-lg border border-[#f2d4c5] bg-[#fff5f0] p-2">
-            <p className="text-[11px] font-bold text-[#c5683e]">حذف «{addon.name}» نهائيًا؟</p>
+          <div className="mt-2 rounded-lg border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 p-2">
+            <p className="text-[11px] font-bold text-[#ff9f1c]">حذف «{addon.name}» نهائيًا؟</p>
             <div className="mt-1.5 flex gap-1.5">
-              <button type="button" onClick={onDelete} disabled={saving} className="flex-1 rounded-lg bg-[#c5683e] px-2 py-1 text-[11px] font-bold text-white disabled:opacity-50">حذف نهائي</button>
-              <button type="button" onClick={onCancelDelete} disabled={saving} className="flex-1 rounded-lg border border-[#e5ded1] bg-white px-2 py-1 text-[11px] font-bold text-[#526157]">إلغاء</button>
+              <button type="button" onClick={onDelete} disabled={saving} className="flex-1 rounded-lg bg-[#ff9f1c] px-2 py-1 text-[11px] font-bold text-white disabled:opacity-50">حذف نهائي</button>
+              <button type="button" onClick={onCancelDelete} disabled={saving} className="flex-1 rounded-lg border border-white/15 bg-white/[0.045] px-2 py-1 text-[11px] font-bold text-white/70">إلغاء</button>
             </div>
           </div>
         )}
