@@ -26,7 +26,6 @@ import {
   openTableSessionByToken,
   tableTokenFromSearch,
   rememberTableSession,
-  storedTableSession,
   tableFromSearch,
   clearTableVisit,
   forgetTableToken,
@@ -54,7 +53,9 @@ export default function MenuPage() {
   // The visit the guest opened by scanning a table card. Without one the menu is
   // only a menu: the cart still builds, but the order has no table to go to.
   const location = useLocation()
-  const [tableSession, setTableSession] = useState<TableSession | null>(() => storedTableSession())
+  // Resolve only the current URL token. Never paint a remembered table before
+  // that token is checked, including when this tab previously scanned a card.
+  const [tableSession, setTableSession] = useState<TableSession | null>(null)
   // A menu reached from a table's code is that table's menu, even while the table
   // is closed: it offers no delivery, because delivery is the plain link's job.
   const tableMenu = Boolean(tableTokenFromSearch(location.search))
