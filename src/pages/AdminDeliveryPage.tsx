@@ -340,19 +340,19 @@ export default function AdminDeliveryPage() {
         </Card>
 
         <Card title="مكان المحل" hint="كل المسافات بتتحسب من النقطة دي. حرّكها على باب المحل بالظبط.">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-            <span className="min-w-0 text-[11.5px] font-bold leading-5 text-white/60">
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+            <p className="text-[11.5px] font-bold leading-5 text-white/60">
               {settings.latitude !== null && settings.longitude !== null
-                ? 'النقطة متسجلة على الخريطة'
+                ? 'مكان المحل متسجل على الخريطة'
                 : 'مكان المحل مش متحدد لسه — دوس على الخريطة تحت'}
               {pointSaving && <span className="ms-2 text-[10.5px] text-[#8ee035]">بيتحفظ...</span>}
-            </span>
-            <div className="flex shrink-0 items-center gap-1">
+            </p>
+            <div className="mt-2 flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={useCurrentPlace}
                 disabled={locating}
-                className="inline-flex items-center gap-1 rounded-full bg-[#8ee035] px-2.5 py-1.5 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#8ee035] px-2.5 py-2 text-[11.5px] font-bold text-[#07170f] disabled:opacity-50"
               >
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 {locating ? 'بيجيب...' : 'مكان المحل دلوقتي'}
@@ -362,7 +362,7 @@ export default function AdminDeliveryPage() {
                   href={`https://www.google.com/maps/search/?api=1&query=${settings.latitude},${settings.longitude}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border border-[rgba(255,255,255,0.15)] px-2.5 py-1.5 text-[11px] font-bold text-white/70"
+                  className="inline-flex items-center justify-center rounded-full border border-[rgba(255,255,255,0.15)] px-3 py-2 text-[11.5px] font-bold text-white/70"
                 >
                   الخريطة
                 </a>
