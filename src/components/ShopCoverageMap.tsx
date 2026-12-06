@@ -8,6 +8,10 @@ const RING_TINTS = ['#eef7f1', '#dcefe4', '#c9e7d7', '#b4dcc8', '#9dd0b7']
 /** Where the map sits before a shop has ever dropped its pin. */
 const CAIRO: [number, number] = [30.0444, 31.2357]
 
+/** One bearing per ring, in degrees clockwise from north, so the fee chips spread
+ *  around the circles instead of stacking on one line. */
+const LABEL_BEARINGS = [90, 180, 270, 0]
+
 /**
  * The shop's own point on a real map, with its delivery bands drawn over the
  * streets as rings, so the owner sees exactly where deliveries start and what the
@@ -71,8 +75,11 @@ export default function ShopCoverageMap({
         interactive: false,
       }).addTo(map)
       drawnRef.current.push(ring)
-      // The fee rides on its own ring, at the top of it.
-      const label = L.marker([la + km / 111.32, ln], {
+      // The fee rides on its own ring, on its own bearing, so no two chips collide.
+      const bearing = (LABEL_BEARINGS[index % LABEL_BEARINGS.length] * Math.PI) / 180
+      const dLat = (km / 111.32) * Math.cos(bearing)
+      const dLng = (km / (111.32 * Math.max(0.2, Math.cos((la * Math.PI) / 180)))) * Math.sin(bearing)
+      const label = L.marker([la + dLat, ln + dLng], {
         interactive: false,
         icon: L.divIcon({
           className: '',
