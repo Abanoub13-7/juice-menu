@@ -1,3 +1,4 @@
+import ThemeToggle from '../components/ThemeToggle'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -468,9 +469,12 @@ export default function PlatformShopPage() {
       <ConsoleGlow />
 
       <div className="relative mx-auto w-full max-w-3xl">
-        <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#8ee035]">
-          ← كل المحلات
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#8ee035]">
+            ← كل المحلات
+          </Link>
+          <ThemeToggle className="h-9 w-9" />
+        </div>
 
         <header className="pf-rise mb-4 mt-3 flex items-center gap-3">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1">

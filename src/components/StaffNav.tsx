@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AlertTriangle, Bike, ClipboardList, LayoutDashboard, LogOut, QrCode, ReceiptText, Settings2, Store, Users } from 'lucide-react'
+import ThemeToggle from './ThemeToggle'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { useShopLogo, useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
@@ -169,6 +170,7 @@ export default function StaffNav({ admin, role }: Props) {
             <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">المنيو</span>
           </Link>
+          <ThemeToggle className="h-8 w-8 sm:h-9 sm:w-9" />
           <button
             type="button"
             onClick={() => void signOutBarista()}

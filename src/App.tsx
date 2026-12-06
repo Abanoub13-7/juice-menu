@@ -5,6 +5,7 @@ import ShopLayout from './components/ShopLayout'
 import LegacyRedirect from './components/LegacyRedirect'
 import ShopRedirect from './components/ShopRedirect'
 import LoadingScreen from './components/LoadingScreen'
+import ConsoleThemeSync from './components/ConsoleThemeSync'
 import MenuPage from './pages/MenuPage'
 // A walk-in customer only ever opens the menu, so the menu ships in the main bundle.
 // The shop board, the platform dashboard and the account pages are fetched when their
@@ -39,6 +40,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ShopProvider>
+        <ConsoleThemeSync />
         <Suspense fallback={<PageFallback />}>
         <Routes>
           {/* One shop per address: /s/<slug>/... */}

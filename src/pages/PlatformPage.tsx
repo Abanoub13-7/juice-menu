@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowUpLeft, LogOut, Plus, RefreshCw } from 'lucide-react'
+import ThemeToggle from '../components/ThemeToggle'
 import { getBaristaSession, signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
@@ -214,6 +215,7 @@ export default function PlatformPage() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle className="h-10 w-10 bg-white/5" />
             <button type="button" onClick={() => void load()} aria-label="تحديث" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95">
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </button>

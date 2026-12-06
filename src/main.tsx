@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { LanguageProvider } from './lib/language'
 import './index.css'
+import './console-theme.css'
 
 // This menu is shown from the shop itself and must stay a plain website:
 // never installable as a PWA or app.
