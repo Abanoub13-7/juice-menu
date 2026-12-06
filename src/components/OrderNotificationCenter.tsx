@@ -59,12 +59,9 @@ type Swipe = { id: string; deltaX: number; dragging: boolean; pointerId: number 
 export default function OrderNotificationCenter({ orders: suppliedOrders }: Props) {
   const [fetchedOrders, setFetchedOrders] = useState<OrderWithItems[]>([])
   const [notices, setNotices] = useState<Notice[]>([])
-  const [soundPanelOpen, setSoundPanelOpen] = useState(false)
   // The control is rendered into the staff header, so it is always one tap away
   // without a floating button covering an order card.
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
-  const [panelPos, setPanelPos] = useState<{ top: number; left: number } | null>(null)
-  const chipRef = useRef<HTMLButtonElement | null>(null)
   const [activeSwipe, setActiveSwipe] = useState<Swipe | null>(null)
   // The finger's own speed, so a quick flick carries the alert away even when it
   // has not travelled far. Smoothed over the last few samples, never a single one.
@@ -185,39 +182,23 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     }
   }, [orders, soundEnabled, soundReady])
 
+  // One tap on the speaker is the whole control: it turns the alert sound on or
+  // off. Turning it on also unlocks Web Audio on the phone and plays one test
+  // tone, so the next order is actually heard rather than silently dropped.
   function toggleSound() {
-    if (!soundEnabled) {
-      setSoundEnabled(true)
-      setSoundReady(true)
-      try { scopedSet(SOUND_KEY, 'on') } catch { /* Storage is optional. */ }
-      playAlert()
-      const count = pendingSounds.current
+    if (soundEnabled) {
+      setSoundEnabled(false)
+      try { scopedSet(SOUND_KEY, 'off') } catch { /* Storage is optional. */ }
       pendingSounds.current = 0
-      for (let i = 0; i < Math.min(count, 8); i += 1) window.setTimeout(playAlert, (i + 1) * 450)
       return
     }
-    if (!soundReady) {
-      // The explicit sound-control click unlocks audio and plays a test tone.
-      setSoundReady(true)
-      playAlert()
-      const count = pendingSounds.current
-      pendingSounds.current = 0
-      for (let i = 0; i < Math.min(count, 8); i += 1) window.setTimeout(playAlert, (i + 1) * 450)
-      return
-    }
-    setSoundEnabled(false)
-    try { scopedSet(SOUND_KEY, 'off') } catch { /* Storage is optional. */ }
+    setSoundEnabled(true)
+    setSoundReady(true)
+    try { scopedSet(SOUND_KEY, 'on') } catch { /* Storage is optional. */ }
+    playAlert()
+    const count = pendingSounds.current
     pendingSounds.current = 0
-  }
-
-  function toggleSoundPanel() {
-    if (soundPanelOpen) {
-      setSoundPanelOpen(false)
-      return
-    }
-    const rect = chipRef.current?.getBoundingClientRect()
-    if (rect) setPanelPos({ top: rect.bottom + 6, left: Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - 264)) })
-    setSoundPanelOpen(true)
+    for (let i = 0; i < Math.min(count, 8); i += 1) window.setTimeout(playAlert, (i + 1) * 450)
   }
 
   useEffect(() => {
@@ -259,36 +240,16 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       {headerSlot ? createPortal(
         <>
           <button
-            ref={chipRef}
             type="button"
-            onClick={toggleSoundPanel}
-            aria-label={soundEnabled ? 'صوت إشعارات الطلبات مفعّل' : 'صوت إشعارات الطلبات مكتوم'}
-            title={soundEnabled ? 'صوت إشعارات الطلبات مفعّل' : 'صوت إشعارات الطلبات مكتوم'}
-            aria-expanded={soundPanelOpen}
-            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${soundEnabled ? 'text-[#667367]' : 'text-clay-500'}`}
+            onClick={toggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'صوت إشعارات الطلبات مفعّل — اضغط للكتم' : 'صوت إشعارات الطلبات مكتوم — اضغط للتفعيل'}
+            title={soundEnabled ? 'الصوت مفعّل' : 'الصوت مكتوم'}
+            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 active:scale-95 ${soundEnabled ? 'text-emerald-700' : 'text-clay-500'}`}
           >
             {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
             {!soundEnabled && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-400" aria-hidden="true" />}
           </button>
-          {soundPanelOpen && panelPos && (
-            <div style={{ top: panelPos.top, left: panelPos.left }} className="fixed z-[130] w-64 rounded-2xl border border-emerald-900/15 bg-white p-4 text-right text-brand-17 shadow-2xl" dir="rtl">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {soundEnabled ? <Volume2 className="h-5 w-5 text-emerald-700" /> : <VolumeX className="h-5 w-5 text-slate-500" />}
-                <p className="text-sm font-extrabold">صوت الطلبات الجديدة</p>
-              </div>
-              <button type="button" onClick={() => setSoundPanelOpen(false)} aria-label="إغلاق إعدادات الصوت" className="rounded-lg p-1 hover:bg-slate-100"><X className="h-4 w-4" /></button>
-            </div>
-            <p className="mb-3 text-xs leading-5 text-slate-600">
-              {soundEnabled ? soundReady ? 'الصوت مفعّل وسيظل اختيارك محفوظًا عند مغادرة الصفحة والعودة إليها.' : 'الصوت مفعّل ومحفوظ. سيبدأ التشغيل تلقائيًا بعد أول تفاعل لك مع الصفحة.' : 'الصوت مكتوم. فعّله لسماع تنبيهات الطلبات.'}
-            </p>
-            <button type="button" onClick={toggleSound} className={`flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-white ${soundEnabled && soundReady ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-700 hover:bg-emerald-800'}`}>
-              {soundEnabled && soundReady ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-              {soundEnabled && soundReady ? 'كتم الصوت' : 'تفعيل الصوت وتجربته'}
-            </button>
-            {pendingSounds.current > 0 && <p className="mt-2 text-xs font-bold text-amber-700">يوجد {pendingSounds.current} تنبيه صوتي بانتظار التفعيل</p>}
-            </div>
-          )}
         </>,
         headerSlot,
       ) : null}
