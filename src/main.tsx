@@ -14,9 +14,16 @@ window.addEventListener('beforeinstallprompt', (event) => {
 
 // 2) Remove any service worker a previous deploy may have left in a browser,
 //    and clear its caches, so nothing keeps working offline as an "app".
+//    The order-alert worker is the one exception: it exists to show a notification,
+//    has no fetch handler, and the site has no manifest, so it cannot make this
+//    installable. Unregistering it on every load is why the alert switch read off
+//    after a reload and why the phone kept getting a new push endpoint each visit.
+const PUSH_WORKER_PATH = '/sw.js'
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {
     registrations.forEach((registration) => {
+      const workers = [registration.active, registration.installing, registration.waiting]
+      if (workers.some((worker) => worker?.scriptURL.endsWith(PUSH_WORKER_PATH))) return
       registration.unregister()
     })
   })
