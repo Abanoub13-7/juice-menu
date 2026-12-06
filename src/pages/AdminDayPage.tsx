@@ -14,6 +14,7 @@ import {
   todayInBusinessZone,
 } from '../lib/dailyReport'
 import { formatMoney, formatOrderTime } from '../utils/format'
+import { listOrders } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR } from '../types/order'
 
@@ -73,6 +74,10 @@ export default function AdminDayPage() {
   const [role, setRole] = useState<ShopRole | null>(null)
   const [admin, setAdmin] = useState(false)
   const [groups, setGroups] = useState<DayGroup[]>([])
+  // The day report does not carry the table number, so where an order came from is read
+  // from the same recent feed the board uses. An order that is not in the feed shows no
+  // source at all rather than a guess.
+  const [tableById, setTableById] = useState<Map<string, number | null>>(new Map())
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [loading, setLoading] = useState(true)
@@ -86,8 +91,12 @@ export default function AdminDayPage() {
     setLoading(true)
     try {
       const dates = daysBetween(start, end)
-      const slices = await Promise.all(dates.map(async (date) => ({ date, orders: await listOrdersForDay(date) })))
+      const [slices, feed] = await Promise.all([
+        Promise.all(dates.map(async (date) => ({ date, orders: await listOrdersForDay(date) }))),
+        listOrders(100),
+      ])
       setGroups(slices)
+      setTableById(new Map(feed.map((order) => [order.id, order.table_number ?? null])))
       setError(null)
     } catch {
       setError('تعذر تحميل الطلبات، جرّب تحديث الصفحة')
@@ -187,7 +196,7 @@ export default function AdminDayPage() {
         <Link to={p('admin/dashboard')} className="inline-flex items-center gap-1 text-[12px] font-bold text-muted-50">
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> رجوع للوحة التحكم
         </Link>
-        <h1 className="mt-2 font-display text-2xl font-bold text-ink">طلبات ومنتجات اليوم</h1>
+        <h1 className="mt-2 font-display text-2xl font-bold text-ink">الطلبات والمنتجات</h1>
         <p className="mt-1 text-[13px] leading-6 text-muted-50">
           {from ? periodLabel : ''} · اليوم من {count(BUSINESS_DAY_START_HOUR)} الصبح لـ {count(BUSINESS_DAY_START_HOUR)} الصبح.
         </p>
@@ -260,7 +269,7 @@ export default function AdminDayPage() {
                 {from && to
                   ? from === to
                     ? `بتشوف يوم ${dayLabel(from)}`
-                    : `بتشوف ${count(summary.days)} يوم، من ${shortDayLabel(from)} لـ ${shortDayLabel(to)}`
+                    : `بتشوف ${count(summary.days)} أيام، من ${shortDayLabel(from)} لـ ${shortDayLabel(to)}`
                   : ''}
               </p>
             </div>
@@ -347,9 +356,11 @@ export default function AdminDayPage() {
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="flex items-center gap-1.5">
                                     <span className="font-display text-[15px] font-bold text-ink">{formatOrderTime(order.created_at)}</span>
-                                    <span className="text-[11px] font-bold text-muted-50">
-                                      {order.table_number != null ? `طاولة ${count(order.table_number)}` : 'من المنيو'}
-                                    </span>
+                                    {tableById.has(order.id) && (
+                                      <span className="text-[11px] font-bold text-muted-50">
+                                        {tableById.get(order.id) != null ? `طاولة ${count(Number(tableById.get(order.id)))}` : 'من المنيو'}
+                                      </span>
+                                    )}
                                   </span>
                                   <span className="flex items-center gap-1.5">
                                     <span className="rounded-full bg-paper px-2 py-0.5 text-[10px] font-extrabold text-muted-50" dir="ltr">{order.display_code}</span>
