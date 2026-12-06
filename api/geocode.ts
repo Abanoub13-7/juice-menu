@@ -31,6 +31,36 @@ const MIN_GAP_MS = 1100
 const cache = new Map<string, { at: number; body: unknown }>()
 let lastCallAt = 0
 
+/** Per-visitor ceiling. Generous on purpose: a guest typing an address and tapping
+ *  a few results stays well under it, while a stranger cannot spend the upstream
+ *  budget on our account. The global one-per-second rule below still applies on
+ *  top of this, so the ceiling here only decides who gets to queue. */
+const IP_LIMIT = 30
+const IP_WINDOW_MS = 60 * 1000
+const perIp = new Map<string, { count: number; windowStart: number }>()
+
+function clientIp(headers: Record<string, unknown>, socket: { remoteAddress?: string } | undefined): string {
+  const forwarded = headers['x-forwarded-for']
+  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded
+  const first = typeof raw === 'string' ? raw.split(',')[0].trim() : ''
+  return first || socket?.remoteAddress || 'unknown'
+}
+
+/** True when this visitor has already spent the window. Also prunes old entries. */
+function overLimit(ip: string): boolean {
+  const now = Date.now()
+  for (const [key, entry] of perIp) {
+    if (now - entry.windowStart > IP_WINDOW_MS * 5) perIp.delete(key)
+  }
+  const entry = perIp.get(ip)
+  if (!entry || now - entry.windowStart > IP_WINDOW_MS) {
+    perIp.set(ip, { count: 1, windowStart: now })
+    return false
+  }
+  entry.count += 1
+  return entry.count > IP_LIMIT
+}
+
 function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? ''
 }
@@ -53,6 +83,15 @@ async function upstream(path: string, params: URLSearchParams): Promise<unknown>
 }
 
 export default async function handler(req: any, res: any) {
+  const ip = clientIp(req.headers ?? {}, req.socket)
+  if (overLimit(ip)) {
+    // The page already treats a failed lookup as "no results", so a 429 reads the
+    // same as an empty answer to the guest.
+    res.setHeader('Retry-After', '60')
+    res.setHeader('Cache-Control', 'no-store')
+    return res.status(429).json({ error: 'too-many-requests' })
+  }
+
   const query: Query = req.query ?? {}
   const kind = one(query.kind) === 'reverse' ? 'reverse' : 'search'
   const lang = one(query.lang) === 'en' ? 'en' : 'ar'
