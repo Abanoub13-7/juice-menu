@@ -487,6 +487,7 @@ export default function AdminDeliveryPage() {
           >
             <Plus className="h-4 w-4" aria-hidden="true" /> ضيف منطقة
           </button>
+          <p className="mt-1 text-[11px] leading-5 text-[#8a9187]">أجرة التوصيل بتتضاف على إجمالي الطلب، وبتتحسب ضمن إيراد الطلب في التقارير.</p>
         </Card>
 
         <Card title="التغطية" hint="دواير بمقياس واحد من مكان المحل: كل دايرة أجرتها، واللي بره آخر دايرة مفيش توصيل ليه.">
