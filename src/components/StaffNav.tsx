@@ -107,7 +107,7 @@ export default function StaffNav({ admin, role }: Props) {
             <button type="button" onClick={() => void signOutBarista()} aria-label="تسجيل الخروج" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]"><LogOut className="h-4 w-4" aria-hidden="true" /></button>
           </div>
         </div>
-        <nav className="flex w-full min-w-0 flex-nowrap items-center justify-center gap-1.5 text-[13px] font-bold sm:order-2 sm:w-auto sm:flex-none sm:justify-end sm:gap-2 sm:text-sm" aria-label="تنقل الموظفين">
+        <nav className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-[13px] font-bold sm:order-2 sm:w-auto sm:flex-none sm:flex-nowrap sm:justify-end sm:gap-2 sm:text-sm" aria-label="تنقل الموظفين">
           {sections.filter((section) => section.show).map((section) => {
             const Icon = section.icon
             const active = location.pathname === section.to
