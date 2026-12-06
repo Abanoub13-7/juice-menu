@@ -66,11 +66,39 @@ function throwRpc(error: { message: string } | null, fallback?: string): never {
   throw new OrderError(error?.message ?? fallback ?? 'request failed', error?.message)
 }
 
+/**
+ * One answer per question for as long as one person stays signed in.
+ *
+ * Every console page asks who you are: my_shops, am_i_platform_admin and the
+ * shop's billing each cost a round trip to the database, and a tab switch used
+ * to pay for the same three answers again. They cannot change under a signed-in
+ * session, so the first answer is kept and every later page reads it.
+ */
+const sessionAnswers = new Map<string, Promise<unknown>>()
+
+function answerOnce<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const kept = sessionAnswers.get(key)
+  if (kept) return kept as Promise<T>
+  const pending = run().catch((error) => {
+    sessionAnswers.delete(key)
+    throw error
+  })
+  sessionAnswers.set(key, pending)
+  return pending
+}
+
+/** Drop the kept answers after a sign-out, or after who may do what changes. */
+export function forgetSessionAnswers(): void {
+  sessionAnswers.clear()
+}
+
 /** The shops this login belongs to, with its role in each. */
-export async function myShops(): Promise<MyShop[]> {
-  const { data, error } = await client().rpc('my_shops')
-  if (error) throwRpc(error)
-  return (data ?? []) as MyShop[]
+export function myShops(): Promise<MyShop[]> {
+  return answerOnce('my_shops', async () => {
+    const { data, error } = await client().rpc('my_shops')
+    if (error) throwRpc(error)
+    return (data ?? []) as MyShop[]
+  })
 }
 
 /** The role of the signed-in login inside one shop, or null. */
@@ -83,10 +111,12 @@ export async function myRoleForShop(shopId: string): Promise<ShopRole | null> {
   }
 }
 
-export async function amIPlatformAdmin(): Promise<boolean> {
-  const { data, error } = await client().rpc('am_i_platform_admin')
-  if (error) return false
-  return Boolean(data)
+export function amIPlatformAdmin(): Promise<boolean> {
+  return answerOnce('platform_admin', async () => {
+    const { data, error } = await client().rpc('am_i_platform_admin')
+    if (error) return false
+    return Boolean(data)
+  })
 }
 
 export interface ShopAccess {
@@ -120,16 +150,19 @@ export async function staffList(shopId: string): Promise<StaffMember[]> {
 export async function staffAdd(shopId: string, email: string, role: ShopRole): Promise<void> {
   const { error } = await client().rpc('staff_add', { p_shop_id: shopId, p_email: email, p_role: role })
   if (error) throwRpc(error)
+  forgetSessionAnswers()
 }
 
 export async function staffSetRole(shopId: string, userId: string, role: ShopRole): Promise<void> {
   const { error } = await client().rpc('staff_set_role', { p_shop_id: shopId, p_user_id: userId, p_role: role })
   if (error) throwRpc(error)
+  forgetSessionAnswers()
 }
 
 export async function staffRemove(shopId: string, userId: string): Promise<void> {
   const { error } = await client().rpc('staff_remove', { p_shop_id: shopId, p_user_id: userId })
   if (error) throwRpc(error)
+  forgetSessionAnswers()
 }
 
 /**

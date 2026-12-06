@@ -284,10 +284,30 @@ export interface ShopBilling {
 }
 
 /** The billing state of the shop the staff board belongs to. Staff only, enforced in the database. */
-export async function shopBilling(shopId: string): Promise<ShopBilling | null> {
-  const { data, error } = await client().rpc('get_shop_billing', { p_shop_id: shopId })
-  if (error) return null
-  return (data ?? null) as ShopBilling | null
+/**
+ * The shop's billing date is read on every console page, so the answer is kept
+ * for half a minute: long enough that moving between pages costs nothing, short
+ * enough that a payment recorded elsewhere shows up on its own.
+ */
+const billingAnswers = new Map<string, { at: number; answer: Promise<ShopBilling | null> }>()
+const BILLING_FRESH_MS = 30_000
+
+export function shopBilling(shopId: string): Promise<ShopBilling | null> {
+  const kept = billingAnswers.get(shopId)
+  if (kept && Date.now() - kept.at < BILLING_FRESH_MS) return kept.answer
+  const answer = (async () => {
+    const { data, error } = await client().rpc('get_shop_billing', { p_shop_id: shopId })
+    if (error) return null
+    return (data ?? null) as ShopBilling | null
+  })().catch(() => null)
+  billingAnswers.set(shopId, { at: Date.now(), answer })
+  return answer
+}
+
+/** Forget the kept billing answer, for example right after a payment is recorded. */
+export function forgetBillingAnswer(shopId?: string): void {
+  if (shopId) billingAnswers.delete(shopId)
+  else billingAnswers.clear()
 }
 
 export interface ShopSubscriptionSnapshot {

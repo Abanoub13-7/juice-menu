@@ -1,6 +1,8 @@
 import { supabase } from './supabase'
 import { OrderError } from './orders'
 import type { Session } from '@supabase/supabase-js'
+import { forgetSessionAnswers } from './staff'
+import { forgetBillingAnswer } from './platform'
 
 function requireClient() {
   if (!supabase) {
@@ -21,6 +23,8 @@ export async function signInBarista(email: string, password: string): Promise<Se
 export async function signOutBarista(): Promise<void> {
   const client = requireClient()
   await client.auth.signOut()
+  forgetSessionAnswers()
+  forgetBillingAnswer()
 }
 
 export async function getBaristaSession(): Promise<Session | null> {
