@@ -6,6 +6,7 @@ import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
 import AdminAddonManager from '../components/AdminAddonManager'
 import CategoryManager from '../components/CategoryManager'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle } from '../components/console'
 import { menu } from '../data/menu'
 import {
   addCatalogSize,
@@ -68,7 +69,6 @@ export default function AdminMenuPage() {
   const [categoryId, setCategoryId] = useState(ALL)
   const [subcategoryId, setSubcategoryId] = useState(ALL)
   const [activeSection, setActiveSection] = useState<'categories' | 'products' | 'addons'>('products')
-  const [inactiveOnly, setInactiveOnly] = useState(false)
   const productCategories = useMemo<CategoryChoice[]>(() => {
     const source = managedCategories.length > 0 ? managedCategories : fallbackCategories
     return source.map((category) => ({
@@ -180,7 +180,7 @@ export default function AdminMenuPage() {
     if (subcategoryId === NO_SUBCATEGORY) return option.hasUnsubcategorized ? NO_SUBCATEGORY : ALL
     return option.subcategories.some((sub) => sub.id === subcategoryId) ? subcategoryId : ALL
   })()
-  const visibleProducts = useMemo(() => searched.filter((product) => matchesCategory(product, activeCategory, activeSubcategory)).filter((product) => !inactiveOnly || !product.product_is_active), [searched, activeCategory, activeSubcategory, inactiveOnly])
+  const visibleProducts = useMemo(() => searched.filter((product) => matchesCategory(product, activeCategory, activeSubcategory)), [searched, activeCategory, activeSubcategory])
   const searchCounts = useMemo(() => {
     const counts: Record<string, number> = {}
     for (const product of searched) counts[product.category_id] = (counts[product.category_id] ?? 0) + 1
@@ -199,33 +199,38 @@ export default function AdminMenuPage() {
   if (!isSupabaseConfigured) return <Message>إدارة المنيو غير متاحة، لم يتم ربط قاعدة البيانات</Message>
   if (!ready || loading) return <Message>جارِ تحميل إعدادات المنيو...</Message>
   if (!admin) {
-    return <Message><ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" /><p>هذا القسم مخصص لحسابات الإدارة فقط</p><Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#2f805e] px-4 py-2 font-bold text-white">العودة للطلبات</Link></Message>
+    return <Message><ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#ff9f1c]" aria-hidden="true" /><p>هذا القسم مخصص لحسابات الإدارة فقط</p><Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-[#07170f]">العودة للطلبات</Link></Message>
   }
 
   const products = allProducts
   return (
-    <div dir="rtl" className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
+    // The console ground is dark, but the product card and the add-ons screen keep
+    // their own approved look, so the page's default text colour stays the light
+    // theme's ink and every shell element that needs white says so itself.
+    <div dir="rtl" className={CONSOLE_PAGE} style={{ color: '#20352a' }}>
+      <ConsoleStyle />
+      <ConsoleGlow />
       <StaffNav admin role={role} />
-      <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
+      <main className="relative z-10 mx-auto max-w-7xl">
         <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0"><h1 className="font-display text-2xl font-bold">إعدادات المنيو</h1><p className="mt-1 text-sm text-[#7c847b]">إدارة الفئات والمنتجات والإضافات من مكان واحد</p></div>
-          {activeSection === 'products' && <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#e5ded1] bg-white px-3 text-sm font-bold text-[#526157] disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>}
+          <div className="min-w-0"><h1 className="font-display text-2xl font-bold text-white">إعدادات المنيو</h1><p className="mt-1 text-sm text-white/50">إدارة الفئات والمنتجات والإضافات من مكان واحد</p></div>
+          {activeSection === 'products' && <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 text-sm font-bold text-white/80 disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>}
         </div>
         <OrderNotificationCenter />
-        <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-[#e8e0d2] bg-white p-2 shadow-sm">
-          <button type="button" onClick={() => setActiveSection('categories')} aria-current={activeSection === 'categories' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'categories' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إدارة الفئات</button>
-          <button type="button" onClick={() => setActiveSection('products')} aria-current={activeSection === 'products' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'products' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إدارة المنتجات</button>
-          <button type="button" onClick={() => setActiveSection('addons')} aria-current={activeSection === 'addons' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'addons' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إضافات المنتجات</button>
+        <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.045] p-2">
+          <button type="button" onClick={() => setActiveSection('categories')} aria-current={activeSection === 'categories' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'categories' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إدارة الفئات</button>
+          <button type="button" onClick={() => setActiveSection('products')} aria-current={activeSection === 'products' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'products' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إدارة المنتجات</button>
+          <button type="button" onClick={() => setActiveSection('addons')} aria-current={activeSection === 'addons' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'addons' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إضافات المنتجات</button>
         </nav>
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         {error && <Alert>{error}</Alert>}
         {activeSection === 'categories' && <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />}
         {activeSection === 'addons' && <AdminAddonManager onNotice={setNotice} sizes={shopSizes} />}
         {activeSection === 'products' && <>
-          <div className="mb-2 flex items-center justify-between gap-2"><div><h2 className="font-bold">المنتجات</h2><p className="text-[11px] text-[#7c847b]">{products.length} منتج في الكتالوج</p></div><button type="button" onClick={() => setInactiveOnly((value) => !value)} aria-pressed={inactiveOnly} className={`min-h-8 shrink-0 rounded-full border px-3 text-[11px] font-bold ${inactiveOnly ? 'border-[#c5683e] bg-[#c5683e] text-white' : 'border-[#e5ded1] bg-white text-[#526157]'}`}>{inactiveOnly ? 'عرض الكل' : `المتوقفة (${products.filter((product) => !product.product_is_active).length})`}</button></div>
+          <div className="mb-2"><h2 className="font-bold text-white">المنتجات</h2><p className="text-[11px] text-white/45">{products.length} منتج في الكتالوج</p></div>
           {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
-          {products.length === 0 && <p className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]">لا توجد منتجات في الكتالوج</p>}
-          {products.length > 0 && visibleProducts.length === 0 && <div className="rounded-2xl border border-dashed border-[#ded5c7] bg-white px-4 py-12 text-center text-sm text-[#7c847b]"><SearchX className="mx-auto mb-3 h-8 w-8 text-[#a86028]" aria-hidden="true" /><p className="font-bold text-[#526157]">لا توجد منتجات مطابقة</p><p className="mt-1">جرّب كلمة أخرى{activeCategory !== ALL ? ' أو اعرض كل المنتجات' : ''}.</p><div className="mt-4 flex flex-wrap justify-center gap-2">{query.trim() && <button type="button" onClick={() => setQuery('')} className="rounded-full border border-[#e5ded1] px-4 py-2 text-xs font-bold text-[#526157]">مسح البحث</button>}{activeCategory !== ALL && <button type="button" onClick={() => { setCategoryId(ALL); setSubcategoryId(ALL) }} className="rounded-full bg-[#2f805e] px-4 py-2 text-xs font-bold text-white">عرض كل المنتجات</button>}</div></div>}
+          {products.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-4 py-12 text-center text-sm text-white/50">لا توجد منتجات في الكتالوج</p>}
+          {products.length > 0 && visibleProducts.length === 0 && <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-4 py-12 text-center text-sm text-white/50"><SearchX className="mx-auto mb-3 h-8 w-8 text-[#ff9f1c]" aria-hidden="true" /><p className="font-bold text-white/80">لا توجد منتجات مطابقة</p><p className="mt-1">جرّب كلمة أخرى{activeCategory !== ALL ? ' أو اعرض كل المنتجات' : ''}.</p><div className="mt-4 flex flex-wrap justify-center gap-2">{query.trim() && <button type="button" onClick={() => setQuery('')} className="rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-white/70">مسح البحث</button>}{activeCategory !== ALL && <button type="button" onClick={() => { setCategoryId(ALL); setSubcategoryId(ALL) }} className="rounded-full bg-[#8ee035] px-4 py-2 text-xs font-bold text-[#07170f]">عرض كل المنتجات</button>}</div></div>}
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{visibleProducts.map((product) => <ProductManager key={product.product_id} product={product} addons={activeAddons} rules={addonRules} addonsOff={productsAddonsOff.includes(product.product_id)} blockedSizes={blockedSizes} onRefresh={refreshCatalog} onNotice={setNotice} />)}</div>
         </>}
       </main>
@@ -639,6 +644,6 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
   )
 }
 
-function Alert({ children }: { children: ReactNode }) { return <div className="mb-4 rounded-xl bg-[#fff0e7] px-4 py-3 text-sm font-bold text-[#c5683e]">{children}</div> }
-function Notice({ children, onDismiss }: { children: ReactNode; onDismiss: () => void }) { return <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-[#e3f2e8] px-4 py-3 text-sm font-bold text-[#2f805e]"><span>{children}</span><button type="button" onClick={onDismiss} aria-label="إغلاق الرسالة">×</button></div> }
-function Message({ children }: { children: ReactNode }) { return <div dir="rtl" className="flex min-h-screen flex-col items-center justify-center bg-[#fbfaf6] px-6 text-center text-[#687268]">{children}</div> }
+function Alert({ children }: { children: ReactNode }) { return <div className="mb-4 rounded-xl border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-4 py-3 text-sm font-bold text-[#ffcf8a]">{children}</div> }
+function Notice({ children, onDismiss }: { children: ReactNode; onDismiss: () => void }) { return <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#8ee035]/25 bg-[#8ee035]/10 px-4 py-3 text-sm font-bold text-[#b9ef7a]"><span>{children}</span><button type="button" onClick={onDismiss} aria-label="إغلاق الرسالة">×</button></div> }
+function Message({ children }: { children: ReactNode }) { return <div dir="rtl" className="flex min-h-screen flex-col items-center justify-center bg-[#07170f] px-6 text-center text-white/60">{children}</div> }
