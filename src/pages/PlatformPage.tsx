@@ -18,12 +18,14 @@ import {
 } from '../lib/platform'
 import { isSupabaseConfigured } from '../lib/supabase'
 
+// Latin digits everywhere on this page: the owner reads them off his shop screens,
+// and an Arabic zero at hero size renders as a dot. Labels stay Arabic.
 function money(value: number) {
-  return `${Number(value).toLocaleString('ar-EG', { maximumFractionDigits: 2 })} ج.م`
+  return `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.م`
 }
 
 function count(value: number) {
-  return Number(value).toLocaleString('ar-EG')
+  return Number(value).toLocaleString('en-US')
 }
 
 function cairoDayOf(iso: string) {
@@ -41,7 +43,7 @@ function lastOrderFigure(iso: string | null): { text: string; quiet: string | nu
   const day = cairoDayOf(iso)
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
   const diff = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000)
-  const time = new Date(iso).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })
+  const time = new Date(iso).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })
   if (diff <= 0) return { text: `النهارده · ${time}`, quiet: null }
   if (diff === 1) return { text: `امبارح · ${time}`, quiet: null }
   return { text: `${day}`, quiet: diff >= 5 ? `بقاله ${count(diff)} أيام من غير طلب` : null }
