@@ -199,12 +199,12 @@ export default function AdminDayPage() {
           <>
             {/* The period: three presets he uses at closing, then any day or any stretch. */}
             <div className="mt-4 rounded-2xl border border-line bg-white p-3">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                 <button type="button" onClick={() => { setPicking('none'); applyPeriod(today, today) }} className={chip(isToday && picking === 'none')}>النهارده</button>
                 <button type="button" onClick={() => { setPicking('none'); applyPeriod(addDaysToDateString(today, -1), addDaysToDateString(today, -1)) }} className={chip(isYesterday && picking === 'none')}>امبارح</button>
                 <button type="button" onClick={() => { setPicking('none'); applyPeriod(addDaysToDateString(today, -6), today) }} className={chip(isWeek && picking === 'none')}>آخر ٧ أيام</button>
                 <button type="button" onClick={() => setPicking('day')} className={chip(picking === 'day')}>يوم معيّن</button>
-                <button type="button" onClick={() => setPicking('range')} className={chip(picking === 'range')}>من يوم ليوم</button>
+                <button type="button" onClick={() => setPicking('range')} className={`${chip(picking === 'range')} col-span-2 sm:col-span-1`}>من يوم ليوم</button>
               </div>
 
               {picking === 'day' && (

@@ -206,12 +206,12 @@ export default function AdminMenuPage() {
   return (
     <div dir="rtl" className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
       <StaffNav admin role={role} />
-      <OrderNotificationCenter />
       <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
         <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0"><h1 className="font-display text-2xl font-bold">إعدادات المنيو</h1><p className="mt-1 text-sm text-[#7c847b]">إدارة الفئات والمنتجات والإضافات من مكان واحد</p></div>
           {activeSection === 'products' && <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#e5ded1] bg-white px-3 text-sm font-bold text-[#526157] disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>}
         </div>
+        <OrderNotificationCenter />
         <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-[#e8e0d2] bg-white p-2 shadow-sm">
           <button type="button" onClick={() => setActiveSection('categories')} aria-current={activeSection === 'categories' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'categories' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إدارة الفئات</button>
           <button type="button" onClick={() => setActiveSection('products')} aria-current={activeSection === 'products' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'products' ? 'bg-[#2f805e] text-white shadow-sm' : 'text-[#667367] hover:bg-[#f7f5ef]'}`}>إدارة المنتجات</button>
