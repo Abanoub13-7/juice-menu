@@ -51,6 +51,9 @@ export default function MenuPage() {
   // only a menu: the cart still builds, but the order has no table to go to.
   const location = useLocation()
   const [tableSession, setTableSession] = useState<TableSession | null>(() => storedTableSession())
+  // A menu reached from a table's code is that table's menu, even while the table
+  // is closed: it offers no delivery, because delivery is the plain link's job.
+  const tableMenu = Boolean(tableFromSearch(location.search)) || isTableVisit()
   const [tableClosed, setTableClosed] = useState(false)
   const [tableRefused, setTableRefused] = useState(false)
   // The shop's delivery settings, read once per shop. A shop that does not deliver,
@@ -260,7 +263,7 @@ export default function MenuPage() {
               </button>
               {/* A menu opened from a table's code is dine-in for that table: delivery is
                   not offered there at all, and the cart is the table's own. */}
-              {delivery && !tableSession && (
+              {delivery && !tableMenu && (
                 <button
                   type="button"
                   onClick={() => setCartOpen(true)}
@@ -289,7 +292,7 @@ export default function MenuPage() {
       <CartButton onOpen={() => setCartOpen(true)} />
 
       {searchOpen && <SearchOverlay categories={categories} onClose={() => setSearchOpen(false)} />}
-      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} delivery={tableSession ? null : delivery} />}
+      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} tableSession={tableSession} delivery={tableMenu ? null : delivery} />}
 
       {ordersOpen && savedOrders.length > 0 && (
         <PreviousOrdersPanel orders={savedOrders} statuses={orderStatuses} onClose={closeOrders} />
