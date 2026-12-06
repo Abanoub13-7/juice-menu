@@ -6,8 +6,7 @@ import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { addDaysToDateString, listOrdersForDay, startOfBusinessDay, todayInBusinessZone } from '../lib/dailyReport'
-import { listOrders } from '../lib/orders'
+import { addDaysToDateString, listOrdersForDay, todayInBusinessZone } from '../lib/dailyReport'
 import { listOpenTables, type ShopTable } from '../lib/tables'
 import { BUSINESS_TIME_ZONE, formatMoney } from '../utils/format'
 import type { OrderWithItems } from '../types/order'
@@ -61,9 +60,6 @@ export default function AdminDashboardPage() {
   const [admin, setAdmin] = useState(false)
   const [days, setDays] = useState<DaySlice[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
-  // The day report does not carry the table number, so where an order came from is
-  // read from the same feed the board uses.
-  const [feed, setFeed] = useState<OrderWithItems[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -72,14 +68,12 @@ export default function AdminDashboardPage() {
     try {
       const today = todayInBusinessZone()
       const dates = Array.from({ length: DAYS }, (_, index) => addDaysToDateString(today, -index))
-      const [slices, tables, liveFeed] = await Promise.all([
+      const [slices, tables] = await Promise.all([
         Promise.all(dates.map(async (date) => ({ date, orders: await listOrdersForDay(date) }))),
         listOpenTables(shop.id),
-        listOrders(100),
       ])
       setDays(slices)
       setOpenTables(tables)
-      setFeed(liveFeed)
       setError(null)
     } catch {
       setError('تعذر تحميل الأرقام، جرّب تحديث الصفحة')
@@ -166,12 +160,12 @@ export default function AdminDashboardPage() {
     [today],
   )
 
+  // The day report carries the table number itself now, so where an order came from
+  // is read straight off today's own orders.
   const channels = useMemo(() => {
-    const start = startOfBusinessDay(todayInBusinessZone()).getTime()
-    const todays = feed.filter((order) => new Date(order.created_at).getTime() >= start)
-    const onTable = todays.filter((order) => order.table_number != null).length
-    return { onTable, fromMenu: todays.length - onTable }
-  }, [feed])
+    const onTable = today.filter((order) => order.table_number != null).length
+    return { onTable, fromMenu: today.length - onTable }
+  }, [today])
 
   if (!isSupabaseConfigured) {
     return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">لوحة التحكم غير متاحة — لم يتم ربط قاعدة البيانات بعد</div>
