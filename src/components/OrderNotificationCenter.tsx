@@ -228,7 +228,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
           aria-label="إعدادات صوت إشعارات الطلبات"
           title="صوت إشعارات الطلبات"
           aria-expanded={soundPanelOpen}
-          className={`flex min-h-11 items-center gap-2 rounded-full border px-4 shadow-sm transition-transform duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${soundEnabled ? 'border-emerald-500/40 bg-emerald-800/70 text-white' : 'border-amber-400/50 bg-slate-700/70 text-white'}`}
+          className={`flex min-h-10 items-center gap-2 rounded-full border bg-white px-3.5 shadow-sm transition-transform duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${soundEnabled ? 'border-line text-brand-strong' : 'border-clay-500/50 text-clay-500'}`}
         >
           {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
           <span className="text-xs font-bold">{soundEnabled ? 'صوت التنبيهات مفعّل' : 'الصوت مكتوم'}</span>
