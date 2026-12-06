@@ -11,7 +11,10 @@ export default function CategoryHeader({ category }: { category: Category }) {
   const image = category.imageUrl ? { url: category.imageUrl } : getCategoryImage(category.id)
 
   return (
-    <header className="relative isolate mb-4 aspect-[16/7] max-h-52 min-h-32 overflow-hidden rounded-[22px] bg-hero shadow-[0_10px_28px_rgba(56,44,24,0.12)]">
+    // Full width of the menu column. The banner used to size itself from its aspect ratio
+    // and a max height, which on a wide screen left it a narrow box with the section's
+    // background showing beside it; the height is set here instead and the width fills.
+    <header className="relative isolate mb-4 h-40 w-full overflow-hidden rounded-[22px] bg-hero shadow-[0_10px_28px_rgba(56,44,24,0.12)] sm:h-52 lg:h-60">
       <img
         src={image.url}
         alt={pick(category.nameEn, category.name)}

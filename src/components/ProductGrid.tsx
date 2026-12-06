@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useState } from 'react'
-import type { Category } from '../types/menu'
+import { forwardRef, useEffect, useMemo, useState } from 'react'
+import type { Category, Product } from '../types/menu'
 import ProductCard from './ProductCard'
 import CategoryHeader from './CategoryHeader'
 import { useLanguage } from '../lib/language'
@@ -27,6 +27,59 @@ function nextIdle(callback: () => void): () => void {
   }
   const timer = window.setTimeout(callback, 120)
   return () => window.clearTimeout(timer)
+}
+
+/** How many columns the menu shows: the same steps the old grid used, read here so the
+ *  products can be split into columns the browser lays out independently. */
+function useColumnCount(): number {
+  const read = () => {
+    if (typeof window === 'undefined') return 1
+    if (window.matchMedia('(min-width: 1024px)').matches) return 3
+    return window.matchMedia('(min-width: 640px)').matches ? 2 : 1
+  }
+  const [count, setCount] = useState(read)
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)')
+    const mid = window.matchMedia('(min-width: 640px)')
+    const update = () => setCount(read())
+    update()
+    wide.addEventListener('change', update)
+    mid.addEventListener('change', update)
+    return () => {
+      wide.removeEventListener('change', update)
+      mid.removeEventListener('change', update)
+    }
+  }, [])
+  return count
+}
+
+/**
+ * Products in independent columns.
+ *
+ * A CSS grid row is as tall as its tallest card, so opening one product's options left a
+ * dead gap under the card beside it. Here each column flows on its own: only the column
+ * holding the open card grows. Products are dealt out one per column in turn, so the
+ * reading order on screen stays the same as the grid's.
+ */
+function ProductColumns({ products }: { products: Product[] }) {
+  const count = useColumnCount()
+  const columns = useMemo(() => {
+    const out: Product[][] = Array.from({ length: count }, () => [])
+    products.forEach((product, index) => out[index % count].push(product))
+    return out
+  }, [products, count])
+
+  return (
+    <div className="flex items-start gap-2.5">
+      {columns.map((column, index) => (
+        <div key={index} className="flex min-w-0 flex-1 flex-col gap-2.5">
+          {column.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(function ProductGrid(
@@ -57,22 +110,12 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(function Produc
         >
           <CategoryHeader category={cat} />
 
-          {cat.products && cat.products.length > 0 && (
-            <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {cat.products.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          )}
+          {cat.products && cat.products.length > 0 && <ProductColumns products={cat.products} />}
 
           {cat.subcategories?.map((sub) => (
               <div key={sub.id} className="mb-8 last:mb-0">
               <h3 className="mb-3 text-[15px] font-bold text-muted-42">{pick(sub.nameEn, sub.name)}</h3>
-              <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {sub.products.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
+              <ProductColumns products={sub.products} />
             </div>
           ))}
         </section>

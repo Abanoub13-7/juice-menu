@@ -1,20 +1,28 @@
 import L from 'leaflet'
 
 /**
- * The base map: Esri World Imagery with their reference labels laid over it, so
- * street names stay readable on the photo. No key and no account, the same as the
- * tiles it replaces; the credit line the service asks for is kept on the map.
+ * The base map: Esri World Imagery with two of their reference layers over it, so the
+ * photo carries the street and area names a person actually navigates by. No key and no
+ * account, the same as the tiles it replaces; the credit line the services ask for is
+ * kept on the map.
  *
- * If the labels service is ever unavailable the photo still shows, so the map
- * degrades to imagery only rather than to nothing.
+ * Order matters and is fixed by zIndex: photo first, then street names, then the area and
+ * place names on top of those, and the shop's pin and its circles above all of them
+ * (Leaflet draws markers and vectors over every tile layer).
+ *
+ * If a labels service is ever unavailable the photo still shows, so the map degrades to
+ * imagery only rather than to nothing.
  */
 const IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-const LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
-export const MAP_CREDIT = 'Tiles © Esri — Esri, Maxar, Earthstar Geographics'
+const STREETS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'
+const PLACES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
+export const MAP_CREDIT =
+  'Tiles © Esri — Esri, Maxar, Earthstar Geographics · Street names © Esri, HERE, Garmin, © OpenStreetMap contributors · Area names © Esri, HERE, Garmin, FAO, NOAA, USGS, © OpenStreetMap contributors'
 
 export function addSatelliteLayers(map: L.Map) {
   L.tileLayer(IMAGERY, { maxZoom: 18, minZoom: 10, zIndex: 1, attribution: MAP_CREDIT }).addTo(map)
-  L.tileLayer(LABELS, { maxZoom: 18, minZoom: 10, zIndex: 2 }).addTo(map)
+  L.tileLayer(STREETS, { maxZoom: 18, minZoom: 10, zIndex: 2 }).addTo(map)
+  L.tileLayer(PLACES, { maxZoom: 18, minZoom: 10, zIndex: 3 }).addTo(map)
 }
 
 /** A ring that reads on a photo: a dark halo under a light line. */
