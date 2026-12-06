@@ -301,20 +301,30 @@ export default function PlatformPage() {
               <p className="text-[11px] text-[#9fb8a8]">طلبات النهارده</p>
               <p className="font-display text-6xl font-extrabold leading-none text-white"><Num value={stats?.orders_today ?? 0} format={count} /></p>
             </div>
-            <div className="text-left" dir="rtl">
-              <p className="text-[11px] text-[#9fb8a8]">إيراد النهارده</p>
+            <div className="shrink-0 rounded-2xl border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-left">
+              <p className="text-[11px] text-[#e9c79a]">إيراد النهارده</p>
               <p className="font-display text-2xl font-extrabold leading-tight" style={{ color: ORANGE }}><Num value={stats?.revenue_today ?? 0} format={money} /></p>
             </div>
           </div>
-          <p className="relative mt-3 text-[11px] text-[#9fb8a8]">
-            {count(rows.length)} محل · من ٦ الصبح بتوقيت القاهرة{full && <> · متوسط الطلب (٣٠ يوم) <span className="font-bold text-[#cfe3d3]">{money(stats?.avg_order_30d ?? 0)}</span></>}
-          </p>
+          <div className="relative mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] text-[#9fb8a8]">
+            <span>{count(rows.length)} محل · من 6 الصبح بتوقيت القاهرة</span>
+            {full && (
+              <span className="rounded-full bg-black/25 px-2 py-0.5">
+                متوسط الطلب (30 يوم) <span className="font-bold text-[#cfe3d3]">{money(stats?.avg_order_30d ?? 0)}</span>
+              </span>
+            )}
+          </div>
           {full && (
             <div className="relative mt-4">
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/10" role="img" aria-label="حالة طلبات النهارده">
-                {statusTotal > 0 && statusItems.map(([label, value, color]) => value > 0 && (
-                  <div key={label} className="pf-fill h-full" style={{ width: `${(value / statusTotal) * 100}%`, background: color }} />
-                ))}
+              <div className="relative flex h-3 w-full items-center overflow-hidden rounded-full bg-white/10" role="img" aria-label="حالة طلبات النهارده">
+                {statusTotal > 0
+                  ? statusItems.map(([label, value, color]) => value > 0 && (
+                      <div key={label} className="pf-fill h-full" style={{ width: `${(value / statusTotal) * 100}%`, background: color }} />
+                    ))
+                  : null}
+                {statusTotal === 0 && (
+                  <span className="absolute inset-x-0 text-center text-[9px] font-bold leading-none text-[#7f9a88]">لسه مفيش طلبات النهارده</span>
+                )}
               </div>
               <div className="mt-3 grid grid-cols-4 gap-2 text-center">
                 {statusItems.map(([label, value, color]) => (
@@ -331,7 +341,7 @@ export default function PlatformPage() {
         {full && (
           <section className={`${panel} pf-rise mb-4`} style={{ animationDelay: '120ms' }}>
             <div className="mb-4 flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-base font-bold">آخر ٧ أيام</h2>
+              <h2 className="font-display text-base font-bold">آخر 7 أيام</h2>
               <span className="text-[11px] text-[#9fb8a8]">
                 {count(stats?.orders_7d ?? 0)} طلب · {money(stats?.revenue_7d ?? 0)}
               </span>
@@ -380,10 +390,10 @@ export default function PlatformPage() {
           </div>
           {full && (
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-[#9fb8a8]">
-              <span>طلبات ٣٠ يوم: {count(stats?.orders_30d ?? 0)} · {money(stats?.revenue_30d ?? 0)}</span>
-              <span>محلات جديدة في ٣٠ يوم: {count(stats?.shops_new_30d ?? 0)}</span>
+              <span>طلبات 30 يوم: {count(stats?.orders_30d ?? 0)} · {money(stats?.revenue_30d ?? 0)}</span>
+              <span>محلات جديدة في 30 يوم: {count(stats?.shops_new_30d ?? 0)}</span>
               {stats?.top_shop_30d && (
-                <span>أكتر محل طلبات في ٣٠ يوم: {stats.top_shop_30d.name_ar} ({count(stats.top_shop_30d.orders)})</span>
+                <span>أكتر محل طلبات في 30 يوم: {stats.top_shop_30d.name_ar} ({count(stats.top_shop_30d.orders)})</span>
               )}
             </div>
           )}
