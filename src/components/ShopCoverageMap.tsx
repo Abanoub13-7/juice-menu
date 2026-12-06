@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { DeliveryArea } from '../lib/delivery'
-import { addRing, addSatelliteLayers, SHOP_ICON } from '../lib/mapTiles'
+import { addRing, addSatelliteLayers, MAP_CREDIT, SHOP_ICON } from '../lib/mapTiles'
 
 const RING_TINTS = ['#eef7f1', '#dcefe4', '#c9e7d7', '#b4dcc8', '#9dd0b7']
 
@@ -116,7 +116,7 @@ export default function ShopCoverageMap({
         return
       }
       if ((node as unknown as { _leaflet_id?: number })._leaflet_id) return
-      map = L.map(node, { zoomControl: true, scrollWheelZoom: false, attributionControl: true })
+      map = L.map(node, { zoomControl: true, scrollWheelZoom: false, attributionControl: false })
       addSatelliteLayers(map)
       map.setView([latRef.current ?? CAIRO[0], lngRef.current ?? CAIRO[1]], latRef.current != null ? 13 : 11)
       map.on('click', (event: L.LeafletMouseEvent) => {
@@ -157,5 +157,11 @@ export default function ShopCoverageMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lng, areas])
 
-  return <div ref={holder} className="relative z-0 h-[300px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
+  return (
+    <div className="flex flex-col gap-1">
+      <div ref={holder} className="relative z-0 h-[300px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
+      {/* Esri's credit, one small line under the map instead of a band over it. */}
+      <span className="text-[10px] leading-4 text-[#8a9187]">{MAP_CREDIT}</span>
+    </div>
+  )
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { DeliveryLocation } from '../lib/delivery'
-import { addRing, addSatelliteLayers, GUEST_ICON, SHOP_ICON } from '../lib/mapTiles'
+import { addRing, addSatelliteLayers, GUEST_ICON, MAP_CREDIT, SHOP_ICON } from '../lib/mapTiles'
 
 export interface MapBand {
   /** Outer edge of the band, in kilometres from the shop. */
@@ -59,7 +59,7 @@ export default function DeliveryMapPicker({
       }
       if ((node as unknown as { _leaflet_id?: number })._leaflet_id) return
 
-      map = L.map(node, { zoomControl: false, scrollWheelZoom: false, attributionControl: true })
+      map = L.map(node, { zoomControl: false, scrollWheelZoom: false, attributionControl: false })
       addSatelliteLayers(map)
 
       const sorted = [...bands].sort((a, b) => b.km - a.km)
@@ -135,5 +135,11 @@ export default function DeliveryMapPicker({
     if (!map.getBounds().contains(latlng)) map.setView(latlng, Math.max(map.getZoom(), 15))
   }, [value])
 
-  return <div ref={holder} className="relative z-0 h-[190px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
+  return (
+    <div className="flex flex-col gap-1">
+      <div ref={holder} className="relative z-0 h-[190px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
+      {/* Esri's credit, one small line under the map instead of a band over it. */}
+      <span className="text-[10px] leading-4 text-muted-55">{MAP_CREDIT}</span>
+    </div>
+  )
 }
