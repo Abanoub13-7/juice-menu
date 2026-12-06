@@ -65,6 +65,16 @@ export function ConsoleStyle() {
       .pf-live{animation:pf-pulse 1.8s ease-out infinite}
       .pf-float{animation:pf-float 6s ease-in-out infinite}
       @media (prefers-reduced-motion:reduce){.pf-rise,.pf-grow,.pf-fill,.pf-live,.pf-float{animation:none}}
+      /* A console page takes its form controls with it. Without this an input keeps the
+         browser's white box and the console's pale ink on top of it, which is unreadable.
+         color-scheme dark also draws the native checkbox, the select arrow and the open
+         option list in the dark, so nothing white is left inside a panel. */
+      .pf-console{color-scheme:dark}
+      .pf-console input:not([type=checkbox]):not([type=radio]):not([type=file]),
+      .pf-console select,.pf-console textarea{background-color:rgba(255,255,255,.06);color:#eef6ea;border-color:rgba(255,255,255,.16)}
+      .pf-console input::placeholder,.pf-console textarea::placeholder{color:rgba(238,246,234,.38)}
+      .pf-console input:disabled,.pf-console select:disabled,.pf-console textarea:disabled{opacity:.65}
+      .pf-console select option{background-color:#0b2116;color:#eef6ea}
     `}</style>
   )
 }

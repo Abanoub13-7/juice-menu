@@ -204,7 +204,7 @@ export default function AdminMenuPage() {
 
   const products = allProducts
   return (
-    <div dir="rtl" className={CONSOLE_PAGE}>
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
