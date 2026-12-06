@@ -80,9 +80,11 @@ export default function StaffNav({ admin, role }: Props) {
     return () => { cancelled = true }
   }, [])
 
-  const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; activeClass: string }[] = [
+  // One header on every admin page. A section lights up for its own page and for the
+  // pages that belong to it, so a sub-screen never leaves the header with nothing marked.
+  const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; activeClass: string; also?: string[] }[] = [
     { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true, activeClass: 'bg-[#8ee035] text-[#07170f]' },
-    { to: p('admin/dashboard'), label: 'لوحة التحكم', icon: LayoutDashboard, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
+    { to: p('admin/dashboard'), label: 'لوحة التحكم', icon: LayoutDashboard, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]', also: [p('admin/day')] },
     { to: p('admin/menu'), label: 'إعدادات المنيو', show: manager, activeClass: 'bg-[#ff9f1c] text-[#07170f]' },
     { to: p('admin/tables'), label: 'الطاولات', icon: QrCode, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
     { to: p('admin/delivery'), label: 'التوصيل', icon: Bike, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
@@ -113,6 +115,8 @@ export default function StaffNav({ admin, role }: Props) {
           {sections.filter((section) => section.show).map((section) => {
             const Icon = section.icon
             const active = location.pathname === section.to
+              || location.pathname.startsWith(`${section.to}/`)
+              || (section.also ?? []).some((extra) => location.pathname === extra || location.pathname.startsWith(`${extra}/`))
             return (
               <Link
                 key={section.to}

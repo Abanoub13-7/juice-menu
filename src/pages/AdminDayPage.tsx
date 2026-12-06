@@ -187,8 +187,10 @@ export default function AdminDayPage() {
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> رجوع للوحة التحكم
         </Link>
         <h1 className="mt-2 font-display text-2xl font-bold text-[#eef6ea]">الطلبات والمنتجات</h1>
+        {/* The trading-day boundary is stated once, here, and the chosen day is named
+            once, in the period card below, so the same date is not printed twice. */}
         <p className="mt-1 text-[13px] leading-6 text-[#9fb8a8]">
-          {from ? periodLabel : ''} · اليوم من {count(BUSINESS_DAY_START_HOUR)} الصبح لـ {count(BUSINESS_DAY_START_HOUR)} الصبح.
+          اليوم من {count(BUSINESS_DAY_START_HOUR)} الصبح لـ {count(BUSINESS_DAY_START_HOUR)} الصبح.
         </p>
 
         {!manager && (
@@ -258,7 +260,7 @@ export default function AdminDayPage() {
               <p className="mt-2 text-[11px] font-bold text-[#9fb8a8]">
                 {from && to
                   ? from === to
-                    ? `بتشوف يوم ${dayLabel(from)}`
+                    ? `بتشوف يوم ${periodLabel}`
                     : `بتشوف ${count(summary.days)} أيام، من ${shortDayLabel(from)} لـ ${shortDayLabel(to)}`
                   : ''}
               </p>
