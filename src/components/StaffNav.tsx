@@ -146,9 +146,11 @@ export default function StaffNav({ admin, role }: Props) {
               : <img src={logo} alt="" className="h-full w-full object-contain p-0.5" onError={() => setLogoBroken(true)} />}
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-display text-[15px] font-bold leading-tight text-[#eef6ea] sm:text-[17px]">{storeConfig.nameAr}</span>
+            {/* On a narrow phone the name wraps rather than ends in an ellipsis: the
+                shop's own name is the one thing in the header that must read whole. */}
+            <span className="block font-display text-[13.5px] font-bold leading-tight text-[#eef6ea] sm:truncate sm:text-[17px]">{storeConfig.nameAr}</span>
             {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
-              <span dir="ltr" className="block truncate text-[10.5px] font-normal leading-tight text-[#7f9a88]">{storeConfig.nameEn}</span>
+              <span dir="ltr" className="hidden truncate text-[10.5px] font-normal leading-tight text-[#7f9a88] sm:block">{storeConfig.nameEn}</span>
             )}
           </span>
         </Link>

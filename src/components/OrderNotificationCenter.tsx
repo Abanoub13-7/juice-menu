@@ -300,7 +300,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'صوت إشعارات الطلبات مفعّل — اضغط للكتم' : 'صوت إشعارات الطلبات مكتوم — اضغط للتفعيل'}
             title={soundEnabled ? 'الصوت مفعّل' : 'الصوت مكتوم'}
-            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 active:scale-95 ${soundEnabled ? 'text-emerald-700' : 'text-clay-500'}`}
+            className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] transition sm:h-9 sm:w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 active:scale-95 ${soundEnabled ? 'text-emerald-700' : 'text-clay-500'}`}
           >
             {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
             {!soundEnabled && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-400" aria-hidden="true" />}
