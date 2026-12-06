@@ -176,14 +176,17 @@ export default function MenuPage() {
         ordersButtonRef={ordersTriggerRef}
       />
 
-      {tableClosed && !tableSession && (
-        <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
-          <p className="inline-flex rounded-full bg-gold-300/30 px-3.5 py-2 text-xs font-extrabold text-ink">{t('tableClosedError')}</p>
-        </div>
-      )}
-      {tableRefused && !tableSession && (
-        <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
-          <p className="inline-flex rounded-full bg-gold-300/30 px-3.5 py-2 text-xs font-extrabold text-ink">{t('tableNotOpen')}</p>
+      {/* A closed table says its piece in one small line: it is a note about this table,
+          not a banner, and it must not push the menu down or reach under the sticky bars. */}
+      {(tableClosed || tableRefused) && !tableSession && (
+        <div className="mx-auto w-full max-w-6xl px-4 pt-2 sm:px-6">
+          <p
+            role="status"
+            className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold leading-4 text-amber-900"
+          >
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600" aria-hidden="true" />
+            <span className="min-w-0 truncate">{t('tableClosedShort')}</span>
+          </p>
         </div>
       )}
       {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}

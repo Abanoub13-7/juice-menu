@@ -86,6 +86,8 @@ export const STRINGS = {
   tableOrderHere: { ar: 'اطلب من طاولتك', en: 'Order from your table' },
   orderNeedsTable: { ar: 'الطلب من داخل المحل بس. امسح الكود اللي على طاولتك واطلب.', en: 'Ordering works inside the shop. Scan the code on your table to order.' },
   tableClosedError: { ar: 'الطاولة اتقفلت، كلّم الكاشير من فضلك', en: 'This table is closed. Please ask the cashier.' },
+  /** The one-line note under the header when a scan lands on a closed table. */
+  tableClosedShort: { ar: 'الطاولة مقفولة · كلّم الكاشير يفتحها', en: 'Table closed · ask the cashier to open it' },
   tableNotOpen: { ar: 'الطاولة دي مقفولة دلوقتي. كلّم الكاشير يفتحها وتقدر تطلب.', en: 'This table is closed right now. Ask the cashier to open it and you can order.' },
   tableRequiredError: { ar: 'الطلب من داخل المحل بس، امسح كود الطاولة', en: 'Ordering is for tables inside the shop. Scan your table code.' },
   orderNumber: { ar: 'رقم الطلب', en: 'Order number' },
