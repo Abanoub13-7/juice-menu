@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LogOut, RefreshCw } from 'lucide-react'
+import { ArrowUpLeft, LogOut, Plus, RefreshCw } from 'lucide-react'
 import { getBaristaSession, signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
@@ -46,6 +46,41 @@ function lastOrderFigure(iso: string | null): { text: string; quiet: string | nu
   if (diff === 1) return { text: `امبارح · ${time}`, quiet: null }
   return { text: `${day}`, quiet: diff >= 5 ? `بقاله ${count(diff)} أيام من غير طلب` : null }
 }
+
+
+/** Counts up to the figure once, then follows it. Reduced motion shows the number at once. */
+function useCountUp(target: number, duration = 900) {
+  const [shown, setShown] = useState(0)
+  const from = useRef(0)
+  useEffect(() => {
+    const quiet = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (quiet) { from.current = target; setShown(target); return }
+    const start = performance.now()
+    const begin = from.current
+    let frame = 0
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - t, 3)
+      const value = begin + (target - begin) * eased
+      setShown(value)
+      if (t < 1) frame = requestAnimationFrame(tick)
+      else from.current = target
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [target, duration])
+  return shown
+}
+
+function Num({ value, format }: { value: number; format: (n: number) => string }) {
+  const shown = useCountUp(Number(value) || 0)
+  const decimals = Number.isInteger(Number(value)) ? 0 : 2
+  const rounded = decimals ? Math.round(shown * 100) / 100 : Math.round(shown)
+  return <span className="tabular-nums">{format(rounded)}</span>
+}
+
+const LIME = '#8ee035'
+const ORANGE = '#ff9f1c'
 
 function dayLabel(day: string) {
   return new Date(`${day}T00:00:00`).toLocaleDateString('ar-EG', { weekday: 'short' })
@@ -159,15 +194,15 @@ export default function PlatformPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#fbfaf6] px-6 text-sm text-[#687268]">جارِ التحميل...</div>
+      <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-sm text-[#9fb8a8]">جارِ التحميل...</div>
     )
   }
 
   if (!allowed) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#fbfaf6] px-6 text-center">
-        <p className="text-sm text-[#687268]">الصفحة دي لصاحب المنصة بس</p>
-        <Link to="/shops" className="text-sm font-bold text-[#2f805e]">كل المحلات</Link>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#07170f] px-6 text-center">
+        <p className="text-sm text-[#9fb8a8]">الصفحة دي لصاحب المنصة بس</p>
+        <Link to="/shops" className="text-sm font-bold text-[#8ee035]">كل المحلات</Link>
       </div>
     )
   }
@@ -175,46 +210,65 @@ export default function PlatformPage() {
   const daily = stats?.daily ?? []
   const maxOrders = Math.max(1, ...daily.map((point) => point.orders))
   const full = stats?.full ?? false
-  const allTimeTiles: [string, string][] = full
+  const statusToday = stats?.status_today ?? { new: 0, preparing: 0, ready: 0, completed: 0 }
+  const statusTotal = statusToday.new + statusToday.preparing + statusToday.ready + statusToday.completed
+  const statusItems: [string, number, string][] = [
+    ['جديد', statusToday.new, ORANGE],
+    ['قيد التحضير', statusToday.preparing, '#ffd166'],
+    ['جاهز', statusToday.ready, LIME],
+    ['مكتمل', statusToday.completed, '#3f8f5a'],
+  ]
+  const allTimeTiles: [string, ReactNode][] = full
     ? [
-        ['إجمالي الطلبات', count(stats?.orders_all ?? 0)],
-        ['إجمالي الإيراد', money(stats?.revenue_all ?? 0)],
+        ['إجمالي الطلبات', <Num key="a" value={stats?.orders_all ?? 0} format={count} />],
+        ['إجمالي الإيراد', <Num key="b" value={stats?.revenue_all ?? 0} format={money} />],
         ['المحلات', `${count(stats?.shops ?? 0)} · ${count(stats?.shops_active ?? 0)} نشط`],
-        ['حسابات الموظفين', count(stats?.staff ?? 0)],
-        ['صفوف المنيو', count(stats?.catalog_rows ?? 0)],
-        ['الفئات', count(stats?.categories ?? 0)],
-        ['الإضافات', count(stats?.addons ?? 0)],
+        ['حسابات الموظفين', <Num key="c" value={stats?.staff ?? 0} format={count} />],
+        ['صفوف المنيو', <Num key="d" value={stats?.catalog_rows ?? 0} format={count} />],
+        ['الفئات', <Num key="e" value={stats?.categories ?? 0} format={count} />],
+        ['الإضافات', <Num key="f" value={stats?.addons ?? 0} format={count} />],
         ['آخر طلب', lastOrderFigure(stats?.last_order_at ?? null).text],
       ]
     : [
-        ['المحلات', count(stats?.shops ?? 0)],
-        ['حسابات الموظفين', count(stats?.staff ?? 0)],
-        ['صفوف المنيو', count(stats?.catalog_rows ?? 0)],
+        ['المحلات', <Num key="a" value={stats?.shops ?? 0} format={count} />],
+        ['حسابات الموظفين', <Num key="b" value={stats?.staff ?? 0} format={count} />],
+        ['صفوف المنيو', <Num key="c" value={stats?.catalog_rows ?? 0} format={count} />],
         ['آخر طلب', lastOrderFigure(stats?.last_order_at ?? null).text],
       ]
 
+  const panel = 'rounded-[28px] border border-white/10 bg-white/[0.045] p-4 backdrop-blur'
+  const chartH = 120
+  const barW = 28
+
   return (
-    <div className="min-h-screen bg-[#fbfaf6] px-4 py-6 text-[#20352a] sm:py-8">
-      <div className="mx-auto w-full max-w-3xl">
-        <p className="text-[11px] tracking-wide text-[#8a9187]">منصة المنيو الرقمي</p>
-        <img src="/platform-logo.webp" alt="Juice Menu" className="mb-4 mt-1.5 h-9 w-auto sm:h-10" />
-        <header className="mb-5 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold sm:text-3xl">لوحة المنصة</h1>
-            <p className="mt-1 text-sm text-[#687268]">
-              {count(rows.length)} محل · {count(stats?.orders_today ?? 0)} طلب النهارده · {money(stats?.revenue_today ?? 0)}
-            </p>
-            <p className="mt-1 text-[11px] text-[#8a9187]">
-              {live ? 'بيتحدّث لوحده مع كل طلب جديد' : 'التحديث التلقائي مش شغال'}
-            </p>
+    <div dir="rtl" className="relative min-h-screen overflow-hidden bg-[#07170f] px-4 pb-10 pt-5 text-[#eef6ea]">
+      <style>{`
+        @keyframes pf-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+        @keyframes pf-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+        @keyframes pf-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+        @keyframes pf-pulse{0%{box-shadow:0 0 0 0 rgba(142,224,53,.55)}100%{box-shadow:0 0 0 9px rgba(142,224,53,0)}}
+        @keyframes pf-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
+        .pf-rise{animation:pf-rise .6s cubic-bezier(.2,.8,.2,1) both}
+        .pf-grow{transform-origin:bottom;animation:pf-grow .8s cubic-bezier(.2,.8,.2,1) both}
+        .pf-fill{transform-origin:right;animation:pf-fill .9s cubic-bezier(.2,.8,.2,1) both}
+        .pf-live{animation:pf-pulse 1.8s ease-out infinite}
+        .pf-float{animation:pf-float 6s ease-in-out infinite}
+        @media (prefers-reduced-motion:reduce){.pf-rise,.pf-grow,.pf-fill,.pf-live,.pf-float{animation:none}}
+      `}</style>
+      <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#8ee035]/15 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-28 top-72 h-72 w-72 rounded-full bg-[#ff9f1c]/10 blur-3xl" />
+
+      <div className="relative mx-auto w-full max-w-3xl">
+        <header className="pf-rise mb-5 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <img src="/platform-logo.webp" alt="Juice Menu" className="pf-float h-14 w-14 shrink-0 drop-shadow-[0_6px_18px_rgba(142,224,53,.35)]" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold tracking-wide text-[#8ee035]">منصة المنيو الرقمي</p>
+              <h1 className="font-display text-2xl font-extrabold leading-tight">لوحة المنصة</h1>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void load()}
-              aria-label="تحديث"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]"
-            >
+            <button type="button" onClick={() => void load()} aria-label="تحديث" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95">
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
@@ -222,92 +276,108 @@ export default function PlatformPage() {
               onClick={() => void signOutBarista().then(() => navigate('/login', { replace: true }))}
               aria-label="تسجيل الخروج"
               title="تسجيل الخروج"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </header>
 
-        {error && <p className="mb-4 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
+        {error && <p className="mb-4 rounded-2xl bg-[#3b1616] px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
-        <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-base font-bold">النهارده</h2>
-            <span className="text-[11px] text-[#8a9187]">من ٦ الصبح بتوقيت القاهرة</span>
+        <section className="pf-rise relative mb-4 overflow-hidden rounded-[32px] border border-[#8ee035]/25 bg-gradient-to-br from-[#12391f] via-[#0d2b18] to-[#0a2013] p-5" style={{ animationDelay: '60ms' }}>
+          <div aria-hidden="true" className="absolute -left-10 -top-10 h-40 w-40 rounded-full border-[14px] border-[#ff9f1c]/20" />
+          <div className="relative flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-bold text-[#cfe3d3]">النهارده</h2>
+            <span className="flex items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-1 text-[10px] text-[#cfe3d3]">
+              <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-[#6b7d70]'}`} aria-hidden="true" />
+              {live ? 'بيتحدّث لوحده مع كل طلب جديد' : 'التحديث التلقائي مش شغال'}
+            </span>
           </div>
-          <div className={`grid gap-2 text-center ${full ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            <div className="rounded-2xl bg-[#f5f0e4] px-2 py-3">
-              <p className="text-[10px] text-[#687268]">طلبات النهارده</p>
-              <p className="font-display text-xl">{count(stats?.orders_today ?? 0)}</p>
+          <div className="relative mt-4 flex items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] text-[#9fb8a8]">طلبات النهارده</p>
+              <p className="font-display text-6xl font-extrabold leading-none text-white"><Num value={stats?.orders_today ?? 0} format={count} /></p>
             </div>
-            <div className="rounded-2xl bg-[#f5f0e4] px-2 py-3">
-              <p className="text-[10px] text-[#687268]">إيراد النهارده</p>
-              <p className="font-display text-base">{money(stats?.revenue_today ?? 0)}</p>
+            <div className="text-left" dir="rtl">
+              <p className="text-[11px] text-[#9fb8a8]">إيراد النهارده</p>
+              <p className="font-display text-2xl font-extrabold leading-tight" style={{ color: ORANGE }}><Num value={stats?.revenue_today ?? 0} format={money} /></p>
             </div>
-            {full && (
-              <div className="rounded-2xl bg-[#f5f0e4] px-2 py-3">
-                <p className="text-[10px] text-[#687268]">متوسط الطلب (٣٠ يوم)</p>
-                <p className="font-display text-base">{money(stats?.avg_order_30d ?? 0)}</p>
-              </div>
-            )}
           </div>
+          <p className="relative mt-3 text-[11px] text-[#9fb8a8]">
+            {count(rows.length)} محل · من ٦ الصبح بتوقيت القاهرة{full && <> · متوسط الطلب (٣٠ يوم) <span className="font-bold text-[#cfe3d3]">{money(stats?.avg_order_30d ?? 0)}</span></>}
+          </p>
           {full && (
-            <div className="mt-2 grid grid-cols-4 gap-2 text-center">
-              {([
-                ['جديد', stats?.status_today.new ?? 0],
-                ['قيد التحضير', stats?.status_today.preparing ?? 0],
-                ['جاهز', stats?.status_today.ready ?? 0],
-                ['مكتمل', stats?.status_today.completed ?? 0],
-              ] as [string, number][]).map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-[#eee8dd] px-1 py-2">
-                  <p className="text-[10px] text-[#687268]">{label}</p>
-                  <p className="font-display text-sm">{count(value)}</p>
-                </div>
-              ))}
+            <div className="relative mt-4">
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/10" role="img" aria-label="حالة طلبات النهارده">
+                {statusTotal > 0 && statusItems.map(([label, value, color]) => value > 0 && (
+                  <div key={label} className="pf-fill h-full" style={{ width: `${(value / statusTotal) * 100}%`, background: color }} />
+                ))}
+              </div>
+              <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+                {statusItems.map(([label, value, color]) => (
+                  <div key={label}>
+                    <p className="font-display text-lg font-extrabold" style={{ color: value > 0 ? color : '#6b7d70' }}><Num value={value} format={count} /></p>
+                    <p className="text-[10px] text-[#9fb8a8]">{label}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </section>
 
         {full && (
-          <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
+          <section className={`${panel} pf-rise mb-4`} style={{ animationDelay: '120ms' }}>
+            <div className="mb-4 flex items-baseline justify-between gap-3">
               <h2 className="font-display text-base font-bold">آخر ٧ أيام</h2>
-              <span className="text-[11px] text-[#687268]">
+              <span className="text-[11px] text-[#9fb8a8]">
                 {count(stats?.orders_7d ?? 0)} طلب · {money(stats?.revenue_7d ?? 0)}
               </span>
             </div>
-            <div className="flex h-28 items-end justify-between gap-1.5">
-              {daily.map((point) => (
-                <div key={point.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                  <span className="text-[10px] text-[#687268]">{point.orders > 0 ? count(point.orders) : ''}</span>
-                  <div
-                    className={`w-full rounded-t-lg ${point.orders > 0 ? 'bg-[#2f805e]' : 'bg-[#e8e0d2]'}`}
-                    style={{ height: `${Math.max(6, Math.round((point.orders / maxOrders) * 84))}px` }}
-                    title={`${point.day}: ${point.orders}`}
-                  />
-                  <span className="truncate text-[10px] text-[#8a9187]">{dayLabel(point.day)}</span>
-                </div>
+            <div className="relative" style={{ height: chartH + 44 }}>
+              {[0.25, 0.5, 0.75, 1].map((g) => (
+                <div key={g} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-white/10" style={{ top: 14 + chartH - chartH * g }} />
               ))}
+              <div className="absolute inset-x-0 top-0 flex items-end justify-between gap-1.5" style={{ height: chartH + 44 }}>
+                {daily.map((point, index) => {
+                  const isToday = index === daily.length - 1
+                  const h = point.orders > 0 ? Math.max(8, Math.round((point.orders / maxOrders) * chartH)) : 4
+                  return (
+                    <div key={point.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" style={{ height: chartH + 44 }} title={`${point.day}: ${point.orders}`}>
+                      <span className="text-[10px] font-bold text-[#cfe3d3]">{point.orders > 0 ? count(point.orders) : ''}</span>
+                      <div
+                        className="pf-grow w-full rounded-t-xl"
+                        style={{
+                          maxWidth: barW,
+                          height: h,
+                          animationDelay: `${index * 70}ms`,
+                          background: point.orders === 0 ? 'rgba(255,255,255,.12)' : isToday ? `linear-gradient(${ORANGE},#ffcf7a)` : `linear-gradient(${LIME},#3f8f2a)`,
+                        }}
+                      />
+                      <span className={`truncate text-[10px] ${isToday ? 'font-bold text-[#ff9f1c]' : 'text-[#7f9a88]'}`}>{dayLabel(point.day)}</span>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           </section>
         )}
 
-        <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
+        <section className="pf-rise mb-4" style={{ animationDelay: '180ms' }}>
+          <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
             <h2 className="font-display text-base font-bold">المنصة كلها</h2>
-            <span className="text-[11px] text-[#8a9187]">من أول يوم</span>
+            <span className="text-[11px] text-[#9fb8a8]">من أول يوم</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {allTimeTiles.map(([label, value]) => (
-              <div key={label} className="rounded-2xl border border-[#eee8dd] px-2 py-2.5 text-center">
-                <p className="text-[10px] text-[#687268]">{label}</p>
-                <p className="font-display text-sm">{value}</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {allTimeTiles.map(([label, value], index) => (
+              <div key={label} className={`relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-3 ${index === 1 ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10' : ''} ${index === 0 ? 'border-[#8ee035]/35 bg-[#8ee035]/10' : ''}`}>
+                <p className="text-[10px] text-[#9fb8a8]">{label}</p>
+                <p className="mt-1 font-display text-lg font-extrabold leading-tight">{value}</p>
               </div>
             ))}
           </div>
           {full && (
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#687268]">
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-[#9fb8a8]">
               <span>طلبات ٣٠ يوم: {count(stats?.orders_30d ?? 0)} · {money(stats?.revenue_30d ?? 0)}</span>
               <span>محلات جديدة في ٣٠ يوم: {count(stats?.shops_new_30d ?? 0)}</span>
               {stats?.top_shop_30d && (
@@ -318,16 +388,16 @@ export default function PlatformPage() {
         </section>
 
         {me && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8e0d2] bg-white px-4 py-3">
+          <div className={`${panel} mb-4 flex flex-wrap items-center justify-between gap-2 !rounded-2xl !p-3.5`}>
             <div className="min-w-0">
-              <p className="text-[11px] text-[#687268]">حسابك انت</p>
+              <p className="text-[11px] text-[#9fb8a8]">حسابك انت</p>
               <p dir="ltr" className="truncate text-sm">{me}</p>
             </div>
             <button
               type="button"
               disabled={resetting === me}
               onClick={() => void newPassword(me)}
-              className="rounded-full border border-[#e5ded1] px-3 py-1.5 text-[11px] font-bold text-[#2f805e] disabled:opacity-50"
+              className="rounded-full border border-[#8ee035]/40 px-3 py-1.5 text-[11px] font-bold text-[#8ee035] disabled:opacity-50"
             >
               كلمة مرور جديدة
             </button>
@@ -335,34 +405,30 @@ export default function PlatformPage() {
         )}
 
         {reset && (
-          <div className="mb-4 rounded-2xl border border-[#cfe3d8] bg-[#f1f7f3] px-4 py-3">
-            <p className="mb-1 text-xs font-bold text-[#20352a]">كلمة المرور الجديدة لـ {reset.email}</p>
+          <div className="mb-4 rounded-2xl border border-[#8ee035]/30 bg-[#12391f] px-4 py-3">
+            <p className="mb-1 text-xs font-bold">كلمة المرور الجديدة لـ {reset.email}</p>
             <div className="flex items-center gap-2">
-              <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-[#cfe3d8] bg-white px-2 py-1.5 text-xs">
+              <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-xs">
                 {reset.password}
               </code>
-              <button
-                type="button"
-                onClick={() => void copy(reset.password, 'new-pass')}
-                className="rounded-lg border border-[#cfe3d8] bg-white px-2 py-1.5 text-[11px] font-bold text-[#2f805e]"
-              >
+              <button type="button" onClick={() => void copy(reset.password, 'new-pass')} className="rounded-lg border border-[#8ee035]/40 px-2 py-1.5 text-[11px] font-bold text-[#8ee035]">
                 {copied === 'new-pass' ? 'اتنسخ' : 'انسخ'}
               </button>
             </div>
-            <p className="mt-2 text-[11px] text-[#687268]">{reset.password_notice}</p>
-            {reset.sessions_warning && <p className="mt-1 text-[11px] text-[#9b2c2c]">{reset.sessions_warning}</p>}
-            <button type="button" onClick={() => setReset(null)} className="mt-2 text-[11px] font-bold text-[#2f805e]">
+            <p className="mt-2 text-[11px] text-[#9fb8a8]">{reset.password_notice}</p>
+            {reset.sessions_warning && <p className="mt-1 text-[11px] text-[#ffb4b4]">{reset.sessions_warning}</p>}
+            <button type="button" onClick={() => setReset(null)} className="mt-2 text-[11px] font-bold text-[#8ee035]">
               تمام، قفلتها
             </button>
           </div>
         )}
 
-        <div className="mb-3 flex items-baseline justify-between gap-3">
+        <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
           <h2 className="font-display text-lg font-bold">المحلات</h2>
-          <span className="text-[11px] text-[#687268]">{count(rows.length)} محل</span>
+          <span className="text-[11px] text-[#9fb8a8]">{count(rows.length)} محل</span>
         </div>
 
-        <div className="overflow-hidden rounded-3xl border border-[#e8e0d2] bg-white shadow-sm">
+        <div className="space-y-2.5">
           {rows.map((row, index) => {
             const state = subs[row.shop_id]
             const suspended = (state?.status ?? 'active') === 'suspended'
@@ -371,31 +437,31 @@ export default function PlatformPage() {
               <Link
                 key={row.shop_id}
                 to={`/platform/shop/${row.shop_id}`}
-                className={`flex min-h-[64px] items-center gap-3 px-4 py-3 transition-colors hover:bg-[#f7f4ec] active:bg-[#f2eee2] ${index > 0 ? 'border-t border-[#f0ece2]' : ''}`}
+                className="pf-rise flex min-h-[68px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 py-3 transition active:scale-[.99] active:bg-white/10"
+                style={{ animationDelay: `${240 + index * 60}ms` }}
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#eee8dd] bg-[#fbfaf6]">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
                   {logo
                     ? <img src={logo} alt="" className="h-full w-full object-contain" />
-                    : <span className="font-display text-sm text-[#8a9187]">{row.name_ar.slice(0, 1)}</span>}
+                    : <span className="font-display text-sm text-[#5c6b60]">{row.name_ar.slice(0, 1)}</span>}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-display text-[15px] font-bold">{row.name_ar}</p>
-                  <p dir="ltr" className="truncate text-[11px] text-[#8a9187]">{row.name_en}</p>
+                  <p dir="ltr" className="truncate text-right text-[11px] text-[#7f9a88]">{row.name_en}</p>
                 </div>
                 {subsReady && (
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${suspended ? 'bg-[#c0564f]' : 'bg-[#2f805e]'}`} aria-hidden="true" />
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${suspended ? 'bg-[#ff6b6b]' : 'bg-[#8ee035]'}`} aria-hidden="true" />
                 )}
-                <span className="shrink-0 text-[#b3b8ae]" aria-hidden="true">›</span>
+                <ArrowUpLeft className="h-4 w-4 shrink-0 text-[#7f9a88]" aria-hidden="true" />
               </Link>
             )
           })}
-          {rows.length === 0 && (
-            <p className="px-4 py-6 text-center text-sm text-[#687268]">لسه مفيش محلات</p>
-          )}
+          {rows.length === 0 && <p className="px-4 py-6 text-center text-sm text-[#9fb8a8]">لسه مفيش محلات</p>}
         </div>
 
         <div className="mt-6">
-          <Link to="/shops/new" className="inline-block rounded-full bg-[#2f805e] px-5 py-2.5 text-sm font-bold text-white">
+          <Link to="/shops/new" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-extrabold text-[#07170f] active:scale-95" style={{ background: `linear-gradient(135deg,${LIME},${ORANGE})` }}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
             إضافة محل جديد
           </Link>
         </div>
