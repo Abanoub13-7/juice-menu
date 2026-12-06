@@ -27,7 +27,9 @@ function overrideKey(map: Record<string, string> | null | undefined): string {
 }
 
 const MAX_BYTES = 3 * 1024 * 1024
-const ACCEPT = 'image/png,image/svg+xml,image/webp,image/jpeg'
+// The storage bucket takes the three raster types only. An SVG can carry script and a
+// public object is served as its own document, so it is refused on the server too.
+const ACCEPT = 'image/png,image/webp,image/jpeg'
 
 /**
  * The look of one shop, set from the dashboard: one colour, a logo and a cover.
