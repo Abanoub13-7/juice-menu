@@ -78,7 +78,14 @@ export default function DriverLinkButton({ orderId, status }: { orderId: string;
 
   if (!live) return null
 
-  const ends = expiresAt ? new Date(expiresAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : null
+  // The link now has a 24 hour net, so the end is often tomorrow: saying only the time
+  // would read as tonight. The day is added whenever the end is not today.
+  const endsAt = expiresAt ? new Date(expiresAt) : null
+  const ends = endsAt
+    ? endsAt.toDateString() === new Date().toDateString()
+      ? endsAt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+      : endsAt.toLocaleString('ar-EG', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : null
 
   return (
     <div className="mt-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
