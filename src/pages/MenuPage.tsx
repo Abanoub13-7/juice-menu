@@ -10,7 +10,7 @@ import PreviousOrdersPanel from '../components/PreviousOrdersPanel'
 import StoreInfo from '../components/StoreInfo'
 import { useActiveSection } from '../hooks/useActiveSection'
 import { useLiveMenu } from '../hooks/useLiveMenu'
-import { ArrowDown, Leaf, ClipboardList, Utensils } from 'lucide-react'
+import { ArrowDown, Leaf } from 'lucide-react'
 import { getStoredCustomerOrders, forgetCustomerOrder, type StoredCustomerOrder } from '../lib/customerOrderStorage'
 import { getOrderByToken } from '../lib/orders'
 import type { OrderStatus } from '../types/order'
@@ -43,7 +43,7 @@ export default function MenuPage() {
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
   const [orderStatuses, setOrderStatuses] = useState<Record<string, OrderStatus | 'loading' | 'unavailable'>>({})
   const { categories, loading, error } = useLiveMenu()
-  const { t, tf } = useLanguage()
+  const { t } = useLanguage()
   // The visit the guest opened by scanning a table card. Without one the menu is
   // only a menu: the cart still builds, but the order has no table to go to.
   const location = useLocation()
@@ -164,20 +164,18 @@ export default function MenuPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Header onSearchOpen={() => setSearchOpen(true)} onStoreInfoOpen={scrollToStoreInfo} />
+      {/* The table and the guest's own orders ride in the header's second line: they are
+          chips there, not bars of their own, so the first product comes up a screen sooner. */}
+      <Header
+        onSearchOpen={() => setSearchOpen(true)}
+        onStoreInfoOpen={scrollToStoreInfo}
+        tableNumber={tableSession?.table_number ?? null}
+        ordersCount={savedOrders.length}
+        ordersOpen={ordersOpen}
+        onOrdersOpen={() => setOrdersOpen(true)}
+        ordersButtonRef={ordersTriggerRef}
+      />
 
-      {/* Which table this phone is ordering from. The code on the table is the
-          only way in, so the bar is the guest's proof that it worked. */}
-      {tableSession && (
-        <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
-          <div className="inline-flex items-center gap-2 rounded-full bg-brand-94b px-3.5 py-2 text-xs font-extrabold text-brand-strong">
-            <Utensils className="h-4 w-4" aria-hidden="true" />
-            {tf('tableChip', { n: String(tableSession.table_number) })}
-            <span className="opacity-50">·</span>
-            {t('tableOrderHere')}
-          </div>
-        </div>
-      )}
       {tableClosed && !tableSession && (
         <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
           <p className="inline-flex rounded-full bg-gold-300/30 px-3.5 py-2 text-xs font-extrabold text-ink">{t('tableClosedError')}</p>
@@ -190,25 +188,6 @@ export default function MenuPage() {
       )}
       {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}
 
-      {/* Previous orders used to be a card that took most of the first screen. Now it is one
-          compact pill under the category chips, carrying the count, and the list opens from it. */}
-      {savedOrders.length > 0 && (
-        <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
-          <button
-            ref={ordersTriggerRef}
-            type="button"
-            onClick={() => setOrdersOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={ordersOpen}
-            aria-label={`${t('previousOrders')} · ${savedOrders.length}`}
-            className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-bold text-brand-strong shadow-sm transition-colors hover:bg-paper-95 active:scale-95"
-          >
-            <ClipboardList className="h-4 w-4" aria-hidden="true" />
-            {t('previousOrdersShort')}
-            <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-brand-94b px-1 text-[11px] font-extrabold text-brand-strong">{savedOrders.length}</span>
-          </button>
-        </div>
-      )}
 
       {/* One composed block: the shop's own cover sits inside the palette instead of beside it,
           so whatever photo a shop uploads takes the shop's tone and the copy stays readable. */}

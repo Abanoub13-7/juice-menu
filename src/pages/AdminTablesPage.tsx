@@ -105,7 +105,6 @@ export default function AdminTablesPage() {
         shopNameEn: shop.name_en,
         brandColor: shop.brand_color,
         logoUrl: shop.logo_url,
-        phone: shop.phone,
         tables: tables.map((table) => table.table_number),
       })
     } catch {

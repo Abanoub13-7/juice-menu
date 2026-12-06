@@ -28,9 +28,8 @@ export interface TableSheetInput {
   shopNameEn?: string | null
   /** The shop's own colour, used for the frame, the table number and the accent. */
   brandColor?: string | null
-  /** The shop's logo, drawn at the top of the page when it loads. */
+  /** The shop's logo: large and softened behind the card, when it loads. */
   logoUrl?: string | null
-  phone?: string | null
   tables: number[]
   /** Where the codes point. Defaults to this browser's own origin. */
   origin?: string
@@ -86,6 +85,31 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`
 }
 
+/** The logo with its pale background dropped, so the watermark reads as the mark itself
+ *  rather than a pale rectangle stamped on the card. A canvas that cannot be read
+ *  (a logo served without CORS) falls back to the image as it is. */
+function watermarkSource(logo: HTMLImageElement): HTMLCanvasElement | HTMLImageElement {
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = logo.naturalWidth
+    canvas.height = logo.naturalHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return logo
+    ctx.drawImage(logo, 0, 0)
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const px = data.data
+    for (let i = 0; i < px.length; i += 4) {
+      const light = Math.min(px[i], px[i + 1], px[i + 2])
+      if (light > 236) px[i + 3] = 0
+      else if (light > 198) px[i + 3] = Math.round(px[i + 3] * ((236 - light) / 38))
+    }
+    ctx.putImageData(data, 0, 0)
+    return canvas
+  } catch {
+    return logo
+  }
+}
+
 async function drawPage(
   ctx: CanvasRenderingContext2D,
   table: number,
@@ -96,69 +120,95 @@ async function drawPage(
 ) {
   const centerX = CANVAS_W / 2
 
-  // The page is the shop's: a tinted bed inside a hairline frame in its colour.
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+
+  // The frame: a hairline in the shop's colour with a soft wash inside it.
   const inset = 46
   roundedRect(ctx, inset, inset, CANVAS_W - inset * 2, CANVAS_H - inset * 2, 42)
-  ctx.fillStyle = hexToRgba(brand, 0.06)
+  ctx.fillStyle = hexToRgba(brand, 0.035)
   ctx.fill()
-  ctx.strokeStyle = hexToRgba(brand, 0.45)
-  ctx.lineWidth = 3
+  ctx.strokeStyle = hexToRgba(brand, 0.5)
+  ctx.lineWidth = 2.5
   ctx.stroke()
 
-  let cursor = 168
+  // A second, finer line inside it: the card reads as printed stationery rather
+  // than a coloured box.
+  roundedRect(ctx, inset + 14, inset + 14, CANVAS_W - (inset + 14) * 2, CANVAS_H - (inset + 14) * 2, 32)
+  ctx.strokeStyle = hexToRgba(brand, 0.18)
+  ctx.lineWidth = 1.5
+  ctx.stroke()
 
+  // The shop's mark, large, across the body of the card: softened so it reads as
+  // the paper the card is printed on. It never reaches the code itself - the code
+  // sits on its own opaque white plate below - so it cannot touch how it scans.
   if (logo) {
-    const maxW = 520
-    const maxH = 200
-    const scale = Math.min(maxW / logo.width, maxH / logo.height)
-    const w = logo.width * scale
-    const h = logo.height * scale
-    ctx.drawImage(logo, centerX - w / 2, cursor - h / 2, w, h)
-    cursor += maxH / 2 + 46
+    const mark = watermarkSource(logo)
+    const box = 830
+    const scale = Math.min(box / mark.width, box / mark.height)
+    const w = mark.width * scale
+    const h = mark.height * scale
+    ctx.save()
+    ctx.globalAlpha = 0.3
+    ctx.filter = 'blur(10px)'
+    ctx.drawImage(mark, centerX - w / 2, 480 - h / 2, w, h)
+    ctx.restore()
   }
+
+  // One block, measured once and centred in the frame: the name, the table
+  // number, the code and the line under it.
+  const qrSize = 660
+  const cardSize = qrSize + 64
+  const blockTop = 350 // the name's baseline
+  const cardTop = blockTop + 320
 
   ctx.textAlign = 'center'
   ctx.direction = 'rtl'
   ctx.fillStyle = INK
-  const nameSize = fitText(ctx, input.shopNameAr, 62, CANVAS_W - 260)
+  const nameSize = fitText(ctx, input.shopNameAr, 76, CANVAS_W - 260)
   ctx.font = `700 ${nameSize}px ${SANS}`
-  ctx.fillText(input.shopNameAr, centerX, cursor + 20)
+  ctx.fillText(input.shopNameAr, centerX, blockTop)
 
   if (input.shopNameEn) {
     ctx.direction = 'ltr'
-    const enSize = fitText(ctx, input.shopNameEn, 30, CANVAS_W - 320, 500)
+    const enSize = fitText(ctx, input.shopNameEn, 32, CANVAS_W - 320, 500)
     ctx.font = `500 ${enSize}px ${SANS}`
     ctx.fillStyle = MUTED
-    ctx.fillText(input.shopNameEn, centerX, cursor + 68)
+    ctx.fillText(input.shopNameEn, centerX, blockTop + 52)
     ctx.direction = 'rtl'
   }
 
-  // The table number is the one thing a guest and a barista both look for.
-  ctx.fillStyle = brand
-  ctx.font = `800 150px ${SANS}`
-  ctx.fillText(`طاولة ${table}`, centerX, cursor + 268)
+  // A short rule in the shop's colour separates the name from the table number.
+  ctx.strokeStyle = hexToRgba(brand, 0.55)
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.moveTo(centerX - 90, blockTop + 92)
+  ctx.lineTo(centerX + 90, blockTop + 92)
+  ctx.stroke()
 
-  // The code sits on its own white card so it scans whatever colour the shop uses.
-  const qrSize = 600
-  const cardSize = qrSize + 72
-  const cardTop = cursor + 340
-  roundedRect(ctx, centerX - cardSize / 2, cardTop, cardSize, cardSize, 36)
+  ctx.fillStyle = brand
+  ctx.font = `800 168px ${SANS}`
+  ctx.fillText(`طاولة ${table}`, centerX, blockTop + 268)
+
+  // The code sits on its own opaque plate: pure black on pure white, whatever
+  // the shop's colour and whatever is behind it.
+  ctx.save()
+  ctx.shadowColor = hexToRgba(brand, 0.18)
+  ctx.shadowBlur = 26
+  ctx.shadowOffsetY = 10
+  roundedRect(ctx, centerX - cardSize / 2, cardTop, cardSize, cardSize, 30)
   ctx.fillStyle = '#ffffff'
   ctx.fill()
-  ctx.strokeStyle = hexToRgba(brand, 0.3)
-  ctx.lineWidth = 3
+  ctx.restore()
+  roundedRect(ctx, centerX - cardSize / 2, cardTop, cardSize, cardSize, 30)
+  ctx.strokeStyle = hexToRgba(brand, 0.22)
+  ctx.lineWidth = 2
   ctx.stroke()
-  ctx.drawImage(qr, centerX - qrSize / 2, cardTop + 36, qrSize, qrSize)
+  ctx.drawImage(qr, centerX - qrSize / 2, cardTop + 32, qrSize, qrSize)
 
   ctx.fillStyle = INK
-  ctx.font = `700 40px ${SANS}`
-  ctx.fillText('امسح الكود واطلب من طاولتك', centerX, cardTop + cardSize + 96)
-
-  ctx.fillStyle = MUTED
-  ctx.font = `500 26px ${SANS}`
-  if (input.phone) ctx.fillText(input.phone, centerX, cardTop + cardSize + 150)
+  ctx.font = `700 42px ${SANS}`
+  ctx.fillText('امسح الكود واطلب من طاولتك', centerX, cardTop + cardSize + 100)
 }
 
 /** One JPEG data URL per table, at the size the PDF carries. */
