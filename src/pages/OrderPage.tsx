@@ -227,8 +227,10 @@ export default function OrderPage() {
             onClick={() => {
               // A guest who came from a table's card goes back to that table, so the
               // card's own token goes back in the link.
+              // p() is the shop's own menu URL; p('menu') is a path that redirects to
+              // it and drops the query, which would lose the table on the way back.
               const tableToken = storedTableToken()
-              navigate(tableToken ? `${p('menu')}?t=${tableToken}` : p('menu'))
+              navigate(tableToken ? `${p()}?t=${tableToken}` : p())
             }}
             className="mt-2 w-full rounded-full py-2 text-center text-[13px] font-bold text-brand-strong active:scale-95"
           >
