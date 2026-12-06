@@ -74,6 +74,14 @@ function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
   ctx.closePath()
 }
 
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '')
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean
+  const value = Number.parseInt(full, 16)
+  if (!Number.isFinite(value)) return [47, 128, 94]
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
+}
+
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '')
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean
@@ -85,10 +93,11 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`
 }
 
-/** The logo with its pale background dropped, so the watermark reads as the mark itself
- *  rather than a pale rectangle stamped on the card. A canvas that cannot be read
- *  (a logo served without CORS) falls back to the image as it is. */
-function watermarkSource(logo: HTMLImageElement): HTMLCanvasElement | HTMLImageElement {
+/** The logo with its pale background dropped and its ink turned into the shop's own
+ *  colour, so the watermark reads as the mark itself in the shop's green rather than a
+ *  pale rectangle stamped on the card. A canvas that cannot be read (a logo served
+ *  without CORS) falls back to the image as it is. */
+function watermarkSource(logo: HTMLImageElement, brand: string): HTMLCanvasElement | HTMLImageElement {
   try {
     const canvas = document.createElement('canvas')
     canvas.width = logo.naturalWidth
@@ -98,12 +107,45 @@ function watermarkSource(logo: HTMLImageElement): HTMLCanvasElement | HTMLImageE
     ctx.drawImage(logo, 0, 0)
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
     const px = data.data
-    for (let i = 0; i < px.length; i += 4) {
-      const light = Math.min(px[i], px[i + 1], px[i + 2])
-      if (light > 236) px[i + 3] = 0
-      else if (light > 198) px[i + 3] = Math.round(px[i + 3] * ((236 - light) / 38))
+    const tint = hexToRgb(brand)
+    let minX = canvas.width
+    let minY = canvas.height
+    let maxX = -1
+    let maxY = -1
+    for (let y = 0; y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        const i = (y * canvas.width + x) * 4
+        const light = Math.min(px[i], px[i + 1], px[i + 2])
+        if (light > 236) px[i + 3] = 0
+        else if (light > 198) px[i + 3] = Math.round(px[i + 3] * ((236 - light) / 38))
+        // The mark's own ink becomes the shop's colour; only its shape and its
+        // shading survive, so nothing off-brand (a red caption, an orange fruit)
+        // lands on the card.
+        if (px[i + 3] > 0) {
+          px[i] = tint[0]
+          px[i + 1] = tint[1]
+          px[i + 2] = tint[2]
+        }
+        if (px[i + 3] > 24) {
+          if (x < minX) minX = x
+          if (y < minY) minY = y
+          if (x > maxX) maxX = x
+          if (y > maxY) maxY = y
+        }
+      }
     }
     ctx.putImageData(data, 0, 0)
+    // Most logos arrive with a wide empty margin around the mark. Cropping to the mark
+    // itself is what lets it cover the card instead of floating in the middle of it.
+    if (maxX > minX && maxY > minY) {
+      const mark = document.createElement('canvas')
+      mark.width = maxX - minX + 1
+      mark.height = maxY - minY + 1
+      const markCtx = mark.getContext('2d')
+      if (!markCtx) return canvas
+      markCtx.drawImage(canvas, minX, minY, mark.width, mark.height, 0, 0, mark.width, mark.height)
+      return mark
+    }
     return canvas
   } catch {
     return logo
@@ -124,43 +166,46 @@ async function drawPage(
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
 
-  // The shop's own mark, blown up to fill the whole card and softened until it is
-  // the paper the card is printed on rather than a picture on it. Its pale
-  // background is knocked out first, so what shows is the mark's own colours.
+  const frameW = CANVAS_W - inset * 2
+  const frameH = CANVAS_H - inset * 2
+
+  // The card is printed in the shop's own green, deepest at the top and easing off
+  // towards the bottom, where it is held and read from close.
+  const wash = ctx.createLinearGradient(0, inset, 0, inset + frameH)
+  wash.addColorStop(0, hexToRgba(brand, 0.24))
+  wash.addColorStop(0.55, hexToRgba(brand, 0.16))
+  wash.addColorStop(1, hexToRgba(brand, 0.04))
+  ctx.fillStyle = wash
+  ctx.fillRect(inset, inset, frameW, frameH)
+
+  // The shop's own mark, cropped to itself and blown up until it covers the whole
+  // card, then softened until it is the texture of the paper rather than a picture
+  // printed on it. Its pale background is knocked out first, so what shows is the
+  // mark's own colours.
   if (logo) {
-    const mark = watermarkSource(logo)
-    const innerW = CANVAS_W - (inset + 14) * 2
-    const innerH = CANVAS_H - (inset + 14) * 2
-    const scale = Math.max(innerW / mark.width, innerH / mark.height)
+    const mark = watermarkSource(logo, brand)
+    const scale = Math.max(frameW / mark.width, frameH / mark.height)
     const w = mark.width * scale
     const h = mark.height * scale
     ctx.save()
-    ctx.globalAlpha = 0.7
-    ctx.filter = 'blur(18px)'
+    roundedRect(ctx, inset, inset, frameW, frameH, 42)
+    ctx.clip()
+    ctx.globalAlpha = 0.62
+    ctx.filter = 'blur(22px)'
     ctx.drawImage(mark, centerX - w / 2, CANVAS_H / 2 - h / 2, w, h)
     ctx.restore()
   }
 
-  // A wash in the shop's colour over the top of it: the mark keeps its colour but
-  // calms down, and the type on top of it stays sharp. The bottom is the lightest,
-  // because that is where the card is held and looked at from close.
-  const wash = ctx.createLinearGradient(0, inset, 0, CANVAS_H - inset)
-  wash.addColorStop(0, hexToRgba(brand, 0.26))
-  wash.addColorStop(0.5, hexToRgba('#ffffff', 0.5))
-  wash.addColorStop(1, hexToRgba('#ffffff', 0.7))
-  ctx.fillStyle = wash
-  ctx.fillRect(inset, inset, CANVAS_W - inset * 2, CANVAS_H - inset * 2)
-
   // The frame: a hairline in the shop's colour with a soft wash inside it.
   roundedRect(ctx, inset, inset, CANVAS_W - inset * 2, CANVAS_H - inset * 2, 42)
-  ctx.strokeStyle = hexToRgba(brand, 0.55)
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
   ctx.lineWidth = 3
   ctx.stroke()
 
   // A second, finer line inside it: the card reads as printed stationery rather
   // than a coloured box.
   roundedRect(ctx, inset + 14, inset + 14, CANVAS_W - (inset + 14) * 2, CANVAS_H - (inset + 14) * 2, 32)
-  ctx.strokeStyle = hexToRgba(brand, 0.28)
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'
   ctx.lineWidth = 1.5
   ctx.stroke()
 
@@ -187,15 +232,15 @@ async function drawPage(
     ctx.direction = 'rtl'
   }
 
-  // A short rule in the shop's colour separates the name from the table number.
-  ctx.strokeStyle = hexToRgba(brand, 0.55)
+  // A short rule separates the name from the table number.
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'
   ctx.lineWidth = 3
   ctx.beginPath()
   ctx.moveTo(centerX - 90, blockTop + 92)
   ctx.lineTo(centerX + 90, blockTop + 92)
   ctx.stroke()
 
-  ctx.fillStyle = brand
+  ctx.fillStyle = INK
   ctx.font = `800 168px ${SANS}`
   ctx.fillText(`طاولة ${table}`, centerX, blockTop + 268)
 
