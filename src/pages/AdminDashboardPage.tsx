@@ -228,10 +228,10 @@ export default function AdminDashboardPage() {
             {/* Today in four numbers: what he opens the phone for. The two that open
                 the day report say so; the two that are read-only look read-only. */}
             <div className="mt-1.5 grid grid-cols-2 gap-2.5">
-              <Stat to={p('admin/day')} action="افتح اليوم" icon={<ReceiptText className="h-4 w-4" />} label="طلبات النهارده" value={count(summary.orders)} note={`${count(summary.completed)} مكتمل · ${count(summary.live)} شغّال`} />
-              <Stat to={p('admin/day')} action="افتح اليوم" icon={<Banknote className="h-4 w-4" />} label="إيراد النهارده" value={money(summary.revenue)} note={`متوسط الطلب ${money(summary.average)}`} />
+              <Stat to={p('admin/day')} icon={<ReceiptText className="h-4 w-4" />} label="طلبات النهارده" value={count(summary.orders)} note={`${count(summary.completed)} مكتمل · ${count(summary.live)} شغّال`} />
+              <Stat to={p('admin/day')} icon={<Banknote className="h-4 w-4" />} label="إيراد النهارده" value={money(summary.revenue)} note={`متوسط الطلب ${money(summary.average)}`} />
               <Stat icon={<Users className="h-4 w-4" />} label="طاولات مفتوحة" value={count(openTables.length)} note={openTables.length ? `فيها ${count(openTables.reduce((sum, table) => sum + table.orders_count, 0))} طلب` : 'مفيش حد قاعد دلوقتي'} />
-              <Stat icon={<TrendingUp className="h-4 w-4" />} label="آخر ٧ أيام" value={money(week.revenue)} note={`${count(week.orders)} طلب · ${weekLabel}`} />
+              <Stat icon={<TrendingUp className="h-4 w-4" />} label="آخر ٧ أيام" value={money(week.revenue)} note={`${count(week.orders)} طلب`} />
             </div>
 
             {/* Where today's orders stand, and where they came from, in one strip. */}
@@ -260,7 +260,7 @@ export default function AdminDashboardPage() {
                 <span className="text-[11px] font-bold text-muted-50">{count(week.orders)} طلب · {money(week.revenue)}</span>
               </div>
               <p className="mt-0.5 text-[10.5px] font-bold text-muted-50">{weekLabel}</p>
-              <div className="mt-3 flex items-end justify-between gap-1.5" dir="ltr">
+              <div className="mt-3 flex items-end justify-between gap-1.5">
                 {week.rows.map((row) => (
                   <div key={row.date} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                     <span className={`text-[10px] font-bold ${row.orders ? 'text-muted-50' : 'text-muted-50/50'}`}>{row.orders}</span>
@@ -334,18 +334,13 @@ export default function AdminDashboardPage() {
   )
 }
 
-function Stat({ icon, label, value, note, to, action }: { icon: React.ReactNode; label: string; value: string; note: string; to?: string; action?: string }) {
+function Stat({ icon, label, value, note, to }: { icon: React.ReactNode; label: string; value: string; note: string; to?: string }) {
   const body = (
     <>
       <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-50">
         <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand-94b text-brand-strong">{icon}</span>
         {label}
-        {to && (
-          <span className="ms-auto inline-flex items-center gap-0.5 text-[10px] font-extrabold text-brand-strong">
-            {action}
-            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-        )}
+        {to && <ChevronLeft className="ms-auto h-3.5 w-3.5 shrink-0 text-brand-strong" aria-hidden="true" />}
       </div>
       <p className="mt-1.5 font-display text-xl font-bold text-ink">{value}</p>
       <p className="mt-0.5 truncate text-[10px] font-bold text-muted-50">{note}</p>
