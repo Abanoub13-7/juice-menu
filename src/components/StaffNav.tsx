@@ -100,6 +100,7 @@ export default function StaffNav({ admin, role }: Props) {
             )}
           </Link>
           <div className="flex shrink-0 items-center gap-2 sm:order-3">
+            <div id="alert-sound-slot" className="flex shrink-0 items-center" />
             {platformAdmin && (
               <Link to="/platform" aria-label="لوحة المنصة" title="لوحة المنصة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]">
                 <Store className="h-4 w-4" aria-hidden="true" />

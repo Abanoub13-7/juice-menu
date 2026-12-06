@@ -150,11 +150,6 @@ export default function BaristaDashboardPage() {
 
       {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} delivery={printJob.delivery} onDone={() => setPrintJob(null)} />}
 
-      {platformAdmin && (
-        <div className="mb-4">
-          <button type="button" onClick={() => void handleDeleteCompleted()} className="min-h-12 w-full rounded-2xl border border-clay-500/50 px-4 text-xs font-bold text-clay-500 hover:bg-clay-500/10 sm:w-auto">حذف كل الطلبات المكتملة</button>
-        </div>
-      )}
 
       {error && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-clay-500/15 px-3 py-2 text-sm text-clay-500">
@@ -205,6 +200,9 @@ export default function BaristaDashboardPage() {
                 ))}
                 {inColumn.length === 0 && (
                   <p className="text-[12px] text-cream/30 text-center py-6">لا توجد طلبات</p>
+                )}
+                {status === 'completed' && platformAdmin && (
+                  <button type="button" onClick={() => void handleDeleteCompleted()} className="mt-1 min-h-9 w-full rounded-lg border border-white/10 px-2 text-[11px] font-bold text-cream/35 transition hover:bg-white/5 hover:text-clay-400">حذف كل الطلبات المكتملة</button>
                 )}
               </div>
             </div>

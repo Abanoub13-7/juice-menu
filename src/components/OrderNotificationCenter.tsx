@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BellRing, Check, ChevronLeft, Volume2, VolumeX, X } from 'lucide-react'
 import { listOrders, subscribeToOrderFeed } from '../lib/orders'
@@ -59,6 +60,11 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   const [fetchedOrders, setFetchedOrders] = useState<OrderWithItems[]>([])
   const [notices, setNotices] = useState<Notice[]>([])
   const [soundPanelOpen, setSoundPanelOpen] = useState(false)
+  // The control is rendered into the staff header, so it is always one tap away
+  // without a floating button covering an order card.
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
+  const [panelPos, setPanelPos] = useState<{ top: number; right: number } | null>(null)
+  const chipRef = useRef<HTMLButtonElement | null>(null)
   const [activeSwipe, setActiveSwipe] = useState<Swipe | null>(null)
   // The finger's own speed, so a quick flick carries the alert away even when it
   // has not travelled far. Smoothed over the last few samples, never a single one.
@@ -192,6 +198,23 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     pendingSounds.current = 0
   }
 
+  function toggleSoundPanel() {
+    if (soundPanelOpen) {
+      setSoundPanelOpen(false)
+      return
+    }
+    const rect = chipRef.current?.getBoundingClientRect()
+    if (rect) setPanelPos({ top: rect.bottom + 6, right: Math.max(8, Math.round(window.innerWidth - rect.right)) })
+    setSoundPanelOpen(true)
+  }
+
+  useEffect(() => {
+    const find = () => setHeaderSlot(document.getElementById('alert-sound-slot'))
+    find()
+    const timer = window.setTimeout(find, 400)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   function dismissNotice(id: string) {
     setNotices((current) => current.filter((item) => item.id !== id))
     setDismissedNotices((items) => { const next = { ...items }; delete next[id]; return next })
@@ -219,23 +242,24 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
 
   return (
     <>
-      {/* The sound control sits in the page flow instead of floating: a floating
-          handle covered the order code on the right edge of every card. */}
-      <div className="relative mb-3 flex justify-start" dir="rtl">
-        <button
-          type="button"
-          onClick={() => setSoundPanelOpen((open) => !open)}
-          aria-label="إعدادات صوت إشعارات الطلبات"
-          title="صوت إشعارات الطلبات"
-          aria-expanded={soundPanelOpen}
-          className={`flex min-h-10 items-center gap-2 rounded-full border bg-white px-3.5 shadow-sm transition-transform duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${soundEnabled ? 'border-line text-brand-strong' : 'border-clay-500/50 text-clay-500'}`}
-        >
-          {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
-          <span className="text-xs font-bold">{soundEnabled ? 'صوت التنبيهات مفعّل' : 'الصوت مكتوم'}</span>
-          {!soundEnabled && <span className="h-2.5 w-2.5 rounded-full bg-amber-400" aria-hidden="true" />}
-        </button>
-        {soundPanelOpen && (
-          <div className="absolute right-0 top-[3.5rem] z-[120] w-64 rounded-2xl border border-emerald-900/15 bg-white p-4 text-right text-brand-17 shadow-2xl" dir="rtl">
+      {/* The alert-sound control lives in the staff header so it is always one tap
+          away without a floating button covering an order card. */}
+      {headerSlot ? createPortal(
+        <>
+          <button
+            ref={chipRef}
+            type="button"
+            onClick={toggleSoundPanel}
+            aria-label={soundEnabled ? 'صوت إشعارات الطلبات مفعّل' : 'صوت إشعارات الطلبات مكتوم'}
+            title={soundEnabled ? 'صوت إشعارات الطلبات مفعّل' : 'صوت إشعارات الطلبات مكتوم'}
+            aria-expanded={soundPanelOpen}
+            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${soundEnabled ? 'text-[#667367]' : 'text-clay-500'}`}
+          >
+            {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+            {!soundEnabled && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-400" aria-hidden="true" />}
+          </button>
+          {soundPanelOpen && panelPos && (
+            <div style={{ top: panelPos.top, right: panelPos.right }} className="fixed z-[130] w-64 rounded-2xl border border-emerald-900/15 bg-white p-4 text-right text-brand-17 shadow-2xl" dir="rtl">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {soundEnabled ? <Volume2 className="h-5 w-5 text-emerald-700" /> : <VolumeX className="h-5 w-5 text-slate-500" />}
@@ -251,9 +275,11 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
               {soundEnabled && soundReady ? 'كتم الصوت' : 'تفعيل الصوت وتجربته'}
             </button>
             {pendingSounds.current > 0 && <p className="mt-2 text-xs font-bold text-amber-700">يوجد {pendingSounds.current} تنبيه صوتي بانتظار التفعيل</p>}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </>,
+        headerSlot,
+      ) : null}
 
       {notices.length > 0 && (
         <div className="pointer-events-none fixed inset-x-3 top-4 z-[110] mx-auto flex max-h-[80vh] max-w-md flex-col gap-3 overflow-y-auto touch-pan-y sm:inset-x-4" dir="rtl" aria-live="assertive">
