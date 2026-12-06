@@ -6,6 +6,10 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
   preparing: 'bg-accent-93 text-accent-ink border-accent-80',
   ready: 'bg-brand-92bb text-brand-strong border-brand-82',
   completed: 'bg-paper-93bb text-muted border-line-85',
+  // A delivery order on the road is money moving, so it reads in the console's orange.
+  on_the_way: 'bg-[#ff9f1c]/15 text-[#a86028] border-[#ff9f1c]/30',
+  delivered: 'bg-brand-92bb text-brand-strong border-brand-82',
+  cancelled: 'bg-[#c5683e]/10 text-[#c5683e] border-[#c5683e]/25',
 }
 
 export default function StatusBadge({ status, large, lang = 'ar' }: { status: OrderStatus; large?: boolean; lang?: 'ar' | 'en' }) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { AlertTriangle, Bike, LayoutDashboard, LogOut, QrCode, ReceiptText, Store, Users } from 'lucide-react'
+import { AlertTriangle, Bike, ClipboardList, LayoutDashboard, LogOut, QrCode, ReceiptText, Store, Users } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
@@ -84,6 +84,7 @@ export default function StaffNav({ admin, role }: Props) {
   // pages that belong to it, so a sub-screen never leaves the header with nothing marked.
   const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; activeClass: string; also?: string[] }[] = [
     { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true, activeClass: 'bg-[#8ee035] text-[#07170f]' },
+    { to: p('admin/orders'), label: 'طلبات أونلاين', icon: ClipboardList, show: manager, activeClass: 'bg-[#8ee035] text-[#07170f]' },
     { to: p('admin/dashboard'), label: 'لوحة التحكم', icon: LayoutDashboard, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]', also: [p('admin/day')] },
     { to: p('admin/menu'), label: 'إعدادات المنيو', show: manager, activeClass: 'bg-[#ff9f1c] text-[#07170f]' },
     { to: p('admin/tables'), label: 'الطاولات', icon: QrCode, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },

@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 import type { CartLine } from '../types/cart'
 import type { OrderStatus, OrderWithItems } from '../types/order'
-import { ORDER_STATUS_SEQUENCE } from '../types/order'
+import { nextOrderStatus } from '../types/order'
 import { getActiveShopId } from './shop'
 
 export class OrderError extends Error {
@@ -154,10 +154,10 @@ export function subscribeToOrderFeed(onChange: () => void) {
 }
 
 /** Moves an order forward one step in the pipeline. Refuses to move backward or skip. */
-export async function advanceOrderStatus(orderId: string, currentStatus: OrderStatus) {
+export async function advanceOrderStatus(orderId: string, currentStatus: OrderStatus, channel?: string | null) {
   const client = requireClient()
-  const currentIndex = ORDER_STATUS_SEQUENCE.indexOf(currentStatus)
-  const next = ORDER_STATUS_SEQUENCE[currentIndex + 1]
+  // A delivery order ends at «تم التسليم»; a table order at «مكتمل».
+  const next = nextOrderStatus(currentStatus, channel)
   if (!next) return
 
   const { error } = await client.rpc('advance_order_status', {
@@ -166,6 +166,22 @@ export async function advanceOrderStatus(orderId: string, currentStatus: OrderSt
   })
 
   if (error) throw new OrderError('تعذر تحديث حالة الطلب', error.message)
+}
+
+/**
+ * The cashier's decision on an online order, before the kitchen sees it.
+ *
+ * «تأكيد» sends it into the normal flow at its first kitchen step; «إلغاء» closes
+ * it with the reason it was cancelled for. The database refuses both unless the
+ * caller owns or manages this shop, and only while the order is still waiting.
+ */
+export async function reviewOrder(orderId: string, approve: boolean, reason?: string) {
+  const { error } = await requireClient().rpc('review_order', {
+    p_order_id: orderId,
+    p_approve: approve,
+    p_reason: approve ? null : (reason ?? null),
+  })
+  if (error) throw new OrderError(approve ? 'تعذر تأكيد الطلب' : 'تعذر إلغاء الطلب', error.message)
 }
 
 /** Delete one order by id. Platform admin only; the database enforces it. */

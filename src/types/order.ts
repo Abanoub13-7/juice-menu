@@ -1,21 +1,41 @@
-export type OrderStatus = 'new' | 'preparing' | 'ready' | 'completed'
+export type OrderStatus = 'new' | 'preparing' | 'ready' | 'on_the_way' | 'delivered' | 'completed' | 'cancelled'
 
 export const ORDER_STATUS_LABELS_AR: Record<OrderStatus, string> = {
   new: 'جديد',
   preparing: 'قيد التحضير',
   ready: 'جاهز',
+  on_the_way: 'في الطريق',
+  delivered: 'تم التسليم',
   completed: 'مكتمل',
+  cancelled: 'ملغي',
 }
 
 /** The customer-facing label in the reader's language. Staff screens keep the Arabic. */
 export function orderStatusLabel(status: OrderStatus, lang: 'ar' | 'en' = 'ar'): string {
   if (lang === 'ar') return ORDER_STATUS_LABELS_AR[status]
-  return { new: 'New', preparing: 'Preparing', ready: 'Ready', completed: 'Completed' }[status]
+  return { new: 'New', preparing: 'Preparing', ready: 'Ready', on_the_way: 'On the way', delivered: 'Delivered', completed: 'Completed', cancelled: 'Cancelled' }[status]
 }
 
 /** Order of statuses in the barista pipeline, used for the dashboard columns
  *  and for validating that a status only ever moves forward. */
 export const ORDER_STATUS_SEQUENCE: OrderStatus[] = ['new', 'preparing', 'ready', 'completed']
+
+/** A delivery order has two more steps than a table order: it leaves the shop and
+ *  it is handed over. A table order ends when it is completed. */
+export const DELIVERY_STATUS_SEQUENCE: OrderStatus[] = ['new', 'preparing', 'ready', 'on_the_way', 'delivered']
+
+/** The steps this order walks, decided by how it left the shop. */
+export function orderStatusSequence(channel?: string | null): OrderStatus[] {
+  return channel === 'delivery' ? DELIVERY_STATUS_SEQUENCE : ORDER_STATUS_SEQUENCE
+}
+
+/** The next step, or null at the end of this order's own sequence. */
+export function nextOrderStatus(status: OrderStatus, channel?: string | null): OrderStatus | null {
+  const sequence = orderStatusSequence(channel)
+  const index = sequence.indexOf(status)
+  if (index < 0) return null
+  return sequence[index + 1] ?? null
+}
 
 export interface OrderAddonSnapshot {
   id: string

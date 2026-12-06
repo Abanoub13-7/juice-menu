@@ -5,7 +5,7 @@ import { Download } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteCompletedOrders, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import type { OrderStatus, OrderWithItems } from '../types/order'
-import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
+import { ORDER_STATUS_LABELS_AR, nextOrderStatus } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
 import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
@@ -17,11 +17,19 @@ import { listOpenTables, type ShopTable } from '../lib/tables'
 import { confirmDeliveryOrder, getDeliveryOrderInfo, mapLink, type DeliveryOrderInfo } from '../lib/delivery'
 import { MapPin, Phone } from 'lucide-react'
 
-const ADVANCE_LABEL: Record<OrderStatus, string | null> = {
-  new: 'ابدأ التحضير',
-  preparing: 'جاهز',
-  ready: 'تم التسليم',
-  completed: null,
+/** The button that moves an order one step, said in the shop's own words. A
+ *  delivery order walks two steps further than a table order. */
+function advanceLabelFor(status: OrderStatus, channel?: string | null): string | null {
+  const next = nextOrderStatus(status, channel)
+  if (!next) return null
+  const labels: Partial<Record<OrderStatus, string>> = {
+    preparing: 'ابدأ التحضير',
+    ready: 'جاهز',
+    on_the_way: 'في الطريق',
+    delivered: 'تم التسليم',
+    completed: 'تم التسليم',
+  }
+  return labels[next] ?? null
 }
 
 export default function BaristaDashboardPage() {
@@ -47,8 +55,16 @@ export default function BaristaDashboardPage() {
   const refresh = useCallback(async () => {
     try {
       const fresh = await listOrders()
-      setOrders(fresh)
-      setDeliveryInfo(await getDeliveryOrderInfo(fresh.map((order) => order.id)))
+      // The order feed carries no channel, so the delivery details say which orders
+      // came from outside. An online order waits at the cashier: the board reads only
+      // what the cashier confirmed, and a cancelled order is not work either.
+      const allInfo = await getDeliveryOrderInfo(fresh.map((order) => order.id))
+      const isDelivery = (order: OrderWithItems) => (allInfo[order.id]?.channel ?? order.channel) === 'delivery'
+      const board = fresh.filter((order) => !(isDelivery(order) && order.status === 'new') && order.status !== 'cancelled')
+      setOrders(board)
+      const kept: Record<string, DeliveryOrderInfo> = {}
+      for (const order of board) if (allInfo[order.id]) kept[order.id] = allInfo[order.id]
+      setDeliveryInfo(kept)
       // The open tables ride along with the feed, so the board shows who is
       // sitting down. Opening and closing a table belongs to the tables screen.
       setOpenTables(await listOpenTables())
@@ -117,7 +133,7 @@ export default function BaristaDashboardPage() {
 
   async function handleAdvance(order: OrderWithItems) {
     try {
-      await advanceOrderStatus(order.id, order.status)
+      await advanceOrderStatus(order.id, order.status, deliveryInfo[order.id]?.channel ?? order.channel)
       refresh()
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تحديث حالة الطلب')
@@ -161,7 +177,11 @@ export default function BaristaDashboardPage() {
   if (checkingAuth) return <Centered>جارِ التحقق من الدخول...</Centered>
   if (!authed) return <Centered>يجب تسجيل الدخول لعرض اللوحة</Centered>
 
-  const columns: OrderStatus[] = ['new', 'preparing', 'ready', 'completed']
+  // The first three columns always stand; the delivery stages and «مكتمل» appear
+  // when something is actually in them, so a table-only shop never sees an empty
+  // «في الطريق» column.
+  const allColumns: OrderStatus[] = ['new', 'preparing', 'ready', 'on_the_way', 'delivered', 'completed']
+  const columns = allColumns.filter((status) => ['new', 'preparing', 'ready'].includes(status) || orders.some((order) => order.status === status))
 
   return (
     <div className="min-h-screen bg-[#07170f] px-3 pb-3 pt-5 text-[#eef6ea] sm:px-4 sm:pb-4 sm:pt-6">
@@ -239,8 +259,9 @@ export default function BaristaDashboardPage() {
 }
 
 function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: OrderWithItems; delivery: DeliveryOrderInfo | null; onConfirm: () => void; onAdvance: () => void; onPrint: () => void }) {
-  const advanceLabel = ADVANCE_LABEL[order.status]
-  const nextIndex = ORDER_STATUS_SEQUENCE.indexOf(order.status) + 1
+  const channel = delivery?.channel ?? order.channel
+  const advanceLabel = advanceLabelFor(order.status, channel)
+  const next = nextOrderStatus(order.status, channel)
   // A delivery order is not prepared until the staff have called the customer and
   // pressed confirm. The server refuses the move as well, so this only saves a tap.
   const waitingConfirm = Boolean(delivery) && delivery?.delivery_confirmed === false
@@ -251,7 +272,7 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
   const wantedDay = wanted && wanted.toDateString() !== new Date().toDateString()
     ? wanted.toLocaleDateString('ar-EG', { weekday: 'long' })
     : null
-  const canAdvance = nextIndex < ORDER_STATUS_SEQUENCE.length && !waitingConfirm
+  const canAdvance = next !== null && !waitingConfirm
 
   return (
     <div className="rounded-lg bg-white/[0.06] border border-white/5 p-3 print:text-black print:bg-white">
@@ -262,6 +283,9 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
         <span className="flex items-center gap-1.5">
           {delivery ? (
             <span className="rounded-md bg-[#8ee035]/20 px-1.5 py-0.5 text-[11px] font-extrabold text-[#c8f08a]">دليفري</span>
+          ) : null}
+          {order.status === 'on_the_way' ? (
+            <span className="rounded-md bg-[#ff9f1c] px-1.5 py-0.5 text-[11px] font-extrabold text-[#07170f]">في الطريق</span>
           ) : null}
           {order.table_number ? (
             <span className="rounded-md bg-[#8ee035]/15 px-1.5 py-0.5 text-[11px] font-extrabold text-[#c8f08a]">طاولة {order.table_number}</span>
