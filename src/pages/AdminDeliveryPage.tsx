@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
+import ShopCoverageMap from '../components/ShopCoverageMap'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
@@ -491,7 +492,12 @@ export default function AdminDeliveryPage() {
         </Card>
 
         <Card title="التغطية" hint="دواير بمقياس واحد من مكان المحل: كل دايرة أجرتها، واللي بره آخر دايرة مفيش توصيل ليه.">
-          <CoverageRings hasPin={settings.latitude !== null && settings.longitude !== null} areas={areas} />
+          <ShopCoverageMap
+            lat={settings.latitude}
+            lng={settings.longitude}
+            areas={areas}
+            onChange={(nextLat, nextLng) => patch({ latitude: nextLat, longitude: nextLng })}
+          />
           <p className="text-[11px] leading-5 text-[#8a9187]">الطلب من غير لوكيشن بيتحسب بأعلى فئة، والمحل بيظبطها مع العميل في التليفون.</p>
         </Card>
 
@@ -584,79 +590,4 @@ function SwitchRow({ label, hint, checked, onChange }: { label: string; hint?: s
 
 function Message({ children }: { children: ReactNode }) {
   return <div className="flex min-h-screen items-center justify-center bg-[#fbfaf6] px-6 text-center text-sm text-[#667367]"><div>{children}</div></div>
-}
-
-/** The light green a ring is filled with, outermost first, so four bands stay
- *  apart on a phone screen without turning into a colour chart. */
-const RING_TINTS = ['#eef7f1', '#dcefe4', '#c9e7d7', '#b4dcc8', '#9dd0b7']
-
-/** The shop's coverage as one picture: the pin at the centre and one ring per
- *  distance band, all at the same scale, with the fee that band charges. It draws
- *  from the form, so a fee or a radius moves while the owner edits it. Read-only. */
-function CoverageRings({ hasPin, areas }: { hasPin: boolean; areas: DeliveryArea[] }) {
-  const bands = areas
-    .filter((area) => area.active !== false && Number(area.radius_km ?? 0) > 0)
-    .map((area) => ({ id: area.id, name: area.name, fee: Number(area.fee) || 0, km: Number(area.radius_km) }))
-    .sort((a, b) => b.km - a.km)
-  const namedOnly = areas.filter((area) => area.active !== false && !(Number(area.radius_km ?? 0) > 0))
-
-  if (!hasPin) {
-    return <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-[#7c847b]">حدّد مكان المحل فوق الأول، وبعدها التغطية هتترسم هنا.</p>
-  }
-  if (bands.length === 0) {
-    return <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-[#7c847b]">مفيش فئة بمسافة. حدّد «لحد كم» لكل منطقة عشان التغطية تظهر.</p>
-  }
-
-  const outer = bands[0].km
-  const size = 300
-  const mid = size / 2
-  const scale = 128 / outer
-
-  return (
-    <div className="flex flex-col gap-2">
-      <svg
-        viewBox={`0 0 ${size} ${size}`}
-        className="mx-auto w-full max-w-[300px]"
-        role="img"
-        aria-label={`تغطية التوصيل من المحل لحد ${outer} كم`}
-      >
-        {bands.map((band, index) => (
-          <circle
-            key={band.id}
-            cx={mid}
-            cy={mid}
-            r={band.km * scale}
-            fill={RING_TINTS[index % RING_TINTS.length]}
-            stroke="#2f805e"
-            strokeOpacity={0.3}
-            strokeWidth={1}
-          />
-        ))}
-        <circle cx={mid} cy={mid} r={4.5} fill="#2f805e" />
-        <text x={mid} y={mid - 10} textAnchor="middle" fontSize="10" fontWeight="700" fill="#2f805e">المحل</text>
-      </svg>
-      <ul className="flex flex-col gap-1">
-        {bands.slice().reverse().map((band, index) => (
-          <li key={band.id} className="flex items-center gap-2 rounded-lg bg-[#fcfbf7] px-2 py-1.5">
-            <span
-              className="h-3.5 w-3.5 shrink-0 rounded-full border border-[#2f805e]/40"
-              style={{ backgroundColor: RING_TINTS[(bands.length - 1 - index) % RING_TINTS.length] }}
-            />
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold">{band.name || `لحد ${band.km} كم`}</span>
-            <span className="shrink-0 text-[12.5px] font-extrabold text-[#2f805e]">{band.fee} ج.م</span>
-          </li>
-        ))}
-        <li className="flex items-center gap-2 rounded-lg bg-[#fdf3d8] px-2 py-1.5 text-[#8a5a12]">
-          <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-[#c98a2a]" />
-          <span className="min-w-0 flex-1 text-[12.5px] font-bold">بره {outer} كم</span>
-          <span className="shrink-0 text-[12.5px] font-extrabold">مفيش توصيل</span>
-        </li>
-      </ul>
-      {namedOnly.length > 0 && (
-        <p className="text-[11px] leading-5 text-[#8a9187]">
-          من غير مسافة، بتتختار بالاسم: {namedOnly.map((area) => `${area.name || 'بدون اسم'} (${Number(area.fee) || 0} ج.م)`).join(' · ')}
-        </p>
-      )}
-    </div>
-  )
 }
