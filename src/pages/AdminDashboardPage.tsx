@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Banknote, ChevronLeft, ClipboardList, Clock, LayoutDashboard, ReceiptText, TrendingUp, Users } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
+import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
@@ -203,12 +204,13 @@ export default function AdminDashboardPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
-      <div className="relative z-10 mx-auto w-full max-w-3xl">
+      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
         <PageHeader
           icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
-          title="لوحة التحكم"
+          title="نظرة عامة"
           subtitle="الطلبات والحركة والإيراد، النهارده وآخر ٧ أيام."
         />
+        <ConsoleSectionNav current="overview" />
 
         {!manager && (
           <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-sm font-bold text-white/50">الشاشة دي لصاحب المحل أو المدير.</p>

@@ -7,6 +7,7 @@ import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
+import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { closeTable, listTableTokens, listTables, setTableCount, staffOpenTable, TableError, type ShopTable } from '../lib/tables'
 import { downloadTableSheet } from '../lib/tableSheet'
@@ -152,8 +153,9 @@ export default function AdminTablesPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <div className="relative z-10 mx-auto w-full max-w-3xl">
+      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
         <PageHeader title="الطاولات" subtitle="كل طاولة ليها كود. العميل يمسحه، يطلب، والطلب يوصلك برقم الطاولة." />
+        <ConsoleSectionNav current="tables" />
 
         {!manager && (
           <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-sm font-bold text-white/50">الشاشة دي لصاحب المحل أو المدير.</p>

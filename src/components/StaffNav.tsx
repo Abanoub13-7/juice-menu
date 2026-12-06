@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { AlertTriangle, Bike, ClipboardList, History, LayoutDashboard, LogOut, QrCode, ReceiptText, Settings2, Store, Users } from 'lucide-react'
+import { AlertTriangle, LayoutDashboard, LogOut, ReceiptText, Settings2, Store } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
@@ -83,17 +83,19 @@ export default function StaffNav({ admin, role }: Props) {
     return () => { cancelled = true }
   }, [])
 
-  // One header on every admin page. A section lights up for its own page and for the
-  // pages that belong to it, so a sub-screen never leaves the header with nothing marked.
+  // Three tabs and no more, so the header fits a phone: the board, the console's own
+  // section, and the menu settings. Everything else is a page inside «لوحة التحكم», and
+  // that tab lights up for every page of the section.
   const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; also?: string[] }[] = [
     { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true },
-    { to: p('admin/orders'), label: 'طلبات أونلاين', icon: ClipboardList, show: manager },
-    { to: p('admin/dashboard'), label: 'لوحة التحكم', icon: LayoutDashboard, show: manager, also: [p('admin/day')] },
-    { to: p('admin/all-orders'), label: 'كل الطلبات', icon: History, show: manager },
-    { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, show: manager },
-    { to: p('admin/tables'), label: 'الطاولات', icon: QrCode, show: manager },
-    { to: p('admin/delivery'), label: 'التوصيل', icon: Bike, show: manager },
-    { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager },
+    {
+      to: p('admin/dashboard'),
+      label: 'لوحة التحكم',
+      icon: LayoutDashboard,
+      show: manager,
+      also: ['admin/overview', 'admin/day', 'admin/orders', 'admin/all-orders', 'admin/tables', 'admin/delivery', 'admin/staff'].map((path) => p(path)),
+    },
+    { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, show: manager, also: [p('admin/prices')] },
   ]
 
   // The row scrolls on a phone, so the open page has to bring its own tab into

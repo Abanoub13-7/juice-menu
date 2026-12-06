@@ -4,6 +4,7 @@ import { Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import DriverLinkButton from '../components/DriverLinkButton'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL } from '../components/console'
+import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { listOrders, reviewOrder, OrderError } from '../lib/orders'
@@ -117,12 +118,13 @@ export default function AdminOrdersReviewPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <main className="relative z-10 mx-auto max-w-3xl">
+      <main className="relative z-10 mx-auto max-w-3xl pt-4">
         <PageHeader
           title="مراجعة طلبات الأونلاين"
           subtitle="الطلب ما بيوصلش للمطبخ غير لما تأكده هنا."
           badge={<HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار المراجعة</HeaderBadge>}
         />
+        <ConsoleSectionNav current="online" />
 
         {notice && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#8ee035]/25 bg-[#8ee035]/10 px-3 py-2 text-sm font-bold text-[#b9ef7a]">

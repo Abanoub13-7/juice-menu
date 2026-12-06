@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Download, Search, Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Download, Search, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
+import ConsoleSectionNav from '../components/ConsoleSectionNav'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
-import { useShop, useShopPath } from '../context/ShopContext'
+import { useShop } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
   ARCHIVE_PAGE_SIZE,
@@ -16,7 +17,7 @@ import {
   type ArchiveQuery,
 } from '../lib/orders'
 import { addDaysToDateString, isValidDateString, startOfBusinessDay, todayInBusinessZone } from '../lib/dailyReport'
-import { formatMoney, formatOrderDateTime } from '../utils/format'
+import { BUSINESS_TIME_ZONE, formatMoney, formatOrderTime } from '../utils/format'
 import { ORDER_STATUS_LABELS_AR, type OrderStatus } from '../types/order'
 
 /**
@@ -35,6 +36,18 @@ function count(value: number): string {
 
 function money(value: number): string {
   return formatMoney(Number(value) || 0)
+}
+
+const dayParts = new Intl.DateTimeFormat('en-CA', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: BUSINESS_TIME_ZONE })
+
+/** The calendar date on its own as plain digits: the Arabic date format carries
+ *  direction marks that scramble a date printed beside an Arabic clock, so the parts
+ *  are joined here instead of formatted in Arabic. */
+function shortDay(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  const pick = (type: string) => dayParts.formatToParts(date).find((part) => part.type === type)?.value ?? ''
+  return `${pick('year')}/${pick('month')}/${pick('day')}`
 }
 
 function channelLabel(channel: string | null): string {
@@ -67,7 +80,6 @@ function rowToCsv(row: ArchiveOrderRow): string {
 }
 
 export default function AdminAllOrdersPage() {
-  const p = useShopPath()
   const shop = useShop()
   const [role, setRole] = useState<ShopRole | null>(null)
   const [admin, setAdmin] = useState(false)
@@ -235,16 +247,16 @@ export default function AdminAllOrdersPage() {
   const field = 'min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[13px] font-bold text-[#eef6ea]'
 
   return (
-    <div className="min-h-screen bg-[#07170f] pb-16">
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+      <ConsoleStyle />
+      <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
-      <div className="mx-auto w-full max-w-4xl px-4 pt-5 sm:px-6">
-        <Link to={p('admin/dashboard')} className="inline-flex items-center gap-1 text-[12px] font-bold text-[#9fb8a8]">
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> رجوع للوحة التحكم
-        </Link>
-        <h1 className="mt-2 font-display text-2xl font-bold text-[#eef6ea]">كل الطلبات</h1>
-        <p className="mt-1 text-[13px] leading-6 text-[#9fb8a8]">
-          كل طلب أخده المحل، الأحدث الأول. الشاشة للقراءة فقط، واليوم فيها بيبدأ من 6 الصبح زي باقي الشاشات.
-        </p>
+      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
+        <PageHeader
+          title="كل الطلبات"
+          subtitle="كل طلب أخده المحل، الأحدث الأول. للقراءة فقط، واليوم فيها بيبدأ من 6 الصبح زي باقي الشاشات."
+        />
+        <ConsoleSectionNav current="all" />
 
         {/* Filters: a date range, a status, a channel, and a code or phone. */}
         <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] p-3">
@@ -326,7 +338,10 @@ export default function AdminAllOrdersPage() {
             <div key={row.id} className="border-t border-white/5 px-3 py-2.5 sm:grid sm:grid-cols-[7.5rem_5rem_3.5rem_1fr_6rem_6rem] sm:items-center sm:gap-2">
               <div className="flex items-baseline justify-between gap-2 sm:block">
                 <span className="text-[13px] font-extrabold text-[#eef6ea]">{row.display_code}</span>
-                <span dir="ltr" className="block text-[11px] font-bold text-[#9fb8a8]">{formatOrderDateTime(row.created_at)}</span>
+                <span className="block text-[11px] font-bold leading-4 text-[#9fb8a8]">
+                  <span dir="ltr" className="block tabular-nums">{shortDay(row.created_at)}</span>
+                  <span className="block">{formatOrderTime(row.created_at)}</span>
+                </span>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-bold text-[#cfe3d3] sm:mt-0 sm:block">
                 <span>{channelLabel(row.channel)}</span>

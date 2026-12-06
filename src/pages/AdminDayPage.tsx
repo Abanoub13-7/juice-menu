@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, CalendarDays, Package } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CalendarDays, Package } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
+import ConsoleSectionNav from '../components/ConsoleSectionNav'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
@@ -187,18 +189,18 @@ export default function AdminDayPage() {
     `min-h-9 rounded-full px-3 text-[12px] font-extrabold ${active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.05] text-[#9fb8a8] border border-white/10'}`
 
   return (
-    <div className="min-h-screen bg-[#07170f] pb-16">
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+      <ConsoleStyle />
+      <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
-      <div className="mx-auto w-full max-w-3xl px-4 pt-5 sm:px-6">
-        <Link to={p('admin/dashboard')} className="inline-flex items-center gap-1 text-[12px] font-bold text-[#9fb8a8]">
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> رجوع للوحة التحكم
-        </Link>
-        <h1 className="mt-2 font-display text-2xl font-bold text-[#eef6ea]">الطلبات والمنتجات</h1>
-        {/* The trading-day boundary is stated once, here, and the chosen day is named
-            once, in the period card below, so the same date is not printed twice. */}
-        <p className="mt-1 text-[13px] leading-6 text-[#9fb8a8]">
-          اليوم من {count(BUSINESS_DAY_START_HOUR)} الصبح لـ {count(BUSINESS_DAY_START_HOUR)} الصبح.
-        </p>
+      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
+        {/* The trading-day boundary is stated once, in the subtitle, and the chosen day
+            is named once, in the period card below. */}
+        <PageHeader
+          title="الطلبات والمنتجات"
+          subtitle={`يوم المحل من ${count(BUSINESS_DAY_START_HOUR)} الصبح لـ ${count(BUSINESS_DAY_START_HOUR)} الصبح: الطلبات واحد واحد، والكميات اللي خرجت.`}
+        />
+        <ConsoleSectionNav current="day" />
 
         {!manager && (
           <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-[#9fb8a8]">الشاشة دي لصاحب المحل أو المدير.</p>

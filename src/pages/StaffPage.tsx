@@ -6,6 +6,7 @@ import { friendlyStaffError, shopAccess, staffAdd, staffList, staffRemove, staff
 import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
+import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 const ROLE_AR: Record<ShopRole, string> = { owner: 'صاحب المحل', admin: 'مدير', barista: 'باريستا' }
@@ -125,7 +126,7 @@ export default function StaffPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <div className="relative z-10 mx-auto w-full max-w-2xl">
+      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
       <PageHeader
         title="الموظفين"
         subtitle={shop.name_ar}
@@ -135,6 +136,7 @@ export default function StaffPage() {
           </button>
         }
       />
+      <ConsoleSectionNav current="staff" />
 
       {error && <p className="mb-3 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
       {notice && <p className="mb-3 rounded-xl bg-[rgba(255,255,255,0.06)] px-4 py-3 text-sm text-[#8ee035]">{notice}</p>}

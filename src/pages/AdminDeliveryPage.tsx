@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
+import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import ShopCoverageMap from '../components/ShopCoverageMap'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
@@ -245,12 +246,13 @@ export default function AdminDeliveryPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <main className="relative z-10 mx-auto max-w-3xl pb-24">
+      <main className="relative z-10 mx-auto max-w-3xl pb-24 pt-4">
         <PageHeader
           icon={<Bike className="h-4 w-4" aria-hidden="true" />}
           title="التوصيل"
           subtitle="الطلبات اللي بتيجي من بره المحل: المواعيد، المناطق وأجرتها، والحد الأدنى."
         />
+        <ConsoleSectionNav current="delivery" />
 
         {notice && (
           <p className="mb-3 rounded-2xl border border-[rgba(142,224,53,0.25)] bg-[rgba(142,224,53,0.10)] px-3 py-2 text-[13px] font-bold text-[#8ee035]">{notice}</p>
