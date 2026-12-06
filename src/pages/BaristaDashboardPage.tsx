@@ -10,14 +10,12 @@ import { ORDER_STATUS_LABELS_AR, nextOrderStatus } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
 import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
-import DriverLinkButton from '../components/DriverLinkButton'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { listOpenTables, type ShopTable } from '../lib/tables'
-import { confirmDeliveryOrder, getDeliveryOrderInfo, mapLink, type DeliveryOrderInfo } from '../lib/delivery'
-import { MapPin, Phone } from 'lucide-react'
+import { confirmDeliveryOrder, getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
 
 /** The button that moves an order one step, said in the shop's own words. A
  *  delivery order walks two steps further than a table order. */
@@ -342,20 +340,9 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
 
       {delivery && (
         <div className="mb-2 rounded-lg bg-[#07170f]/40 px-2 py-1.5 text-[11.5px] leading-5 text-[#eef6ea]/85">
-          {waitingConfirm && <p className="mb-1 rounded-md bg-amber-300/20 px-1.5 py-0.5 text-[10.5px] font-extrabold text-amber-100">بانتظار التأكيد — كلّم العميل الأول</p>}
-          {!delivery.customer_location && (
-            <p className="mb-1 rounded-md bg-[#ff9f1c]/20 px-1.5 py-0.5 text-[10.5px] font-extrabold leading-4 text-[#ffcf8a]">من غير لوكيشن — العميل اختار المنطقة، أكّد العنوان والأجرة قبل ما السواق يطلع</p>
-          )}
-          <p className="font-bold text-[#eef6ea]">{delivery.customer_name}</p>
-          {delivery.customer_phone && (
-            <a href={'tel:' + delivery.customer_phone} dir="ltr" className="inline-flex items-center gap-1 font-bold text-[#c8f08a]">
-              <Phone className="h-3 w-3" aria-hidden="true" /> {delivery.customer_phone}
-            </a>
-          )}
-          {delivery.customer_address && <p className="mt-0.5">{delivery.customer_address}</p>}
+          {waitingConfirm && <p className="mb-1 rounded-md bg-amber-300/20 px-1.5 py-0.5 text-[10.5px] font-extrabold text-amber-100">بانتظار تأكيد العميل</p>}
           <p className="text-[#eef6ea]/60">
-            {delivery.delivery_area}
-            {delivery.delivery_fee ? ' · توصيل ' + delivery.delivery_fee + ' ج.م' : ''}
+            {delivery.delivery_fee ? 'توصيل ' + delivery.delivery_fee + ' ج.م' : 'من غير أجرة توصيل'}
             {delivery.payment_method === 'vodafone_cash' ? ' · فودافون كاش' : ' · كاش'}
           </p>
           {wantedTime && (
@@ -363,15 +350,8 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
               مطلوب الساعة {wantedTime}{wantedDay ? ' — ' + wantedDay : ''}
             </p>
           )}
-          {delivery.customer_location && (
-            <a href={mapLink(delivery.customer_location)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-300/20 px-2 py-0.5 text-[10.5px] font-extrabold text-[#c8f08a]">
-              <MapPin className="h-3 w-3" aria-hidden="true" /> افتح اللوكيشن
-            </a>
-          )}
         </div>
       )}
-
-      {channel === 'delivery' && <DriverLinkButton orderId={order.id} status={order.status} />}
 
       <div className="flex items-center justify-between mb-2">
         <StatusBadge status={order.status} />
