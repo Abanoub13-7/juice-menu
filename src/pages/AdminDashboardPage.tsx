@@ -44,6 +44,11 @@ function hourInShop(iso: string): number {
   return Number(parts.find((part) => part.type === 'hour')?.value ?? '0')
 }
 
+/** A clock hour the same way everywhere: 16:00, never 16:٠٠. */
+function clockHour(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`
+}
+
 function dayLabel(date: string): string {
   const [year, month, day] = date.split('-').map(Number)
   return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'short', timeZone: 'UTC' }).format(
@@ -245,11 +250,11 @@ export default function AdminDashboardPage() {
               ) : (
                 <>
                   <p className="mt-1 text-[12px] font-bold text-muted-50">
-                    أكتر وقت: {hours.busiest.map((bucket) => `${count(bucket.hour)}:٠٠ (${count(bucket.orders)})`).join(' · ')}
+                    أكتر وقت: {hours.busiest.map((bucket) => `${clockHour(bucket.hour)} (${count(bucket.orders)})`).join(' · ')}
                   </p>
                   <div className="mt-3 flex w-full items-end gap-[3px] overflow-hidden" dir="ltr">
                     {hours.buckets.map((orders, hour) => (
-                      <div key={hour} className="min-w-0 flex-1" title={`${hour}:00 · ${orders}`}>
+                      <div key={hour} className="min-w-0 flex-1" title={`${clockHour(hour)} · ${orders}`}>
                         <div
                           className={`w-full rounded-t-sm ${orders === hours.peak ? 'bg-brand-strong' : 'bg-brand-strong/35'}`}
                           style={{ height: `${Math.max(3, Math.round((orders / hours.peak) * 48))}px` }}
