@@ -171,15 +171,21 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
       {error && <p className="mt-2 rounded-xl bg-[#3b1616] px-3 py-2 text-[11px] text-[#ffb4b4]">{error}</p>}
 
       <div className="mt-3 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={!dirty || saving}
-          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-4 text-xs font-bold text-[#07170f] disabled:opacity-40"
-        >
-          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-          {saving ? 'بيتحفظ...' : dirty ? `حفظ التعديلات (${changed.length})` : 'مفيش تعديلات'}
-        </button>
+        {/* A button that cannot do anything is not shown at all: with no change the row
+            says so in one quiet line instead of a lime button that reads like a dead one. */}
+        {dirty ? (
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={saving}
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-4 text-xs font-bold text-[#07170f] disabled:opacity-40"
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {saving ? 'بيتحفظ...' : `حفظ التعديلات (${changed.length})`}
+          </button>
+        ) : (
+          <p className="text-[11px] text-[#7f9a88]">{saving ? 'بيتحفظ...' : 'مفيش تعديلات لسه'}</p>
+        )}
         {dirty && !saving && (
           <button
             type="button"

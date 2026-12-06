@@ -450,6 +450,9 @@ export default function PlatformShopPage() {
   // numbers first, then the shape of the last two weeks, then the lifetime totals.
   const window14 = (stats?.by_day ?? []).slice(-14)
   const maxDay = Math.max(1, ...window14.map((point) => point.orders))
+  // The line beside the chart states the same window the chart draws.
+  const windowOrders = window14.reduce((total, point) => total + point.orders, 0)
+  const windowRevenue = window14.reduce((total, point) => total + point.revenue, 0)
   const statusItems = ([
     ['جديد', stats?.by_status.new ?? 0, ORANGE],
     ['قيد التحضير', stats?.by_status.preparing ?? 0, '#ffd166'],
@@ -542,7 +545,7 @@ export default function PlatformShopPage() {
             <div className="mb-4 flex items-baseline justify-between gap-3">
               <h2 className="font-display text-base font-bold">آخر 14 يوم</h2>
               <span className="text-[11px] text-[#9fb8a8]">
-                {count(stats?.orders_30d ?? 0)} طلب · {money(stats?.revenue_30d ?? 0)} في 30 يوم
+                {count(windowOrders)} طلب · {money(windowRevenue)} في 14 يوم
               </span>
             </div>
             <div className="relative" style={{ height: 164 }}>

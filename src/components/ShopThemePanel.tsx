@@ -352,15 +352,19 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
       </div>
 
       <div className="mt-3 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={saving || uploading !== null || !dirty}
-          className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
-        >
-          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-          {saving ? 'بيحفظ...' : 'احفظ المظهر'}
-        </button>
+        {dirty ? (
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={saving || uploading !== null}
+            className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {saving ? 'بيحفظ...' : 'احفظ المظهر'}
+          </button>
+        ) : (
+          <p className="flex-1 text-[11px] text-[#7f9a88]">{uploading !== null ? 'بيرفع الصورة...' : 'مفيش تغييرات لسه'}</p>
+        )}
         <button
           type="button"
           onClick={resetAll}
