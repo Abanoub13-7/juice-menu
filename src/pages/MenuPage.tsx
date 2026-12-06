@@ -19,6 +19,7 @@ import ShopUnavailable from '../components/ShopUnavailable'
 import PhotoVeil from '../components/PhotoVeil'
 import { useLanguage } from '../lib/language'
 import { getPublicDelivery, type PublicDelivery } from '../lib/delivery'
+import { nextDeliveryOpening } from '../lib/deliveryHours'
 import { useLocation } from 'react-router-dom'
 import {
   forgetTableSession,
@@ -46,7 +47,7 @@ export default function MenuPage() {
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
   const [orderStatuses, setOrderStatuses] = useState<Record<string, OrderStatus | 'loading' | 'unavailable'>>({})
   const { categories, loading, error } = useLiveMenu()
-  const { t } = useLanguage()
+  const { t, pick } = useLanguage()
   // The visit the guest opened by scanning a table card. Without one the menu is
   // only a menu: the cart still builds, but the order has no table to go to.
   const location = useLocation()
@@ -59,6 +60,8 @@ export default function MenuPage() {
   // The shop's delivery settings, read once per shop. A shop that does not deliver,
   // or a database without the delivery columns yet, simply gets null here.
   const [delivery, setDelivery] = useState<PublicDelivery | null>(null)
+  // A shut delivery line says when it opens instead of leaving a dead "closed" on the first screen.
+  const deliveryOpening = delivery && delivery.today?.open_now === false ? nextDeliveryOpening(delivery.hours) : null
   useEffect(() => {
     let cancelled = false
     if (!shop?.id) return
@@ -271,7 +274,16 @@ export default function MenuPage() {
                 >
                   <Bike className="h-4 w-4" aria-hidden="true" />
                   {delivery.name || 'توصيل'}
-                  {delivery.today?.open_now === false && <span className="text-[11px] font-bold opacity-80">(مقفول)</span>}
+                  {delivery.today?.open_now === false && (
+                    <span className="text-[11px] font-bold opacity-80">
+                      {deliveryOpening
+                        ? pick(
+                            deliveryOpening.inDays > 0 ? `opens tomorrow ${deliveryOpening.label.en}` : `opens ${deliveryOpening.label.en}`,
+                            deliveryOpening.inDays > 0 ? `يفتح بكرة ${deliveryOpening.label.ar}` : `يفتح ${deliveryOpening.label.ar}`,
+                          )
+                        : pick('(closed)', '(مقفول)')}
+                    </span>
+                  )}
                 </button>
               )}
             </div>
