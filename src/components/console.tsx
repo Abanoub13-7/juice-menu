@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 /**
  * The platform owner console: one visual language for every page the platform owner
  * opens. The colours come from the platform's own logo (public/platform-logo.webp) -
@@ -89,5 +90,53 @@ export function ConsoleGlow() {
       <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#8ee035]/15 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-28 top-72 h-72 w-72 rounded-full bg-[#ff9f1c]/10 blur-3xl" />
     </>
+  )
+}
+
+/**
+ * The header every console page wears: the title, what it is for, and the one
+ * action that belongs to it.
+ *
+ * The badge rides in the same wrapping line as the title instead of floating
+ * beside it, so a long title at 360px pushes it onto the next line rather than
+ * under it, and nothing ever collides.
+ */
+export function PageHeader({
+  title,
+  subtitle,
+  badge,
+  action,
+  icon,
+}: {
+  title: string
+  subtitle?: string
+  badge?: ReactNode
+  action?: ReactNode
+  icon?: ReactNode
+}) {
+  return (
+    <div className="mb-4">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        {icon && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">{icon}</span>}
+        <h1 className="font-display text-[21px] font-bold leading-tight text-white">{title}</h1>
+        {badge}
+      </div>
+      {subtitle && <p className="mt-1.5 max-w-[46ch] text-[13px] leading-6 text-white/50">{subtitle}</p>}
+      {action && <div className="mt-3">{action}</div>}
+    </div>
+  )
+}
+
+/** A small pill for a count or a state that belongs in a page header. */
+export function HeaderBadge({ children, tone = 'lime' }: { children: ReactNode; tone?: 'lime' | 'orange' | 'quiet' }) {
+  const tones = {
+    lime: 'bg-[#8ee035]/15 text-[#b9ef7a] border-[#8ee035]/30',
+    orange: 'bg-[#ff9f1c] text-[#07170f] border-transparent',
+    quiet: 'bg-white/10 text-white/60 border-transparent',
+  }
+  return (
+    <span className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-1 text-[11.5px] font-bold ${tones[tone]}`}>
+      {children}
+    </span>
   )
 }

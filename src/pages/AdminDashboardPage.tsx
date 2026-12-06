@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Banknote, ChevronLeft, ClipboardList, Clock, LayoutDashboard, ReceiptText, TrendingUp, Users } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
@@ -186,34 +187,36 @@ export default function AdminDashboardPage() {
     : ''
 
   if (!isSupabaseConfigured) {
-    return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">لوحة التحكم غير متاحة — لم يتم ربط قاعدة البيانات بعد</div>
+    return <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-white/60">لوحة التحكم غير متاحة — لم يتم ربط قاعدة البيانات بعد</div>
   }
   if (checking) {
-    return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">جارِ التحقق من الدخول...</div>
+    return <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-white/60">جارِ التحقق من الدخول...</div>
   }
 
   const manager = role === 'owner' || role === 'admin' || admin
 
   return (
-    <div className="min-h-screen bg-paper pb-16">
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+      <ConsoleStyle />
+      <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
-      <div className="mx-auto w-full max-w-3xl px-4 pt-5 sm:px-6">
-        <div className="flex items-center gap-2">
-          <LayoutDashboard className="h-5 w-5 text-brand-strong" aria-hidden="true" />
-          <h1 className="font-display text-2xl font-bold text-ink">لوحة التحكم</h1>
-        </div>
-        <p className="mt-1 text-[13px] leading-6 text-muted-50">الطلبات والحركة والإيراد، النهارده وآخر ٧ أيام.</p>
+      <div className="relative z-10 mx-auto w-full max-w-3xl">
+        <PageHeader
+          icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
+          title="لوحة التحكم"
+          subtitle="الطلبات والحركة والإيراد، النهارده وآخر ٧ أيام."
+        />
 
         {!manager && (
-          <p className="mt-5 rounded-2xl border border-line bg-white px-4 py-3 text-sm font-bold text-muted-50">الشاشة دي لصاحب المحل أو المدير.</p>
+          <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-sm font-bold text-white/50">الشاشة دي لصاحب المحل أو المدير.</p>
         )}
 
         {manager && error && (
-          <p className="mt-5 rounded-2xl border border-clay-500/30 bg-white px-4 py-3 text-sm font-bold text-clay-500">{error}</p>
+          <p className="mt-5 rounded-2xl border border-[#ff9f1c]/30 bg-white/[0.045] px-4 py-3 text-sm font-bold text-[#ff9f1c]">{error}</p>
         )}
 
         {manager && loading && days.length === 0 && (
-          <p className="mt-8 text-center text-sm font-bold text-muted-50">بنجهّز الأرقام...</p>
+          <p className="mt-8 text-center text-sm font-bold text-white/50">بنجهّز الأرقام...</p>
         )}
 
         {manager && days.length > 0 && (
@@ -221,8 +224,8 @@ export default function AdminDashboardPage() {
             {/* The trading day by name first, because the day starts at 06:00 and
                 «النهارده» at 2 AM means yesterday. */}
             <div className="mt-4 flex items-baseline justify-between gap-2">
-              <h2 className="text-[13px] font-extrabold text-ink">النهارده</h2>
-              <span className="text-[11.5px] font-bold text-muted-50">{todayLabel}</span>
+              <h2 className="text-[13px] font-extrabold text-white">النهارده</h2>
+              <span className="text-[11.5px] font-bold text-white/50">{todayLabel}</span>
             </div>
 
             {/* Today in four numbers: what he opens the phone for. The two that open
@@ -235,57 +238,57 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Where today's orders stand, and where they came from, in one strip. */}
-            <section className="mt-3 rounded-2xl border border-line bg-white p-3.5">
-              <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-ink"><ClipboardList className="h-4 w-4 text-brand-strong" aria-hidden="true" /> حالة طلبات النهارده</h2>
+            <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.045] p-3.5">
+              <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-white"><ClipboardList className="h-4 w-4 text-[#b9ef7a]" aria-hidden="true" /> حالة طلبات النهارده</h2>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {statuses.map((row) => (
-                  <span key={row.status} className="rounded-full bg-brand-94b px-2.5 py-1 text-[11px] font-extrabold text-brand-strong">
+                  <span key={row.status} className="rounded-full bg-[#8ee035]/15 px-2.5 py-1 text-[11px] font-extrabold text-[#b9ef7a]">
                     {ORDER_STATUS_LABELS_AR[row.status]} {count(row.count)}
                   </span>
                 ))}
               </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
-                <span className="me-0.5 text-[11px] font-extrabold text-muted-50">مصدر الطلب</span>
-                <span className="rounded-full bg-brand-94b px-2.5 py-1 text-[11px] font-extrabold text-brand-strong">على الطاولة {count(channels.onTable)}</span>
-                <span className="rounded-full bg-brand-94b px-2.5 py-1 text-[11px] font-extrabold text-brand-strong">دليفري {count(channels.delivery)}</span>
-                <span className="rounded-full bg-paper px-2.5 py-1 text-[11px] font-extrabold text-muted-50">من المنيو مباشرة {count(channels.fromMenu)}</span>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2.5">
+                <span className="me-0.5 text-[11px] font-extrabold text-white/50">مصدر الطلب</span>
+                <span className="rounded-full bg-[#8ee035]/15 px-2.5 py-1 text-[11px] font-extrabold text-[#b9ef7a]">على الطاولة {count(channels.onTable)}</span>
+                <span className="rounded-full bg-[#8ee035]/15 px-2.5 py-1 text-[11px] font-extrabold text-[#b9ef7a]">دليفري {count(channels.delivery)}</span>
+                <span className="rounded-full bg-[#07170f] px-2.5 py-1 text-[11px] font-extrabold text-white/50">من المنيو مباشرة {count(channels.fromMenu)}</span>
               </div>
             </section>
 
             {/* A bar per day: the shape of the week. Friday is his day, so it stays
                 on the first screen even though it sits under today's numbers. */}
-            <section className="mt-3 rounded-2xl border border-line bg-white p-4">
+            <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.045] p-4">
               <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-ink">آخر ٧ أيام</h2>
-                <span className="text-[11px] font-bold text-muted-50">{count(week.orders)} طلب · {money(week.revenue)}</span>
+                <h2 className="text-sm font-extrabold text-white">آخر ٧ أيام</h2>
+                <span className="text-[11px] font-bold text-white/50">{count(week.orders)} طلب · {money(week.revenue)}</span>
               </div>
-              <p className="mt-0.5 text-[10.5px] font-bold text-muted-50">{weekLabel}</p>
+              <p className="mt-0.5 text-[10.5px] font-bold text-white/50">{weekLabel}</p>
               <div className="mt-3 flex items-end justify-between gap-1.5">
                 {week.rows.map((row) => (
                   <div key={row.date} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                    <span className={`text-[10px] font-bold ${row.orders ? 'text-muted-50' : 'text-muted-50/50'}`}>{row.orders}</span>
+                    <span className={`text-[10px] font-bold ${row.orders ? 'text-white/50' : 'text-white/50/50'}`}>{row.orders}</span>
                     <div
                       className={`w-full rounded-t-md ${row.orders ? 'bg-brand-strong/80' : 'bg-line'}`}
                       style={{ height: `${row.orders ? Math.max(6, Math.round((row.orders / week.peak) * 64)) : 2}px` }}
                       title={`${row.date}: ${row.orders} · ${money(row.revenue)}`}
                     />
-                    <span className="text-[10px] font-bold text-muted-50">{dayLabel(row.date)}</span>
+                    <span className="text-[10px] font-bold text-white/50">{dayLabel(row.date)}</span>
                   </div>
                 ))}
               </div>
             </section>
 
             {/* When the shop is busy: staffing, not vanity. */}
-            <section className="mt-3 rounded-2xl border border-line bg-white p-4">
+            <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.045] p-4">
               <div className="flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-brand-strong" aria-hidden="true" />
-                <h2 className="text-sm font-extrabold text-ink">أوقات الزحمة</h2>
+                <Clock className="h-4 w-4 text-[#b9ef7a]" aria-hidden="true" />
+                <h2 className="text-sm font-extrabold text-white">أوقات الزحمة</h2>
               </div>
               {hours.busiest.length === 0 ? (
-                <p className="mt-2 text-[12px] font-bold text-muted-50">مفيش طلبات في آخر ٧ أيام.</p>
+                <p className="mt-2 text-[12px] font-bold text-white/50">مفيش طلبات في آخر ٧ أيام.</p>
               ) : (
                 <>
-                  <p className="mt-1 text-[12px] font-bold text-muted-50">
+                  <p className="mt-1 text-[12px] font-bold text-white/50">
                     أكتر وقت: {hours.busiest.map((bucket) => `${clockHour(bucket.hour)} (${count(bucket.orders)})`).join(' · ')}
                   </p>
                   <div className="mt-3 flex w-full items-end gap-[3px] overflow-hidden" dir="ltr">
@@ -298,7 +301,7 @@ export default function AdminDashboardPage() {
                       </div>
                     ))}
                   </div>
-                  <div className="mt-1 flex justify-between text-[10px] font-bold text-muted-50" dir="ltr">
+                  <div className="mt-1 flex justify-between text-[10px] font-bold text-white/50" dir="ltr">
                     <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span>
                   </div>
                 </>
@@ -306,24 +309,24 @@ export default function AdminDashboardPage() {
             </section>
 
             {/* What sells, by units: the list he would reorder from. */}
-            <section className="mt-3 rounded-2xl border border-line bg-white p-4">
-              <h2 className="text-sm font-extrabold text-ink">الأكثر مبيعًا</h2>
-              <p className="mt-0.5 text-[11px] font-bold text-muted-50">آخر ٧ أيام، بالوحدات</p>
+            <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+              <h2 className="text-sm font-extrabold text-white">الأكثر مبيعًا</h2>
+              <p className="mt-0.5 text-[11px] font-bold text-white/50">آخر ٧ أيام، بالوحدات</p>
               {products.length === 0 ? (
-                <p className="mt-2 text-[12px] font-bold text-muted-50">مفيش مبيعات لسه.</p>
+                <p className="mt-2 text-[12px] font-bold text-white/50">مفيش مبيعات لسه.</p>
               ) : (
                 <ol className="mt-2 space-y-1.5">
                   {products.map((product) => (
                     <li key={`${product.name}-${product.size}`} className="flex items-center justify-between gap-2 text-[12px]">
-                      <span className="min-w-0 truncate font-bold text-ink">{product.name} <span className="text-muted-50">({product.size})</span></span>
-                      <span className="shrink-0 font-extrabold text-brand-strong">{count(product.quantity)} · {money(product.revenue)}</span>
+                      <span className="min-w-0 truncate font-bold text-white">{product.name} <span className="text-white/50">({product.size})</span></span>
+                      <span className="shrink-0 font-extrabold text-[#b9ef7a]">{count(product.quantity)} · {money(product.revenue)}</span>
                     </li>
                   ))}
                 </ol>
               )}
             </section>
 
-            <Link to={p('admin/day')} className="mt-3 flex items-center justify-between rounded-xl border border-line bg-white px-3 py-2.5 text-[12px] font-extrabold text-brand-strong">
+            <Link to={p('admin/day')} className="mt-3 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.045] px-3 py-2.5 text-[12px] font-extrabold text-[#b9ef7a]">
               طلبات النهارده والمنتجات اللي خرجت
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
@@ -337,23 +340,23 @@ export default function AdminDashboardPage() {
 function Stat({ icon, label, value, note, to }: { icon: React.ReactNode; label: string; value: string; note: string; to?: string }) {
   const body = (
     <>
-      <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-50">
-        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand-94b text-brand-strong">{icon}</span>
+      <div className="flex items-center gap-1.5 text-[11px] font-bold text-white/50">
+        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#8ee035]/15 text-[#b9ef7a]">{icon}</span>
         {label}
-        {to && <ChevronLeft className="ms-auto h-3.5 w-3.5 shrink-0 text-brand-strong" aria-hidden="true" />}
+        {to && <ChevronLeft className="ms-auto h-3.5 w-3.5 shrink-0 text-[#b9ef7a]" aria-hidden="true" />}
       </div>
-      <p className="mt-1.5 font-display text-xl font-bold text-ink">{value}</p>
-      <p className="mt-0.5 truncate text-[10px] font-bold text-muted-50">{note}</p>
+      <p className="mt-1.5 font-display text-xl font-bold text-white">{value}</p>
+      <p className="mt-0.5 truncate text-[10px] font-bold text-white/50">{note}</p>
     </>
   )
   // A card that opens something looks like a button; a card that only reports a
   // number does not, so nothing on the screen promises a tap that does nothing.
   if (to) {
     return (
-      <Link to={to} className="rounded-2xl border border-brand-strong/25 bg-white p-3 transition-colors active:bg-brand-94b">
+      <Link to={to} className="rounded-2xl border border-brand-strong/25 bg-white/[0.045] p-3 transition-colors active:bg-[#8ee035]/15">
         {body}
       </Link>
     )
   }
-  return <div className="rounded-2xl border border-line bg-paper-97 p-3">{body}</div>
+  return <div className="rounded-2xl border border-white/10 bg-[#07170f]-97 p-3">{body}</div>
 }

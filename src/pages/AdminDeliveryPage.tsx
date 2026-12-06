@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import ShopCoverageMap from '../components/ShopCoverageMap'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
@@ -217,7 +218,7 @@ export default function AdminDeliveryPage() {
       <Message>
         <ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" />
         <p>هذا القسم مخصص لحسابات الإدارة فقط</p>
-        <Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#2f805e] px-4 py-2 font-bold text-white">العودة للطلبات</Link>
+        <Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-white">العودة للطلبات</Link>
       </Message>
     )
   }
@@ -240,24 +241,22 @@ export default function AdminDeliveryPage() {
   const todayDow = new Date().getDay()
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+      <ConsoleStyle />
+      <ConsoleGlow />
       <StaffNav admin role={role} />
-      <main className="mx-auto max-w-3xl px-3 pb-28 pt-5 sm:px-6 sm:py-8">
-        <div className="mb-4 flex items-start gap-3">
-          <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#eef5f1] text-[#2f805e]">
-            <Bike className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold">التوصيل</h1>
-            <p className="mt-1 text-sm text-[#7c847b]">الطلبات اللي بتيجي من بره المحل: المواعيد، المناطق وأجرتها، والحد الأدنى.</p>
-          </div>
-        </div>
+      <main className="relative z-10 mx-auto max-w-3xl pb-24">
+        <PageHeader
+          icon={<Bike className="h-4 w-4" aria-hidden="true" />}
+          title="التوصيل"
+          subtitle="الطلبات اللي بتيجي من بره المحل: المواعيد، المناطق وأجرتها، والحد الأدنى."
+        />
 
         {notice && (
-          <p className="mb-3 rounded-2xl border border-[#cfe6d8] bg-[#eef7f1] px-3 py-2 text-[13px] font-bold text-[#2f805e]">{notice}</p>
+          <p className="mb-3 rounded-2xl border border-[rgba(142,224,53,0.25)] bg-[rgba(142,224,53,0.10)] px-3 py-2 text-[13px] font-bold text-[#8ee035]">{notice}</p>
         )}
         {error && (
-          <p className="mb-3 rounded-2xl border border-[#f2d4c5] bg-[#fff5f0] px-3 py-2 text-[13px] font-bold text-[#a8552a]">{error}</p>
+          <p className="mb-3 rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-3 py-2 text-[13px] font-bold text-[#ffb4b4]">{error}</p>
         )}
 
         <Card title="حالة التوصيل">
@@ -272,7 +271,7 @@ export default function AdminDeliveryPage() {
               value={settings.name}
               onChange={(event) => patch({ name: event.target.value })}
               placeholder="دليفري"
-              className="h-11 w-full rounded-xl border border-[#e5ded1] bg-white px-3 text-sm font-bold outline-none focus:border-[#2f805e]"
+              className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
             />
           </Field>
           <div className="grid grid-cols-2 gap-2">
@@ -284,7 +283,7 @@ export default function AdminDeliveryPage() {
                 step="0.5"
                 value={settings.minimum}
                 onChange={(event) => patch({ minimum: Number(event.target.value) })}
-                className="h-11 w-full rounded-xl border border-[#e5ded1] bg-white px-3 text-sm font-bold outline-none focus:border-[#2f805e]"
+                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
               />
             </Field>
             <Field label="وقت التوصيل التقريبي">
@@ -292,15 +291,15 @@ export default function AdminDeliveryPage() {
                 value={settings.estimate}
                 onChange={(event) => patch({ estimate: event.target.value })}
                 placeholder="30-45 دقيقة"
-                className="h-11 w-full rounded-xl border border-[#e5ded1] bg-white px-3 text-sm font-bold outline-none focus:border-[#2f805e]"
+                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
               />
             </Field>
           </div>
         </Card>
 
         <Card title="مكان المحل" hint="كل المسافات بتتحسب من النقطة دي. حرّكها على باب المحل بالظبط.">
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#fcfbf7] px-3 py-2">
-            <span className="min-w-0 text-[11.5px] font-bold leading-5 text-[#667367]">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+            <span className="min-w-0 text-[11.5px] font-bold leading-5 text-[rgba(238,246,234,0.6)]">
               {settings.latitude !== null && settings.longitude !== null
                 ? <span dir="ltr">{`${settings.latitude}, ${settings.longitude}`}</span>
                 : 'مكان المحل مش متحدد لسه'}
@@ -310,7 +309,7 @@ export default function AdminDeliveryPage() {
                 type="button"
                 onClick={useCurrentPlace}
                 disabled={locating}
-                className="inline-flex items-center gap-1 rounded-full bg-[#2f805e] px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full bg-[#8ee035] px-2.5 py-1.5 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
               >
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 {locating ? 'بيجيب...' : 'مكان المحل دلوقتي'}
@@ -320,7 +319,7 @@ export default function AdminDeliveryPage() {
                   href={`https://www.google.com/maps/search/?api=1&query=${settings.latitude},${settings.longitude}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border border-[#e5ded1] px-2.5 py-1.5 text-[11px] font-bold text-[#526157]"
+                  className="rounded-full border border-[rgba(255,255,255,0.15)] px-2.5 py-1.5 text-[11px] font-bold text-[rgba(238,246,234,0.7)]"
                 >
                   الخريطة
                 </a>
@@ -335,7 +334,7 @@ export default function AdminDeliveryPage() {
                 value={settings.latitude ?? ''}
                 onChange={(event) => patch({ latitude: event.target.value === '' ? null : Number(event.target.value) })}
                 placeholder="29.98832"
-                className="h-11 w-full rounded-xl border border-[#e5ded1] bg-white px-3 text-sm font-bold outline-none focus:border-[#2f805e]"
+                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
               />
             </Field>
             <Field label="خط الطول">
@@ -345,19 +344,19 @@ export default function AdminDeliveryPage() {
                 value={settings.longitude ?? ''}
                 onChange={(event) => patch({ longitude: event.target.value === '' ? null : Number(event.target.value) })}
                 placeholder="31.14309"
-                className="h-11 w-full rounded-xl border border-[#e5ded1] bg-white px-3 text-sm font-bold outline-none focus:border-[#2f805e]"
+                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
               />
             </Field>
           </div>
-          {locError && <p className="text-[11px] font-bold text-[#a8552a]">{locError}</p>}
+          {locError && <p className="text-[11px] font-bold text-[#ffb4b4]">{locError}</p>}
           {pinAccuracyText && (
-            <p className="text-[11px] font-bold text-[#667367]">{pinAccuracyText}</p>
+            <p className="text-[11px] font-bold text-[rgba(238,246,234,0.6)]">{pinAccuracyText}</p>
           )}
           {pinProblem && (
-            <p className="text-[11px] font-bold text-[#a8552a]">{pinProblem}</p>
+            <p className="text-[11px] font-bold text-[#ffb4b4]">{pinProblem}</p>
           )}
           {pinMoveKm !== null && pinMoveKm > PIN_MOVE_WARN_KM && (
-            <p role="status" className="rounded-xl bg-[#fdf3d8] px-3 py-2 text-[11.5px] font-bold leading-5 text-[#8a5a12]">
+            <p role="status" className="rounded-xl border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-[11.5px] font-bold leading-5 text-[#ffcf8a]">
               المكان الجديد بعيد عن مكان المحل الحالي بـ {pinMoveKm.toFixed(1)} كم، وكل مناطق التوصيل هتتحسب من المكان الجديد.
               {pinMoveConfirm ? ' دوس «حفظ» تاني لو ده المكان الصح.' : ''}
             </p>
@@ -373,14 +372,14 @@ export default function AdminDeliveryPage() {
               return (
                 <div
                   key={day}
-                  className={`grid grid-cols-[74px_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border px-2.5 py-2 ${isToday ? 'border-[#cfe6d8] bg-[#f4faf6]' : 'border-[#eee7da] bg-white'}`}
+                  className={`grid grid-cols-[74px_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border px-2.5 py-2 ${isToday ? 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]/10' : 'border-white/10 bg-white/[0.045]'}`}
                 >
                   <span className="text-[13px] font-extrabold">
                     {dayName(day)}
-                    {isToday && <span className="ms-1 text-[10px] font-bold text-[#2f805e]">النهارده</span>}
+                    {isToday && <span className="ms-1 text-[10px] font-bold text-[#8ee035]">النهارده</span>}
                   </span>
                   {closed ? (
-                    <span className="text-[12px] font-bold text-[#a8552a]">مقفول</span>
+                    <span className="text-[12px] font-bold text-[#ffb4b4]">مقفول</span>
                   ) : (
                     <span className="flex items-center gap-1" dir="ltr">
                       <input
@@ -388,7 +387,7 @@ export default function AdminDeliveryPage() {
                         aria-label={`فتح ${dayName(day)}`}
                         value={row.open ?? DEFAULT_OPEN}
                         onChange={(event) => setDay(day, { open: event.target.value })}
-                        className="h-9 w-[86px] rounded-lg border border-[#e5ded1] bg-white px-1 text-[12px] font-bold outline-none focus:border-[#2f805e]"
+                        className="h-9 w-[86px] rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-1 text-[12px] font-bold outline-none focus:border-[#8ee035]"
                       />
                       <span className="text-[11px] text-[#9aa39a]">→</span>
                       <input
@@ -396,7 +395,7 @@ export default function AdminDeliveryPage() {
                         aria-label={`قفل ${dayName(day)}`}
                         value={row.close ?? DEFAULT_CLOSE}
                         onChange={(event) => setDay(day, { close: event.target.value })}
-                        className="h-9 w-[86px] rounded-lg border border-[#e5ded1] bg-white px-1 text-[12px] font-bold outline-none focus:border-[#2f805e]"
+                        className="h-9 w-[86px] rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-1 text-[12px] font-bold outline-none focus:border-[#8ee035]"
                       />
                     </span>
                   )}
@@ -406,7 +405,7 @@ export default function AdminDeliveryPage() {
                     aria-checked={closed}
                     aria-label={`${dayName(day)} مقفول`}
                     onClick={() => setDay(day, { closed: !closed })}
-                    className={`h-7 w-12 shrink-0 rounded-full border p-0.5 transition ${closed ? 'border-[#e8bda8] bg-[#f2d4c5]' : 'border-[#cfe6d8] bg-[#2f805e]'}`}
+                    className={`h-7 w-12 shrink-0 rounded-full border p-0.5 transition ${closed ? 'border-white/20 bg-white/15' : 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]'}`}
                   >
                     <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition ${closed ? 'translate-x-0' : '-translate-x-5'}`} />
                   </button>
@@ -414,21 +413,21 @@ export default function AdminDeliveryPage() {
               )
             })}
           </div>
-          <p className="mt-2 text-[11px] leading-5 text-[#8a9187]">المواعيد بتوقيت القاهرة. لو القفل بعد نص الليل، اكتبه زي 02:00 وهو بيتحسب كامتداد لليوم.</p>
+          <p className="mt-2 text-[11px] leading-5 text-white/45">المواعيد بتوقيت القاهرة. لو القفل بعد نص الليل، اكتبه زي 02:00 وهو بيتحسب كامتداد لليوم.</p>
         </Card>
 
         <Card title="المناطق وأجرة التوصيل" hint="كل منطقة ليها أجرتها. الأجرة دي اللي بتتضاف على الطلب.">
           <div className="flex flex-col gap-2">
-            {areas.length === 0 && <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-[#7c847b]">مفيش مناطق لسه. ضيف منطقة عشان التوصيل يشتغل.</p>}
+            {areas.length === 0 && <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-[rgba(238,246,234,0.5)]">مفيش مناطق لسه. ضيف منطقة عشان التوصيل يشتغل.</p>}
             {areas.map((area) => (
-              <div key={area.id} className="rounded-xl border border-[#eee7da] bg-white p-2">
+              <div key={area.id} className="rounded-xl border border-white/10 bg-white/[0.045] p-2">
                 <div className="flex items-center gap-1.5">
                   <input
                     value={area.name}
                     onChange={(event) => updateArea(area.id, { name: event.target.value })}
                     placeholder="اسم المنطقة"
                     aria-label="اسم المنطقة"
-                    className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5ded1] px-2 text-[13px] font-bold outline-none focus:border-[#2f805e]"
+                    className="h-10 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] px-2 text-[13px] font-bold outline-none focus:border-[#8ee035]"
                   />
                   <button
                     type="button"
@@ -436,7 +435,7 @@ export default function AdminDeliveryPage() {
                     aria-checked={area.active !== false}
                     aria-label={`${area.name || 'المنطقة'} متاحة`}
                     onClick={() => updateArea(area.id, { active: area.active === false })}
-                    className={`h-7 w-11 shrink-0 rounded-full border p-0.5 transition ${area.active === false ? 'border-[#e5ded1] bg-[#eee7da]' : 'border-[#cfe6d8] bg-[#2f805e]'}`}
+                    className={`h-7 w-11 shrink-0 rounded-full border p-0.5 transition ${area.active === false ? 'border-white/20 bg-white/15' : 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]'}`}
                   >
                     <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition ${area.active === false ? 'translate-x-0' : '-translate-x-4'}`} />
                   </button>
@@ -450,8 +449,8 @@ export default function AdminDeliveryPage() {
                   </button>
                 </div>
                 <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                  <label className="flex items-center gap-1.5 rounded-lg bg-[#fcfbf7] px-2 py-1">
-                    <span className="shrink-0 text-[11px] font-bold text-[#667367]">الأجرة</span>
+                  <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1">
+                    <span className="shrink-0 text-[11px] font-bold text-[rgba(238,246,234,0.6)]">الأجرة</span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -460,11 +459,11 @@ export default function AdminDeliveryPage() {
                       value={area.fee}
                       onChange={(event) => updateArea(area.id, { fee: Number(event.target.value) })}
                       aria-label={`أجرة ${area.name || 'المنطقة'}`}
-                      className="h-8 min-w-0 flex-1 rounded-md border border-[#e5ded1] px-1.5 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]"
+                      className="h-8 min-w-0 flex-1 rounded-md border border-[rgba(255,255,255,0.15)] px-1.5 text-center text-[13px] font-bold outline-none focus:border-[#8ee035]"
                     />
                   </label>
-                  <label className="flex items-center gap-1.5 rounded-lg bg-[#fcfbf7] px-2 py-1">
-                    <span className="shrink-0 text-[11px] font-bold text-[#667367]">لحد كم</span>
+                  <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1">
+                    <span className="shrink-0 text-[11px] font-bold text-[rgba(238,246,234,0.6)]">لحد كم</span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -474,7 +473,7 @@ export default function AdminDeliveryPage() {
                       onChange={(event) => updateArea(area.id, { radius_km: event.target.value === '' ? null : Number(event.target.value) })}
                       placeholder="—"
                       aria-label={`بعد ${area.name || 'المنطقة'} بالكيلومتر`}
-                      className="h-8 min-w-0 flex-1 rounded-md border border-[#e5ded1] px-1.5 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]"
+                      className="h-8 min-w-0 flex-1 rounded-md border border-[rgba(255,255,255,0.15)] px-1.5 text-center text-[13px] font-bold outline-none focus:border-[#8ee035]"
                     />
                   </label>
                 </div>
@@ -484,11 +483,11 @@ export default function AdminDeliveryPage() {
           <button
             type="button"
             onClick={addArea}
-            className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#2f805e] px-3 text-[13px] font-bold text-[#2f805e] active:scale-95"
+            className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#8ee035] px-3 text-[13px] font-bold text-[#8ee035] active:scale-95"
           >
             <Plus className="h-4 w-4" aria-hidden="true" /> ضيف منطقة
           </button>
-          <p className="mt-1 text-[11px] leading-5 text-[#8a9187]">أجرة التوصيل بتتضاف على إجمالي الطلب، وبتتحسب ضمن إيراد الطلب في التقارير.</p>
+          <p className="mt-1 text-[11px] leading-5 text-white/45">أجرة التوصيل بتتضاف على إجمالي الطلب، وبتتحسب ضمن إيراد الطلب في التقارير.</p>
         </Card>
 
         <Card title="التغطية" hint="دواير بمقياس واحد من مكان المحل: كل دايرة أجرتها، واللي بره آخر دايرة مفيش توصيل ليه.">
@@ -498,7 +497,7 @@ export default function AdminDeliveryPage() {
             areas={areas}
             onChange={(nextLat, nextLng) => patch({ latitude: nextLat, longitude: nextLng })}
           />
-          <p className="text-[11px] leading-5 text-[#8a9187]">الطلب من غير لوكيشن بيتحسب بأعلى فئة، والمحل بيظبطها مع العميل في التليفون.</p>
+          <p className="text-[11px] leading-5 text-white/45">الطلب من غير لوكيشن بيتحسب بأعلى فئة، والمحل بيظبطها مع العميل في التليفون.</p>
         </Card>
 
         <Card title="الدفع">
@@ -522,23 +521,23 @@ export default function AdminDeliveryPage() {
                 value={settings.vodafone_number}
                 onChange={(event) => patch({ vodafone_number: event.target.value })}
                 placeholder="01012345678"
-                className="h-11 w-full rounded-xl border border-[#e5ded1] bg-white px-3 text-sm font-bold outline-none focus:border-[#2f805e]"
+                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
               />
             </Field>
           )}
           {!settings.payment_cash && !settings.payment_vodafone && (
-            <p className="text-[12px] font-bold text-[#a8552a]">لازم طريقة دفع واحدة على الأقل، وإلا الطلب مش هيتقبل.</p>
+            <p className="text-[12px] font-bold text-[#ffb4b4]">لازم طريقة دفع واحدة على الأقل، وإلا الطلب مش هيتقبل.</p>
           )}
         </Card>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-[#e8e0d2] bg-white/95 px-3 py-2.5 backdrop-blur sm:px-6">
+      <div className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-[#07170f]/95 px-3 py-2.5 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-3xl items-center gap-2">
           <button
             type="button"
             onClick={() => void handleSave()}
             disabled={saving || !dirty}
-            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#2f805e] px-4 text-sm font-extrabold text-white active:scale-[0.98] disabled:opacity-40"
+            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#8ee035] px-4 text-sm font-extrabold text-[#07170f] active:scale-[0.98] disabled:bg-white/10 disabled:text-white/45"
           >
             <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'جارِ الحفظ...' : !dirty ? 'كل حاجة محفوظة' : pinMoveConfirm ? 'أيوة، احفظ المكان الجديد' : 'حفظ إعدادات التوصيل'}
           </button>
@@ -550,9 +549,9 @@ export default function AdminDeliveryPage() {
 
 function Card({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="mb-3 rounded-2xl border border-[#e8e0d2] bg-white p-3 shadow-sm sm:p-4">
+    <section className="mb-3 rounded-2xl border border-white/10 bg-white/[0.045] p-3 shadow-sm sm:p-4">
       <h2 className="font-bold text-[15px]">{title}</h2>
-      {hint && <p className="mt-0.5 mb-2 text-[11px] leading-5 text-[#8a9187]">{hint}</p>}
+      {hint && <p className="mt-0.5 mb-2 text-[11px] leading-5 text-white/45">{hint}</p>}
       <div className={hint ? 'flex flex-col gap-2' : 'mt-2 flex flex-col gap-2'}>{children}</div>
     </section>
   )
@@ -561,7 +560,7 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[12px] font-bold text-[#667367]">{label}</span>
+      <span className="text-[12px] font-bold text-[rgba(238,246,234,0.6)]">{label}</span>
       {children}
     </label>
   )
@@ -569,10 +568,10 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function SwitchRow({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#eee7da] bg-[#fcfbf7] px-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
       <div className="min-w-0">
         <p className="text-[13.5px] font-extrabold">{label}</p>
-        {hint && <p className="mt-0.5 text-[11px] leading-5 text-[#8a9187]">{hint}</p>}
+        {hint && <p className="mt-0.5 text-[11px] leading-5 text-white/45">{hint}</p>}
       </div>
       <button
         type="button"
@@ -580,7 +579,7 @@ function SwitchRow({ label, hint, checked, onChange }: { label: string; hint?: s
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`h-8 w-14 shrink-0 rounded-full border p-0.5 transition ${checked ? 'border-[#cfe6d8] bg-[#2f805e]' : 'border-[#e5ded1] bg-[#eee7da]'}`}
+        className={`h-8 w-14 shrink-0 rounded-full border p-0.5 transition ${checked ? 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]' : 'border-white/20 bg-white/15'}`}
       >
         <span className={`block h-7 w-7 rounded-full bg-white shadow-sm transition ${checked ? '-translate-x-6' : 'translate-x-0'}`} />
       </button>
@@ -589,5 +588,5 @@ function SwitchRow({ label, hint, checked, onChange }: { label: string; hint?: s
 }
 
 function Message({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-screen items-center justify-center bg-[#fbfaf6] px-6 text-center text-sm text-[#667367]"><div>{children}</div></div>
+  return <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-sm text-[rgba(238,246,234,0.6)]"><div>{children}</div></div>
 }

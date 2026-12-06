@@ -5,6 +5,7 @@ import { getBaristaSession } from '../lib/baristaAuth'
 import { friendlyStaffError, shopAccess, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 const ROLE_AR: Record<ShopRole, string> = { owner: 'صاحب المحل', admin: 'مدير', barista: 'باريستا' }
@@ -104,13 +105,13 @@ export default function StaffPage() {
     }
   }
 
-  if (checking) return <div className="min-h-[60vh] bg-[#fbfaf6] px-4 py-10 text-sm text-[#687268]">جارٍ التحميل...</div>
+  if (checking) return <div className="min-h-[60vh] bg-[#07170f] px-4 py-10 text-sm text-[rgba(238,246,234,0.6)]">جارٍ التحميل...</div>
 
   if (role !== 'owner' && role !== 'admin') {
     return (
-      <div className="min-h-[60vh] bg-[#fbfaf6] px-4 py-10 text-center text-[#20352a]">
+      <div className="min-h-[60vh] bg-[#07170f] px-4 py-10 text-center text-[#eef6ea]">
         <p className="font-display text-xl font-bold">الصفحة دي لصاحب المحل أو المدير</p>
-        <Link to={`/s/${shop.id}/barista`} className="mt-4 inline-block rounded-full bg-[#2f805e] px-4 py-2 text-sm font-bold text-white">رجوع للطلبات</Link>
+        <Link to={`/s/${shop.id}/barista`} className="mt-4 inline-block rounded-full bg-[#8ee035] px-4 py-2 text-sm font-bold text-white">رجوع للطلبات</Link>
       </div>
     )
   }
@@ -118,35 +119,37 @@ export default function StaffPage() {
   const canChange = role === 'owner'
 
   return (
-    <div className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+      <ConsoleStyle />
+      <ConsoleGlow />
       <StaffNav admin role={role} />
-      <div className="mx-auto w-full max-w-2xl px-4 py-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold">الموظفين</h1>
-          <p className="mt-1 text-sm text-[#687268]">{shop.name_ar}</p>
-        </div>
-        <button type="button" onClick={() => void refresh()} aria-label="تحديث" className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e5ded1] text-[#667367]">
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-        </button>
-      </div>
+      <div className="relative z-10 mx-auto w-full max-w-2xl">
+      <PageHeader
+        title="الموظفين"
+        subtitle={shop.name_ar}
+        action={
+          <button type="button" onClick={() => void refresh()} aria-label="تحديث" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          </button>
+        }
+      />
 
       {error && <p className="mb-3 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
-      {notice && <p className="mb-3 rounded-xl bg-[#eef5f1] px-4 py-3 text-sm text-[#2f805e]">{notice}</p>}
+      {notice && <p className="mb-3 rounded-xl bg-[rgba(255,255,255,0.06)] px-4 py-3 text-sm text-[#8ee035]">{notice}</p>}
 
       <ul className="space-y-2">
         {members.map((member) => (
-          <li key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8e0d2] bg-white px-4 py-3">
+          <li key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] px-4 py-3">
             <div className="min-w-0">
               <p dir="ltr" className="truncate text-sm font-bold">{member.email ?? member.user_id}</p>
-              {!canChange && <p className="mt-0.5 text-xs text-[#687268]">{ROLE_AR[member.role] ?? member.role}</p>}
+              {!canChange && <p className="mt-0.5 text-xs text-[rgba(238,246,234,0.6)]">{ROLE_AR[member.role] ?? member.role}</p>}
             </div>
             {canChange ? (
               <div className="flex items-center gap-2">
                 <select
                   value={member.role}
                   onChange={(e) => void handleRole(member, e.target.value as ShopRole)}
-                  className="rounded-lg border border-[#e5ded1] bg-white px-2 py-2 text-xs"
+                  className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 py-2 text-xs"
                   aria-label={`دور ${member.email ?? member.user_id}`}
                 >
                   <option value="owner">صاحب المحل</option>
@@ -158,17 +161,17 @@ export default function StaffPage() {
                 </button>
               </div>
             ) : (
-              <span className="rounded-full bg-[#f6f2ea] px-3 py-1 text-xs font-bold text-[#667367]">{ROLE_AR[member.role] ?? member.role}</span>
+              <span className="rounded-full bg-[#f6f2ea] px-3 py-1 text-xs font-bold text-[rgba(238,246,234,0.6)]">{ROLE_AR[member.role] ?? member.role}</span>
             )}
           </li>
         ))}
-        {!loading && members.length === 0 && <li className="rounded-2xl border border-[#e8e0d2] bg-white px-4 py-6 text-center text-sm text-[#687268]">مفيش موظفين لسه.</li>}
+        {!loading && members.length === 0 && <li className="rounded-2xl border border-[#e8e0d2] bg-white/[0.045] px-4 py-6 text-center text-sm text-[rgba(238,246,234,0.6)]">مفيش موظفين لسه.</li>}
       </ul>
 
       {canChange && (
-        <form onSubmit={handleAdd} className="mt-6 rounded-2xl border border-[#e8e0d2] bg-white p-4">
+        <form onSubmit={handleAdd} className="mt-6 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
           <p className="flex items-center gap-2 font-bold"><UserPlus className="h-4 w-4" aria-hidden="true" /> إضافة شخص</p>
-          <p className="mt-1 text-xs text-[#687268]">الحساب لازم يكون موجود في Supabase Authentication الأول (بإيميل مؤكد).</p>
+          <p className="mt-1 text-xs text-[rgba(238,246,234,0.6)]">الحساب لازم يكون موجود في Supabase Authentication الأول (بإيميل مؤكد).</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <input
               required
@@ -177,14 +180,14 @@ export default function StaffPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="person@example.com"
-              className="min-w-0 flex-1 rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]"
+              className="min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] px-3 py-2.5 text-sm outline-none focus:border-[#8ee035]"
             />
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value as ShopRole)} className="rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-sm" aria-label="الدور">
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value as ShopRole)} className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 py-2.5 text-sm" aria-label="الدور">
               <option value="barista">باريستا</option>
               <option value="admin">مدير</option>
               <option value="owner">صاحب المحل</option>
             </select>
-            <button type="submit" disabled={busy} className="rounded-full bg-[#2f805e] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">
+            <button type="submit" disabled={busy} className="rounded-full bg-[#8ee035] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">
               {busy ? '...' : 'إضافة'}
             </button>
           </div>

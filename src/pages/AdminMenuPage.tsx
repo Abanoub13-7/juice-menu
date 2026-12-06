@@ -6,7 +6,7 @@ import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
 import AdminAddonManager from '../components/AdminAddonManager'
 import CategoryManager from '../components/CategoryManager'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import { menu } from '../data/menu'
 import {
   addCatalogSize,
@@ -209,10 +209,11 @@ export default function AdminMenuPage() {
       <ConsoleGlow />
       <StaffNav admin role={role} />
       <main className="relative z-10 mx-auto max-w-7xl">
-        <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0"><h1 className="font-display text-2xl font-bold text-white">إعدادات المنيو</h1><p className="mt-1 text-sm text-white/50">إدارة الفئات والمنتجات والإضافات من مكان واحد</p></div>
-          {activeSection === 'products' && <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 text-sm font-bold text-white/80 disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div>}
-        </div>
+        <PageHeader
+          title="إعدادات المنيو"
+          subtitle="إدارة الفئات والمنتجات والإضافات من مكان واحد."
+          action={activeSection === 'products' ? <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 text-sm font-bold text-white/80 disabled:opacity-50 sm:px-4"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div> : undefined}
+        />
         <OrderNotificationCenter />
         <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.045] p-2">
           <button type="button" onClick={() => setActiveSection('categories')} aria-current={activeSection === 'categories' ? 'page' : undefined} className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm ${activeSection === 'categories' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إدارة الفئات</button>

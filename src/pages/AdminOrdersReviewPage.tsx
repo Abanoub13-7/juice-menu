@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PANEL } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL } from '../components/console'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { listOrders, reviewOrder, OrderError } from '../lib/orders'
@@ -117,15 +117,11 @@ export default function AdminOrdersReviewPage() {
       <ConsoleGlow />
       <StaffNav admin role={role} />
       <main className="relative z-10 mx-auto max-w-3xl">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold text-white">مراجعة طلبات الأونلاين</h1>
-            <p className="mt-1 text-sm text-white/50">الطلب ما بيوصلش للمطبخ غير لما تأكده هنا</p>
-          </div>
-          <span className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-bold ${orders.length ? 'bg-[#ff9f1c] text-[#07170f]' : 'bg-white/10 text-white/60'}`}>
-            {orders.length} بانتظار المراجعة
-          </span>
-        </div>
+        <PageHeader
+          title="مراجعة طلبات الأونلاين"
+          subtitle="الطلب ما بيوصلش للمطبخ غير لما تأكده هنا."
+          badge={<HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار المراجعة</HeaderBadge>}
+        />
 
         {notice && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#8ee035]/25 bg-[#8ee035]/10 px-3 py-2 text-sm font-bold text-[#b9ef7a]">

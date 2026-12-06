@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { AlertTriangle, Bike, ClipboardList, LayoutDashboard, LogOut, QrCode, ReceiptText, Store, Users } from 'lucide-react'
+import { AlertTriangle, Bike, ClipboardList, LayoutDashboard, LogOut, QrCode, ReceiptText, Settings2, Store, Users } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
@@ -82,37 +82,111 @@ export default function StaffNav({ admin, role }: Props) {
 
   // One header on every admin page. A section lights up for its own page and for the
   // pages that belong to it, so a sub-screen never leaves the header with nothing marked.
-  const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; activeClass: string; also?: string[] }[] = [
-    { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true, activeClass: 'bg-[#8ee035] text-[#07170f]' },
-    { to: p('admin/orders'), label: 'طلبات أونلاين', icon: ClipboardList, show: manager, activeClass: 'bg-[#8ee035] text-[#07170f]' },
-    { to: p('admin/dashboard'), label: 'لوحة التحكم', icon: LayoutDashboard, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]', also: [p('admin/day')] },
-    { to: p('admin/menu'), label: 'إعدادات المنيو', show: manager, activeClass: 'bg-[#ff9f1c] text-[#07170f]' },
-    { to: p('admin/tables'), label: 'الطاولات', icon: QrCode, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
-    { to: p('admin/delivery'), label: 'التوصيل', icon: Bike, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
-    { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager, activeClass: 'bg-[#8ee035]/15 text-[#c8f08a]' },
+  const sections: { to: string; label: string; icon?: typeof ReceiptText; show: boolean; also?: string[] }[] = [
+    { to: p('barista'), label: 'الطلبات', icon: ReceiptText, show: true },
+    { to: p('admin/orders'), label: 'طلبات أونلاين', icon: ClipboardList, show: manager },
+    { to: p('admin/dashboard'), label: 'لوحة التحكم', icon: LayoutDashboard, show: manager, also: [p('admin/day')] },
+    { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, show: manager },
+    { to: p('admin/tables'), label: 'الطاولات', icon: QrCode, show: manager },
+    { to: p('admin/delivery'), label: 'التوصيل', icon: Bike, show: manager },
+    { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager },
   ]
+
+  // The row scrolls on a phone, so the open page has to bring its own tab into
+  // view; otherwise a section far along the row would look unselected.
+  const navRef = useRef<HTMLElement | null>(null)
+  const activeRef = useRef<HTMLAnchorElement | null>(null)
+  const [edges, setEdges] = useState({ start: false, end: false })
+
+  const updateEdges = useCallback(() => {
+    const nav = navRef.current
+    if (!nav) return
+    const room = nav.scrollWidth - nav.clientWidth
+    const pos = Math.abs(nav.scrollLeft)
+    setEdges({ start: pos > 2, end: pos < room - 2 })
+  }, [])
+
+  useEffect(() => {
+    const nav = navRef.current
+    const active = activeRef.current
+    if (!nav) return
+    if (active) {
+      const navBox = nav.getBoundingClientRect()
+      const tabBox = active.getBoundingClientRect()
+      const delta = tabBox.left + tabBox.width / 2 - (navBox.left + navBox.width / 2)
+      if (Math.abs(delta) > 2) nav.scrollLeft += delta
+    }
+    updateEdges()
+  }, [location.pathname, updateEdges])
+
+  useEffect(() => {
+    window.addEventListener('resize', updateEdges)
+    return () => window.removeEventListener('resize', updateEdges)
+  }, [updateEdges])
 
   return (
     <header className="border-b border-white/10 bg-[#07170f]">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-        <div className="flex items-center justify-between gap-2 sm:contents">
-          <Link to={p('barista')} className="min-w-0 max-w-full font-display text-lg font-bold text-[#eef6ea] sm:text-xl">
-            <span className="block truncate">{storeConfig.nameAr}</span>
+      {/* Row one is who you are, and the two things that are not navigation. */}
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 pt-3 sm:px-6 sm:pt-4">
+        <Link
+          to={p('barista')}
+          title="الطلبات — الصفحة الرئيسية للمحل"
+          className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-[#8ee035]">
+            <Store className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-display text-[17px] font-bold leading-tight text-[#eef6ea]">{storeConfig.nameAr}</span>
             {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
-              <span dir="ltr" className="block truncate text-[11px] font-normal text-[#7f9a88]">{storeConfig.nameEn}</span>
+              <span dir="ltr" className="block truncate text-[10.5px] font-normal leading-tight text-[#7f9a88]">{storeConfig.nameEn}</span>
             )}
+          </span>
+        </Link>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <div id="alert-sound-slot" className="flex shrink-0 items-center" />
+          {platformAdmin && (
+            <Link
+              to="/platform"
+              aria-label="لوحة المنصة"
+              title="لوحة المنصة"
+              className="flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-2.5 text-[11.5px] font-bold text-[#cfe3d3]"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">المنصة</span>
+            </Link>
+          )}
+          <Link
+            to={p('')}
+            aria-label="منيو المحل للزوار"
+            title="منيو المحل للزوار"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-2.5 text-[11.5px] font-bold text-[#cfe3d3]"
+          >
+            <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">المنيو</span>
           </Link>
-          <div className="flex shrink-0 items-center gap-2 sm:order-3">
-            <div id="alert-sound-slot" className="flex shrink-0 items-center" />
-            {platformAdmin && (
-              <Link to="/platform" aria-label="لوحة المنصة" title="لوحة المنصة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]">
-                <Store className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            )}
-            <button type="button" onClick={() => void signOutBarista()} aria-label="تسجيل الخروج" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]"><LogOut className="h-4 w-4" aria-hidden="true" /></button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void signOutBarista()}
+            aria-label="تسجيل الخروج"
+            title="تسجيل الخروج"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
-        <nav className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-[13px] font-bold sm:order-2 sm:w-auto sm:flex-none sm:flex-nowrap sm:justify-end sm:gap-2 sm:text-sm" aria-label="تنقل الموظفين">
+      </div>
+
+      {/* Row two is one line of sections, the same gap between each, scrolling
+          sideways on a narrow phone instead of wrapping into uneven rows. A fade on
+          the side that still has tabs tells the finger there is more to scroll. */}
+      <div className="relative">
+        <nav
+          ref={navRef}
+          onScroll={updateEdges}
+          aria-label="تنقل الموظفين"
+          className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 pb-2.5 pt-2.5 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {sections.filter((section) => section.show).map((section) => {
             const Icon = section.icon
             const active = location.pathname === section.to
@@ -122,14 +196,25 @@ export default function StaffNav({ admin, role }: Props) {
               <Link
                 key={section.to}
                 to={section.to}
+                ref={active ? activeRef : undefined}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 sm:min-h-10 sm:px-3 ${active ? section.activeClass : 'text-[#9fb8a8]'}`}
+                className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12.5px] font-bold transition ${
+                  active ? 'bg-[#8ee035] text-[#07170f]' : 'text-[#9fb8a8] hover:bg-white/[0.06]'
+                }`}
               >
-                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />} {section.label}
+                {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />} {section.label}
               </Link>
             )
           })}
         </nav>
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[#07170f] to-transparent transition-opacity ${edges.start ? 'opacity-100' : 'opacity-0'}`}
+        />
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-[#07170f] to-transparent transition-opacity ${edges.end ? 'opacity-100' : 'opacity-0'}`}
+        />
       </div>
       {warning && !noticeRead && (
         <div dir="rtl" className="border-t-2 border-[#ff9f1c]/50 bg-[#ff9f1c]/10">
