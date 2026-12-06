@@ -370,7 +370,8 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
           ))}
         </div>
       )}
-      <style>{`@keyframes order-alert-enter { from { opacity: 0; transform: translate3d(0, -14px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } } .order-alert-enter { animation: order-alert-enter 340ms cubic-bezier(.22,1,.36,1) both; } @media (prefers-reduced-motion: reduce) { .order-alert-enter { animation: none; } }`}</style>
+      <style>{`@keyframes order-alert-enter { from { opacity: 0; transform: translate3d(0, -14px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } } /* backwards, not both: once the alert has arrived the inline transform owns it,
+   so the card can follow a finger. */ .order-alert-enter { animation: order-alert-enter 340ms cubic-bezier(.22,1,.36,1) backwards; } @media (prefers-reduced-motion: reduce) { .order-alert-enter { animation: none; } }`}</style>
     </>
   )
 }
