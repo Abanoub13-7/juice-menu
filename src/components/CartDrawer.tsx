@@ -140,7 +140,10 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const canSubmit = !submitting && isSupabaseConfigured && (mode === 'delivery' ? openNow : Boolean(tableSession))
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('cartReview')} className="fixed inset-0 z-40 flex flex-col bg-paper">
+    <div role="dialog" aria-modal="true" aria-label={t('cartReview')} className="fixed inset-0 z-40 flex flex-col justify-end bg-ink/45 sm:items-center sm:justify-center sm:p-6">
+      {/* The sheet hugs its content up to 88% of the screen. A two-line table order used to sit
+          in a full-screen panel with an empty screen between the line and the total. */}
+      <div className="flex max-h-[88dvh] w-full flex-col rounded-t-[26px] bg-paper pb-[env(safe-area-inset-bottom)] shadow-2xl sm:max-w-md sm:rounded-[26px] sm:pb-0">
       <div className="flex items-center justify-between border-b border-line px-4 py-4">
         <h2 className="font-display text-2xl font-bold text-ink">{t('cart')}</h2>
         <button
@@ -409,6 +412,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           </button>
         </div>
       )}
+      </div>
     </div>
   )
 }
