@@ -214,6 +214,7 @@ function refusalText(technical?: string): string | null {
   if (technical.includes('below the delivery minimum')) return 'الطلب أقل من الحد الأدنى للتوصيل'
   if (technical.includes('valid phone number')) return 'رقم الموبايل مش مظبوط'
   if (technical.includes('address is required')) return 'اكتب العنوان بالتفصيل'
+  if (technical.includes('Too many open orders')) return 'عندك طلبات لسه مفتوحة من الرقم ده، كلّم المحل أو استنى شوية'
   if (technical.includes('Unknown payment method')) return 'اختار طريقة الدفع'
   return null
 }
