@@ -1,20 +1,19 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Bell, BellRing, Loader2, BellOff } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { BellRing, BellOff } from 'lucide-react'
 import { PANEL } from './console'
-import { getActiveShopId } from '../lib/shop'
-import { PUSH_MESSAGES_AR, disablePush, enablePush, onPushState, pushState, type PushState } from '../lib/push'
+import { PUSH_MESSAGES_AR, onPushState, pushState, type PushState } from '../lib/push'
 
 /**
- * Turn order notifications on for this phone, from the page they belong to.
+ * What order notifications are doing on this phone, in full.
  *
- * The bell in the header does the same thing; this card is where the state is
- * explained in full, because a permission the browser has already blocked, or an
- * iPhone that is not running the installed app, cannot be fixed from a small icon.
+ * The card has no button of its own: turning them on and approving the sound is the one
+ * speaker button in the header, so there is a single place to tap and a single answer to
+ * keep in sync. This card explains the state, because a permission the browser has
+ * already blocked, or an iPhone that is not running the installed app, cannot be fixed
+ * from a small icon.
  */
 export default function PushSetupCard() {
   const [state, setState] = useState<PushState>('checking')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   // The bell in the header listens to the same answer, so enabling from either place
   // updates both without a reload.
@@ -23,19 +22,6 @@ export default function PushSetupCard() {
     void pushState().catch(() => undefined)
     return off
   }, [])
-
-  const toggle = useCallback(async () => {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      setState(state === 'subscribed' ? await disablePush() : await enablePush(getActiveShopId()))
-    } catch (err) {
-      setError(err instanceof Error && err.message ? `مش عرفنا نفعّل التنبيهات: ${err.message}` : 'مش عرفنا نفعّل التنبيهات.')
-    } finally {
-      setBusy(false)
-    }
-  }, [busy, state])
 
   const on = state === 'subscribed'
   const blocked = state === 'denied' || state === 'ios-install' || state === 'unsupported'
@@ -52,22 +38,13 @@ export default function PushSetupCard() {
           <p className={`mt-1 text-[12px] font-bold leading-6 ${blocked ? 'text-[#ffcf8a]' : 'text-white/50'}`}>
             {PUSH_MESSAGES_AR[state]}
           </p>
-          {error && <p className="mt-1 text-[12px] font-bold leading-6 text-[#ff9f1c]">{error}</p>}
+          <p className="mt-1 text-[11.5px] leading-6 text-white/50">
+            التفعيل والقفل من زرار الصوت اللي فوق في الهيدر — هو اللي بيطلب إذن التنبيهات ويشغّل الصوت في نفس الدوسة.
+          </p>
           <p className="mt-1.5 text-[11.5px] leading-6 text-white/40">
             صوت التنبيه والاهتزاز من إعدادات الموبايل نفسه مش من الموقع: أندرويد ← الإعدادات ← التطبيقات ← كروم ← الإشعارات ← الموقع ده، ومن هناك تغيّر الصوت والاهتزاز.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void toggle()}
-          disabled={busy || state === 'checking' || state === 'unsupported'}
-          className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-[12px] font-bold transition disabled:opacity-50 ${
-            on ? 'border border-white/15 text-[#cfe3d3]' : 'bg-[#8ee035] text-[#07170f]'
-          }`}
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
-          {on ? 'اقفل' : 'فعّل'}
-        </button>
       </div>
     </section>
   )

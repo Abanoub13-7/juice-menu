@@ -1,14 +1,13 @@
-import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BellRing, Check, ChevronLeft, Volume2, VolumeX, X } from 'lucide-react'
+import { BellRing, Check, ChevronLeft, X } from 'lucide-react'
 import { listOrders, subscribeToOrderFeed } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
+import { alertSoundOn, onAlertSoundChange, unlockAlertSound } from '../lib/alertSound'
 
 type Props = { orders?: OrderWithItems[] }
 type Notice = { id: string; code: string; createdAt: string; total: number; table: number | null; count?: number }
 
-const SOUND_KEY = 'juice-menu-order-alert-sound'
 const SEEN_ORDERS_KEY = 'juice-menu-seen-order-ids'
 
 function readSeenOrderIds(): Set<string> {
@@ -80,9 +79,6 @@ type Swipe = { id: string; deltaX: number; dragging: boolean; pointerId: number 
 export default function OrderNotificationCenter({ orders: suppliedOrders }: Props) {
   const [fetchedOrders, setFetchedOrders] = useState<OrderWithItems[]>([])
   const [notices, setNotices] = useState<Notice[]>([])
-  // The control is rendered into the staff header, so it is always one tap away
-  // without a floating button covering an order card.
-  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   const [activeSwipe, setActiveSwipe] = useState<Swipe | null>(null)
   // The finger's own speed, so a quick flick carries the alert away even when it
   // has not travelled far. Smoothed over the last few samples, never a single one.
@@ -90,9 +86,10 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   const settleTimer = useRef<number | null>(null)
   const reduceMotion = usePrefersReducedMotion()
   const [dismissedNotices, setDismissedNotices] = useState<Record<string, number>>({})
-  const [soundEnabled, setSoundEnabled] = useState(() => {
-    try { return scopedGet(SOUND_KEY) !== 'off' } catch { return true }
-  })
+  // The sound preference is shared with the header's alert button, so a tap there is
+  // heard here without a reload.
+  const [soundEnabled, setSoundEnabled] = useState(alertSoundOn)
+  useEffect(() => onAlertSoundChange(setSoundEnabled), [])
   const [soundReady, setSoundReady] = useState(false)
   const knownIds = useRef<Set<string> | null>(null)
   const pendingSounds = useRef(0)
@@ -127,16 +124,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     if (!soundEnabled || soundReady) return
 
     const unlockOnInteraction = () => {
-      const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      if (AudioContextClass) {
-        try {
-          const context = new AudioContextClass()
-          void context.resume().finally(() => { void context.close() })
-        } catch {
-          // The browser may not support or allow Web Audio in this context.
-        }
-      }
-
+      unlockAlertSound()
       setSoundReady(true)
       const count = pendingSounds.current
       pendingSounds.current = 0
@@ -220,34 +208,6 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     }
   }, [orders, ringThrice, soundEnabled, soundReady])
 
-  // One tap on the speaker is the whole control: it turns the alert sound on or
-  // off. Turning it on also unlocks Web Audio on the phone and plays one test
-  // tone, so the next order is actually heard rather than silently dropped.
-  function toggleSound() {
-    if (soundEnabled) {
-      // Mute is the authority: it silences a ring that is already going.
-      stopRinging()
-      setSoundEnabled(false)
-      try { scopedSet(SOUND_KEY, 'off') } catch { /* Storage is optional. */ }
-      pendingSounds.current = 0
-      return
-    }
-    setSoundEnabled(true)
-    setSoundReady(true)
-    try { scopedSet(SOUND_KEY, 'on') } catch { /* Storage is optional. */ }
-    playAlert()
-    const count = pendingSounds.current
-    pendingSounds.current = 0
-    if (count > 0) ringThrice([])
-  }
-
-  useEffect(() => {
-    const find = () => setHeaderSlot(document.getElementById('alert-sound-slot'))
-    find()
-    const timer = window.setTimeout(find, 400)
-    return () => window.clearTimeout(timer)
-  }, [])
-
   // The console announces the order it just opened, so the ring stops there instead
   // of running out its three chimes behind an order that is already on screen.
   useEffect(() => {
@@ -292,23 +252,6 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     <>
       {/* The alert-sound control lives in the staff header so it is always one tap
           away without a floating button covering an order card. */}
-      {headerSlot ? createPortal(
-        <>
-          <button
-            type="button"
-            onClick={toggleSound}
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'صوت إشعارات الطلبات مفعّل — اضغط للكتم' : 'صوت إشعارات الطلبات مكتوم — اضغط للتفعيل'}
-            title={soundEnabled ? 'الصوت مفعّل' : 'الصوت مكتوم'}
-            className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e5ded1] transition sm:h-9 sm:w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 active:scale-95 ${soundEnabled ? 'text-emerald-700' : 'text-clay-500'}`}
-          >
-            {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
-            {!soundEnabled && <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-400" aria-hidden="true" />}
-          </button>
-        </>,
-        headerSlot,
-      ) : null}
-
       {notices.length > 0 && (
         <div className="pointer-events-none fixed inset-x-3 top-4 z-[110] mx-auto flex max-h-[80vh] max-w-md flex-col gap-3 overflow-y-auto touch-pan-y sm:inset-x-4" dir="rtl" aria-live="assertive">
           {notices.map((notice) => (

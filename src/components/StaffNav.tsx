@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AlertTriangle, LayoutDashboard, LogOut, ReceiptText, Settings2, Store } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
-import PushToggle from './PushToggle'
+import DeviceAlertsButton from './DeviceAlertsButton'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { useShopLogo, useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
@@ -155,7 +155,6 @@ export default function StaffNav({ admin, role }: Props) {
           </span>
         </Link>
         <div className="flex shrink-0 items-center gap-1.5">
-          <div id="alert-sound-slot" className="flex shrink-0 items-center" />
           {platformAdmin && (
             <Link
               to="/platform"
@@ -176,7 +175,7 @@ export default function StaffNav({ admin, role }: Props) {
             <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">المنيو</span>
           </Link>
-          <PushToggle className="h-8 w-8 sm:h-9 sm:w-9" />
+          <DeviceAlertsButton className="h-8 w-8 sm:h-9 sm:w-9" />
           <ThemeToggle className="h-8 w-8 sm:h-9 sm:w-9" />
           <button
             type="button"
