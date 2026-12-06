@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
@@ -63,6 +63,10 @@ export default function AdminDeliveryPage() {
   /** The pin the shop had when this screen opened, to measure a move against. */
   const [loadedPin, setLoadedPin] = useState<{ lat: number; lng: number } | null>(null)
   const [pinMoveConfirm, setPinMoveConfirm] = useState(false)
+  /** The form as the server last had it, so a point marked on the map can be saved
+   *  without carrying along whatever else the owner is still editing. */
+  const lastSaved = useRef<DeliverySettings | null>(null)
+  const [pointSaving, setPointSaving] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -84,6 +88,7 @@ export default function AdminDeliveryPage() {
         const loaded = await getDeliverySettings(shop.id)
         if (cancelled) return
         setSettings(loaded)
+        lastSaved.current = loaded
         setLoadedPin(loaded.latitude !== null && loaded.longitude !== null ? { lat: loaded.latitude, lng: loaded.longitude } : null)
         setHours(hoursWithDefaults(loaded.hours))
         setAreas(loaded.areas)
@@ -118,7 +123,7 @@ export default function AdminDeliveryPage() {
       },
       () => {
         setLocating(false)
-        setLocError('مقدرناش نجيب مكانك، جرّب تاني أو اكتب الإحداثيات')
+        setLocError('مقدرناش نجيب مكانك، جرّب تاني أو دوس على الخريطة')
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     )
@@ -130,6 +135,40 @@ export default function AdminDeliveryPage() {
     setSettings((current) => (current ? { ...current, ...changes } : current))
     setDirty(true)
     setNotice(null)
+  }
+
+  /**
+   * A point marked on the map is saved as soon as it is marked. He should not have to
+   * find the save button to make a place stick, and the coordinates are the one thing
+   * on this page a customer can never check for him afterwards.
+   *
+   * Only the point is written: the rest of the page keeps whatever he is editing,
+   * because the payload comes from the copy the server last had. A point that jumps
+   * kilometres away is the exception and still asks first.
+   */
+  async function markPoint(nextLat: number, nextLng: number) {
+    // Nothing else was waiting to be saved, so once the point lands the page is clean
+    // again; if he was mid-edit somewhere else, that edit keeps the save bar lit.
+    const nothingElsePending = !dirty
+    patch({ latitude: nextLat, longitude: nextLng })
+    const moved = loadedPin ? distanceKm({ lat: nextLat, lng: nextLng }, loadedPin) : null
+    if (moved !== null && moved > PIN_MOVE_WARN_KM) return
+    const base = lastSaved.current
+    if (!base || pointSaving) return
+    setPointSaving(true)
+    setError(null)
+    try {
+      const saved = await saveDeliverySettings({ ...base, latitude: nextLat, longitude: nextLng }, shop.id)
+      lastSaved.current = saved
+      setLoadedPin({ lat: nextLat, lng: nextLng })
+      setPinAccuracy(null)
+      if (nothingElsePending) setDirty(false)
+      setNotice('مكان المحل اتسجل على الخريطة')
+    } catch (saveError) {
+      setError(saveError instanceof DeliveryError ? saveError.userMessage : 'تعذر حفظ مكان المحل')
+    } finally {
+      setPointSaving(false)
+    }
   }
 
   function setDay(day: number, next: { open?: string; close?: string; closed?: boolean }) {
@@ -200,6 +239,7 @@ export default function AdminDeliveryPage() {
         longitude: saved.longitude === null || saved.longitude === undefined ? null : Number(saved.longitude),
       })
       setLoadedPin(saved.latitude === null || saved.latitude === undefined || saved.longitude === null || saved.longitude === undefined ? null : { lat: Number(saved.latitude), lng: Number(saved.longitude) })
+      lastSaved.current = saved
       setPinMoveConfirm(false)
       setPinAccuracy(null)
       setHours(hoursWithDefaults(saved.hours ?? {}))
@@ -229,7 +269,7 @@ export default function AdminDeliveryPage() {
   const pinAccuracyText = pinAccuracy === null ? null : `دقة المكان اللي الموبايل بعته: ±${pinAccuracy} متر`
   const pinProblem =
     settings && ((settings.latitude === null) !== (settings.longitude === null))
-      ? 'اكتب خط العرض وخط الطول الاتنين، أو سيبهم فاضيين'
+      ? 'مكان المحل محتاج نقطة على الخريطة'
       : settings && settings.latitude !== null && settings.longitude !== null &&
           (!(settings.latitude >= EGYPT.latMin && settings.latitude <= EGYPT.latMax) ||
            !(settings.longitude >= EGYPT.lngMin && settings.longitude <= EGYPT.lngMax))
@@ -303,8 +343,8 @@ export default function AdminDeliveryPage() {
           <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
             <span className="min-w-0 text-[11.5px] font-bold leading-5 text-[rgba(238,246,234,0.6)]">
               {settings.latitude !== null && settings.longitude !== null
-                ? <span dir="ltr">{`${settings.latitude}, ${settings.longitude}`}</span>
-                : 'مكان المحل مش متحدد لسه'}
+                ? <span dir="ltr" className="text-[11px] text-[rgba(238,246,234,0.45)]">{`${settings.latitude}, ${settings.longitude}`}</span>
+                : 'مكان المحل مش متحدد لسه — دوس على الخريطة تحت'}{pointSaving && <span className="ms-2 text-[10.5px] text-[#8ee035]">بيتحفظ...</span>}
             </span>
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -327,28 +367,6 @@ export default function AdminDeliveryPage() {
                 </a>
               )}
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="خط العرض">
-              <input
-                dir="ltr"
-                inputMode="decimal"
-                value={settings.latitude ?? ''}
-                onChange={(event) => patch({ latitude: event.target.value === '' ? null : Number(event.target.value) })}
-                placeholder="29.98832"
-                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
-              />
-            </Field>
-            <Field label="خط الطول">
-              <input
-                dir="ltr"
-                inputMode="decimal"
-                value={settings.longitude ?? ''}
-                onChange={(event) => patch({ longitude: event.target.value === '' ? null : Number(event.target.value) })}
-                placeholder="31.14309"
-                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
-              />
-            </Field>
           </div>
           {locError && <p className="text-[11px] font-bold text-[#ffb4b4]">{locError}</p>}
           {pinAccuracyText && (
@@ -374,43 +392,44 @@ export default function AdminDeliveryPage() {
               return (
                 <div
                   key={day}
-                  className={`grid grid-cols-[74px_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border px-2.5 py-2 ${isToday ? 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]/10' : 'border-white/10 bg-white/[0.045]'}`}
+                  className={`rounded-xl border px-2.5 py-2 ${isToday ? 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]/10' : 'border-white/10 bg-white/[0.045]'}`}
                 >
-                  <span className="text-[13px] font-extrabold">
-                    {dayName(day)}
-                    {isToday && <span className="ms-1 text-[10px] font-bold text-[#8ee035]">النهارده</span>}
-                  </span>
-                  {closed ? (
-                    <span className="text-[12px] font-bold text-[#ffb4b4]">مقفول</span>
-                  ) : (
-                    <span className="flex items-center gap-1" dir="ltr">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
+                      {dayName(day)}
+                      {isToday && <span className="rounded-full bg-[#8ee035]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#8ee035]">النهارده</span>}
+                      {closed && <span className="text-[11px] font-bold text-[#ffb4b4]">مقفول</span>}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={closed}
+                      aria-label={`${dayName(day)} مقفول`}
+                      onClick={() => setDay(day, { closed: !closed })}
+                      className={`h-7 w-12 shrink-0 rounded-full border p-0.5 transition ${closed ? 'border-white/20 bg-white/15' : 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]'}`}
+                    >
+                      <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition ${closed ? 'translate-x-0' : '-translate-x-5'}`} />
+                    </button>
+                  </div>
+                  {!closed && (
+                    <div className="mt-1.5 flex items-center gap-1.5" dir="ltr">
                       <input
                         type="time"
                         aria-label={`فتح ${dayName(day)}`}
                         value={row.open ?? DEFAULT_OPEN}
                         onChange={(event) => setDay(day, { open: event.target.value })}
-                        className="h-9 w-[86px] rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-1 text-[12px] font-bold outline-none focus:border-[#8ee035]"
+                        className="h-10 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 text-[13px] font-bold outline-none focus:border-[#8ee035]"
                       />
-                      <span className="text-[11px] text-[#9aa39a]">→</span>
+                      <span className="shrink-0 text-[12px] text-[#9aa39a]">→</span>
                       <input
                         type="time"
                         aria-label={`قفل ${dayName(day)}`}
                         value={row.close ?? DEFAULT_CLOSE}
                         onChange={(event) => setDay(day, { close: event.target.value })}
-                        className="h-9 w-[86px] rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-1 text-[12px] font-bold outline-none focus:border-[#8ee035]"
+                        className="h-10 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 text-[13px] font-bold outline-none focus:border-[#8ee035]"
                       />
-                    </span>
+                    </div>
                   )}
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={closed}
-                    aria-label={`${dayName(day)} مقفول`}
-                    onClick={() => setDay(day, { closed: !closed })}
-                    className={`h-7 w-12 shrink-0 rounded-full border p-0.5 transition ${closed ? 'border-white/20 bg-white/15' : 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]'}`}
-                  >
-                    <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition ${closed ? 'translate-x-0' : '-translate-x-5'}`} />
-                  </button>
                 </div>
               )
             })}
@@ -451,8 +470,8 @@ export default function AdminDeliveryPage() {
                   </button>
                 </div>
                 <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                  <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1">
-                    <span className="shrink-0 text-[11px] font-bold text-[rgba(238,246,234,0.6)]">الأجرة</span>
+                  <label className="flex flex-col gap-0.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
+                    <span className="text-[10.5px] font-bold text-[rgba(238,246,234,0.55)]">أجرة التوصيل (ج.م)</span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -461,11 +480,11 @@ export default function AdminDeliveryPage() {
                       value={area.fee}
                       onChange={(event) => updateArea(area.id, { fee: Number(event.target.value) })}
                       aria-label={`أجرة ${area.name || 'المنطقة'}`}
-                      className="h-8 min-w-0 flex-1 rounded-md border border-[rgba(255,255,255,0.15)] px-1.5 text-center text-[13px] font-bold outline-none focus:border-[#8ee035]"
+                      className="h-7 w-full min-w-0 bg-transparent text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
                     />
                   </label>
-                  <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1">
-                    <span className="shrink-0 text-[11px] font-bold text-[rgba(238,246,234,0.6)]">لحد كم</span>
+                  <label className="flex flex-col gap-0.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
+                    <span className="text-[10.5px] font-bold text-[rgba(238,246,234,0.55)]">لحد كام كيلو</span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -475,7 +494,7 @@ export default function AdminDeliveryPage() {
                       onChange={(event) => updateArea(area.id, { radius_km: event.target.value === '' ? null : Number(event.target.value) })}
                       placeholder="—"
                       aria-label={`بعد ${area.name || 'المنطقة'} بالكيلومتر`}
-                      className="h-8 min-w-0 flex-1 rounded-md border border-[rgba(255,255,255,0.15)] px-1.5 text-center text-[13px] font-bold outline-none focus:border-[#8ee035]"
+                      className="h-7 w-full min-w-0 bg-transparent text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
                     />
                   </label>
                 </div>
@@ -497,7 +516,7 @@ export default function AdminDeliveryPage() {
             lat={settings.latitude}
             lng={settings.longitude}
             areas={areas}
-            onChange={(nextLat, nextLng) => patch({ latitude: nextLat, longitude: nextLng })}
+            onChange={(nextLat, nextLng) => void markPoint(nextLat, nextLng)}
           />
           <p className="text-[11px] leading-5 text-white/45">الطلب من غير لوكيشن بيتحسب بأعلى فئة، والمحل بيظبطها مع العميل في التليفون.</p>
         </Card>

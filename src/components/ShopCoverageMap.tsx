@@ -122,6 +122,20 @@ export default function ShopCoverageMap({
       map.on('click', (event: L.LeafletMouseEvent) => {
         onChangeRef.current(Number(event.latlng.lat.toFixed(6)), Number(event.latlng.lng.toFixed(6)))
       })
+      // Zooming holds the shop's own point where it is. The area under the pin is what
+      // the owner is reading, and a plain zoom drifts it out of frame: every ring grows
+      // away from the map's centre, not from the shop.
+      const holdPoint = () => {
+        if (!map) return
+        const la = latRef.current
+        const ln = lngRef.current
+        if (la == null || ln == null) return
+        const centre = map.getCenter()
+        if (Math.abs(centre.lat - la) < 1e-7 && Math.abs(centre.lng - ln) < 1e-7) return
+        map.setView([la, ln], map.getZoom(), { animate: false })
+      }
+      map.on('zoomend', holdPoint)
+      map.on('resize', holdPoint)
       mapRef.current = map
       draw(map)
       // The whole coverage is framed, so all four rings are in view at once.
@@ -134,6 +148,9 @@ export default function ShopCoverageMap({
         const dLat = outer / 111.32
         const dLng = outer / (111.32 * Math.max(0.2, Math.cos((la * Math.PI) / 180)))
         map.fitBounds([[la - dLat, ln - dLng], [la + dLat, ln + dLng]], { padding: [6, 6] })
+        // fitBounds lands on a whole zoom step, which can leave the shop off the middle;
+        // putting it dead centre is what makes a zoom grow out of the pin, not away from it.
+        map.setView([la, ln], map.getZoom(), { animate: false })
       }
     }
     frame = window.requestAnimationFrame(build)
