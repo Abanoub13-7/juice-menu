@@ -66,24 +66,95 @@ async function currentUserId(): Promise<string> {
   return id
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([
+    promise,
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), ms)),
+  ]).catch(() => null)
+}
+
+/**
+ * The device's own subscription, read the way the browser keeps it: from the
+ * registration if it is already there, otherwise once the worker is active. A
+ * reload can land before the worker is ready, and reading too early is what made
+ * the control look off after every reload.
+ */
+async function currentSubscription(): Promise<PushSubscription | null> {
+  const existing = await navigator.serviceWorker.getRegistration('/')
+  const found = await existing?.pushManager.getSubscription()
+  if (found) return found
+  const ready = await withTimeout(navigator.serviceWorker.ready, 4000)
+  if (!ready) return null
+  return ready.pushManager.getSubscription()
+}
+
+/** One row per device: the endpoint is the key, so a rotated endpoint is a new row
+ *  and the old one is left for the sender to prune when the push service says 404. */
+async function saveSubscription(subscription: PushSubscription, shopId: string, userId: string): Promise<void> {
+  const json = subscription.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
+  const endpoint = json.endpoint
+  const p256dh = json.keys?.p256dh
+  const auth = json.keys?.auth
+  if (!endpoint || !p256dh || !auth) throw new Error('incomplete-subscription')
+  const { error } = await supabase!.from('push_subscriptions').upsert(
+    {
+      endpoint,
+      p256dh,
+      auth,
+      shop_id: shopId,
+      user_id: userId,
+      last_seen: new Date().toISOString(),
+      user_agent: navigator.userAgent.slice(0, 120),
+    },
+    { onConflict: 'endpoint' },
+  )
+  if (error) throw new Error(error.message)
+}
+
+/**
+ * Whether this device will actually ring.
+ *
+ * Granted permission alone is not the answer, and a stored row alone is not either:
+ * the browser's own subscription is the thing that receives, and the row is what the
+ * sender reads. So: wait for the subscription, wait for the stored session (a query
+ * sent before it is restored goes out anonymous, RLS returns nothing, and the
+ * control would say off), then confirm the row - and if the row is missing while the
+ * subscription is there, put it back instead of reporting off.
+ */
 export async function pushState(): Promise<PushState> {
   if (!supported()) return needsHomeScreenInstall() ? 'ios-install' : 'unsupported'
   if (needsHomeScreenInstall()) return 'ios-install'
   if (Notification.permission === 'denied') return 'denied'
   if (!supabase) return 'off'
+
+  let subscription: PushSubscription | null = null
   try {
-    const reg = await navigator.serviceWorker.getRegistration('/')
-    const subscription = await reg?.pushManager.getSubscription()
-    if (!subscription) return 'off'
-    // A subscription that survived in the browser but not in the database is off too.
-    const { data } = await supabase
+    subscription = await currentSubscription()
+  } catch {
+    subscription = null
+  }
+  if (!subscription) return 'off'
+
+  try {
+    const { data } = await supabase.auth.getSession()
+    const userId = data?.session?.user?.id
+    // Signed out: the console is not the screen being looked at, and there is nothing
+    // to confirm the row against. The browser side is on, so do not claim it is off.
+    if (!userId) return 'subscribed'
+
+    const { data: row, error } = await supabase
       .from('push_subscriptions')
       .select('id')
       .eq('endpoint', subscription.endpoint)
       .maybeSingle()
-    return data ? 'subscribed' : 'off'
+    if (!error && row) return 'subscribed'
+
+    // The browser is subscribed but the server has no row for this endpoint: a pruned
+    // endpoint, or a save that failed. Restore it quietly; the next load retries.
+    await saveSubscription(subscription, getActiveShopId(), userId).catch(() => undefined)
+    return 'subscribed'
   } catch {
-    return 'off'
+    return 'subscribed'
   }
 }
 
@@ -105,34 +176,14 @@ export async function enablePush(shopId = getActiveShopId()): Promise<PushState>
       applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) as unknown as BufferSource,
     }))
 
-  const json = subscription.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
-  const endpoint = json.endpoint
-  const p256dh = json.keys?.p256dh
-  const auth = json.keys?.auth
-  if (!endpoint || !p256dh || !auth) throw new Error('incomplete-subscription')
-
-  const userId = await currentUserId()
-  const { error } = await supabase.from('push_subscriptions').upsert(
-    {
-      endpoint,
-      p256dh,
-      auth,
-      shop_id: shopId,
-      user_id: userId,
-      last_seen: new Date().toISOString(),
-      user_agent: navigator.userAgent.slice(0, 120),
-    },
-    { onConflict: 'endpoint' },
-  )
-  if (error) throw new Error(error.message)
+  await saveSubscription(subscription, shopId, await currentUserId())
   return 'subscribed'
 }
 
 /** Unsubscribes this device and forgets its row. */
 export async function disablePush(): Promise<PushState> {
   if (!supported() || !supabase) return 'unsupported'
-  const reg = await navigator.serviceWorker.getRegistration('/')
-  const subscription = await reg?.pushManager.getSubscription()
+  const subscription = await currentSubscription().catch(() => null)
   if (!subscription) return 'off'
   const endpoint = subscription.endpoint
   await subscription.unsubscribe().catch(() => undefined)

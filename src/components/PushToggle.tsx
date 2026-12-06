@@ -47,6 +47,7 @@ export default function PushToggle({ className = '' }: { className?: string }) {
       <button
         type="button"
         onClick={() => void toggle()}
+        disabled={busy || state === 'checking'}
         aria-label={label}
         aria-pressed={on}
         title={label}
@@ -54,7 +55,7 @@ export default function PushToggle({ className = '' }: { className?: string }) {
           on ? 'border-[#8ee035]/60 text-[#c8f08a]' : 'border-white/15 text-[#cfe3d3]'
         } ${className}`}
       >
-        {busy ? (
+        {busy || state === 'checking' ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         ) : on ? (
           <Bell className="h-4 w-4" aria-hidden="true" />
