@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Banknote, ClipboardList, Clock, LayoutDashboard, ReceiptText, TrendingUp, Users } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Banknote, ChevronLeft, ClipboardList, Clock, LayoutDashboard, ReceiptText, TrendingUp, Users } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { addDaysToDateString, listOrdersForDay, startOfZonedDay, todayInBusinessZone } from '../lib/dailyReport'
+import { addDaysToDateString, listOrdersForDay, startOfBusinessDay, todayInBusinessZone } from '../lib/dailyReport'
 import { listOrders } from '../lib/orders'
 import { listOpenTables, type ShopTable } from '../lib/tables'
 import { BUSINESS_TIME_ZONE, formatMoney } from '../utils/format'
@@ -167,7 +167,7 @@ export default function AdminDashboardPage() {
   )
 
   const channels = useMemo(() => {
-    const start = startOfZonedDay(todayInBusinessZone()).getTime()
+    const start = startOfBusinessDay(todayInBusinessZone()).getTime()
     const todays = feed.filter((order) => new Date(order.created_at).getTime() >= start)
     const onTable = todays.filter((order) => order.table_number != null).length
     return { onTable, fromMenu: todays.length - onTable }
@@ -208,11 +208,16 @@ export default function AdminDashboardPage() {
           <>
             {/* Today, in four numbers: what he opens the phone for. */}
             <div className="mt-4 grid grid-cols-2 gap-2.5">
-              <Stat icon={<ReceiptText className="h-4 w-4" />} label="طلبات النهارده" value={count(summary.orders)} note={`${count(summary.completed)} مكتمل · ${count(summary.live)} شغّال`} />
-              <Stat icon={<Banknote className="h-4 w-4" />} label="إيراد النهارده" value={money(summary.revenue)} note={`متوسط الطلب ${money(summary.average)}`} />
+              <Stat to={p('admin/day')} icon={<ReceiptText className="h-4 w-4" />} label="طلبات النهارده" value={count(summary.orders)} note={`${count(summary.completed)} مكتمل · ${count(summary.live)} شغّال`} />
+              <Stat to={p('admin/day')} icon={<Banknote className="h-4 w-4" />} label="إيراد النهارده" value={money(summary.revenue)} note={`متوسط الطلب ${money(summary.average)}`} />
               <Stat icon={<Users className="h-4 w-4" />} label="طاولات مفتوحة" value={count(openTables.length)} note={openTables.length ? `فيها ${count(openTables.reduce((sum, table) => sum + table.orders_count, 0))} طلب` : 'مفيش حد قاعد دلوقتي'} />
               <Stat icon={<TrendingUp className="h-4 w-4" />} label="آخر ٧ أيام" value={money(week.revenue)} note={`${count(week.orders)} طلب`} />
             </div>
+
+            <Link to={p('admin/day')} className="mt-2 flex items-center justify-between rounded-xl border border-line bg-white px-3 py-2 text-[12px] font-extrabold text-brand-strong">
+              شوف طلبات النهارده والمنتجات اللي خرجت
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </Link>
 
             {/* A bar per day: the shape of the week at a glance. */}
             <section className="mt-3 rounded-2xl border border-line bg-white p-4">
@@ -315,15 +320,24 @@ export default function AdminDashboardPage() {
   )
 }
 
-function Stat({ icon, label, value, note }: { icon: React.ReactNode; label: string; value: string; note: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-white p-3">
+function Stat({ icon, label, value, note, to }: { icon: React.ReactNode; label: string; value: string; note: string; to?: string }) {
+  const body = (
+    <>
       <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-50">
         <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand-94b text-brand-strong">{icon}</span>
         {label}
+        {to && <ChevronLeft className="ms-auto h-3.5 w-3.5 text-brand-strong" aria-hidden="true" />}
       </div>
       <p className="mt-1.5 font-display text-xl font-bold text-ink">{value}</p>
       <p className="mt-0.5 truncate text-[10px] font-bold text-muted-50">{note}</p>
-    </div>
+    </>
   )
+  if (to) {
+    return (
+      <Link to={to} className="rounded-2xl border border-line bg-white p-3 transition-colors active:bg-paper">
+        {body}
+      </Link>
+    )
+  }
+  return <div className="rounded-2xl border border-line bg-white p-3">{body}</div>
 }

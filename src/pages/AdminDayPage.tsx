@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowRight, CalendarDays, Package } from 'lucide-react'
+import StaffNav from '../components/StaffNav'
+import { getBaristaSession } from '../lib/baristaAuth'
+import { shopAccess, type ShopRole } from '../lib/staff'
+import { useShop, useShopPath } from '../context/ShopContext'
+import { isSupabaseConfigured } from '../lib/supabase'
+import {
+  BUSINESS_DAY_START_HOUR,
+  addDaysToDateString,
+  isValidDateString,
+  listOrdersForDay,
+  todayInBusinessZone,
+} from '../lib/dailyReport'
+import { formatMoney, formatOrderTime } from '../utils/format'
+import type { OrderWithItems } from '../types/order'
+import { ORDER_STATUS_LABELS_AR } from '../types/order'
+
+/**
+ * /s/<slug>/admin/day: a trading day, or a stretch of them, order by order, with the
+ * stock list under it.
+ *
+ * Two questions, both asked at closing time: what did we sell, and how much of each
+ * product went out. The second is a stock record, so the quantity is the number that
+ * matters and the money sits under it. The period he picks drives all three sections -
+ * the totals, the products and the orders - and a day is the same trading day the
+ * dashboard counts, from the shop's start hour to the next one.
+ */
+
+const MAX_SPAN_DAYS = 31
+
+function count(value: number): string {
+  return new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)
+}
+
+function money(value: number): string {
+  return formatMoney(Number(value) || 0)
+}
+
+function dayLabel(date: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day, 12)),
+  )
+}
+
+function shortDayLabel(date: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day, 12)),
+  )
+}
+
+function daysBetween(from: string, to: string): string[] {
+  const out: string[] = []
+  let cursor = from
+  for (let guard = 0; guard <= MAX_SPAN_DAYS + 1 && cursor <= to; guard += 1) {
+    out.push(cursor)
+    cursor = addDaysToDateString(cursor, 1)
+  }
+  return out
+}
+
+type DayGroup = { date: string; orders: OrderWithItems[] }
+
+export default function AdminDayPage() {
+  const shop = useShop()
+  const p = useShopPath()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const [checking, setChecking] = useState(true)
+  const [role, setRole] = useState<ShopRole | null>(null)
+  const [admin, setAdmin] = useState(false)
+  const [groups, setGroups] = useState<DayGroup[]>([])
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  // Which control is open: the chips pick a preset, the inputs open on demand.
+  const [picking, setPicking] = useState<'none' | 'day' | 'range'>('none')
+
+  const today = todayInBusinessZone()
+
+  const load = useCallback(async (start: string, end: string) => {
+    setLoading(true)
+    try {
+      const dates = daysBetween(start, end)
+      const slices = await Promise.all(dates.map(async (date) => ({ date, orders: await listOrdersForDay(date) })))
+      setGroups(slices)
+      setError(null)
+    } catch {
+      setError('تعذر تحميل الطلبات، جرّب تحديث الصفحة')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // The period lives in the address, so a refresh or a link back lands on the same days.
+  useEffect(() => {
+    const rawFrom = params.get('from')
+    const rawTo = params.get('to')
+    const start = rawFrom && isValidDateString(rawFrom) ? rawFrom : today
+    const end = rawTo && isValidDateString(rawTo) ? rawTo : start
+    const [lo, hi] = start <= end ? [start, end] : [end, start]
+    const clipped = daysBetween(lo, hi).length > MAX_SPAN_DAYS ? addDaysToDateString(hi, -(MAX_SPAN_DAYS - 1)) : lo
+    setFrom(clipped)
+    setTo(hi)
+    setPicking(clipped === hi ? 'day' : 'range')
+  }, [params, today])
+
+  useEffect(() => {
+    if (!from || !to) return
+    void load(from, to)
+  }, [from, to, load])
+
+  useEffect(() => {
+    let cancelled = false
+    async function evaluate() {
+      const session = await getBaristaSession()
+      if (cancelled) return
+      if (!session) {
+        navigate(p('barista/login'), { replace: true })
+        return
+      }
+      const access = await shopAccess(shop.id)
+      if (cancelled) return
+      setRole(access.role)
+      setAdmin(access.platformAdmin)
+      setChecking(false)
+    }
+    void evaluate()
+    return () => { cancelled = true }
+  }, [navigate, p, shop.id])
+
+  function applyPeriod(start: string, end: string) {
+    const [lo, hi] = start <= end ? [start, end] : [end, start]
+    setParams({ from: lo, to: hi }, { replace: true })
+  }
+
+  const orders = useMemo(() => groups.flatMap((group) => group.orders.map((order) => ({ order, date: group.date }))), [groups])
+
+  const summary = useMemo(() => {
+    const revenue = orders.reduce((sum, row) => sum + Number(row.order.total_amount || 0), 0)
+    const completed = orders.filter((row) => row.order.status === 'completed').length
+    const units = orders.reduce(
+      (sum, row) => sum + row.order.items.reduce((line, item) => line + Number(item.quantity || 0), 0),
+      0,
+    )
+    return { orders: orders.length, revenue, completed, live: orders.length - completed, units, days: groups.length }
+  }, [orders, groups.length])
+
+  // The stock record: one line per product and size, biggest quantity first.
+  const products = useMemo(() => {
+    const totals = new Map<string, { name: string; size: string; quantity: number; revenue: number; orders: number }>()
+    orders.forEach(({ order }) => order.items.forEach((item) => {
+      const key = `${item.product_name_snapshot}::${item.size}`
+      const current = totals.get(key) ?? { name: item.product_name_snapshot, size: item.size, quantity: 0, revenue: 0, orders: 0 }
+      current.quantity += Number(item.quantity || 0)
+      current.revenue += Number(item.subtotal || 0)
+      current.orders += 1
+      totals.set(key, current)
+    }))
+    return [...totals.values()].sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name, 'ar'))
+  }, [orders])
+
+  if (!isSupabaseConfigured) {
+    return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">الشاشة غير متاحة — لم يتم ربط قاعدة البيانات بعد</div>
+  }
+  if (checking) {
+    return <div className="flex min-h-screen items-center justify-center bg-paper px-6 text-center text-muted">جارِ التحقق من الدخول...</div>
+  }
+
+  const manager = role === 'owner' || role === 'admin' || admin
+  const isToday = from === today && to === today
+  const isYesterday = from === addDaysToDateString(today, -1) && to === addDaysToDateString(today, -1)
+  const isWeek = from === addDaysToDateString(today, -6) && to === today
+  const periodLabel = from === to ? dayLabel(from) : `${dayLabel(from)} لـ ${dayLabel(to)}`
+
+  const chip = (active: boolean) =>
+    `min-h-9 rounded-full px-3 text-[12px] font-extrabold ${active ? 'bg-brand-strong text-white' : 'bg-white text-muted-50 border border-line'}`
+
+  return (
+    <div className="min-h-screen bg-paper pb-16">
+      <StaffNav admin={admin} role={role} />
+      <div className="mx-auto w-full max-w-3xl px-4 pt-5 sm:px-6">
+        <Link to={p('admin/dashboard')} className="inline-flex items-center gap-1 text-[12px] font-bold text-muted-50">
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> رجوع للوحة التحكم
+        </Link>
+        <h1 className="mt-2 font-display text-2xl font-bold text-ink">طلبات ومنتجات اليوم</h1>
+        <p className="mt-1 text-[13px] leading-6 text-muted-50">
+          {from ? periodLabel : ''} · اليوم من {count(BUSINESS_DAY_START_HOUR)} الصبح لـ {count(BUSINESS_DAY_START_HOUR)} الصبح.
+        </p>
+
+        {!manager && (
+          <p className="mt-5 rounded-2xl border border-line bg-white px-4 py-3 text-sm font-bold text-muted-50">الشاشة دي لصاحب المحل أو المدير.</p>
+        )}
+
+        {manager && (
+          <>
+            {/* The period: three presets he uses at closing, then any day or any stretch. */}
+            <div className="mt-4 rounded-2xl border border-line bg-white p-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button type="button" onClick={() => applyPeriod(today, today)} className={chip(isToday)}>النهارده</button>
+                <button type="button" onClick={() => applyPeriod(addDaysToDateString(today, -1), addDaysToDateString(today, -1))} className={chip(isYesterday)}>امبارح</button>
+                <button type="button" onClick={() => applyPeriod(addDaysToDateString(today, -6), today)} className={chip(isWeek)}>آخر ٧ أيام</button>
+                <button type="button" onClick={() => setPicking(picking === 'day' ? 'none' : 'day')} className={chip(picking === 'day')}>يوم معيّن</button>
+                <button type="button" onClick={() => setPicking(picking === 'range' ? 'none' : 'range')} className={chip(picking === 'range')}>من يوم ليوم</button>
+              </div>
+
+              {picking === 'day' && (
+                <label className="mt-3 flex items-center gap-2">
+                  <CalendarDays className="h-4 w-4 shrink-0 text-brand-strong" aria-hidden="true" />
+                  <input
+                    type="date"
+                    value={from === to ? from : today}
+                    max={today}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      if (isValidDateString(value)) applyPeriod(value, value)
+                    }}
+                    className="min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-[13px] font-bold text-ink"
+                  />
+                </label>
+              )}
+
+              {picking === 'range' && (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <label className="block">
+                    <span className="block text-[11px] font-bold text-muted-50">من</span>
+                    <input
+                      type="date"
+                      value={from}
+                      max={to || today}
+                      onChange={(event) => {
+                        const value = event.target.value
+                        if (isValidDateString(value)) applyPeriod(value, to)
+                      }}
+                      className="mt-1 min-h-11 w-full rounded-xl border border-line bg-paper px-2 text-[13px] font-bold text-ink"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="block text-[11px] font-bold text-muted-50">لـ</span>
+                    <input
+                      type="date"
+                      value={to}
+                      min={from}
+                      max={today}
+                      onChange={(event) => {
+                        const value = event.target.value
+                        if (isValidDateString(value)) applyPeriod(from, value)
+                      }}
+                      className="mt-1 min-h-11 w-full rounded-xl border border-line bg-paper px-2 text-[13px] font-bold text-ink"
+                    />
+                  </label>
+                </div>
+              )}
+
+              <p className="mt-2 text-[11px] font-bold text-muted-50">
+                {from && to
+                  ? from === to
+                    ? `بتشوف يوم ${dayLabel(from)}`
+                    : `بتشوف ${count(summary.days)} يوم، من ${shortDayLabel(from)} لـ ${shortDayLabel(to)}`
+                  : ''}
+              </p>
+            </div>
+
+            {error && (
+              <p className="mt-3 rounded-2xl border border-clay-500/30 bg-white px-4 py-3 text-sm font-bold text-clay-500">{error}</p>
+            )}
+
+            {loading && (
+              <p className="mt-8 text-center text-sm font-bold text-muted-50">بنجهّز الطلبات...</p>
+            )}
+
+            {!loading && (
+              <>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  <div className="rounded-2xl border border-line bg-white p-3 text-center">
+                    <p className="text-[10px] font-bold text-muted-50">طلبات</p>
+                    <p className="mt-1 font-display text-lg font-bold text-ink">{count(summary.orders)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-line bg-white p-3 text-center">
+                    <p className="text-[10px] font-bold text-muted-50">وحدات</p>
+                    <p className="mt-1 font-display text-lg font-bold text-ink">{count(summary.units)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-line bg-white p-3 text-center">
+                    <p className="text-[10px] font-bold text-muted-50">إيراد</p>
+                    <p className="mt-1 font-display text-lg font-bold text-ink">{money(summary.revenue)}</p>
+                  </div>
+                </div>
+
+                {/* The stock record: what the shop writes down at closing. */}
+                <section className="mt-3 rounded-2xl border border-line bg-white p-4">
+                  <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-ink">
+                    <Package className="h-4 w-4 text-brand-strong" aria-hidden="true" /> المنتجات المطلوبة
+                  </h2>
+                  <p className="mt-0.5 text-[11px] font-bold text-muted-50">
+                    كل منتج بالكمية اللي خرجت {from === to ? 'في اليوم ده' : 'في الفترة دي'}.
+                  </p>
+                  {products.length === 0 ? (
+                    <p className="mt-3 text-[12px] font-bold text-muted-50">مفيش طلبات في الفترة دي.</p>
+                  ) : (
+                    <>
+                      <ul className="mt-3 divide-y divide-line">
+                        {products.map((product) => (
+                          <li key={`${product.name}-${product.size}`} className="flex items-center justify-between gap-2 py-2">
+                            <span className="min-w-0">
+                              <span className="block truncate text-[13px] font-bold text-ink">{product.name}</span>
+                              <span className="block text-[11px] font-bold text-muted-50">
+                                {product.size} · {count(product.orders)} سطر · {money(product.revenue)}
+                              </span>
+                            </span>
+                            <span className="shrink-0 rounded-xl bg-brand-94b px-3 py-1 font-display text-base font-bold text-brand-strong">
+                              {count(product.quantity)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-2 border-t border-line pt-2 text-[12px] font-extrabold text-ink">
+                        إجمالي الوحدات {count(summary.units)} · {count(products.length)} منتج
+                      </p>
+                    </>
+                  )}
+                </section>
+
+                {/* The orders themselves, day by day, in the order they came in. */}
+                <section className="mt-3">
+                  <h2 className="px-1 text-sm font-extrabold text-ink">الطلبات</h2>
+                  {summary.orders === 0 ? (
+                    <p className="mt-2 rounded-2xl border border-line bg-white px-4 py-3 text-[12px] font-bold text-muted-50">مفيش طلبات في الفترة دي.</p>
+                  ) : (
+                    <div className="mt-2 space-y-3">
+                      {groups.filter((group) => group.orders.length > 0).map((group) => (
+                        <div key={group.date}>
+                          {groups.length > 1 && (
+                            <div className="mb-1.5 flex items-center justify-between px-1">
+                              <span className="text-[11px] font-extrabold text-muted-50">{dayLabel(group.date)}</span>
+                              <span className="text-[11px] font-bold text-muted-50">
+                                {count(group.orders.length)} طلب · {money(group.orders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0))}
+                              </span>
+                            </div>
+                          )}
+                          <div className="space-y-2">
+                            {group.orders.map((order) => (
+                              <article key={order.id} className="rounded-2xl border border-line bg-white p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="flex items-center gap-1.5">
+                                    <span className="font-display text-[15px] font-bold text-ink">{formatOrderTime(order.created_at)}</span>
+                                    <span className="text-[11px] font-bold text-muted-50">
+                                      {order.table_number != null ? `طاولة ${count(order.table_number)}` : 'من المنيو'}
+                                    </span>
+                                  </span>
+                                  <span className="flex items-center gap-1.5">
+                                    <span className="rounded-full bg-paper px-2 py-0.5 text-[10px] font-extrabold text-muted-50" dir="ltr">{order.display_code}</span>
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${order.status === 'completed' ? 'bg-paper text-muted-50' : 'bg-brand-94b text-brand-strong'}`}>
+                                      {ORDER_STATUS_LABELS_AR[order.status]}
+                                    </span>
+                                  </span>
+                                </div>
+                                <ul className="mt-2 space-y-1">
+                                  {order.items.map((item) => (
+                                    <li key={item.id} className="flex items-baseline justify-between gap-2 text-[12px]">
+                                      <span className="min-w-0 truncate font-bold text-ink">
+                                        {item.product_name_snapshot} <span className="text-muted-50">({item.size})</span>
+                                        {item.notes ? <span className="text-muted-50"> · {item.notes}</span> : null}
+                                      </span>
+                                      <span className="shrink-0 font-extrabold text-muted-50">× {count(item.quantity)} · {money(item.subtotal)}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                                <p className="mt-2 border-t border-line pt-2 text-[12px] font-extrabold text-ink">الإجمالي {money(order.total_amount)}</p>
+                              </article>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
