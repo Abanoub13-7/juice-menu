@@ -26,6 +26,7 @@ const CreateShopPage = lazy(() => import('./pages/CreateShopPage'))
 const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
 const PlatformShopPage = lazy(() => import('./pages/PlatformShopPage'))
+const DriverPage = lazy(() => import('./pages/DriverPage'))
 
 function PageFallback() {
   return (
@@ -63,6 +64,8 @@ export default function App() {
           </Route>
 
           {/* Account pages: one login, then the shop (or the list of shops). */}
+          {/* The driver's page: one order, no login, nothing else. */}
+          <Route path="/d/:token" element={<DriverPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/shops" element={<ShopsPage />} />
           <Route path="/shops/new" element={<CreateShopPage />} />

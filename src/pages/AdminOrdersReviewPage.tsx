@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
+import DriverLinkButton from '../components/DriverLinkButton'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL } from '../components/console'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
@@ -205,7 +206,11 @@ export default function AdminOrdersReviewPage() {
                   <span className="font-display text-lg text-[#ffcf8a]">{Number(order.total_amount)} ج.م</span>
                 </div>
 
-                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+                {(details?.channel ?? order.channel) === 'delivery' && (
+                  <DriverLinkButton orderId={order.id} status={order.status} />
+                )}
+
+                <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
                   <button
                     type="button"
                     onClick={() => void decide(order, true)}

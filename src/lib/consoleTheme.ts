@@ -31,6 +31,7 @@ export function resolveTheme(choice: ConsoleThemeChoice): 'light' | 'dark' {
 
 export function isConsolePath(path: string) {
   return /^\/s\/[^/]+\/(admin|barista)(\/|$)/.test(path) || /^\/platform(\/|$)/.test(path)
+    || /^\/d\//.test(path)
     || /^\/(login|shops|account)(\/|$)/.test(path) || /^\/(admin|barista)(\/|$)/.test(path)
 }
 

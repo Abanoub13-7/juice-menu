@@ -9,6 +9,7 @@ import { ORDER_STATUS_LABELS_AR, nextOrderStatus } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
 import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
+import DriverLinkButton from '../components/DriverLinkButton'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import { useShop, useShopPath } from '../context/ShopContext'
@@ -336,6 +337,8 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
           )}
         </div>
       )}
+
+      {channel === 'delivery' && <DriverLinkButton orderId={order.id} status={order.status} />}
 
       <div className="flex items-center justify-between mb-2">
         <StatusBadge status={order.status} />
