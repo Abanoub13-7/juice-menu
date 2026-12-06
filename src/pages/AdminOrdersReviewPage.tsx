@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import DriverLinkButton from '../components/DriverLinkButton'
+import PushSetupCard from '../components/PushSetupCard'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
@@ -35,6 +36,12 @@ export default function AdminOrdersReviewPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  // A notification tap opens this page as ?focus=<order id>. The order it names is
+  // brought into view and marked, and if it is no longer waiting the page says so
+  // instead of looking like the alert was wrong.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const focusParam = searchParams.get('focus')
+  const [focus, setFocus] = useState<{ id: string; state: 'found' | 'handled' | 'missing'; code?: string; status?: string } | null>(null)
 
   const load = useCallback(async () => {
     const fresh = await listOrders()
@@ -48,7 +55,18 @@ export default function AdminOrdersReviewPage() {
     const kept: Record<string, DeliveryOrderInfo> = {}
     for (const order of waiting) if (allInfo[order.id]) kept[order.id] = allInfo[order.id]
     setInfo(kept)
-  }, [])
+
+    if (!focusParam) setFocus(null)
+    else {
+      const target = fresh.find((order) => order.id === focusParam)
+      setFocus({
+        id: focusParam,
+        state: waiting.some((order) => order.id === focusParam) ? 'found' : target ? 'handled' : 'missing',
+        code: target?.display_code,
+        status: target?.status,
+      })
+    }
+  }, [focusParam])
 
   useEffect(() => {
     let cancelled = false
@@ -79,6 +97,24 @@ export default function AdminOrdersReviewPage() {
     void evaluate()
     return () => { cancelled = true }
   }, [shop.id, load])
+
+  // Bring the tapped order into view once it is rendered, and tell the console the
+  // person is looking at it so the chime stops instead of finishing its three rounds.
+  useEffect(() => {
+    if (focus?.state !== 'found') return
+    window.dispatchEvent(new CustomEvent('order-alert-opened', { detail: { orderId: focus.id } }))
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = window.setTimeout(() => {
+      document.getElementById(`order-${focus.id}`)?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [focus])
+
+  function clearFocus() {
+    const next = new URLSearchParams(searchParams)
+    next.delete('focus')
+    setSearchParams(next, { replace: true })
+  }
 
   async function decide(order: OrderWithItems, approve: boolean) {
     let reason = ''
@@ -139,6 +175,19 @@ export default function AdminOrdersReviewPage() {
           </div>
         )}
 
+        {focus && focus.state !== 'found' && (
+          <div className="mb-3 flex items-start justify-between gap-3 rounded-xl border border-[#8ee035]/25 bg-[#8ee035]/10 px-3 py-2 text-[12.5px] font-bold leading-6 text-[#b9ef7a]">
+            <span>
+              {focus.state === 'missing'
+                ? `مفيش طلب بالرقم ده في المحل (${focus.code ?? 'الطلب المطلوب'}). يمكن يكون اتشال.`
+                : `الطلب ${focus.code ?? ''} ${handledLabel(focus.status)} — مش بانتظار مراجعة دلوقتي.`}
+            </span>
+            <button type="button" onClick={clearFocus} aria-label="إغلاق" className="shrink-0 px-1">×</button>
+          </div>
+        )}
+
+        <PushSetupCard />
+
         {orders.length === 0 && (
           <div className={`${PANEL} text-center`}>
             <Bike className="mx-auto mb-2 h-7 w-7 text-white/30" aria-hidden="true" />
@@ -157,7 +206,11 @@ export default function AdminOrdersReviewPage() {
               ? wanted.toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
               : null
             return (
-              <article key={order.id} className={PANEL}>
+              <article
+                key={order.id}
+                id={`order-${order.id}`}
+                className={`${PANEL} transition ${focus?.state === 'found' && focus.id === order.id ? 'ring-2 ring-[#8ee035] shadow-[0_0_0_5px_rgba(142,224,53,0.16)]' : ''}`}
+              >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span dir="ltr" className="font-mono text-[13px] font-bold text-[#8ee035]">{order.display_code}</span>
                   <span className="flex items-center gap-1.5">
@@ -259,6 +312,15 @@ export default function AdminOrdersReviewPage() {
       </main>
     </div>
   )
+}
+
+/** How an order that is no longer waiting reads, in the words the console uses. */
+function handledLabel(status?: string): string {
+  if (status === 'cancelled') return 'اتلغى'
+  if (status === 'confirmed' || status === 'preparing') return 'اتأكد وراح للمطبخ'
+  if (status === 'ready') return 'جاهز للتسليم'
+  if (status === 'completed') return 'اتسلّم خلاص'
+  return 'مش بانتظار مراجعة'
 }
 
 function Message({ children }: { children: React.ReactNode }) {

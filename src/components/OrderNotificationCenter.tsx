@@ -19,26 +19,47 @@ function saveSeenOrderIds(ids: Set<string>) {
   try { scopedSet(SEEN_ORDERS_KEY, JSON.stringify([...ids].slice(-500))) } catch { /* Storage is optional. */ }
 }
 
+/**
+ * One chime: two rising pairs, triangle waves through a shared master gain.
+ * It is deliberately louder and sharper than a single soft beep, because the phone
+ * sits on a counter next to a blender and the person has to hear it over that.
+ */
 function playAlert() {
   const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!AudioContextClass) return
   const context = new AudioContextClass()
+  void context.resume?.().catch(() => undefined)
   const now = context.currentTime
-  ;[880, 1174, 1568].forEach((frequency, index) => {
+  const master = context.createGain()
+  master.gain.value = 0.95
+  master.connect(context.destination)
+  // [start offset, frequency, length] - two short rising pairs, about 0.9s in all.
+  const pattern: Array<[number, number, number]> = [
+    [0, 988, 0.16],
+    [0.18, 1319, 0.2],
+    [0.46, 988, 0.16],
+    [0.64, 1568, 0.26],
+  ]
+  for (const [offset, frequency, length] of pattern) {
     const oscillator = context.createOscillator()
     const gain = context.createGain()
-    oscillator.type = 'sine'
-    oscillator.frequency.setValueAtTime(frequency, now + index * 0.13)
-    gain.gain.setValueAtTime(0.0001, now + index * 0.13)
-    gain.gain.exponentialRampToValueAtTime(0.28, now + index * 0.13 + 0.025)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.13 + 0.22)
+    oscillator.type = 'triangle'
+    oscillator.frequency.setValueAtTime(frequency, now + offset)
+    gain.gain.setValueAtTime(0.0001, now + offset)
+    gain.gain.exponentialRampToValueAtTime(0.55, now + offset + 0.02)
+    gain.gain.setValueAtTime(0.55, now + offset + length * 0.6)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + length)
     oscillator.connect(gain)
-    gain.connect(context.destination)
-    oscillator.start(now + index * 0.13)
-    oscillator.stop(now + index * 0.13 + 0.24)
-  })
-  window.setTimeout(() => void context.close(), 1200)
+    gain.connect(master)
+    oscillator.start(now + offset)
+    oscillator.stop(now + offset + length + 0.02)
+  }
+  window.setTimeout(() => void context.close(), 1500)
 }
+
+/** How far apart the three chimes of one arrival are. Far enough to read as a
+ *  repeated alert, close enough that the whole ring lasts under four seconds. */
+const RING_GAP_MS = 1400
 
 /** True when the phone asks for less motion: the alert then arrives and leaves
  *  without travelling, instead of animating. */
@@ -77,6 +98,28 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   const pendingSounds = useRef(0)
   const orders = suppliedOrders ?? fetchedOrders
 
+  // The ring: one arrival plays the chime three times, spaced out. It stops the moment
+  // the person opens that order, swipes its alert away, or mutes the sound - a chime
+  // that keeps going after the order is on screen is noise, not an alert.
+  const ringTimers = useRef<number[]>([])
+  const ringingFor = useRef<string[]>([])
+
+  const stopRinging = useCallback(() => {
+    ringTimers.current.forEach((timer) => window.clearTimeout(timer))
+    ringTimers.current = []
+    ringingFor.current = []
+  }, [])
+
+  const ringThrice = useCallback((orderIds: string[]) => {
+    stopRinging()
+    ringingFor.current = orderIds
+    for (let index = 0; index < 3; index += 1) {
+      ringTimers.current.push(window.setTimeout(() => playAlert(), index * RING_GAP_MS))
+    }
+  }, [stopRinging])
+
+  useEffect(() => stopRinging, [stopRinging])
+
   // The preference survives page reloads; browsers still require a user gesture
   // after each page load before Web Audio can play. Unlock silently on the
   // administrator's first interaction instead of asking them to toggle sound again.
@@ -97,9 +140,8 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       setSoundReady(true)
       const count = pendingSounds.current
       pendingSounds.current = 0
-      for (let i = 0; i < Math.min(count, 8); i += 1) {
-        window.setTimeout(playAlert, (i + 1) * 450)
-      }
+      // Orders that landed while the browser still blocked audio: ring once now.
+      if (count > 0) ringThrice([])
       window.removeEventListener('pointerdown', unlockOnInteraction)
       window.removeEventListener('keydown', unlockOnInteraction)
     }
@@ -110,7 +152,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       window.removeEventListener('pointerdown', unlockOnInteraction)
       window.removeEventListener('keydown', unlockOnInteraction)
     }
-  }, [soundEnabled, soundReady])
+  }, [ringThrice, soundEnabled, soundReady])
 
   const refresh = useCallback(async () => {
     try { setFetchedOrders(await listOrders()) } catch { /* Keep the current screen usable during brief network errors. */ }
@@ -173,20 +215,18 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       return [...added, ...current].slice(0, 3)
     })
     if (soundEnabled) {
-      pendingSounds.current += freshOrders.length
-      if (soundReady) {
-        const count = pendingSounds.current
-        pendingSounds.current = 0
-        for (let i = 0; i < Math.min(count, 8); i += 1) window.setTimeout(playAlert, i * 450)
-      }
+      if (soundReady) ringThrice(freshOrders.map((order) => order.id))
+      else pendingSounds.current += freshOrders.length
     }
-  }, [orders, soundEnabled, soundReady])
+  }, [orders, ringThrice, soundEnabled, soundReady])
 
   // One tap on the speaker is the whole control: it turns the alert sound on or
   // off. Turning it on also unlocks Web Audio on the phone and plays one test
   // tone, so the next order is actually heard rather than silently dropped.
   function toggleSound() {
     if (soundEnabled) {
+      // Mute is the authority: it silences a ring that is already going.
+      stopRinging()
       setSoundEnabled(false)
       try { scopedSet(SOUND_KEY, 'off') } catch { /* Storage is optional. */ }
       pendingSounds.current = 0
@@ -198,7 +238,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     playAlert()
     const count = pendingSounds.current
     pendingSounds.current = 0
-    for (let i = 0; i < Math.min(count, 8); i += 1) window.setTimeout(playAlert, (i + 1) * 450)
+    if (count > 0) ringThrice([])
   }
 
   useEffect(() => {
@@ -208,7 +248,22 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     return () => window.clearTimeout(timer)
   }, [])
 
+  // The console announces the order it just opened, so the ring stops there instead
+  // of running out its three chimes behind an order that is already on screen.
+  useEffect(() => {
+    const onOrderOpened = (event: Event) => {
+      const orderId = (event as CustomEvent<{ orderId?: string }>).detail?.orderId
+      if (!orderId) return
+      if (ringingFor.current.length && !ringingFor.current.includes(orderId)) return
+      stopRinging()
+      setNotices((current) => current.filter((item) => item.id !== orderId && !(item.count && item.count > 1)))
+    }
+    window.addEventListener('order-alert-opened', onOrderOpened)
+    return () => window.removeEventListener('order-alert-opened', onOrderOpened)
+  }, [stopRinging])
+
   function dismissNotice(id: string) {
+    if (ringingFor.current.includes(id)) stopRinging()
     setNotices((current) => current.filter((item) => item.id !== id))
     setDismissedNotices((items) => { const next = { ...items }; delete next[id]; return next })
   }
