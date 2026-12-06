@@ -34,7 +34,7 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
   // link, which has no table. There is no switch between them, so a stale table
   // session can never decide the channel behind the guest's back.
   const delivering = Boolean(delivery?.enabled)
-  const mode: 'table' | 'delivery' = tableSession ? 'table' : 'delivery'
+  const mode: 'table' | 'delivery' = tableSession || !delivering ? 'table' : 'delivery'
 
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
