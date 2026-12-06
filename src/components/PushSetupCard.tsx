@@ -47,7 +47,7 @@ export default function PushSetupCard() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-extrabold text-white">تنبيهات الطلبات على الموبايل</p>
-          <p className={`mt-1 text-[12px] font-bold leading-6 ${blocked ? 'text-[#ffcf8a]' : 'text-white/55'}`}>
+          <p className={`mt-1 text-[12px] font-bold leading-6 ${blocked ? 'text-[#ffcf8a]' : 'text-white/50'}`}>
             {PUSH_MESSAGES_AR[state]}
           </p>
           {error && <p className="mt-1 text-[12px] font-bold leading-6 text-[#ff9f1c]">{error}</p>}
