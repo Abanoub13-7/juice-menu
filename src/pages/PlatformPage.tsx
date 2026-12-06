@@ -234,7 +234,7 @@ export default function PlatformPage() {
         <section className="mb-4 rounded-3xl border border-[#e8e0d2] bg-white p-4 shadow-sm">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 className="font-display text-base font-bold">النهارده</h2>
-            <span className="text-[11px] text-[#8a9187]">من نص الليل بتوقيت القاهرة</span>
+            <span className="text-[11px] text-[#8a9187]">من ٦ الصبح بتوقيت القاهرة</span>
           </div>
           <div className={`grid gap-2 text-center ${full ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <div className="rounded-2xl bg-[#f5f0e4] px-2 py-3">

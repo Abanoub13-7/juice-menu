@@ -494,7 +494,7 @@ export default function PlatformShopPage() {
         )}
         {error && <p className="mb-4 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
 
-        <Section title="الإحصائيات" hint="من نص الليل بتوقيت القاهرة">
+        <Section title="الإحصائيات" hint="من ٦ الصبح بتوقيت القاهرة">
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-[#f5f0e4] px-3 py-2.5">
               <p className="text-[10px] text-[#687268]">طلبات النهارده</p>
@@ -529,10 +529,13 @@ export default function PlatformShopPage() {
           {stats && stats.by_day.length > 0 && (
             <div className="mt-4">
               <div className="mb-2 flex items-baseline justify-between gap-3">
-                <p className="text-[11px] font-bold text-[#20352a]">آخر ١٤ يوم</p>
+                <p className="text-[11px] font-bold text-[#20352a]">
+                  آخر ١٤ يوم
+                  <span className="ms-1 font-normal text-[#8a9187]">من {dayMonth(stats.by_day.slice(-14)[0].day)} لـ {dayMonth(stats.by_day.slice(-14).slice(-1)[0].day)}</span>
+                </p>
                 <span className="text-[10px] text-[#687268]">{count(stats.orders_30d)} طلب في ٣٠ يوم · {money(stats.revenue_30d)}</span>
               </div>
-              <div className="flex h-24 items-end justify-between gap-1">
+              <div className="flex h-24 items-end justify-between gap-1 pe-0.5">
                 {stats.by_day.slice(-14).map((point) => (
                   <div key={point.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
                     <div
