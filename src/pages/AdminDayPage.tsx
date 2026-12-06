@@ -115,7 +115,6 @@ export default function AdminDayPage() {
     const clipped = daysBetween(lo, hi).length > MAX_SPAN_DAYS ? addDaysToDateString(hi, -(MAX_SPAN_DAYS - 1)) : lo
     setFrom(clipped)
     setTo(hi)
-    setPicking(clipped === hi ? 'day' : 'range')
   }, [params, today])
 
   useEffect(() => {
@@ -210,9 +209,9 @@ export default function AdminDayPage() {
             {/* The period: three presets he uses at closing, then any day or any stretch. */}
             <div className="mt-4 rounded-2xl border border-line bg-white p-3">
               <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={() => applyPeriod(today, today)} className={chip(isToday)}>النهارده</button>
-                <button type="button" onClick={() => applyPeriod(addDaysToDateString(today, -1), addDaysToDateString(today, -1))} className={chip(isYesterday)}>امبارح</button>
-                <button type="button" onClick={() => applyPeriod(addDaysToDateString(today, -6), today)} className={chip(isWeek)}>آخر ٧ أيام</button>
+                <button type="button" onClick={() => { setPicking('none'); applyPeriod(today, today) }} className={chip(isToday && picking === 'none')}>النهارده</button>
+                <button type="button" onClick={() => { setPicking('none'); applyPeriod(addDaysToDateString(today, -1), addDaysToDateString(today, -1)) }} className={chip(isYesterday && picking === 'none')}>امبارح</button>
+                <button type="button" onClick={() => { setPicking('none'); applyPeriod(addDaysToDateString(today, -6), today) }} className={chip(isWeek && picking === 'none')}>آخر ٧ أيام</button>
                 <button type="button" onClick={() => setPicking('day')} className={chip(picking === 'day')}>يوم معيّن</button>
                 <button type="button" onClick={() => setPicking('range')} className={chip(picking === 'range')}>من يوم ليوم</button>
               </div>
