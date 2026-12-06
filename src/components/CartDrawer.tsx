@@ -4,7 +4,7 @@ import { useShopPath } from '../context/ShopContext'
 import { MapPin, Minus, Plus, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { createOrder, OrderError } from '../lib/orders'
-import { DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, placeDeliveryOrder, type DeliveryLocation, type PublicDelivery } from '../lib/delivery'
+import { distanceKm, DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, placeDeliveryOrder, type DeliveryLocation, type PublicDelivery } from '../lib/delivery'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
@@ -52,8 +52,18 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const L = (ar: string, en: string) => (lang === 'en' ? en : ar)
   const areas = delivery?.areas ?? []
   const area = areas.find((item) => item.id === areaId) ?? null
-  // A shared pin decides the band on the server, so the page stops guessing a fee.
-  const fee = mode === 'delivery' && !location ? Number(area?.fee ?? 0) : 0
+  // The server prices a shared pin from the shop's own point. The cart has to show
+  // that same band and fee before the guest sends, not a guessed one, or the total
+  // on screen and the total charged disagree.
+  const pinKm = location && delivery?.latitude != null && delivery?.longitude != null
+    ? distanceKm({ lat: delivery.latitude, lng: delivery.longitude }, location)
+    : null
+  const pinBand = pinKm == null ? null : [...areas]
+    .filter((item) => Number(item.radius_km ?? 0) > 0)
+    .sort((a, b) => Number(a.radius_km) - Number(b.radius_km))
+    .find((item) => pinKm <= Number(item.radius_km)) ?? null
+  const outsideRange = mode === 'delivery' && pinKm != null && !pinBand
+  const fee = mode === 'delivery' ? Number((location ? pinBand?.fee : area?.fee) ?? 0) : 0
   const minimum = Number(delivery?.minimum ?? 0)
   const total = subtotal + fee
   const belowMinimum = mode === 'delivery' && total < minimum
@@ -96,6 +106,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       }
       if (address.trim().length < 5) return setError(L('اكتب العنوان بالتفصيل', 'Enter the full address'))
       if (!areaId && !location) return setError(L('اختار المنطقة أو ابعت مكانك', 'Choose your area or share your pin'))
+      if (outsideRange) return setError(L('العنوان ده بره نطاق التوصيل', 'This address is outside the delivery range'))
       if (belowMinimum) return setError(L('الطلب أقل من الحد الأدنى للتوصيل', 'Order is below the delivery minimum'))
       if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
       if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
@@ -137,7 +148,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     }
   }
 
-  const canSubmit = !submitting && isSupabaseConfigured && (mode === 'delivery' ? openNow : Boolean(tableSession))
+  const canSubmit = !submitting && !outsideRange && isSupabaseConfigured && (mode === 'delivery' ? openNow : Boolean(tableSession))
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('cartReview')} className="fixed inset-0 z-40 flex flex-col justify-end bg-ink/45 sm:items-center sm:justify-center sm:p-6">
@@ -308,9 +319,15 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             {locError && <p className="text-[11px] font-bold text-clay-500">{locError}</p>}
 
             {location ? (
-              <p className="rounded-xl bg-brand-94 px-3 py-2 text-[11.5px] font-bold text-brand-strong">
-                {L('المنطقة وأجرة التوصيل بتتحدد من مكانك', 'Your band and delivery fee come from your pin')}
-              </p>
+              outsideRange ? (
+                <p className="rounded-xl bg-clay-500/15 px-3 py-2 text-[11.5px] font-bold text-clay-500">
+                  {L('العنوان ده بره نطاق التوصيل، كلّم المحل', 'This address is outside the delivery range. Please call the shop.')}
+                </p>
+              ) : (
+                <p className="rounded-xl bg-brand-94 px-3 py-2 text-[11.5px] font-bold text-brand-strong">
+                  {pinKm != null ? `${pinKm.toFixed(1)} ${L('كم', 'km')} · ${money(fee)}` : L('المنطقة وأجرة التوصيل بتتحدد من مكانك', 'Your band and delivery fee come from your pin')}
+                </p>
+              )
             ) : (
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('المنطقة', 'Area')}</span>
@@ -389,8 +406,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           </div>
           {mode === 'delivery' && (
             <div className="mb-1 flex items-center justify-between text-[13px] text-muted-50">
-              <span>{L('التوصيل', 'Delivery')}{area && !location ? ' · ' + area.name : ''}</span>
-              <span>{location ? L('من مكانك', 'from your pin') : area ? money(fee) : '—'}</span>
+              <span>{L('التوصيل', 'Delivery')}{location ? (pinBand ? ' · ' + pinBand.name : '') : area ? ' · ' + area.name : ''}</span>
+              <span>{location ? (outsideRange ? L('بره النطاق', 'out of range') : money(fee)) : area ? money(fee) : '—'}</span>
             </div>
           )}
           <div className="mb-2 flex items-center justify-between">
