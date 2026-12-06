@@ -26,6 +26,8 @@ import {
   rememberTableSession,
   storedTableSession,
   tableFromSearch,
+  isTableVisit,
+  markTableVisit,
   tableSessionStatus,
   type TableSession,
   TableError,
@@ -102,6 +104,9 @@ export default function MenuPage() {
 
     async function resolveTable() {
       if (scanned) {
+        // This tab arrived from a table's own code, so the visit is that table's
+        // from here on, including after a trip to the order page and back.
+        markTableVisit()
         try {
           const session = await openTableSession(scanned)
           if (cancelled) return
@@ -119,10 +124,12 @@ export default function MenuPage() {
         }
         return
       }
-      // No table in the link: keep the visit this phone already opened, as long as
-      // the shop has not closed it since.
+      // No table in the link. A plain shop link is delivery and browsing only, so
+      // it carries nothing about tables: the only visit it continues is one this
+      // tab opened from a table's code a moment ago, not a session left behind by
+      // an earlier scan. Anything else stays out of the cart and out of the header.
       const stored = storedTableSession()
-      if (!stored) return
+      if (!stored || !isTableVisit()) return
       const status = await tableSessionStatus(stored.session_id)
       if (cancelled) return
       if (status === 'open') setTableSession(stored)

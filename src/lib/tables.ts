@@ -138,6 +138,18 @@ export function forgetTableSession(): void {
 }
 
 /** The table number in the scanned link, or null for the plain menu link. */
+const VISIT_KEY = 'juice-menu-table-visit'
+
+/** Marks this browser tab as one that arrived from a table's code. A plain shop
+ *  link never sets it, so it never inherits a table left open by an earlier scan. */
+export function markTableVisit(): void {
+  try { window.sessionStorage.setItem(VISIT_KEY, '1') } catch { /* private mode */ }
+}
+
+export function isTableVisit(): boolean {
+  try { return window.sessionStorage.getItem(VISIT_KEY) === '1' } catch { return false }
+}
+
 export function tableFromSearch(search: string): number | null {
   const value = new URLSearchParams(search).get('table')
   if (!value) return null
