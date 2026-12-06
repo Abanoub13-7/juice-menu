@@ -361,59 +361,66 @@ export default function AdminDeliveryPage() {
         </Card>
 
         <Card title="المناطق وأجرة التوصيل" hint="كل منطقة ليها أجرتها. الأجرة دي اللي بتتضاف على الطلب.">
-          <div className="mb-1 grid grid-cols-[minmax(0,1fr)_64px_64px_auto_auto] gap-1.5 px-2 text-[10.5px] font-bold text-[#9aa39a]">
-            <span>المنطقة</span><span className="text-center">الأجرة</span><span className="text-center">لحد كم</span><span>متاحة</span><span />
-          </div>
           <div className="flex flex-col gap-2">
             {areas.length === 0 && <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-[#7c847b]">مفيش مناطق لسه. ضيف منطقة عشان التوصيل يشتغل.</p>}
             {areas.map((area) => (
-              <div key={area.id} className="grid grid-cols-[minmax(0,1fr)_64px_64px_auto_auto] items-center gap-1.5 rounded-xl border border-[#eee7da] bg-white p-2">
-                <input
-                  value={area.name}
-                  onChange={(event) => updateArea(area.id, { name: event.target.value })}
-                  placeholder="اسم المنطقة"
-                  aria-label="اسم المنطقة"
-                  className="h-10 w-full rounded-lg border border-[#e5ded1] px-2 text-[13px] font-bold outline-none focus:border-[#2f805e]"
-                />
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.5"
-                  value={area.fee}
-                  onChange={(event) => updateArea(area.id, { fee: Number(event.target.value) })}
-                  aria-label={`أجرة ${area.name || 'المنطقة'}`}
-                  className="h-10 w-full rounded-lg border border-[#e5ded1] px-2 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]"
-                />
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.5"
-                  value={area.radius_km ?? ''}
-                  onChange={(event) => updateArea(area.id, { radius_km: event.target.value === '' ? null : Number(event.target.value) })}
-                  placeholder="كم"
-                  aria-label={`بعد ${area.name || 'المنطقة'} بالكيلومتر`}
-                  className="h-10 w-full rounded-lg border border-[#e5ded1] px-1 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]"
-                />
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={area.active !== false}
-                  aria-label={`${area.name || 'المنطقة'} متاحة`}
-                  onClick={() => updateArea(area.id, { active: area.active === false })}
-                  className={`h-7 w-11 shrink-0 rounded-full border p-0.5 transition ${area.active === false ? 'border-[#e5ded1] bg-[#eee7da]' : 'border-[#cfe6d8] bg-[#2f805e]'}`}
-                >
-                  <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition ${area.active === false ? 'translate-x-0' : '-translate-x-4'}`} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeArea(area.id)}
-                  aria-label={`حذف ${area.name || 'المنطقة'}`}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-[#c5683e] active:scale-90"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+              <div key={area.id} className="rounded-xl border border-[#eee7da] bg-white p-2">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    value={area.name}
+                    onChange={(event) => updateArea(area.id, { name: event.target.value })}
+                    placeholder="اسم المنطقة"
+                    aria-label="اسم المنطقة"
+                    className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5ded1] px-2 text-[13px] font-bold outline-none focus:border-[#2f805e]"
+                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={area.active !== false}
+                    aria-label={`${area.name || 'المنطقة'} متاحة`}
+                    onClick={() => updateArea(area.id, { active: area.active === false })}
+                    className={`h-7 w-11 shrink-0 rounded-full border p-0.5 transition ${area.active === false ? 'border-[#e5ded1] bg-[#eee7da]' : 'border-[#cfe6d8] bg-[#2f805e]'}`}
+                  >
+                    <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition ${area.active === false ? 'translate-x-0' : '-translate-x-4'}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeArea(area.id)}
+                    aria-label={`حذف ${area.name || 'المنطقة'}`}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#c5683e] active:scale-90"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                  <label className="flex items-center gap-1.5 rounded-lg bg-[#fcfbf7] px-2 py-1">
+                    <span className="shrink-0 text-[11px] font-bold text-[#667367]">الأجرة</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.5"
+                      value={area.fee}
+                      onChange={(event) => updateArea(area.id, { fee: Number(event.target.value) })}
+                      aria-label={`أجرة ${area.name || 'المنطقة'}`}
+                      className="h-8 min-w-0 flex-1 rounded-md border border-[#e5ded1] px-1.5 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 rounded-lg bg-[#fcfbf7] px-2 py-1">
+                    <span className="shrink-0 text-[11px] font-bold text-[#667367]">لحد كم</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.5"
+                      value={area.radius_km ?? ''}
+                      onChange={(event) => updateArea(area.id, { radius_km: event.target.value === '' ? null : Number(event.target.value) })}
+                      placeholder="—"
+                      aria-label={`بعد ${area.name || 'المنطقة'} بالكيلومتر`}
+                      className="h-8 min-w-0 flex-1 rounded-md border border-[#e5ded1] px-1.5 text-center text-[13px] font-bold outline-none focus:border-[#2f805e]"
+                    />
+                  </label>
+                </div>
               </div>
             ))}
           </div>
