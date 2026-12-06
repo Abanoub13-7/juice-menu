@@ -24,6 +24,7 @@ export default function AdminTablesPage() {
   const navigate = useNavigate()
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState<ShopRole | null>(null)
+  const [canManage, setCanManage] = useState(false)
   const [tables, setTables] = useState<ShopTable[]>([])
   /** Each table's own code token, so the printed card carries the token and not the number. */
   const [tokens, setTokens] = useState<Record<string, string>>({})
@@ -69,7 +70,8 @@ export default function AdminTablesPage() {
       const effective: ShopRole | null = access.role ?? (access.platformAdmin ? 'owner' : null)
       setRole(effective)
       setChecking(false)
-      if (effective === 'owner' || effective === 'admin') await refresh()
+      setCanManage(access.canManage)
+      if (access.canManage) await refresh()
       else setLoading(false)
     }
     void evaluate()
@@ -143,7 +145,7 @@ export default function AdminTablesPage() {
 
   if (checking) return <div className="min-h-screen bg-[#07170f]"><StaffNav /><p className="px-4 py-10 text-center text-sm font-bold text-white/60">جارٍ التحقق…</p></div>
 
-  const manager = role === 'owner' || role === 'admin'
+  const manager = canManage
 
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>

@@ -16,6 +16,7 @@ export default function StaffPage() {
   const navigate = useNavigate()
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState<ShopRole | null>(null)
+  const [canManage, setCanManage] = useState(false)
   const [members, setMembers] = useState<StaffMember[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -55,7 +56,8 @@ export default function StaffPage() {
       const effective: ShopRole | null = access.role ?? (access.platformAdmin ? 'owner' : null)
       setRole(effective)
       setChecking(false)
-      if (effective === 'owner' || effective === 'admin') await refresh()
+      setCanManage(access.canManage)
+      if (access.canManage) await refresh()
       else setLoading(false)
     }
     void evaluate()
@@ -107,7 +109,7 @@ export default function StaffPage() {
 
   if (checking) return <div className="min-h-[60vh] bg-[#07170f] px-4 py-10 text-sm text-[rgba(238,246,234,0.6)]">جارٍ التحميل...</div>
 
-  if (role !== 'owner' && role !== 'admin') {
+  if (!canManage) {
     return (
       <div className="min-h-[60vh] bg-[#07170f] px-4 py-10 text-center text-[#eef6ea]">
         <p className="font-display text-xl font-bold">الصفحة دي لصاحب المحل أو المدير</p>

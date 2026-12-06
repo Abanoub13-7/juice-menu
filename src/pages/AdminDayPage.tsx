@@ -72,6 +72,7 @@ export default function AdminDayPage() {
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState<ShopRole | null>(null)
   const [admin, setAdmin] = useState(false)
+  const [canManage, setCanManage] = useState(false)
   const [groups, setGroups] = useState<DayGroup[]>([])
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -126,6 +127,7 @@ export default function AdminDayPage() {
       if (cancelled) return
       setRole(access.role)
       setAdmin(access.platformAdmin)
+      setCanManage(access.canManage)
       setChecking(false)
     }
     void evaluate()
@@ -175,7 +177,7 @@ export default function AdminDayPage() {
     return <div className="flex min-h-screen items-center justify-center bg-white/[0.06] px-6 text-center text-[#9fb8a8]">جارِ التحقق من الدخول...</div>
   }
 
-  const manager = role === 'owner' || role === 'admin' || admin
+  const manager = canManage
   const isToday = from === today && to === today
   const isYesterday = from === addDaysToDateString(today, -1) && to === addDaysToDateString(today, -1)
   const isWeek = from === addDaysToDateString(today, -6) && to === today

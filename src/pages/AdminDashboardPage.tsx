@@ -71,6 +71,8 @@ export default function AdminDashboardPage() {
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState<ShopRole | null>(null)
   const [admin, setAdmin] = useState(false)
+  // One answer for every page: shopAccess().canManage already counts a platform admin.
+  const [canManage, setCanManage] = useState(false)
   const [days, setDays] = useState<DaySlice[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
   const [loading, setLoading] = useState(true)
@@ -108,8 +110,9 @@ export default function AdminDashboardPage() {
       if (cancelled) return
       setRole(access.role)
       setAdmin(access.platformAdmin)
+      setCanManage(access.canManage)
       setChecking(false)
-      if (access.role === 'owner' || access.role === 'admin' || access.platformAdmin) void load()
+      if (access.canManage) void load()
       else setLoading(false)
     }
     void evaluate()
@@ -193,7 +196,7 @@ export default function AdminDashboardPage() {
     return <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-white/60">جارِ التحقق من الدخول...</div>
   }
 
-  const manager = role === 'owner' || role === 'admin' || admin
+  const manager = canManage
 
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
