@@ -40,7 +40,7 @@ export default function PushToggle({ className = '' }: { className?: string }) {
   }, [busy, state])
 
   const on = state === 'subscribed'
-  const label = on ? 'تنبيهات الطلبات: شغّالة' : 'تنبيهات الطلبات: مقفولة'
+  const label = state === 'checking' ? 'تنبيهات الطلبات: بنتأكد' : on ? 'تنبيهات الطلبات: شغّالة' : 'تنبيهات الطلبات: مقفولة'
 
   return (
     <>

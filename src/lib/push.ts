@@ -81,8 +81,12 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
  */
 async function currentSubscription(): Promise<PushSubscription | null> {
   const existing = await navigator.serviceWorker.getRegistration('/')
-  const found = await existing?.pushManager.getSubscription()
+  // No worker at all: this browser has never subscribed here, so the answer is
+  // already known and the control does not have to wait for anything.
+  if (!existing) return null
+  const found = await existing.pushManager.getSubscription()
   if (found) return found
+  // A worker that is installing or waiting: wait for it to take over, then ask again.
   const ready = await withTimeout(navigator.serviceWorker.ready, 4000)
   if (!ready) return null
   return ready.pushManager.getSubscription()
