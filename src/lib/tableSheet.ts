@@ -7,7 +7,7 @@
  * downloads, because the print dialog on his phone ignores the page box and
  * would print at whatever size it likes.
  *
- * The code itself carries the shop and the table number only. Nothing on the
+ * The code itself carries the shop and the table's own token. Nothing on the
  * card changes when the table closes, so the sheet is printed once.
  */
 import QRCode from 'qrcode'
@@ -31,12 +31,15 @@ export interface TableSheetInput {
   /** The shop's logo: large and softened behind the card, when it loads. */
   logoUrl?: string | null
   tables: number[]
+  /** Each table's own code token, keyed by table number: the card carries the token,
+   *  not the number, so a stranger cannot guess their way onto a table. */
+  tokens?: Record<string, string>
   /** Where the codes point. Defaults to this browser's own origin. */
   origin?: string
 }
 
-function tableUrl(origin: string, slug: string, table: number): string {
-  return `${origin}/s/${slug}?table=${table}`
+function tableUrl(origin: string, slug: string, token: string): string {
+  return `${origin}/s/${slug}?t=${token}`
 }
 
 function loadImage(src: string, anonymous: boolean): Promise<HTMLImageElement> {
@@ -287,7 +290,8 @@ export async function renderTableSheetPages(input: TableSheetInput): Promise<str
 
   const pages: string[] = []
   for (const table of tables) {
-    const dataUrl = await QRCode.toDataURL(tableUrl(origin, input.slug, table), {
+    const token = input.tokens?.[String(table)] ?? ''
+    const dataUrl = await QRCode.toDataURL(tableUrl(origin, input.slug, token), {
       margin: 1,
       width: 1200,
       errorCorrectionLevel: 'M',

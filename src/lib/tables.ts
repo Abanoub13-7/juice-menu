@@ -80,6 +80,24 @@ export async function closeTable(tableNumber: number, shopId = getActiveShopId()
  * and it can only join: a table nobody opened refuses here, which is what makes
  * closing a table actually stop the code from taking orders.
  */
+export async function openTableSessionByToken(token: string): Promise<TableSession> {
+  const { data, error } = await requireClient().rpc('open_table_session_by_token', { p_token: token })
+  if (error || !data) {
+    if (error?.message?.includes('Table is closed')) {
+      throw new TableError('الطاولة مقفولة، كلّم الكاشير من فضلك', error.message, 'table-closed')
+    }
+    throw new TableError('الكود مش مقروء، كلّم الكاشير من فضلك', error?.message)
+  }
+  return data as TableSession
+}
+
+/** Each table's own code token, for printing the cards. Staff only. */
+export async function listTableTokens(shopId = getActiveShopId()): Promise<{ table_number: number; access_token: string }[]> {
+  const { data, error } = await requireClient().rpc('admin_table_tokens', { p_shop_id: shopId })
+  if (error) throw new TableError('تعذر تحميل أكواد الطاولات', error.message)
+  return (data ?? []) as { table_number: number; access_token: string }[]
+}
+
 export async function openTableSession(tableNumber: number, shopId = getActiveShopId()): Promise<TableSession> {
   const { data, error } = await requireClient().rpc('open_table_session', { p_shop_id: shopId, p_table_number: tableNumber })
   if (error || !data) {
@@ -148,6 +166,12 @@ export function markTableVisit(): void {
 
 export function isTableVisit(): boolean {
   try { return window.sessionStorage.getItem(VISIT_KEY) === '1' } catch { return false }
+}
+
+/** The code on a table's card: the table's own token, never the table number. */
+export function tableTokenFromSearch(search: string): string | null {
+  const value = new URLSearchParams(search).get('t')
+  return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null
 }
 
 export function tableFromSearch(search: string): number | null {

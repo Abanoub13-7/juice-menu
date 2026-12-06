@@ -23,7 +23,8 @@ import { nextDeliveryOpening } from '../lib/deliveryHours'
 import { useLocation } from 'react-router-dom'
 import {
   forgetTableSession,
-  openTableSession,
+  openTableSessionByToken,
+  tableTokenFromSearch,
   rememberTableSession,
   storedTableSession,
   tableFromSearch,
@@ -54,9 +55,11 @@ export default function MenuPage() {
   const [tableSession, setTableSession] = useState<TableSession | null>(() => storedTableSession())
   // A menu reached from a table's code is that table's menu, even while the table
   // is closed: it offers no delivery, because delivery is the plain link's job.
-  const tableMenu = Boolean(tableFromSearch(location.search)) || isTableVisit()
+  const tableMenu = Boolean(tableTokenFromSearch(location.search)) || isTableVisit()
   const [tableClosed, setTableClosed] = useState(false)
   const [tableRefused, setTableRefused] = useState(false)
+  /** An old card carried the table number. The number stopped being a key. */
+  const [legacyCode, setLegacyCode] = useState(false)
   // The shop's delivery settings, read once per shop. A shop that does not deliver,
   // or a database without the delivery columns yet, simply gets null here.
   const [delivery, setDelivery] = useState<PublicDelivery | null>(null)
@@ -107,14 +110,21 @@ export default function MenuPage() {
   useEffect(() => {
     let cancelled = false
     const scanned = tableFromSearch(location.search)
+    const token = tableTokenFromSearch(location.search)
 
     async function resolveTable() {
-      if (scanned) {
-        // This tab arrived from a table's own code, so the visit is that table's
+      if (!token && scanned) {
+        // The old cards pointed at ?table=<number>. A number is not a key any more,
+        // so this says what to do instead of failing like a broken link.
+        setLegacyCode(true)
+        return
+      }
+      if (token) {
+        // This tab arrived from a table's own card, so the visit is that table's
         // from here on, including after a trip to the order page and back.
         markTableVisit()
         try {
-          const session = await openTableSession(scanned)
+          const session = await openTableSessionByToken(token)
           if (cancelled) return
           rememberTableSession(session)
           setTableSession(session)
@@ -201,14 +211,14 @@ export default function MenuPage() {
 
       {/* A closed table says its piece in one small line: it is a note about this table,
           not a banner, and it must not push the menu down or reach under the sticky bars. */}
-      {(tableClosed || tableRefused) && !tableSession && (
+      {(tableClosed || tableRefused || legacyCode) && !tableSession && (
         <div className="mx-auto w-full max-w-6xl px-4 pt-2 sm:px-6">
           <p
             role="status"
             className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold leading-4 text-amber-900"
           >
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600" aria-hidden="true" />
-            <span className="min-w-0 truncate">{t('tableClosedShort')}</span>
+            <span className="min-w-0 truncate">{legacyCode ? 'الكود ده قديم، امسح الكود الجديد من الطاولة' : t('tableClosedShort')}</span>
           </p>
         </div>
       )}

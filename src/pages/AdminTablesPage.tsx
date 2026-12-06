@@ -7,7 +7,7 @@ import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { closeTable, listTables, setTableCount, staffOpenTable, TableError, type ShopTable } from '../lib/tables'
+import { closeTable, listTableTokens, listTables, setTableCount, staffOpenTable, TableError, type ShopTable } from '../lib/tables'
 import { downloadTableSheet } from '../lib/tableSheet'
 
 /**
@@ -24,6 +24,8 @@ export default function AdminTablesPage() {
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState<ShopRole | null>(null)
   const [tables, setTables] = useState<ShopTable[]>([])
+  /** Each table's own code token, so the printed card carries the token and not the number. */
+  const [tokens, setTokens] = useState<Record<string, string>>({})
   const [count, setCount] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -36,6 +38,8 @@ export default function AdminTablesPage() {
     try {
       const rows = await listTables(shop.id)
       setTables(rows)
+      const tokenRows = await listTableTokens(shop.id)
+      setTokens(Object.fromEntries(tokenRows.map((row) => [String(row.table_number), row.access_token])))
       setCount((current) => (current === '' ? String(rows.length) : current))
       setError(null)
     } catch (err) {
@@ -106,6 +110,7 @@ export default function AdminTablesPage() {
         brandColor: shop.brand_color,
         logoUrl: shop.logo_url,
         tables: tables.map((table) => table.table_number),
+        tokens,
       })
     } catch {
       setError('تعذر تجهيز ورقة الطاولات')
