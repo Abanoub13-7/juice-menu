@@ -1,0 +1,12 @@
+<!doctype html>
+<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>notice test</title></head>
+<body style="background:#123"><div id="root"></div>
+<script type="module">
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import '/src/index.css'
+import OrderNotificationCenter from '/src/components/OrderNotificationCenter.tsx'
+const orders = [{ id: 'order-test-1', display_code: 'CD-TEST1', created_at: new Date().toISOString(), total_amount: 25, table_number: 3, status: 'new', items: [], shop_id: 'alharam' }]
+createRoot(document.getElementById('root')).render(React.createElement(OrderNotificationCenter, { orders }))
+window.__ready = true
+</script></body></html>

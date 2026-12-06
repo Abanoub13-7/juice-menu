@@ -4,11 +4,23 @@ import { useShopPath } from '../context/ShopContext'
 import { MapPin, Minus, Plus, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { createOrder, OrderError } from '../lib/orders'
-import { DeliveryError, placeDeliveryOrder, type DeliveryLocation, type PublicDelivery } from '../lib/delivery'
+import { DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, placeDeliveryOrder, type DeliveryLocation, type PublicDelivery } from '../lib/delivery'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
 import type { TableSession } from '../lib/tables'
+
+const CART_MODE_KEY = 'juice-menu-cart-mode'
+
+/** The way the guest last chose to send, so reopening the cart keeps their answer. */
+function readCartMode(): 'table' | 'delivery' | null {
+  try {
+    const stored = window.sessionStorage.getItem(CART_MODE_KEY)
+    return stored === 'table' || stored === 'delivery' ? stored : null
+  } catch {
+    return null
+  }
+}
 
 interface CartDrawerProps {
   onClose: () => void
@@ -30,12 +42,24 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
   const { t, tf, money, lang, pick } = useLanguage()
 
   // Which way this order leaves the shop. A guest at a table starts on the table;
-  // a guest on the plain link starts on delivery when the shop delivers.
+  // a guest on the plain link starts on delivery when the shop delivers. The
+  // choice sticks for the visit: closing and reopening the cart must not quietly
+  // put a table back on an order the guest already chose to send as delivery.
   const delivering = Boolean(delivery?.enabled)
-  const [mode, setMode] = useState<'table' | 'delivery'>(delivering && !tableSession ? 'delivery' : 'table')
+  const [mode, setModeState] = useState<'table' | 'delivery'>(() => {
+    const stored = readCartMode()
+    if (stored === 'delivery' && delivering) return 'delivery'
+    if (stored === 'table' && tableSession) return 'table'
+    return delivering && !tableSession ? 'delivery' : 'table'
+  })
+  const setMode = (next: 'table' | 'delivery') => {
+    setModeState(next)
+    try { window.sessionStorage.setItem(CART_MODE_KEY, next) } catch { /* private mode */ }
+  }
 
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [phoneTouched, setPhoneTouched] = useState(false)
   const [address, setAddress] = useState('')
   const [areaId, setAreaId] = useState(delivery?.areas?.[0]?.id ?? '')
   const [payment, setPayment] = useState<'cash' | 'vodafone_cash'>(delivery?.payment_cash === false ? 'vodafone_cash' : 'cash')
@@ -51,6 +75,7 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
   const minimum = Number(delivery?.minimum ?? 0)
   const total = subtotal + fee
   const belowMinimum = mode === 'delivery' && total < minimum
+  const phoneOk = isEgyptianMobile(phone)
   const openNow = delivery?.today?.open_now !== false
   const cashOk = delivery?.payment_cash !== false
   const vodafoneOk = delivery?.payment_vodafone === true
@@ -81,7 +106,10 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
 
     if (mode === 'delivery') {
       if (name.trim().length < 2) return setError(L('اكتب اسمك', 'Enter your name'))
-      if (!/^[0-9+ ]{7,24}$/.test(phone.trim())) return setError(L('رقم الموبايل مش مظبوط', 'Enter a valid phone number'))
+      if (!phoneOk) {
+        setPhoneTouched(true)
+        return setError(L('راجع رقم الموبايل', 'Check the phone number'))
+      }
       if (address.trim().length < 5) return setError(L('اكتب العنوان بالتفصيل', 'Enter the full address'))
       if (!areaId && !location) return setError(L('اختار المنطقة أو ابعت مكانك', 'Choose your area or share your pin'))
       if (belowMinimum) return setError(L('الطلب أقل من الحد الأدنى للتوصيل', 'Order is below the delivery minimum'))
@@ -96,7 +124,7 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
         const order = await placeDeliveryOrder({
           lines,
           name,
-          phone,
+          phone: normalizeEgyptianMobile(phone),
           address,
           areaId,
           payment,
@@ -234,7 +262,21 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('الموبايل', 'Phone')}</span>
-              <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" dir="ltr" autoComplete="tel" className="h-11 rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink outline-none focus:border-brand" />
+              <input
+                value={phone}
+                onChange={(event) => { setPhone(event.target.value); setPhoneTouched(true) }}
+                onBlur={() => setPhoneTouched(true)}
+                inputMode="tel"
+                dir="ltr"
+                autoComplete="tel"
+                aria-invalid={phoneTouched && !phoneOk}
+                className={'h-11 rounded-xl border bg-white px-3 text-sm font-bold text-ink outline-none ' + (phoneTouched && !phoneOk ? 'border-clay-500 focus:border-clay-500' : 'border-line focus:border-brand')}
+              />
+              {phoneTouched && !phoneOk && (
+                <span role="alert" className="text-[11.5px] font-bold leading-5 text-clay-500">
+                  {L('رقم الموبايل مش مظبوط — 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015', 'Enter a valid Egyptian mobile: 11 digits starting 010, 011, 012 or 015')}
+                </span>
+              )}
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('العنوان بالتفصيل', 'Full address')}</span>
@@ -327,13 +369,20 @@ export default function CartDrawer({ onClose, tableSession, delivery }: CartDraw
           )}
 
           {delivering && tableSession && (
-            <div className="mb-2 grid grid-cols-2 gap-1.5 rounded-full bg-paper-97 p-1">
+            <div className="mb-2">
+            <div className="grid grid-cols-2 gap-1.5 rounded-full bg-paper-97 p-1">
               <button type="button" onClick={() => setMode('table')} aria-pressed={mode === 'table'} className={'min-h-9 rounded-full text-[12.5px] font-bold ' + (mode === 'table' ? 'bg-white text-ink shadow-sm' : 'text-muted')}>
                 {L('على الطاولة', 'At the table')}
               </button>
               <button type="button" onClick={() => setMode('delivery')} aria-pressed={mode === 'delivery'} className={'min-h-9 rounded-full text-[12.5px] font-bold ' + (mode === 'delivery' ? 'bg-white text-ink shadow-sm' : 'text-muted')}>
                 {delivery?.name ?? L('توصيل', 'Delivery')}
               </button>
+            </div>
+            <p role="status" className={'mt-1.5 text-center text-[11.5px] font-bold leading-5 ' + (mode === 'delivery' ? 'text-brand-strong' : 'text-muted')}>
+              {mode === 'delivery'
+                ? L(`هيتبعت دليفري — طاولة ${tableSession.table_number} مش هتتحسب`, `Sending as delivery — table ${tableSession.table_number} is not used`)
+                : L(`هيتبعت على طاولة ${tableSession.table_number}`, `Sending to table ${tableSession.table_number}`)}
+            </p>
             </div>
           )}
 

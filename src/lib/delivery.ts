@@ -32,6 +32,30 @@ export interface DeliveryLocation {
   lng: number
 }
 
+/** The one shape a phone number is kept in: eleven digits starting 010, 011, 012
+ *  or 015. A phone keyboard can add spaces, dashes, Arabic-Indic digits or a +20
+ *  or 0020 prefix, so those are turned into that shape instead of being refused.
+ *  The database runs the same normalisation in normalize_egyptian_mobile, and the
+ *  two must agree: what the page accepts, place_delivery_order accepts. */
+export function normalizeEgyptianMobile(raw: string): string {
+  const ascii = raw
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+  let digits = ascii.replace(/[^0-9+]/g, '')
+  if (digits.startsWith('+20')) digits = '0' + digits.slice(3)
+  else if (digits.startsWith('0020')) digits = '0' + digits.slice(4)
+  else if (digits.startsWith('20') && digits.length === 12) digits = '0' + digits.slice(2)
+  return digits
+}
+
+/** True only for a number a courier can actually dial: the normalised shape, with
+ *  the nine digits after 01 not all the same. */
+export function isEgyptianMobile(raw: string): boolean {
+  const digits = normalizeEgyptianMobile(raw)
+  if (!/^01[0125][0-9]{8}$/.test(digits)) return false
+  return !/^(.)\1{8}$/.test(digits.slice(2))
+}
+
 /** Opens the pin in the map app on the phone that taps it. */
 export function mapLink(location: DeliveryLocation): string {
   return `https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}`

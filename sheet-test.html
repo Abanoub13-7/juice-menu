@@ -1,0 +1,12 @@
+<!doctype html>
+<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>sheet test</title>
+<link rel="preload" href="/fonts/tajawal-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/fonts/tajawal-arabic-700.woff2" as="font" type="font/woff2" crossorigin />
+</head>
+<body><div id="root">sheet</div>
+<script type="module">
+import '/src/index.css'
+import { renderTableSheetPages, tableSheetPdf } from '/src/lib/tableSheet.ts'
+window.__sheet = { renderTableSheetPages, tableSheetPdf }
+document.fonts.ready.then(() => { window.__ready = true })
+</script></body></html>
