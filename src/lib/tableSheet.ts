@@ -228,9 +228,11 @@ async function drawPage(
 
   if (input.shopNameEn) {
     ctx.direction = 'ltr'
-    const enSize = fitText(ctx, input.shopNameEn, 32, CANVAS_W - 320, 500)
-    ctx.font = `500 ${enSize}px ${SANS}`
-    ctx.fillStyle = MUTED
+    // Printed and read from across a table: the English line carries the same ink as
+    // the Arabic one instead of a grey that fades on paper.
+    const enSize = fitText(ctx, input.shopNameEn, 34, CANVAS_W - 320, 600)
+    ctx.font = `600 ${enSize}px ${SANS}`
+    ctx.fillStyle = INK
     ctx.fillText(input.shopNameEn, centerX, blockTop + 52)
     ctx.direction = 'rtl'
   }
