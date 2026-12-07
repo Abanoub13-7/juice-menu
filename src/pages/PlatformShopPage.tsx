@@ -412,7 +412,7 @@ export default function PlatformShopPage() {
     return (
       <div dir="rtl" className={CONSOLE_PAGE}>
         <ConsoleStyle />
-        <div className="relative mx-auto w-full max-w-3xl">
+        <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl">
           <Link to="/platform" className="text-[12px] font-bold text-[#8ee035]">← كل المحلات</Link>
           <p className="mt-6 rounded-[28px] border border-white/10 bg-white/[0.045] px-4 py-6 text-center text-sm text-[#9fb8a8]">
             {deleted ?? 'المحل ده مش موجود'}
@@ -468,7 +468,7 @@ export default function PlatformShopPage() {
       <ConsoleStyle />
       <ConsoleGlow />
 
-      <div className="relative mx-auto w-full max-w-3xl">
+      <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl">
         <div className="flex items-center justify-between gap-3">
           <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#8ee035]">
             ← كل المحلات
@@ -561,8 +561,15 @@ export default function PlatformShopPage() {
                   const isToday = index === window14.length - 1
                   const h = point.orders > 0 ? Math.max(8, Math.round((point.orders / maxDay) * 120)) : 4
                   return (
-                    <div key={point.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" style={{ height: 164 }} title={`${point.day}: ${point.orders}`}>
-                      <span className="text-[9px] font-bold text-[#cfe3d3]">{point.orders > 0 ? count(point.orders) : ''}</span>
+                    <div
+                      key={point.day}
+                      // Fourteen days do not fit a phone: the older bars step aside below
+                      // the sm breakpoint and the last week keeps the room it needs.
+                      className={`min-w-0 flex-1 flex-col items-center justify-end gap-1 ${index < window14.length - 7 ? 'hidden sm:flex' : 'flex'}`}
+                      style={{ height: 164 }}
+                      title={`${point.day}: ${point.orders}`}
+                    >
+                      <span className="text-[10px] font-bold text-[#cfe3d3] sm:text-[11px]">{point.orders > 0 ? count(point.orders) : ''}</span>
                       <div
                         className="pf-grow w-full rounded-t-lg"
                         style={{
@@ -573,7 +580,7 @@ export default function PlatformShopPage() {
                             : isToday ? `linear-gradient(${ORANGE},#ffcf7a)` : `linear-gradient(${LIME},#3f8f2a)`,
                         }}
                       />
-                      <span className={`text-[9px] ${isToday ? 'font-extrabold text-[#ffb347]' : 'font-bold text-[#a9c3b2]'}`}>{point.day.slice(8)}</span>
+                      <span className={`text-[10px] sm:text-[11px] ${isToday ? 'font-extrabold text-[#ffb347]' : 'font-bold text-[#a9c3b2]'}`}>{point.day.slice(8)}</span>
                     </div>
                   )
                 })}

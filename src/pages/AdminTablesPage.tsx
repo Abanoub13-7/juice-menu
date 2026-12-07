@@ -153,7 +153,7 @@ export default function AdminTablesPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         <PageHeader title="الطاولات" subtitle="كل طاولة ليها كود. العميل يمسحه، يطلب، والطلب يوصلك برقم الطاولة." />
         <ConsoleSectionNav current="tables" />
 
@@ -215,7 +215,7 @@ export default function AdminTablesPage() {
               ) : tables.length === 0 ? (
                 <p className="rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-6 text-center text-sm text-white/50">لسه مفيش طاولات. اكتب العدد واحفظ.</p>
               ) : (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                   {tables.map((table) => {
                     const open = Boolean(table.session_id)
                     return (

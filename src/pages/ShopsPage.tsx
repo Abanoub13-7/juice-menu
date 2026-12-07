@@ -49,7 +49,7 @@ export default function ShopsPage() {
 
   return (
     <div className="min-h-screen bg-[#fbfaf6] px-4 py-8 text-[#20352a]">
-      <div className="mx-auto w-full max-w-2xl">
+      <div className="mx-auto w-full max-w-2xl lg:max-w-4xl">
         <header className="mb-6 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-bold">محلاتي</h1>

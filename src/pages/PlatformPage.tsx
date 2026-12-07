@@ -205,7 +205,7 @@ export default function PlatformPage() {
       <ConsoleStyle />
       <ConsoleGlow />
 
-      <div className="relative mx-auto w-full max-w-3xl">
+      <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl">
         <header className="pf-rise mb-5 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <img src="/platform-logo.webp" alt="Juice Menu" className="pf-float h-14 w-14 shrink-0 drop-shadow-[0_6px_18px_rgba(142,224,53,.35)]" />
@@ -330,7 +330,7 @@ export default function PlatformPage() {
             <h2 className="font-display text-base font-bold">المنصة كلها</h2>
             <span className="text-[11px] text-[#9fb8a8]">من أول يوم</span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
             {allTimeTiles.map(([label, value], index) => (
               <div key={label} className={`relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-3 ${index === 1 ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10' : ''} ${index === 0 ? 'border-[#8ee035]/35 bg-[#8ee035]/10' : ''}`}>
                 <p className="text-[10px] text-[#9fb8a8]">{label}</p>

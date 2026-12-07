@@ -126,7 +126,7 @@ export default function StaffPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
       <PageHeader
         title="الموظفين"
         subtitle={shop.name_ar}
@@ -141,7 +141,7 @@ export default function StaffPage() {
       {error && <p className="mb-3 rounded-xl bg-[#fdecec] px-4 py-3 text-sm text-[#9b2c2c]">{error}</p>}
       {notice && <p className="mb-3 rounded-xl bg-[rgba(255,255,255,0.06)] px-4 py-3 text-sm text-[#8ee035]">{notice}</p>}
 
-      <ul className="space-y-2">
+      <ul className="grid gap-2 lg:grid-cols-2">
         {members.map((member) => (
           <li key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] px-4 py-3">
             <div className="min-w-0">
@@ -186,7 +186,7 @@ export default function StaffPage() {
               placeholder="person@example.com"
               className="min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] px-3 py-2.5 text-sm outline-none focus:border-[#8ee035]"
             />
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value as ShopRole)} className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 py-2.5 text-sm" aria-label="الدور">
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value as ShopRole)} className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 py-2.5 text-[16px] md:text-sm" aria-label="الدور">
               <option value="barista">باريستا</option>
               <option value="admin">مدير</option>
               <option value="owner">صاحب المحل</option>

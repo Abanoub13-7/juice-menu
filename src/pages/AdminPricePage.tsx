@@ -105,11 +105,11 @@ export default function AdminPricePage() {
           <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#e5ded1] bg-white px-4 shadow-sm">
             <Search className="h-4 w-4 text-[#2f805e]" aria-hidden="true" />
             <span className="sr-only">البحث عن منتج</span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث باسم المنتج" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#a0a69e]" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث باسم المنتج" className="min-w-0 flex-1 bg-transparent text-[16px] md:text-sm outline-none placeholder:text-[#a0a69e]" />
           </label>
           <label className="flex min-h-12 items-center rounded-2xl border border-[#e5ded1] bg-white px-4 shadow-sm">
             <span className="sr-only">تصفية حسب الفئة</span>
-            <select value={category} onChange={(event) => setCategory(event.target.value)} className="w-full bg-transparent text-sm font-bold outline-none">
+            <select value={category} onChange={(event) => setCategory(event.target.value)} className="w-full bg-transparent text-[16px] md:text-sm font-bold outline-none">
               <option value="all">كل الفئات</option>
               {menu.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
             </select>

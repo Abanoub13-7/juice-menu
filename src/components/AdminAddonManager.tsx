@@ -177,13 +177,13 @@ export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (mess
         <div className="mt-2 rounded-xl border border-white/15 bg-white/[0.06] p-2.5">
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="block text-[11px] font-bold text-white/60">اسم الإضافة
-              <input value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={80} placeholder="إضافة تمر" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm text-white" />
+              <input value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={80} placeholder="إضافة تمر" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-[16px] md:text-sm text-white" />
             </label>
             <label className="block text-[11px] font-bold text-white/60">الاسم بالإنجليزي
-              <input value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} maxLength={80} dir="ltr" placeholder="Add dates" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm text-white" />
+              <input value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} maxLength={80} dir="ltr" placeholder="Add dates" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-[16px] md:text-sm text-white" />
             </label>
             <label className="block text-[11px] font-bold text-white/60">السعر بالجنيه
-              <input type="number" min="0" step="0.01" value={newPrice} onChange={(event) => setNewPrice(event.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm font-bold text-white" />
+              <input type="number" min="0" step="0.01" value={newPrice} onChange={(event) => setNewPrice(event.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-[16px] md:text-sm font-bold text-white" />
             </label>
           </div>
           <button type="button" onClick={() => void create()} disabled={creating} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#ff9f1c] px-3 text-xs font-bold text-white disabled:opacity-50 sm:w-auto sm:px-5">
@@ -252,13 +252,13 @@ function AddonRow({ addon, expanded, onToggle, saving, onSave, confirming, onAsk
       >
         <div className="grid gap-2 sm:grid-cols-3">
           <label className="block text-[11px] font-bold text-white/60">اسم الإضافة
-            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm text-white" />
+            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-[16px] md:text-sm text-white" />
           </label>
           <label className="block text-[11px] font-bold text-white/60">الاسم بالإنجليزي
-            <input value={nameEn} onChange={(event) => setNameEn(event.target.value)} maxLength={80} dir="ltr" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm text-white" />
+            <input value={nameEn} onChange={(event) => setNameEn(event.target.value)} maxLength={80} dir="ltr" className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-[16px] md:text-sm text-white" />
           </label>
           <label className="block text-[11px] font-bold text-white/60">السعر بالجنيه
-            <input type="number" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-sm font-bold text-white" />
+            <input type="number" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-white/[0.045] px-2.5 py-2 text-[16px] md:text-sm font-bold text-white" />
           </label>
         </div>
         <div className="mt-2.5 flex items-center justify-between gap-2">

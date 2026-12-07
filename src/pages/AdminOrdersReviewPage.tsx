@@ -162,7 +162,7 @@ export default function AdminOrdersReviewPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <main className="relative z-10 mx-auto max-w-3xl pt-4">
+      <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         <PageHeader
           title="مراجعة طلبات الأونلاين"
           subtitle="الطلب ما بيوصلش للمطبخ غير لما تأكده هنا."

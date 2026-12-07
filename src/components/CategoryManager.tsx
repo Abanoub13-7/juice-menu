@@ -82,10 +82,10 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
       </div>}
       {draft && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" role="dialog" aria-modal="true" aria-label={editing ? 'تعديل الفئة' : 'إضافة فئة'}>
         <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white/[0.045] p-4 shadow-xl sm:p-5"><h3 className="font-bold">{editing ? 'تعديل الفئة' : 'إضافة فئة'}</h3><div className="mt-3 space-y-3">
-          <label className="block text-xs font-bold text-white/60">معرف الفئة<input disabled={editing || saving} value={draft.id} onChange={(event) => setDraft({ ...draft, id: event.target.value })} placeholder="مثال: hot-drinks" dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 p-2 text-sm disabled:bg-white/[0.03]" /></label>
-          <label className="block text-xs font-bold text-white/60">اسم الفئة<input disabled={saving} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-xl border border-white/15 p-2 text-sm" /></label>
-          <label className="block text-xs font-bold text-white/60">اسم الفئة بالإنجليزي<input disabled={saving} value={draft.name_en ?? ''} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 p-2 text-sm" /></label>
-          <label className="block text-xs font-bold text-white/60">رابط الصورة (اختياري)<input disabled={saving} value={draft.image_url ?? ''} onChange={(event) => setDraft({ ...draft, image_url: event.target.value })} type="url" dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 p-2 text-sm" /></label>
+          <label className="block text-[16px] md:text-xs font-bold text-white/60">معرف الفئة<input disabled={editing || saving} value={draft.id} onChange={(event) => setDraft({ ...draft, id: event.target.value })} placeholder="مثال: hot-drinks" dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 p-2 text-sm disabled:bg-white/[0.03]" /></label>
+          <label className="block text-[16px] md:text-xs font-bold text-white/60">اسم الفئة<input disabled={saving} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-xl border border-white/15 p-2 text-sm" /></label>
+          <label className="block text-[16px] md:text-xs font-bold text-white/60">اسم الفئة بالإنجليزي<input disabled={saving} value={draft.name_en ?? ''} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 p-2 text-sm" /></label>
+          <label className="block text-[16px] md:text-xs font-bold text-white/60">رابط الصورة (اختياري)<input disabled={saving} value={draft.image_url ?? ''} onChange={(event) => setDraft({ ...draft, image_url: event.target.value })} type="url" dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 p-2 text-sm" /></label>
           <div className="flex flex-wrap items-center gap-2">
             <label className={`inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-white/15 px-3 text-xs font-bold text-[#b9ef7a] ${saving || uploading ? 'opacity-50' : ''}`}>
               {uploading ? 'جارِ رفع الصورة...' : 'أو ارفع صورة من الجهاز'}
@@ -93,7 +93,7 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
             </label>
             <span className="text-[11px] text-white/50">تُصغَّر تلقائيًا إلى {CATEGORY_IMAGE_MAX_SIDE} بكسل بصيغة WebP، والأصل محفوظ.</span>
           </div>
-          <label className="flex items-center gap-2 text-sm"><input disabled={saving} type="checkbox" checked={draft.is_active} onChange={(event) => setDraft({ ...draft, is_active: event.target.checked })} />نشطة وتظهر للزوار</label>
+          <label className="flex items-center gap-2 text-[16px] md:text-sm"><input disabled={saving} type="checkbox" checked={draft.is_active} onChange={(event) => setDraft({ ...draft, is_active: event.target.checked })} />نشطة وتظهر للزوار</label>
           <div className="flex gap-2"><button type="button" onClick={() => { if (!saving) { setDraft(null); setError(null) } }} disabled={saving} className="rounded-xl border border-white/15 px-4 py-2 text-sm">إلغاء</button><button type="button" onClick={() => void save()} disabled={saving} className="rounded-xl bg-[#8ee035] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ'}</button></div>
         </div></div>
       </div>}

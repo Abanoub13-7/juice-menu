@@ -350,7 +350,7 @@ export default function AdminAllOrdersPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
-      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         <PageHeader
           title="كل الطلبات"
           subtitle="كل طلب أخده المحل، الأحدث الأول. للقراءة فقط، واليوم فيها بيبدأ من 6 الصبح زي باقي الشاشات."

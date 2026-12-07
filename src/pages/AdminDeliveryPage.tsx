@@ -246,7 +246,7 @@ export default function AdminDeliveryPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <main className="relative z-10 mx-auto max-w-3xl pb-24 pt-4">
+      <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pb-24 pt-4">
         <PageHeader
           icon={<Bike className="h-4 w-4" aria-hidden="true" />}
           title="التوصيل"

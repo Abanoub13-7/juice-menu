@@ -143,27 +143,27 @@ export default function CreateShopPage() {
         <div className="mt-5 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white p-4">
           <label className="block">
             <span className="mb-1 block text-xs text-[#687268]">اسم المحل في الرابط (حروف إنجليزي صغيرة وأرقام وشرطات)</span>
-            <input required dir="ltr" value={form.shop_id} onChange={(e) => set('shop_id', e.target.value)} placeholder="giza" className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
+            <input required dir="ltr" value={form.shop_id} onChange={(e) => set('shop_id', e.target.value)} placeholder="giza" className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-[#687268]">الاسم العربي</span>
-            <input required value={form.name_ar} onChange={(e) => set('name_ar', e.target.value)} placeholder="سويت درينك الجيزة" className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
+            <input required value={form.name_ar} onChange={(e) => set('name_ar', e.target.value)} placeholder="سويت درينك الجيزة" className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-[#687268]">الاسم الإنجليزي</span>
-            <input dir="ltr" value={form.name_en} onChange={(e) => set('name_en', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
+            <input dir="ltr" value={form.name_en} onChange={(e) => set('name_en', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-[#687268]">التليفون (اختياري)</span>
-            <input dir="ltr" value={form.phone} onChange={(e) => set('phone', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
+            <input dir="ltr" value={form.phone} onChange={(e) => set('phone', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-[#687268]">العنوان (اختياري)</span>
-            <input value={form.address} onChange={(e) => set('address', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
+            <input value={form.address} onChange={(e) => set('address', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-[#687268]">المنيو يتنسخ من (اختياري)</span>
-            <select value={form.copy_from} onChange={(e) => set('copy_from', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]">
+            <select value={form.copy_from} onChange={(e) => set('copy_from', e.target.value)} className="w-full rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]">
               <option value="">بدون منيو (فاضي)</option>
               {shops.map((shop) => <option key={shop.shop_id} value={shop.shop_id}>{shop.name_ar}</option>)}
               {!shops.some((shop) => shop.shop_id === 'alharam') && <option value="alharam">alharam</option>}
@@ -171,7 +171,7 @@ export default function CreateShopPage() {
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-[#687268]">إيميل صاحب المحل (هيتعمل له حساب جديد)</span>
-            <input required type="email" dir="ltr" value={form.owner_email} onChange={(e) => set('owner_email', e.target.value)} placeholder="owner@example.com" className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
+            <input required type="email" dir="ltr" value={form.owner_email} onChange={(e) => set('owner_email', e.target.value)} placeholder="owner@example.com" className="w-full rounded-lg border border-[#e5ded1] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
           </label>
         </div>
 

@@ -155,14 +155,14 @@ export default function ConsoleHubPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
-      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         <PageHeader
           icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
           title="لوحة التحكم"
           subtitle={`كل أقسام ${shop.name_ar} في مكان واحد. اختار القسم اللي محتاجه.`}
         />
 
-        <div className="space-y-2">
+        <div className="grid gap-2 lg:grid-cols-2">
           {rows.map((row) => {
             const Icon = row.icon
             return (

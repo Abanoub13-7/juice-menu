@@ -51,12 +51,12 @@ export default function LoginPage() {
 
         <label className="block mb-3">
           <span className="block text-[12px] text-[#687268] mb-1">البريد الإلكتروني</span>
-          <input type="email" required dir="ltr" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
+          <input type="email" required dir="ltr" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
         </label>
 
         <label className="block mb-4">
           <span className="block text-[12px] text-[#687268] mb-1">كلمة المرور</span>
-          <input type="password" required dir="ltr" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2f805e]" />
+          <input type="password" required dir="ltr" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
         </label>
 
         {error && <p className="mb-3 text-[12.5px] text-[#9b2c2c] text-center">{error}</p>}
