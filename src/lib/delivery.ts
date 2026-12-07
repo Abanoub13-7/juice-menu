@@ -178,6 +178,24 @@ export async function saveDeliverySettings(settings: DeliverySettings, shopId = 
   return data as DeliverySettings
 }
 
+/**
+ * Saves only the fields that changed.
+ *
+ * The whole-form save writes every field at once, so a phone that was offline for an
+ * hour would put its stale copy of the other fields back on top of whatever another
+ * device changed meanwhile. This sends the changed fields alone; the database holds
+ * the shop row, lays them on the settings as they are at that moment, and runs the
+ * same validation the whole-form save uses.
+ */
+export async function patchDeliverySettings(patch: Partial<DeliverySettings>, shopId = getActiveShopId()): Promise<DeliverySettings> {
+  const { data, error } = await requireClient().rpc('admin_patch_delivery_settings', {
+    p_shop_id: shopId,
+    p_patch: patch,
+  })
+  if (error || !data) throw new DeliveryError(refusalText(error?.message) ?? 'تعذر حفظ إعدادات التوصيل', error?.message)
+  return data as DeliverySettings
+}
+
 export interface DeliveryOrderInput {
   lines: CartLine[]
   name: string

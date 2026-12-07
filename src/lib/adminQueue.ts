@@ -9,7 +9,7 @@ import {
   type CatalogRow,
 } from './catalog'
 import { saveProductAddons, setProductAddonsOff } from './addons'
-import { saveDeliverySettings, type DeliverySettings } from './delivery'
+import { patchDeliverySettings, type DeliverySettings } from './delivery'
 import { setTableCount } from './tables'
 
 /**
@@ -41,7 +41,7 @@ export type AdminOp =
   | { kind: 'sizeActive'; productId: string; size: string; on: boolean }
   | { kind: 'addonsOff'; productId: string; on: boolean }
   | { kind: 'addons'; productId: string; payload: Record<string, string[]> }
-  | { kind: 'delivery'; settings: DeliverySettings }
+  | { kind: 'deliveryField'; key: string; value: unknown }
   | { kind: 'tableCount'; count: number }
 
 export interface QueuedOp {
@@ -64,7 +64,8 @@ function keyFor(shopId: string, userId: string): string {
 function identity(op: AdminOp): string {
   if (op.kind === 'price' || op.kind === 'sizeActive') return `${op.kind}:${op.productId}:${op.size}`
   if (op.kind === 'addons') return `addons:${op.productId}`
-  if (op.kind === 'delivery' || op.kind === 'tableCount') return op.kind
+  if (op.kind === 'deliveryField') return `deliveryField:${op.key}`
+  if (op.kind === 'tableCount') return op.kind
   return `${op.kind}:${op.productId}`
 }
 
@@ -150,8 +151,8 @@ async function runOp(op: AdminOp): Promise<void> {
     case 'addons':
       await saveProductAddons(op.productId, op.payload)
       return
-    case 'delivery':
-      await saveDeliverySettings(op.settings)
+    case 'deliveryField':
+      await patchDeliverySettings({ [op.key]: op.value } as Partial<DeliverySettings>)
       return
     case 'tableCount':
       await setTableCount(op.count)

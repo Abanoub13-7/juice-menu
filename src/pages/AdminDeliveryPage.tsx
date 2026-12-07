@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
@@ -16,7 +16,7 @@ import {
   dayName,
   getDeliverySettings,
   distanceKm,
-  saveDeliverySettings,
+  patchDeliverySettings,
   WEEK_ORDER,
   type DeliveryArea,
   type DeliveryHours,
@@ -69,6 +69,8 @@ export default function AdminDeliveryPage() {
   /** The pin the shop had when this screen opened, to measure a move against. */
   const [loadedPin, setLoadedPin] = useState<{ lat: number; lng: number } | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
+  // What the database last confirmed, so the save can send only what he changed.
+  const baselineRef = useRef<DeliverySettings | null>(null)
   // The settings this phone last read, so the page opens on them with no connection.
   const copy = useAdminCopy<DeliveryCopy>('delivery', shop.id, userId)
   // Settings that could not reach the database wait on the phone and go by themselves.
@@ -100,6 +102,7 @@ export default function AdminDeliveryPage() {
         setLoadedPin(loaded.latitude !== null && loaded.longitude !== null ? { lat: loaded.latitude, lng: loaded.longitude } : null)
         setHours(hoursWithDefaults(loaded.hours))
         setAreas(loaded.areas)
+        baselineRef.current = loaded
         copy.save({ settings: loaded, role, canManage: true })
       } catch (loadError) {
         // The settings as this phone last read them, with the time they were read.
@@ -109,6 +112,9 @@ export default function AdminDeliveryPage() {
           setLoadedPin(saved.settings.latitude !== null && saved.settings.longitude !== null ? { lat: saved.settings.latitude, lng: saved.settings.longitude } : null)
           setHours(hoursWithDefaults(saved.settings.hours))
           setAreas(saved.settings.areas)
+          // What he is looking at is the baseline: the save below sends only the fields
+          // that differ from it, so a field another device changed meanwhile is untouched.
+          baselineRef.current = saved.settings
           setError(null)
         } else if (!cancelled) {
           setError(loadError instanceof DeliveryError ? loadError.userMessage : 'تعذر تحميل إعدادات التوصيل')
@@ -206,18 +212,35 @@ export default function AdminDeliveryPage() {
       hours,
       areas: named.map((area) => ({ ...area, name: area.name.trim(), fee: Number(area.fee) || 0 })),
     }
-    // No connection is not a lost save: the settings are kept on the phone, with the
-    // time they were typed, and sent when the line is back. Sending them twice lands
-    // the same settings.
+    // Only what he actually changed goes out. A field someone else changed on another
+    // device is not part of this save, so it cannot be overwritten by a phone that was
+    // offline when it happened.
+    const base = baselineRef.current
+    const fields: Array<keyof DeliverySettings> = ['enabled', 'name', 'minimum', 'hours', 'areas', 'payment_cash', 'payment_vodafone', 'vodafone_number', 'estimate', 'latitude', 'longitude']
+    const changed: Partial<DeliverySettings> = {}
+    for (const key of fields) {
+      if (!base || JSON.stringify(base[key]) !== JSON.stringify(payload[key])) {
+        (changed as Record<string, unknown>)[key] = payload[key]
+      }
+    }
+    const changedKeys = Object.keys(changed)
+    if (changedKeys.length === 0) {
+      setDirty(false)
+      setNotice('مفيش تغييرات تحفظها')
+      return
+    }
+    // No connection is not a lost save: each changed field is kept on the phone on its
+    // own and sent when the line is back. Sending a field twice lands the same value.
     if (navigator.onLine === false) {
-      queue.add([{ kind: 'delivery', settings: payload }])
+      queue.add(changedKeys.map((key) => ({ kind: 'deliveryField' as const, key, value: (changed as Record<string, unknown>)[key] })))
+      baselineRef.current = payload
       setDirty(false)
       setNotice('إعدادات التوصيل اتحفظت على التليفون — هتترفع لوحدها أول ما الشبكة ترجع')
       setSaving(false)
       return
     }
     try {
-      const saved = await saveDeliverySettings(payload, shop.id)
+      const saved = await patchDeliverySettings(changed, shop.id)
       setSettings({
         enabled: Boolean(saved.enabled),
         name: saved.name ?? 'دليفري',
@@ -231,6 +254,19 @@ export default function AdminDeliveryPage() {
         latitude: saved.latitude === null || saved.latitude === undefined ? null : Number(saved.latitude),
         longitude: saved.longitude === null || saved.longitude === undefined ? null : Number(saved.longitude),
       })
+      baselineRef.current = {
+        enabled: Boolean(saved.enabled),
+        name: saved.name ?? 'دليفري',
+        minimum: Number(saved.minimum ?? 0),
+        hours: saved.hours ?? {},
+        areas: Array.isArray(saved.areas) ? saved.areas : [],
+        payment_cash: saved.payment_cash !== false,
+        payment_vodafone: Boolean(saved.payment_vodafone),
+        vodafone_number: saved.vodafone_number ?? '',
+        estimate: saved.estimate ?? '',
+        latitude: saved.latitude === null || saved.latitude === undefined ? null : Number(saved.latitude),
+        longitude: saved.longitude === null || saved.longitude === undefined ? null : Number(saved.longitude),
+      }
       setLoadedPin(saved.latitude === null || saved.latitude === undefined || saved.longitude === null || saved.longitude === undefined ? null : { lat: Number(saved.latitude), lng: Number(saved.longitude) })
       setPinMoveConfirm(false)
       setPinAccuracy(null)
@@ -240,7 +276,8 @@ export default function AdminDeliveryPage() {
       setNotice('تم حفظ إعدادات التوصيل')
     } catch (saveError) {
       if (looksOffline(saveError)) {
-        queue.add([{ kind: 'delivery', settings: payload }])
+        queue.add(changedKeys.map((key) => ({ kind: 'deliveryField' as const, key, value: (changed as Record<string, unknown>)[key] })))
+        baselineRef.current = payload
         setDirty(false)
         setNotice('إعدادات التوصيل اتحفظت على التليفون — هتترفع لوحدها أول ما الشبكة ترجع')
         setError(null)
