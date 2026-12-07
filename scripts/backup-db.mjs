@@ -226,7 +226,12 @@ async function tableRows(table) {
 async function authRows() {
   const exists = await q(`select 1 from information_schema.tables where table_schema = 'auth' and table_name = 'users'`);
   if (exists.length === 0) return { lines: [], count: 0 };
-  const rows = await q(`select format('insert into auth.users select * from jsonb_populate_record(null::auth.users, %L);', to_jsonb(t)) as line from auth.users t`);
+  // name the columns explicitly: a fresh Supabase project has a slightly different
+  // auth.users, and "insert ... select *" would break on it exactly when it matters
+  const cols = (await q(`select column_name from information_schema.columns
+    where table_schema = 'auth' and table_name = 'users' and is_generated = 'NEVER' order by ordinal_position`)).map((c) => c.column_name);
+  const list = cols.map((c) => `"${c}"`).join(', ');
+  const rows = await q(`select format('insert into auth.users (${list.replaceAll("'", "''")}) select ${list.replaceAll("'", "''")} from jsonb_populate_record(null::auth.users, %L) on conflict (id) do nothing;', to_jsonb(t)) as line from auth.users t`);
   const count = (await q(`select count(*)::int as n from auth.users`))[0].n;
   return { lines: rows.map((r) => r.line), count };
 }
@@ -279,11 +284,26 @@ async function verify(file) {
     const hashes = await q(names.map((t) => `select '${t}'::text t,
         (select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from public."${t}" x)::text live_hash,
         (select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from ${CHK}."${t}" x)::text restored_hash`).join('\nunion all\n'));
+    let authNote = '';
+    if (authLines.length) {
+      // prove the login rows are replayable, into a clone rather than the real auth schema
+      const AUTHCHK = 'auth_chk';
+      await q(`drop schema if exists ${AUTHCHK} cascade`);
+      await q(`create schema ${AUTHCHK}`);
+      await q(`create table ${AUTHCHK}.users (like auth.users including all)`);
+      const rewrittenAuth = authLines.map((l) => l.replaceAll('insert into auth.users', `insert into ${AUTHCHK}.users`).replaceAll('null::auth.users', `null::${AUTHCHK}.users`));
+      for (let i = 0; i < rewrittenAuth.length; i += 100) await q(['begin;', ...rewrittenAuth.slice(i, i + 100), 'commit;'].join('\n'));
+      const authCount = (await q(`select count(*)::int n from ${AUTHCHK}.users`))[0].n;
+      const liveAuth = (await q(`select count(*)::int n from auth.users`))[0].n;
+      await q(`drop schema ${AUTHCHK} cascade`);
+      authNote = `auth.users: ${authCount} of ${liveAuth} logins replayed into a clone, ${authCount === liveAuth ? 'all present' : 'MISSING ROWS'}`;
+      if (authCount !== liveAuth) process.exitCode = 2;
+    }
     const bad = hashes.filter((h) => h.live_hash !== h.restored_hash);
     console.log(bad.length === 0
       ? `MATCH: ${names.length} tables, ${dataLines.length} rows replayed, every row identical to the live table`
       : 'MISMATCH: ' + JSON.stringify(bad));
-    if (authLines.length) console.log(`auth.users: ${authLines.length} logins in the file (not replayed here, they belong to the auth schema)`);
+    if (authNote) console.log(authNote);
     if (bad.length) process.exitCode = 2;
   } finally {
     await q(`drop schema if exists ${CHK} cascade`);
