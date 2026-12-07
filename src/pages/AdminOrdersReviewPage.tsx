@@ -236,7 +236,7 @@ export default function AdminOrdersReviewPage() {
             كل الأقسام
           </Link>
         </div>
-        <ConsoleSectionNav current="online" back="none" />
+        <ConsoleSectionNav current="online" back={false} />
 
         {offline && (
           <OfflineBanner
