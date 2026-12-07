@@ -45,3 +45,5 @@ tables, 1426 rows.
 A dump carries customer names and phone numbers and the `auth.users` password hashes, so it
 must never be committed to this repo. `scripts/backup.sh` (pg_dump) still works if a
 `SUPABASE_DB_URL` is ever set, but it needs the database password; the script above does not.
+
+Day-to-day steps, the restore procedure and what a dump does not cover: `supabase/BACKUP.md`.
