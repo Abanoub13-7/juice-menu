@@ -288,8 +288,8 @@ export default function AdminAllOrdersPage() {
       const left = await refreshPurgeCount()
       setNotice(
         left
-          ? `تم حذف ${count(removed)} طلب مكتمل أقدم من ${windowLabel}، وفاضل ${count(left)} لسه في النافذة دي.`
-          : `تم حذف ${count(removed)} طلب مكتمل أقدم من ${windowLabel}.`,
+          ? `تم حذف ${count(removed)} طلب خلص وأقدم من ${windowLabel}، وفاضل ${count(left)} لسه في النافذة دي.`
+          : `تم حذف ${count(removed)} طلب خلص وأقدم من ${windowLabel}.`,
       )
       await load(applied, page)
     } catch (err) {
@@ -502,8 +502,8 @@ export default function AdminAllOrdersPage() {
               {purgeCount === null
                 ? 'بنحسب الطلبات القديمة...'
                 : purgeCount === 0
-                  ? `مفيش طلبات مكتملة أقدم من ${windowLabel}، فمفيش حاجة تتحذف.`
-                  : `${count(purgeCount)} طلب مكتمل أقدم من ${windowLabel} جاهزين للتنظيف.`}
+                  ? `مفيش طلبات خلصت وأقدم من ${windowLabel}، فمفيش حاجة تتحذف.`
+                  : `${count(purgeCount)} طلب خلص (اتسلّم أو اتقفل) وأقدم من ${windowLabel} جاهزين للتنظيف.`}
             </p>
             {purgeExported !== null && (
               <p className="mt-1 text-[11.5px] font-bold text-[#9fb8a8]">
@@ -544,7 +544,7 @@ export default function AdminAllOrdersPage() {
               className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#ff6b6b]/40 px-3 text-[13px] font-extrabold text-[#ffb4b4] disabled:opacity-35"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
-              حذف المكتملة الأقدم من {windowLabel}
+              حذف اللي خلص وأقدم من {windowLabel}
             </button>
           )}
           {canDelete && !purgeReady && purgeCount !== null && purgeCount > 0 && (
@@ -558,7 +558,7 @@ export default function AdminAllOrdersPage() {
       {confirming && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center">
           <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#07170f] p-4 shadow-2xl">
-            <h2 className="text-[15px] font-extrabold text-[#eef6ea]">حذف الطلبات المكتملة الأقدم من {windowLabel}</h2>
+            <h2 className="text-[15px] font-extrabold text-[#eef6ea]">حذف الطلبات اللي خلصت والأقدم من {windowLabel}</h2>
             <p className="mt-2 text-[12.5px] leading-6 text-[#cfe3d3]">
               ده بيمسح نهائي طلبات مكتملة قديمة من قاعدة البيانات، ومش ممكن الرجوع فيه.
             </p>
