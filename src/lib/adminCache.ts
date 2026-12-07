@@ -10,9 +10,11 @@
  *  - it is always labelled where it is shown, with the time it was read, so a saved
  *    copy can never pass for the live one.
  */
+import { useCallback, useState } from 'react'
+
 const PREFIX = 'jm-admin:'
 
-export type AdminSnapshotKind = 'menu' | 'review'
+export type AdminSnapshotKind = 'menu' | 'review' | 'overview' | 'day' | 'archive' | 'tables' | 'delivery' | 'staff' | 'hub'
 
 export interface AdminSnapshot<T> {
   at: number
@@ -52,4 +54,34 @@ export function clearAdminSnapshots(): void {
   } catch {
     /* nothing stored, nothing to clear */
   }
+}
+
+/**
+ * One console screen's saved copy, in the shape that screen already keeps.
+ *
+ * Every page calls `save` after a good read and `restore` when the read fails, so a
+ * phone with no connection opens on the last figures it saw and says when they were
+ * read. The copy belongs to the login that made it, and it is thrown away on sign-out.
+ */
+export function useAdminCopy<T>(kind: AdminSnapshotKind, shopId: string, userId: string | null) {
+  const [offline, setOffline] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+
+  const save = useCallback((data: T) => {
+    if (!userId) return
+    saveAdminSnapshot(kind, shopId, userId, data)
+    setOffline(false)
+    setSavedAt(Date.now())
+  }, [kind, shopId, userId])
+
+  const restore = useCallback((): T | null => {
+    if (!userId) return null
+    const copy = loadAdminSnapshot<T>(kind, shopId, userId)
+    if (!copy) return null
+    setOffline(true)
+    setSavedAt(copy.at)
+    return copy.data
+  }, [kind, shopId, userId])
+
+  return { offline, savedAt, save, restore }
 }

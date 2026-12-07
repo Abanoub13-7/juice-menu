@@ -5,6 +5,8 @@ import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession } from '../lib/baristaAuth'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -66,6 +68,10 @@ function dayLabel(date: string): string {
   )
 }
 
+/** What the overview saves: the days it read and the open tables, with the access it
+ *  was opened under, so a phone with no connection still knows it may look. */
+type OverviewCopy = { days: DaySlice[]; tables: ShopTable[]; role: ShopRole | null; canManage: boolean }
+
 export default function AdminDashboardPage() {
   const shop = useShop()
   const p = useShopPath()
@@ -79,6 +85,9 @@ export default function AdminDashboardPage() {
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  // The figures this phone last read, so the page opens on them with no connection.
+  const copy = useAdminCopy<OverviewCopy>('overview', shop.id, userId)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -92,12 +101,22 @@ export default function AdminDashboardPage() {
       setDays(slices)
       setOpenTables(tables)
       setError(null)
+      copy.save({ days: slices, tables, role, canManage: true })
     } catch {
-      setError('تعذر تحميل الأرقام، جرّب تحديث الصفحة')
+      // No connection is not a broken page: the numbers on screen are the last ones
+      // this phone read, and the banner says when that was.
+      const saved = copy.restore()
+      if (saved) {
+        setDays(saved.days)
+        setOpenTables(saved.tables)
+        setError(null)
+      } else {
+        setError('تعذر تحميل الأرقام، جرّب تحديث الصفحة')
+      }
     } finally {
       setLoading(false)
     }
-  }, [shop.id])
+  }, [copy.restore, copy.save, role, shop.id])
 
   useEffect(() => {
     let cancelled = false
@@ -108,13 +127,18 @@ export default function AdminDashboardPage() {
         navigate(p('barista/login'), { replace: true })
         return
       }
-      const access = await shopAccess(shop.id)
+      // With no connection shopAccess answers «no role» instead of failing, so the
+      // saved copy is consulted whenever the live answer does not grant the console.
+      const access = await shopAccess(shop.id).catch(() => null)
       if (cancelled) return
-      setRole(access.role)
-      setAdmin(access.platformAdmin)
-      setCanManage(access.canManage)
+      const saved = access?.canManage ? null : loadAdminSnapshot<OverviewCopy>('overview', shop.id, session.user.id)
+      const mayManage = Boolean(access?.canManage) || Boolean(saved?.data.canManage)
+      setUserId(session.user.id)
+      setRole(access?.role ?? saved?.data.role ?? null)
+      setAdmin(Boolean(access?.platformAdmin))
+      setCanManage(mayManage)
       setChecking(false)
-      if (access.canManage) void load()
+      if (mayManage) void load()
       else setLoading(false)
     }
     void evaluate()
@@ -217,6 +241,18 @@ export default function AdminDashboardPage() {
       <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="أرقام"
+            onSync={() => { void load() }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <PageHeader
           icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
           title="نظرة عامة"

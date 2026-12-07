@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { Download, QrCode } from 'lucide-react'
 import TableStateDialog from '../components/TableStateDialog'
 import { getBaristaSession } from '../lib/baristaAuth'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
+import { looksOffline, useAdminQueue } from '../lib/adminQueue'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
@@ -19,6 +22,9 @@ import { downloadTableSheet } from '../lib/tableSheet'
  * The count is the only thing the owner sets. The cards come out of the same
  * numbers, so a shop that adds a table reprints one sheet, not a new system.
  */
+/** What the tables screen saves: the tables, their QR tokens and the access it opened under. */
+type TablesCopy = { tables: ShopTable[]; tokens: Record<string, string>; role: ShopRole | null; canManage: boolean }
+
 export default function AdminTablesPage() {
   const shop = useShop()
   const p = useShopPath()
@@ -35,6 +41,11 @@ export default function AdminTablesPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<{ table: number; mode: 'open' | 'close' } | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  // The tables this phone last read, so the page opens on them with no connection.
+  const copy = useAdminCopy<TablesCopy>('tables', shop.id, userId)
+  // A table count that could not reach the database waits on the phone.
+  const queue = useAdminQueue(shop.id, userId)
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -45,12 +56,21 @@ export default function AdminTablesPage() {
       setTokens(Object.fromEntries(tokenRows.map((row) => [String(row.table_number), row.access_token])))
       setCount((current) => (current === '' ? String(rows.length) : current))
       setError(null)
+      copy.save({ tables: rows, tokens: Object.fromEntries(tokenRows.map((row) => [String(row.table_number), row.access_token])), role, canManage: true })
     } catch (err) {
-      setError(err instanceof TableError ? err.userMessage : 'تعذر تحميل الطاولات')
+      // The last tables this phone saw, with the time they were read.
+      const saved = copy.restore()
+      if (saved) {
+        setTables(saved.tables)
+        setTokens(saved.tokens)
+        setError(null)
+      } else {
+        setError(err instanceof TableError ? err.userMessage : 'تعذر تحميل الطاولات')
+      }
     } finally {
       setLoading(false)
     }
-  }, [shop.id])
+  }, [copy.restore, copy.save, role, shop.id])
 
   useEffect(() => {
     let cancelled = false
@@ -65,14 +85,17 @@ export default function AdminTablesPage() {
         navigate(p('barista/login'), { replace: true })
         return
       }
-      const access = await shopAccess(shop.id)
+      const access = await shopAccess(shop.id).catch(() => null)
       if (cancelled) return
+      const saved = access?.canManage ? null : loadAdminSnapshot<TablesCopy>('tables', shop.id, session.user.id)
+      const mayManage = Boolean(access?.canManage) || Boolean(saved?.data.canManage)
       // A platform admin manages every shop, so it gets the owner view here too.
-      const effective: ShopRole | null = access.role ?? (access.platformAdmin ? 'owner' : null)
+      const effective: ShopRole | null = access?.role ?? saved?.data.role ?? (access?.platformAdmin ? 'owner' : null)
+      setUserId(session.user.id)
       setRole(effective)
       setChecking(false)
-      setCanManage(access.canManage)
-      if (access.canManage) await refresh()
+      setCanManage(mayManage)
+      if (mayManage) await refresh()
       else setLoading(false)
     }
     void evaluate()
@@ -88,12 +111,25 @@ export default function AdminTablesPage() {
     setBusy(true)
     setError(null)
     setNotice(null)
+    // The count is a single number, so sending it twice lands the same number.
+    if (navigator.onLine === false) {
+      queue.add([{ kind: 'tableCount', count: parsed }])
+      setNotice(`عدد الطاولات (${parsed}) اتحفظ على التليفون — هيتطبق لوحده أول ما الشبكة ترجع`)
+      setBusy(false)
+      return
+    }
     try {
       const result = await setTableCount(parsed, shop.id)
       await refresh()
       setNotice(result.removed > 0 ? `تم حفظ ${result.count} طاولة، واتشال ${result.removed}` : `تم حفظ ${result.count} طاولة`)
     } catch (err) {
-      setError(err instanceof TableError ? err.userMessage : 'تعذر حفظ عدد الطاولات')
+      if (looksOffline(err)) {
+        queue.add([{ kind: 'tableCount', count: parsed }])
+        setNotice(`عدد الطاولات (${parsed}) اتحفظ على التليفون — هيتطبق لوحده أول ما الشبكة ترجع`)
+        setError(null)
+      } else {
+        setError(err instanceof TableError ? err.userMessage : 'تعذر حفظ عدد الطاولات')
+      }
     } finally {
       setBusy(false)
     }
@@ -154,6 +190,18 @@ export default function AdminTablesPage() {
       <ConsoleGlow />
       <StaffNav admin role={role} />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={queue.pending}
+            failed={queue.failed}
+            syncing={queue.syncing}
+            keptLabel="تعديلات"
+            onSync={() => { void queue.sync().then((result) => { if (result && result.sent > 0) void refresh() }) }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <PageHeader title="الطاولات" subtitle="كل طاولة ليها كود. العميل يمسحه، يطلب، والطلب يوصلك برقم الطاولة." />
         <ConsoleSectionNav current="tables" />
 

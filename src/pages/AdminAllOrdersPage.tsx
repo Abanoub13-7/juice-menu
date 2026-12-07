@@ -4,6 +4,8 @@ import StaffNav from '../components/StaffNav'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import { getBaristaSession } from '../lib/baristaAuth'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -83,6 +85,9 @@ function rowToCsv(row: ArchiveOrderRow): string {
   ].map(csvCell).join(',')
 }
 
+/** What the archive saves: the page of rows it read and the access it opened under. */
+type ArchiveCopy = { rows: ArchiveOrderRow[]; total: number; role: ShopRole | null; canManage: boolean }
+
 export default function AdminAllOrdersPage() {
   const shop = useShop()
   const [role, setRole] = useState<ShopRole | null>(null)
@@ -118,6 +123,9 @@ export default function AdminAllOrdersPage() {
   const [purgeExporting, setPurgeExporting] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
+  // The page of the archive this phone last read, so it opens on it with no connection.
+  const copy = useAdminCopy<ArchiveCopy>('archive', shop.id, userId)
 
   const canDelete = role === 'owner' || admin
   // The delete opens only when a downloaded file carried exactly the rows the database
@@ -132,12 +140,21 @@ export default function AdminAllOrdersPage() {
       setRows(result.rows)
       setTotal(result.total)
       setError(null)
+      copy.save({ rows: result.rows, total: result.total, role, canManage: true })
     } catch (err) {
-      setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
+      // The last page of the archive this phone saw, with the time it was read.
+      const saved = copy.restore()
+      if (saved) {
+        setRows(saved.rows)
+        setTotal(saved.total)
+        setError(null)
+      } else {
+        setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
+      }
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [copy.restore, copy.save, role])
 
   useEffect(() => {
     let cancelled = false
@@ -148,12 +165,14 @@ export default function AdminAllOrdersPage() {
         if (!cancelled) { setChecking(false); setAllowed(false) }
         return
       }
-      const access = await shopAccess(shop.id)
+      const access = await shopAccess(shop.id).catch(() => null)
       const platformAdmin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
-      setRole(access.role)
+      const saved = access?.canManage ? null : loadAdminSnapshot<ArchiveCopy>('archive', shop.id, session.user.id)
+      setUserId(session.user.id)
+      setRole(access?.role ?? saved?.data.role ?? null)
       setAdmin(platformAdmin)
-      const canRead = access.canManage || platformAdmin
+      const canRead = Boolean(access?.canManage) || platformAdmin || Boolean(saved?.data.canManage)
       setAllowed(canRead)
       setChecking(false)
     }
@@ -351,6 +370,18 @@ export default function AdminAllOrdersPage() {
       <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="طلبات"
+            onSync={() => { void load(applied, page) }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <PageHeader
           title="كل الطلبات"
           subtitle="كل طلب أخده المحل، الأحدث الأول. للقراءة فقط، واليوم فيها بيبدأ من 6 الصبح زي باقي الشاشات."

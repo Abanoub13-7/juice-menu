@@ -13,6 +13,8 @@ import {
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, count } from '../components/console'
 import { getBaristaSession } from '../lib/baristaAuth'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { amIPlatformAdmin, shopAccess, staffList, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -38,6 +40,9 @@ type HubRow = {
   badge?: { text: string; tone: 'lime' | 'orange' | 'quiet' }
 }
 
+/** What the hub saves: the four counts and the access it opened under. */
+type HubCopy = { counts: { online?: number; all?: number; tables?: number; staff?: number }; role: ShopRole | null; canManage: boolean }
+
 export default function ConsoleHubPage() {
   const p = useShopPath()
   const shop = useShop()
@@ -46,6 +51,9 @@ export default function ConsoleHubPage() {
   const [checking, setChecking] = useState(true)
   const [allowed, setAllowed] = useState(false)
   const [counts, setCounts] = useState<{ online?: number; all?: number; tables?: number; staff?: number }>({})
+  const [userId, setUserId] = useState<string | null>(null)
+  // The counts this phone last read, so the hub opens on them with no connection.
+  const copy = useAdminCopy<HubCopy>('hub', shop.id, userId)
 
   useEffect(() => {
     let cancelled = false
@@ -56,12 +64,14 @@ export default function ConsoleHubPage() {
         if (!cancelled) { setChecking(false); setAllowed(false) }
         return
       }
-      const access = await shopAccess(shop.id)
+      const access = await shopAccess(shop.id).catch(() => null)
       const platformAdmin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
-      setRole(access.role)
+      const saved = access?.canManage ? null : loadAdminSnapshot<HubCopy>('hub', shop.id, session.user.id)
+      setUserId(session.user.id)
+      setRole(access?.role ?? saved?.data.role ?? null)
       setAdmin(platformAdmin)
-      setAllowed(access.canManage || platformAdmin)
+      setAllowed(Boolean(access?.canManage) || platformAdmin || Boolean(saved?.data.canManage))
       setChecking(false)
     }
     void evaluate()
@@ -84,16 +94,25 @@ export default function ConsoleHubPage() {
         staffList(shop.id).then((rows) => rows.length),
       ])
       if (cancelled) return
-      setCounts({
+      const next = {
         online: online.status === 'fulfilled' ? online.value : undefined,
         all: all.status === 'fulfilled' ? all.value : undefined,
         tables: tables.status === 'fulfilled' ? tables.value : undefined,
         staff: staff.status === 'fulfilled' ? staff.value : undefined,
-      })
+      }
+      setCounts(next)
+      // With no connection every count fails at once: the hub opens on the last
+      // numbers this phone read instead of a row of blanks.
+      if (next.online === undefined && next.all === undefined && next.tables === undefined && next.staff === undefined) {
+        const saved = copy.restore()
+        if (saved) setCounts(saved.counts)
+      } else {
+        copy.save({ counts: next, role, canManage: true })
+      }
     }
     void load()
     return () => { cancelled = true }
-  }, [allowed, shop.id])
+  }, [allowed, copy.restore, copy.save, role, shop.id])
 
   if (!isSupabaseConfigured) {
     return <Centered>لوحة التحكم غير متاحة — لم يتم ربط قاعدة البيانات بعد</Centered>
@@ -156,6 +175,18 @@ export default function ConsoleHubPage() {
       <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="أرقام"
+            onSync={() => { void Promise.resolve() }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <PageHeader
           icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
           title="لوحة التحكم"

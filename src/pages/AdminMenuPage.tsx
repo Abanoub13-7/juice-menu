@@ -214,7 +214,9 @@ export default function AdminMenuPage() {
   // What he sees is the saved catalog with every change still waiting on the phone
   // laid over it, so a price he typed offline is still the price on screen.
   const shownRows = useMemo(() => applyQueuedOps(rows, queue.entries), [rows, queue.entries])
-  const queuedIds = useMemo(() => new Set(queue.entries.filter((entry) => entry.state === 'pending').map((entry) => entry.op.productId)), [queue.entries])
+  const queuedIds = useMemo(() => new Set(queue.entries
+    .filter((entry) => entry.state === 'pending' && 'productId' in entry.op)
+    .map((entry) => ('productId' in entry.op ? entry.op.productId : ''))), [queue.entries])
   const allProducts = useMemo(() => groupCatalogProducts(shownRows), [shownRows])
   const productCategories = useMemo<CategoryChoice[]>(() => {
     const source = managedCategories.length > 0 ? managedCategories : fallbackCategories

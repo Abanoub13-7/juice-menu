@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { friendlyStaffError, shopAccess, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
@@ -12,6 +14,9 @@ import { isSupabaseConfigured } from '../lib/supabase'
 const ROLE_AR: Record<ShopRole, string> = { owner: 'صاحب المحل', admin: 'مدير', barista: 'باريستا' }
 
 /** /s/<slug>/admin/staff: the people of one shop. Owners change, admins look. */
+/** What the staff screen saves: the team and the access it opened under. */
+type StaffCopy = { members: StaffMember[]; role: ShopRole | null; canManage: boolean }
+
 export default function StaffPage() {
   const shop = useShop()
   const navigate = useNavigate()
@@ -25,18 +30,30 @@ export default function StaffPage() {
   const [email, setEmail] = useState('')
   const [newRole, setNewRole] = useState<ShopRole>('barista')
   const [busy, setBusy] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
+  // The team this phone last read, so the page opens on it with no connection.
+  const copy = useAdminCopy<StaffCopy>('staff', shop.id, userId)
 
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
-      setMembers(await staffList(shop.id))
+      const rows = await staffList(shop.id)
+      setMembers(rows)
       setError(null)
+      copy.save({ members: rows, role, canManage: true })
     } catch (err) {
-      setError(friendlyStaffError(err, 'تعذر تحميل الموظفين'))
+      // The last team this phone saw, with the time it was read.
+      const saved = copy.restore()
+      if (saved) {
+        setMembers(saved.members)
+        setError(null)
+      } else {
+        setError(friendlyStaffError(err, 'تعذر تحميل الموظفين'))
+      }
     } finally {
       setLoading(false)
     }
-  }, [shop.id])
+  }, [copy.restore, copy.save, role, shop.id])
 
   useEffect(() => {
     let cancelled = false
@@ -51,14 +68,17 @@ export default function StaffPage() {
         navigate(`/s/${shop.id}/barista/login`, { replace: true })
         return
       }
-      const access = await shopAccess(shop.id)
+      const access = await shopAccess(shop.id).catch(() => null)
       if (cancelled) return
+      const saved = access?.canManage ? null : loadAdminSnapshot<StaffCopy>('staff', shop.id, session.user.id)
+      const mayManage = Boolean(access?.canManage) || Boolean(saved?.data.canManage)
       // A platform admin manages every shop, so it gets the owner view of this page.
-      const effective: ShopRole | null = access.role ?? (access.platformAdmin ? 'owner' : null)
+      const effective: ShopRole | null = access?.role ?? saved?.data.role ?? (access?.platformAdmin ? 'owner' : null)
+      setUserId(session.user.id)
       setRole(effective)
       setChecking(false)
-      setCanManage(access.canManage)
-      if (access.canManage) await refresh()
+      setCanManage(mayManage)
+      if (mayManage) await refresh()
       else setLoading(false)
     }
     void evaluate()
@@ -127,6 +147,18 @@ export default function StaffPage() {
       <ConsoleGlow />
       <StaffNav admin role={role} />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="موظفين"
+            onSync={() => { void refresh() }}
+            onDropFailed={() => undefined}
+          />
+        )}
       <PageHeader
         title="الموظفين"
         subtitle={shop.name_ar}

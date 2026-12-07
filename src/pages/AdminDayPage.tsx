@@ -5,6 +5,8 @@ import StaffNav from '../components/StaffNav'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import { getBaristaSession } from '../lib/baristaAuth'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -67,6 +69,9 @@ function daysBetween(from: string, to: string): string[] {
 
 type DayGroup = { date: string; orders: OrderWithItems[] }
 
+/** What the day report saves: the days it read and the period it was asked for. */
+type DayCopy = { groups: DayGroup[]; from: string; to: string; role: ShopRole | null; canManage: boolean }
+
 export default function AdminDayPage() {
   const shop = useShop()
   const p = useShopPath()
@@ -83,6 +88,9 @@ export default function AdminDayPage() {
   const [error, setError] = useState<string | null>(null)
   // Which control is open: the chips pick a preset, the inputs open on demand.
   const [picking, setPicking] = useState<'none' | 'day' | 'range'>('none')
+  const [userId, setUserId] = useState<string | null>(null)
+  // The days this phone last read, so the report opens on them with no connection.
+  const copy = useAdminCopy<DayCopy>('day', shop.id, userId)
 
   const today = todayInBusinessZone()
 
@@ -93,12 +101,20 @@ export default function AdminDayPage() {
       const slices = await Promise.all(dates.map(async (date) => ({ date, orders: await listOrdersForDay(date) })))
       setGroups(slices)
       setError(null)
+      copy.save({ groups: slices, from: start, to: end, role, canManage: true })
     } catch {
-      setError('تعذر تحميل الطلبات، جرّب تحديث الصفحة')
+      // The report opens on the last days this phone read, and says when.
+      const saved = copy.restore()
+      if (saved) {
+        setGroups(saved.groups)
+        setError(null)
+      } else {
+        setError('تعذر تحميل الطلبات، جرّب تحديث الصفحة')
+      }
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [copy.restore, copy.save, role])
 
   // The period lives in the address, so a refresh or a link back lands on the same days.
   useEffect(() => {
@@ -115,7 +131,9 @@ export default function AdminDayPage() {
   useEffect(() => {
     if (!from || !to) return
     void load(from, to)
-  }, [from, to, load])
+    // userId is here so the first read repeats once the login is known: the copy is
+    // saved under that login, and the first pass can run before it arrives.
+  }, [from, to, load, userId])
 
   useEffect(() => {
     let cancelled = false
@@ -126,11 +144,13 @@ export default function AdminDayPage() {
         navigate(p('barista/login'), { replace: true })
         return
       }
-      const access = await shopAccess(shop.id)
+      const access = await shopAccess(shop.id).catch(() => null)
       if (cancelled) return
-      setRole(access.role)
-      setAdmin(access.platformAdmin)
-      setCanManage(access.canManage)
+      const saved = access?.canManage ? null : loadAdminSnapshot<DayCopy>('day', shop.id, session.user.id)
+      setUserId(session.user.id)
+      setRole(access?.role ?? saved?.data.role ?? null)
+      setAdmin(Boolean(access?.platformAdmin))
+      setCanManage(Boolean(access?.canManage) || Boolean(saved?.data.canManage))
       setChecking(false)
     }
     void evaluate()
@@ -208,6 +228,18 @@ export default function AdminDayPage() {
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {/* The trading-day boundary is stated once, in the subtitle, and the chosen day
             is named once, in the period card below. */}
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="طلبات"
+            onSync={() => { void load(from, to) }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <PageHeader
           title="الطلبات والمنتجات"
           subtitle={`يوم المحل من ${count(BUSINESS_DAY_START_HOUR)} الصبح لـ ${count(BUSINESS_DAY_START_HOUR)} الصبح: الطلبات واحد واحد، والكميات اللي خرجت.`}

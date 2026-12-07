@@ -8,6 +8,9 @@ import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import ShopCoverageMap from '../components/ShopCoverageMap'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
+import { looksOffline, useAdminQueue } from '../lib/adminQueue'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import {
   dayName,
@@ -41,6 +44,9 @@ const PIN_MOVE_WARN_KM = 5
 /** Egypt, roughly: anything outside this box is not a shop pin at all. */
 const EGYPT = { latMin: 22, latMax: 32, lngMin: 24, lngMax: 36 }
 
+/** What the delivery screen saves: the settings it read and the access it opened under. */
+type DeliveryCopy = { settings: DeliverySettings; role: ShopRole | null; canManage: boolean }
+
 export default function AdminDeliveryPage() {
   const p = useShopPath()
   const shop = useShop()
@@ -62,6 +68,11 @@ export default function AdminDeliveryPage() {
   const [pinAccuracy, setPinAccuracy] = useState<number | null>(null)
   /** The pin the shop had when this screen opened, to measure a move against. */
   const [loadedPin, setLoadedPin] = useState<{ lat: number; lng: number } | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  // The settings this phone last read, so the page opens on them with no connection.
+  const copy = useAdminCopy<DeliveryCopy>('delivery', shop.id, userId)
+  // Settings that could not reach the database wait on the phone and go by themselves.
+  const queue = useAdminQueue(shop.id, userId)
   const [pinMoveConfirm, setPinMoveConfirm] = useState(false)
 
   useEffect(() => {
@@ -74,9 +85,11 @@ export default function AdminDeliveryPage() {
       }
       const access = await shopAccess(shop.id).catch(() => null)
       const platformAdmin = await amIPlatformAdmin().catch(() => false)
-      const isManager = isAdminSession(session) || access?.canManage || platformAdmin
+      const saved = access?.canManage ? null : loadAdminSnapshot<DeliveryCopy>('delivery', shop.id, session.user.id)
+      const isManager = isAdminSession(session) || access?.canManage || platformAdmin || Boolean(saved?.data.canManage)
       if (cancelled) return
-      setRole(access?.role ?? null)
+      setUserId(session.user.id)
+      setRole(access?.role ?? saved?.data.role ?? null)
       setManager(Boolean(isManager))
       setChecking(false)
       if (!isManager) return
@@ -87,15 +100,26 @@ export default function AdminDeliveryPage() {
         setLoadedPin(loaded.latitude !== null && loaded.longitude !== null ? { lat: loaded.latitude, lng: loaded.longitude } : null)
         setHours(hoursWithDefaults(loaded.hours))
         setAreas(loaded.areas)
+        copy.save({ settings: loaded, role, canManage: true })
       } catch (loadError) {
-        if (!cancelled) setError(loadError instanceof DeliveryError ? loadError.userMessage : 'تعذر تحميل إعدادات التوصيل')
+        // The settings as this phone last read them, with the time they were read.
+        const saved = copy.restore()
+        if (saved && !cancelled) {
+          setSettings(saved.settings)
+          setLoadedPin(saved.settings.latitude !== null && saved.settings.longitude !== null ? { lat: saved.settings.latitude, lng: saved.settings.longitude } : null)
+          setHours(hoursWithDefaults(saved.settings.hours))
+          setAreas(saved.settings.areas)
+          setError(null)
+        } else if (!cancelled) {
+          setError(loadError instanceof DeliveryError ? loadError.userMessage : 'تعذر تحميل إعدادات التوصيل')
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
     }
     void boot()
     return () => { cancelled = true }
-  }, [navigate, p, shop.id])
+  }, [copy.restore, copy.save, navigate, p, role, shop.id])
 
   // The owner is standing in his own shop when he does this, so the phone's own
   // position is the most accurate pin there is: no map to fight on a 390px screen.
@@ -177,15 +201,23 @@ export default function AdminDeliveryPage() {
     }
     setSaving(true)
     setError(null)
+    const payload: DeliverySettings = {
+      ...settings,
+      hours,
+      areas: named.map((area) => ({ ...area, name: area.name.trim(), fee: Number(area.fee) || 0 })),
+    }
+    // No connection is not a lost save: the settings are kept on the phone, with the
+    // time they were typed, and sent when the line is back. Sending them twice lands
+    // the same settings.
+    if (navigator.onLine === false) {
+      queue.add([{ kind: 'delivery', settings: payload }])
+      setDirty(false)
+      setNotice('إعدادات التوصيل اتحفظت على التليفون — هتترفع لوحدها أول ما الشبكة ترجع')
+      setSaving(false)
+      return
+    }
     try {
-      const saved = await saveDeliverySettings(
-        {
-          ...settings,
-          hours,
-          areas: named.map((area) => ({ ...area, name: area.name.trim(), fee: Number(area.fee) || 0 })),
-        },
-        shop.id,
-      )
+      const saved = await saveDeliverySettings(payload, shop.id)
       setSettings({
         enabled: Boolean(saved.enabled),
         name: saved.name ?? 'دليفري',
@@ -207,7 +239,14 @@ export default function AdminDeliveryPage() {
       setDirty(false)
       setNotice('تم حفظ إعدادات التوصيل')
     } catch (saveError) {
-      setError(saveError instanceof DeliveryError ? saveError.userMessage : 'تعذر الحفظ')
+      if (looksOffline(saveError)) {
+        queue.add([{ kind: 'delivery', settings: payload }])
+        setDirty(false)
+        setNotice('إعدادات التوصيل اتحفظت على التليفون — هتترفع لوحدها أول ما الشبكة ترجع')
+        setError(null)
+      } else {
+        setError(saveError instanceof DeliveryError ? saveError.userMessage : 'تعذر الحفظ')
+      }
     } finally {
       setSaving(false)
     }
@@ -247,6 +286,18 @@ export default function AdminDeliveryPage() {
       <ConsoleGlow />
       <StaffNav admin role={role} />
       <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pb-24 pt-4">
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={queue.pending}
+            failed={queue.failed}
+            syncing={queue.syncing}
+            keptLabel="إعدادات"
+            onSync={() => { void queue.sync().then((result) => { if (result && result.sent > 0) window.location.reload() }) }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <PageHeader
           icon={<Bike className="h-4 w-4" aria-hidden="true" />}
           title="التوصيل"
