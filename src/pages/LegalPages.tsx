@@ -15,8 +15,8 @@ import { ArrowLeft, Mail, ShieldCheck, Wallet } from 'lucide-react'
  * is no company name, address or registration number here because the app has none.
  */
 
-/** The only contact address that exists in the app (it is the one the push sender signs with). */
-const CONTACT_EMAIL = 'abanoub@adminjuice.app'
+/** The contact address the shop owner gave for the legal pages. */
+const CONTACT_EMAIL = 'abncodee13@gmail.com'
 /** The wallet the subscription page tells every shop owner to transfer to. */
 const WALLET_PHONE = '01107175122'
 const UPDATED = '7 ديسمبر 2026'
