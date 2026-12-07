@@ -4,6 +4,9 @@ import { Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import DriverLinkButton from '../components/DriverLinkButton'
 import PushSetupCard from '../components/PushSetupCard'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
+import { looksOffline } from '../lib/adminQueue'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
@@ -25,6 +28,16 @@ import type { OrderStatus, OrderWithItems } from '../types/order'
  * The decision itself is the database's: `review_order` refuses a caller who is
  * not this shop's owner or admin, and refuses an order that is not waiting.
  */
+/** What the review queue saves so it can open on a phone with no connection. */
+type ReviewCache = {
+  role: ShopRole | null
+  canReview: boolean
+  orders: OrderWithItems[]
+  cancelled: OrderWithItems[]
+  confirmed: OrderWithItems[]
+  info: Record<string, DeliveryOrderInfo>
+}
+
 export default function AdminOrdersReviewPage() {
   const p = useShopPath()
   const shop = useShop()
@@ -39,6 +52,10 @@ export default function AdminOrdersReviewPage() {
   const [confirmed, setConfirmed] = useState<OrderWithItems[]>([])
   const [info, setInfo] = useState<Record<string, DeliveryOrderInfo>>({})
   const [busy, setBusy] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  // True while the queue on screen is the copy this phone saved, not a live read.
+  const [offline, setOffline] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   // A notification tap opens this page as ?focus=<order id>. The order it names is
@@ -85,26 +102,61 @@ export default function AdminOrdersReviewPage() {
         if (!cancelled) { setChecking(false); setAllowed(false) }
         return
       }
-      const access = await shopAccess(shop.id)
+      // The role comes from the database, and with no connection from the copy this
+      // phone saved the last time it asked. A saved answer only decides what the
+      // screen shows; confirming or cancelling an order is still refused by the
+      // database on its own, and is never queued.
+      const access = await shopAccess(shop.id).catch(() => null)
       if (cancelled) return
-      setRole(access.role)
+      setUserId(session.user.id)
+      // With no connection shopAccess answers «no role» instead of failing, so the
+      // saved copy is consulted whenever the live answer does not grant the seat.
+      const copy = access?.canManage ? null : loadAdminSnapshot<ReviewCache>('review', shop.id, session.user.id)
+      setRole(access?.role ?? copy?.data.role ?? null)
       // The cashier's seat is the shop's owner or admin, and the platform owner
       // inside any shop. A barista never reviews.
-      const canReview = access.canManage || isAdminSession(session)
+      const canReview = Boolean(access?.canManage) || isAdminSession(session) || Boolean(copy?.data.canReview)
       setAllowed(canReview)
       setChecking(false)
       if (canReview) {
         try {
           await load()
           setError(null)
+          setOffline(false)
         } catch (err) {
-          setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
+          const saved = loadAdminSnapshot<ReviewCache>('review', shop.id, session.user.id)
+          if (saved && looksOffline(err)) {
+            setOrders(saved.data.orders)
+            setCancelled(saved.data.cancelled)
+            setConfirmed(saved.data.confirmed)
+            setInfo(saved.data.info)
+            setOffline(true)
+            setSavedAt(saved.at)
+            setError(null)
+          } else {
+            setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
+          }
         }
       }
     }
     void evaluate()
     return () => { cancelled = true }
   }, [shop.id, load])
+
+  // Every good read replaces the copy on the phone, so the next visit with no
+  // connection opens on the queue as it last stood.
+  useEffect(() => {
+    if (!userId || offline) return
+    if (orders.length === 0 && confirmed.length === 0 && cancelled.length === 0) return
+    saveAdminSnapshot<ReviewCache>('review', shop.id, userId, {
+      role,
+      canReview: allowed,
+      orders,
+      cancelled,
+      confirmed,
+      info,
+    })
+  }, [orders, cancelled, confirmed, info, userId, offline, shop.id, role, allowed])
 
   // Bring the tapped order into view once it is rendered, and tell the console the
   // person is looking at it so the chime stops instead of finishing its three rounds.
@@ -125,6 +177,10 @@ export default function AdminOrdersReviewPage() {
   }
 
   async function decide(order: OrderWithItems, approve: boolean) {
+    if (navigator.onLine === false) {
+      setError('تأكيد الطلبات محتاج اتصال — الطلبات اللي على الشاشة دي آخر نسخة محفوظة، والتأكيد هيفتح أول ما الشبكة ترجع')
+      return
+    }
     let reason = ''
     if (!approve) {
       const typed = window.prompt(`هيتلغي الطلب ${order.display_code}. اكتب سبب الإلغاء — هيظهر في الطلب.`)
@@ -169,6 +225,19 @@ export default function AdminOrdersReviewPage() {
           badge={<HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار المراجعة</HeaderBadge>}
         />
         <ConsoleSectionNav current="online" />
+
+        {offline && (
+          <OfflineBanner
+            offline
+            savedAt={savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="طلبات"
+            onSync={() => { void load().then(() => setOffline(false)).catch(() => undefined) }}
+            onDropFailed={() => undefined}
+          />
+        )}
 
         {notice && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#8ee035]/25 bg-[#8ee035]/10 px-3 py-2 text-sm font-bold text-[#b9ef7a]">

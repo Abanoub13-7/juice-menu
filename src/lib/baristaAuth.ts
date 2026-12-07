@@ -4,6 +4,8 @@ import type { Session } from '@supabase/supabase-js'
 import { forgetSessionAnswers } from './staff'
 import { forgetBillingAnswer } from './platform'
 import { clearBoardSnapshots } from './boardSnapshot'
+import { clearAdminSnapshots } from './adminCache'
+import { clearAdminQueue } from './adminQueue'
 
 function requireClient() {
   if (!supabase) {
@@ -28,6 +30,10 @@ export async function signOutBarista(): Promise<void> {
   forgetBillingAnswer()
   // The board's offline copy is this login's own orders: it goes with the session.
   clearBoardSnapshots()
+  // So do the console's saved catalog, its review queue and the changes still
+  // waiting to be sent: they belong to the login that made them, not to the phone.
+  clearAdminSnapshots()
+  clearAdminQueue()
 }
 
 export async function getBaristaSession(): Promise<Session | null> {

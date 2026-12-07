@@ -4,6 +4,7 @@ import { Check, ChevronDown, Plus, RefreshCw, SearchX, ShieldAlert, Trash2 } fro
 import StaffNav from '../components/StaffNav'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import AdminCatalogToolbar from '../components/AdminCatalogToolbar'
+import OfflineBanner from '../components/OfflineBanner'
 import AdminAddonManager from '../components/AdminAddonManager'
 import CategoryManager from '../components/CategoryManager'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
@@ -31,11 +32,24 @@ import { canonicalSize, getAddonSettingsAdmin, getAdminMenuAddons, getAdminProdu
 import { translateMenuName } from '../lib/menuTranslate'
 import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
+import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
+import { applyQueuedOps, looksOffline, useAdminQueue, type AdminOp } from '../lib/adminQueue'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { shopAccess, type ShopRole } from '../lib/staff'
 
 type SizeDraft = { id: number; size: string; price: string }
+/** What the menu screen saves so it can open on a phone with no connection. */
+type MenuCache = {
+  rows: CatalogRow[]
+  categories: MenuCategory[]
+  addons: AdminMenuAddon[]
+  addonRules: ProductAddonRule[]
+  productsAddonsOff: string[]
+  blockedSizes: string[]
+  role: ShopRole | null
+  canManage: boolean
+}
 type CategoryChoice = { id: string; name: string; subcategories: { id: string; name: string }[]; products: { id: string; name: string }[] }
 
 const fallbackCategories: CategoryChoice[] = menu.map((category) => ({ id: category.id, name: category.name, subcategories: category.subcategories ?? [], products: [] }))
@@ -70,9 +84,20 @@ export default function AdminMenuPage() {
   const [categoryId, setCategoryId] = useState(ALL)
   const [subcategoryId, setSubcategoryId] = useState(ALL)
   const [activeSection, setActiveSection] = useState<'categories' | 'products' | 'addons'>('products')
+  const [userId, setUserId] = useState<string | null>(null)
+  // True while the screen is showing the copy the phone saved instead of a live read.
+  const [offline, setOffline] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const navigate = useNavigate()
+  // The owner's unsent changes: kept on the phone, laid over the saved catalog, and
+  // sent by themselves the moment the network is back.
+  const queue = useAdminQueue(shop.id, userId)
+  // The newest values, read from inside refreshCatalog without making it depend on
+  // every one of them (it is also called from a ref by the auth effect).
+  const latest = useRef({ userId: null as string | null, role: null as ShopRole | null, categories: [] as MenuCategory[], addons: [] as AdminMenuAddon[], rules: [] as ProductAddonRule[], off: [] as string[], blocked: [] as string[] })
+  latest.current = { userId, role, categories: managedCategories, addons, rules: addonRules, off: productsAddonsOff, blocked: blockedSizes }
 
-  async function refreshCatalog() {
+  async function refreshCatalog(forUserId?: string) {
     setRefreshing(true)
     try {
       // Category metadata (order, names, active flag) is optional, read-only, and
@@ -90,8 +115,39 @@ export default function AdminMenuPage() {
       if (addonRuleRows) setAddonRules(addonRuleRows)
       if (addonSettings) { setProductsAddonsOff(addonSettings.productsOff); setBlockedSizes(addonSettings.blockedSizes) }
       setError(null)
+      setOffline(false)
+      setSavedAt(Date.now())
+      const id = forUserId ?? latest.current.userId
+      if (id) {
+        saveAdminSnapshot<MenuCache>('menu', shop.id, id, {
+          rows: catalogRows,
+          categories: categoryRows ?? latest.current.categories,
+          addons: addonRows ?? latest.current.addons,
+          addonRules: addonRuleRows ?? latest.current.rules,
+          productsAddonsOff: addonSettings ? addonSettings.productsOff : latest.current.off,
+          blockedSizes: addonSettings ? addonSettings.blockedSizes : latest.current.blocked,
+          role: latest.current.role,
+          canManage: true,
+        })
+      }
     } catch (loadError) {
-      setError(friendlyCatalogError(loadError, 'تعذر تحميل الكتالوج'))
+      // No connection is not an error on this screen: the catalog he last saw is on
+      // the phone, so it opens on that copy and says so.
+      const id = forUserId ?? latest.current.userId
+      const copy = id ? loadAdminSnapshot<MenuCache>('menu', shop.id, id) : null
+      if (copy) {
+        setRows(copy.data.rows)
+        setManagedCategories(copy.data.categories)
+        setAddons(copy.data.addons)
+        setAddonRules(copy.data.addonRules)
+        setProductsAddonsOff(copy.data.productsAddonsOff)
+        setBlockedSizes(copy.data.blockedSizes)
+        setOffline(true)
+        setSavedAt(copy.at)
+        setError(null)
+      } else {
+        setError(friendlyCatalogError(loadError, 'تعذر تحميل الكتالوج'))
+      }
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -117,10 +173,19 @@ export default function AdminMenuPage() {
         navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
         return
       }
-      const access = await shopAccess(shop.id)
+      // The role comes from the database, and with no connection from the copy this
+      // phone saved the last time it asked. A saved answer only decides what the
+      // screen shows; every write is still refused by the database on its own.
+      const access = await shopAccess(shop.id).catch(() => null)
       if (!mounted) return
-      const allowed = isAdminSession(session) || access.canManage
-      setRole(access.role)
+      // With no connection shopAccess answers «no role» instead of failing, so the
+      // saved copy is consulted whenever the live answer does not grant the console.
+      const copy = access?.canManage ? null : loadAdminSnapshot<MenuCache>('menu', shop.id, session.user.id)
+      const roleNow = access?.role ?? copy?.data.role ?? null
+      const canManage = Boolean(access?.canManage) || Boolean(copy?.data.canManage)
+      const allowed = isAdminSession(session) || canManage
+      setRole(roleNow)
+      setUserId(session.user.id)
       setAdmin(allowed)
       setReady(true)
       if (!allowed) {
@@ -129,7 +194,7 @@ export default function AdminMenuPage() {
       }
       if (!loadedOnce) {
         loadedOnce = true
-        void refreshCatalogRef.current()
+        void refreshCatalogRef.current(session.user.id)
       }
     }
 
@@ -146,7 +211,11 @@ export default function AdminMenuPage() {
     }
   }, [navigate, p, shop.id])
 
-  const allProducts = useMemo(() => groupCatalogProducts(rows), [rows])
+  // What he sees is the saved catalog with every change still waiting on the phone
+  // laid over it, so a price he typed offline is still the price on screen.
+  const shownRows = useMemo(() => applyQueuedOps(rows, queue.entries), [rows, queue.entries])
+  const queuedIds = useMemo(() => new Set(queue.entries.filter((entry) => entry.state === 'pending').map((entry) => entry.op.productId)), [queue.entries])
+  const allProducts = useMemo(() => groupCatalogProducts(shownRows), [shownRows])
   const productCategories = useMemo<CategoryChoice[]>(() => {
     const source = managedCategories.length > 0 ? managedCategories : fallbackCategories
     return source.map((category) => ({
@@ -164,14 +233,14 @@ export default function AdminMenuPage() {
   // The real cup sizes in his catalog, cheapest first: the shop-wide switch can never invent a size.
   const shopSizes = useMemo(() => {
     const totals = new Map<string, { sum: number; count: number }>()
-    for (const row of rows) {
+    for (const row of shownRows) {
       const size = canonicalSize(row.size)
       if (!size) continue
       const current = totals.get(size) ?? { sum: 0, count: 0 }
       totals.set(size, { sum: current.sum + Number(row.unit_price ?? 0), count: current.count + 1 })
     }
     return [...totals.entries()].sort((a, b) => a[1].sum / a[1].count - b[1].sum / b[1].count).map(([size]) => size)
-  }, [rows])
+  }, [shownRows])
   const searchIndex = useMemo(() => buildSearchIndex(allProducts), [allProducts])
   const categoryOptions = useMemo(() => buildCategoryOptions(allProducts, managedCategories), [allProducts, managedCategories])
   // Filtering is done in memory on the already-loaded catalog: no request per keystroke.
@@ -201,6 +270,13 @@ export default function AdminMenuPage() {
     return counts
   }, [searched, activeCategory])
 
+  // A queue left from a previous visit is sent as soon as this screen opens online.
+  useEffect(() => {
+    if (!userId || queue.entries.length === 0) return
+    if (navigator.onLine === false) return
+    void queue.sync().then((result) => { if (result && result.sent > 0) void refreshCatalogRef.current() })
+  }, [queue.entries.length, queue.sync, userId])
+
   if (!isSupabaseConfigured) return <Message>إدارة المنيو غير متاحة، لم يتم ربط قاعدة البيانات</Message>
   if (!ready || loading) return <Message>جارِ تحميل إعدادات المنيو...</Message>
   if (!admin) {
@@ -225,6 +301,18 @@ export default function AdminMenuPage() {
           action={activeSection === 'products' ? <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 text-[12px] font-bold text-white/80 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div> : undefined}
         />
         <OrderNotificationCenter />
+        {(offline || queue.entries.length > 0) && (
+          <OfflineBanner
+            offline={offline}
+            savedAt={savedAt}
+            pending={queue.pending}
+            failed={queue.failed}
+            syncing={queue.syncing}
+            keptLabel="تعديلات"
+            onSync={() => { void queue.sync().then((result) => { if (result && result.sent > 0) void refreshCatalog() }) }}
+            onDropFailed={queue.drop}
+          />
+        )}
         {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
         {error && <Alert>{error}</Alert>}
         {activeSection === 'categories' && <CategoryManager categories={managedCategories} onRefresh={refreshCatalog} onNotice={setNotice} />}
@@ -234,14 +322,77 @@ export default function AdminMenuPage() {
           {products.length > 0 && <AdminCatalogToolbar query={query} onQueryChange={setQuery} categories={categoryOptions} categoryId={activeCategory} subcategoryId={activeSubcategory} onCategoryChange={(id) => { setCategoryId(id); setSubcategoryId(ALL) }} onSubcategoryChange={setSubcategoryId} searchCounts={searchCounts} searchTotal={searched.length} subcategoryCounts={subcategoryCounts} shown={visibleProducts.length} total={products.length} />}
           {products.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-4 py-12 text-center text-sm text-white/50">لا توجد منتجات في الكتالوج</p>}
           {products.length > 0 && visibleProducts.length === 0 && <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-4 py-12 text-center text-sm text-white/50"><SearchX className="mx-auto mb-3 h-8 w-8 text-[#ff9f1c]" aria-hidden="true" /><p className="font-bold text-white/80">لا توجد منتجات مطابقة</p><p className="mt-1">جرّب كلمة أخرى{activeCategory !== ALL ? ' أو اعرض كل المنتجات' : ''}.</p><div className="mt-4 flex flex-wrap justify-center gap-2">{query.trim() && <button type="button" onClick={() => setQuery('')} className="rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-white/70">مسح البحث</button>}{activeCategory !== ALL && <button type="button" onClick={() => { setCategoryId(ALL); setSubcategoryId(ALL) }} className="rounded-full bg-[#8ee035] px-4 py-2 text-xs font-bold text-[#07170f]">عرض كل المنتجات</button>}</div></div>}
-          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{visibleProducts.map((product) => <ProductManager key={product.product_id} product={product} addons={activeAddons} rules={addonRules} addonsOff={productsAddonsOff.includes(product.product_id)} blockedSizes={blockedSizes} onRefresh={refreshCatalog} onNotice={setNotice} />)}</div>
+          <ProductColumns
+            products={visibleProducts.map((product) => (
+              <ProductManager
+                key={product.product_id}
+                product={product}
+                addons={activeAddons}
+                rules={addonRules}
+                addonsOff={productsAddonsOff.includes(product.product_id)}
+                blockedSizes={blockedSizes}
+                queued={queuedIds.has(product.product_id)}
+                onRefresh={refreshCatalog}
+                onNotice={setNotice}
+                onQueue={queue.add}
+              />
+            ))}
+          />
         </>}
       </main>
     </div>
   )
 }
 
-function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRefresh, onNotice }: { product: CatalogProduct; addons: AdminMenuAddon[]; rules: ProductAddonRule[]; addonsOff: boolean; blockedSizes: string[]; onRefresh: () => Promise<void>; onNotice: (message: string) => void }) {
+/** How many columns the products sit in: the same steps the grid used. */
+function useColumnCount(): number {
+  const read = () => {
+    if (typeof window === 'undefined') return 1
+    if (window.matchMedia('(min-width: 1280px)').matches) return 3
+    return window.matchMedia('(min-width: 640px)').matches ? 2 : 1
+  }
+  const [count, setCount] = useState(read)
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1280px)')
+    const mid = window.matchMedia('(min-width: 640px)')
+    const update = () => setCount(read())
+    update()
+    wide.addEventListener('change', update)
+    mid.addEventListener('change', update)
+    return () => {
+      wide.removeEventListener('change', update)
+      mid.removeEventListener('change', update)
+    }
+  }, [])
+  return count
+}
+
+/**
+ * The products in independent columns.
+ *
+ * A CSS grid row is as tall as its tallest card, so opening one product's editor
+ * stretched the card beside it into a tall empty box - which is the gap he saw. Here
+ * each column flows on its own: only the column holding the open product grows, and
+ * its neighbour keeps its own height. Products are dealt one per column in turn, so
+ * the order on screen is still the order in the catalog.
+ */
+function ProductColumns({ products }: { products: ReactNode[] }) {
+  const count = useColumnCount()
+  const columns = useMemo(() => {
+    const out: ReactNode[][] = Array.from({ length: count }, () => [])
+    products.forEach((product, index) => out[index % count].push(product))
+    return out
+  }, [products, count])
+  return (
+    <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+      {columns.map((column, index) => (
+        <div key={index} className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">{column}</div>
+      ))}
+    </div>
+  )
+}
+
+function ProductManager({ product, addons, rules, addonsOff, blockedSizes, queued, onRefresh, onNotice, onQueue }: { product: CatalogProduct; addons: AdminMenuAddon[]; rules: ProductAddonRule[]; addonsOff: boolean; blockedSizes: string[]; queued: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onQueue: (ops: AdminOp[]) => void }) {
   const [name, setName] = useState(product.product_name)
   const [ingredients, setIngredients] = useState(product.sizes[0]?.ingredients ?? '')
   const [prices, setPrices] = useState<Record<string, string>>({})
@@ -330,34 +481,71 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
       return !Number.isFinite(typed) || typed <= 0 || Math.round(typed * 100) !== typed * 100
     })
     if (bad) { setError('تحقق من الأسعار، ويجب أن يكون السعر موجبًا'); return }
+    // What this save is, written down once so the same thing is either sent now or
+    // kept on the phone. Every entry is a «set this to that», so sending it twice
+    // lands the same value.
+    const ops: AdminOp[] = [{ kind: 'product', productId: product.product_id, productName: name.trim(), categoryId: product.category_id, categoryName: product.category_name, ingredients: ingredients.trim(), subcategoryId: product.subcategory_id ?? undefined, subcategoryName: product.subcategory_name ?? undefined }]
+    for (const row of changed) ops.push({ kind: 'price', productId: product.product_id, size: row.size, price: Number(prices[row.size]) })
+    ops.push({ kind: 'english', productId: product.product_id, nameEn, ingredientsEn })
+    // While the product switch is on the checklist rows are left exactly as they were,
+    // so switching it back off restores them instead of resetting everything to checked.
+    if (noAddons !== addonsOff) ops.push({ kind: 'addonsOff', productId: product.product_id, on: noAddons })
+    else if (!noAddons && addonsChanged()) ops.push({ kind: 'addons', productId: product.product_id, payload: addonPayload() })
+
+    const savedMessage = changed.length > 0 ? 'تم حفظ التغييرات والأسعار' : 'تم حفظ التغييرات'
     setSaving(true)
     try {
+      if (navigator.onLine === false) {
+        onQueue(ops)
+        onNotice(`${savedMessage} على التليفون — هيتزامن لوحده أول ما الشبكة ترجع`)
+        setError(null)
+        return
+      }
       await updateCatalogProduct({ productId: product.product_id, productName: name.trim(), categoryId: product.category_id, categoryName: product.category_name, ingredients: ingredients.trim(), subcategoryId: product.subcategory_id ?? undefined, subcategoryName: product.subcategory_name ?? undefined })
       for (const row of changed) await updateCatalogPrice(product.product_id, row.size, Number(prices[row.size]))
       await saveProductEnglish({ productId: product.product_id, nameEn, ingredientsEn, reviewed: true })
-      // While the product switch is on the checklist rows are left exactly as they were,
-      // so switching it back off restores them instead of resetting everything to checked.
       if (noAddons !== addonsOff) await setProductAddonsOff(product.product_id, noAddons)
       else if (!noAddons && addonsChanged()) await saveProductAddons(product.product_id, addonPayload())
       await onRefresh()
-      onNotice(changed.length > 0 ? 'تم حفظ التغييرات والأسعار' : 'تم حفظ التغييرات')
+      onNotice(savedMessage)
       setError(null)
     } catch (saveError) {
-      setError(friendlyCatalogError(saveError, 'تعذر حفظ التغييرات'))
+      // A connection that died mid-save is not a lost save: the same list goes to the
+      // queue and is sent again from the top when the network is back.
+      if (looksOffline(saveError)) {
+        onQueue(ops)
+        onNotice(`${savedMessage} على التليفون — هيتزامن لوحده أول ما الشبكة ترجع`)
+        setError(null)
+      } else {
+        setError(friendlyCatalogError(saveError, 'تعذر حفظ التغييرات'))
+      }
     } finally {
       setSaving(false)
     }
   }
 
   async function toggleSeasonalPrice(next: boolean) {
+    const message = next ? 'تم تفعيل تنبيه السعر الموسمي' : 'تم إلغاء تنبيه السعر الموسمي'
     setSaving(true)
     try {
+      if (navigator.onLine === false) {
+        onQueue([{ kind: 'seasonal', productId: product.product_id, on: next }])
+        onNotice(`${message} على التليفون — هيتزامن لوحده أول ما الشبكة ترجع`)
+        setError(null)
+        return
+      }
       await setProductSeasonalPrice(product.product_id, next)
       await onRefresh()
-      onNotice(next ? 'تم تفعيل تنبيه السعر الموسمي' : 'تم إلغاء تنبيه السعر الموسمي')
+      onNotice(message)
       setError(null)
     } catch (seasonalError) {
-      setError(friendlyCatalogError(seasonalError, 'تعذر تحديث حالة السعر الموسمي'))
+      if (looksOffline(seasonalError)) {
+        onQueue([{ kind: 'seasonal', productId: product.product_id, on: next }])
+        onNotice(`${message} على التليفون — هيتزامن لوحده أول ما الشبكة ترجع`)
+        setError(null)
+      } else {
+        setError(friendlyCatalogError(seasonalError, 'تعذر تحديث حالة السعر الموسمي'))
+      }
     } finally {
       setSaving(false)
     }
@@ -365,13 +553,28 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
 
   async function toggleProduct() {
     const next = !product.product_is_active
+    const message = next ? 'تم تفعيل المنتج' : 'تم تعطيل المنتج'
     setSaving(true)
-    try { await setProductActive(product.product_id, next); await onRefresh(); onNotice(next ? 'تم تفعيل المنتج' : 'تم تعطيل المنتج'); setError(null) }
-    catch (toggleError) { setError(friendlyCatalogError(toggleError, 'تعذر تغيير حالة المنتج')) }
+    try {
+      if (navigator.onLine === false) {
+        onQueue([{ kind: 'active', productId: product.product_id, on: next }])
+        onNotice(`${message} على التليفون — هيتزامن لوحده أول ما الشبكة ترجع`)
+        setError(null)
+        return
+      }
+      await setProductActive(product.product_id, next); await onRefresh(); onNotice(message); setError(null)
+    } catch (toggleError) {
+      if (looksOffline(toggleError)) {
+        onQueue([{ kind: 'active', productId: product.product_id, on: next }])
+        onNotice(`${message} على التليفون — هيتزامن لوحده أول ما الشبكة ترجع`)
+        setError(null)
+      } else setError(friendlyCatalogError(toggleError, 'تعذر تغيير حالة المنتج'))
+    }
     finally { setSaving(false) }
   }
 
   async function removeProduct() {
+    if (navigator.onLine === false) { setError('حذف المنتج محتاج اتصال — جرّب لما الشبكة ترجع'); return }
     setSaving(true)
     try {
       await deleteCatalogProduct(product.product_id)
@@ -400,6 +603,7 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
           {product.seasonal_price && <span className="shrink-0 rounded-full bg-[#ff9f1c]/15 px-1.5 text-[10px] font-bold text-[#ffcf8a]">موسمي</span>}
           {!product.product_is_active && <span className="shrink-0 rounded-full bg-[#ff9f1c]/15 px-1.5 text-[10px] font-bold text-[#ff9f1c]">متوقف</span>}
           {addonsOff && <span className="shrink-0 rounded-full bg-white/10 px-1.5 text-[10px] font-bold text-white/50">بدون إضافات</span>}
+          {queued && <span className="shrink-0 rounded-full bg-[#ff9f1c]/20 px-1.5 text-[10px] font-bold text-[#ffcf8a]">هيتزامن</span>}
           {priceSummary && <span className="mr-auto shrink-0 pl-1 text-[11px] font-bold text-[#ffcf8a]" dir="ltr">{priceSummary}</span>}
         </button>
         {!product.product_is_active && <button type="button" onClick={() => setConfirming(true)} disabled={saving} aria-label={`حذف ${product.product_name}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#ff9f1c]/30 text-[#ff9f1c] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
@@ -424,7 +628,7 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, onRef
               </div>
             </div>
             <div className="mt-1 divide-y divide-[#f4efe6] overflow-hidden rounded-lg border border-white/10 bg-white/[0.045]">
-              {product.sizes.map((row) => <SizeRow key={row.size} row={row} value={prices[row.size] ?? ''} onChange={(value) => setPrices((current) => ({ ...current, [row.size]: value }))} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} />)}
+              {product.sizes.map((row) => <SizeRow key={row.size} row={row} value={prices[row.size] ?? ''} onChange={(value) => setPrices((current) => ({ ...current, [row.size]: value }))} disabled={saving} onRefresh={onRefresh} onNotice={onNotice} onError={setError} onQueue={onQueue} />)}
             </div>
           </section>
           <section className="space-y-1 border-b border-white/10 py-1.5">
@@ -530,13 +734,27 @@ function AddonChecklist({ addons, productSizes, lockedSizes, allowed, onChange, 
   )
 }
 
-function SizeRow({ row, value, onChange, disabled, onRefresh, onNotice, onError }: { row: CatalogRow; value: string; onChange: (value: string) => void; disabled: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onError: (message: string | null) => void }) {
+function SizeRow({ row, value, onChange, disabled, onRefresh, onNotice, onError, onQueue }: { row: CatalogRow; value: string; onChange: (value: string) => void; disabled: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onError: (message: string | null) => void; onQueue: (ops: AdminOp[]) => void }) {
   const [saving, setSaving] = useState(false)
   async function toggleSize() {
     const next = !row.is_active
+    const message = next ? 'تم تفعيل المقاس' : 'تم تعطيل المقاس'
     setSaving(true)
-    try { await setSizeActive(row.product_id, row.size, next); await onRefresh(); onNotice(next ? 'تم تفعيل المقاس' : 'تم تعطيل المقاس'); onError(null) }
-    catch (toggleError) { onError(friendlyCatalogError(toggleError, 'تعذر تغيير حالة المقاس')) }
+    try {
+      if (navigator.onLine === false) {
+        onQueue([{ kind: 'sizeActive', productId: row.product_id, size: row.size, on: next }])
+        onNotice(`${message} على التليفون — هيتزامن لوحده أول ما الشبكة ترجع`)
+        onError(null)
+        return
+      }
+      await setSizeActive(row.product_id, row.size, next); await onRefresh(); onNotice(message); onError(null)
+    } catch (toggleError) {
+      if (looksOffline(toggleError)) {
+        onQueue([{ kind: 'sizeActive', productId: row.product_id, size: row.size, on: next }])
+        onNotice(`${message} على التليفون — هيتزامن لوحده أول ما الشبكة ترجع`)
+        onError(null)
+      } else onError(friendlyCatalogError(toggleError, 'تعذر تغيير حالة المقاس'))
+    }
     finally { setSaving(false) }
   }
   return (
@@ -554,6 +772,7 @@ function AddSizeForm({ product, disabled, onRefresh, onNotice, onError }: { prod
   const [saving, setSaving] = useState(false)
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (navigator.onLine === false) { onError('إضافة مقاس جديد محتاجة اتصال — جرّب لما الشبكة ترجع'); return }
     const value = Number(price)
     if (!size.trim()) { onError('اكتب اسم المقاس'); return }
     if (product.sizes.some((row) => row.size === size.trim())) { onError('هذا المقاس موجود بالفعل'); return }
@@ -613,6 +832,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
     if (!name.trim() || !category) { setError('أكمل اسم المنتج واختيار الفئة'); return }
     if (normalizedSizes.some((item) => !item.size || !Number.isFinite(item.price) || item.price <= 0 || Math.round(item.price * 100) !== item.price * 100)) { setError('تحقق من المقاسات والأسعار، ويجب أن يكون السعر موجبًا'); return }
     if (new Set(normalizedSizes.map((item) => item.size)).size !== normalizedSizes.length) { setError('لا يمكن تكرار المقاس داخل المنتج'); return }
+    if (navigator.onLine === false) { setError('إضافة منتج جديد محتاجة اتصال — التعديلات على المنتجات الموجودة بتتحفظ عادي بدون نت'); return }
     setSaving(true)
     try {
       const createdRows = await createCatalogProduct({ productName: name.trim(), categoryId: category.id, categoryName: category.name, ingredients: ingredients.trim(), subcategoryId: subcategoryId || undefined, subcategoryName: subcategories.find((item) => item.id === subcategoryId)?.name, sizes: normalizedSizes })
