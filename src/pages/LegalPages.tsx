@@ -12,7 +12,8 @@ import { ArrowLeft, Mail, ShieldCheck, Wallet } from 'lucide-react'
  * period before a shop stops, the outside services the browser really calls, and the fact
  * that no card number is ever stored because payment is a wallet transfer with a
  * reference number and a private transfer photo. Nothing is a template promise, and there
- * is no company name, address or registration number here because the app has none.
+ * is no company name, address or registration number here because the app has none: the
+ * operator is the ABN Code brand.
  */
 
 /** The contact address the shop owner gave for the legal pages. */
@@ -28,18 +29,26 @@ const PAGES = [
 ]
 
 /**
- * Who runs the service, in his own words. He runs it as an individual with no company, so
- * this is his own name and address exactly as he gave them: no company name, no tax number
- * and no registration number exist, and none is invented here.
+ * Who runs the service: his brand, ABN Code, and nothing else. No personal name, no address,
+ * no company name, no tax or registration number exist on these pages, and none is invented
+ * here. The logo is the whole lockup (monogram, ABN CODE wordmark and the FRONT-END DEVELOPER
+ * line) cut out of its white background, so it sits on the card with no box behind it. It is
+ * 330x260 for a 110px-wide box, i.e. exported at 3x so it stays sharp on a retina phone.
  */
-const OPERATOR_NAME = 'ابانوب اسحق جالي فهمي'
-const OPERATOR_ADDRESS = 'البحيرة - مركز بدر - قرية النجاح - خلف السوق التجاري'
+const BRAND_NAME = 'ABN Code'
+const BRAND_LOGO = '/abn-code-logo.png'
 
 function OperatorLines() {
   return (
-    <div className="space-y-1 text-[13px] leading-7">
-      <p><span className="font-bold text-ink">الاسم:</span> {OPERATOR_NAME}</p>
-      <p><span className="font-bold text-ink">العنوان:</span> {OPERATOR_ADDRESS}</p>
+    <div className="flex flex-col items-center py-1">
+      <img
+        src={BRAND_LOGO}
+        alt={BRAND_NAME}
+        width={330}
+        height={260}
+        className="h-auto w-[110px] select-none"
+        draggable={false}
+      />
     </div>
   )
 }
@@ -56,8 +65,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function LegalShell({ title, intro, current, operator, children }: { title: string; intro: string; current: string; operator?: boolean; children: ReactNode }) {
   useEffect(() => {
     document.title = `${title} | Juice Menu`
-    // These pages carry the operator's own name and address, and they are for a shop owner
-    // and a payment reviewer, not for search results. Kept out of every indexer.
+    // These pages are for a shop owner and a payment reviewer, not for search results.
+    // Kept out of every indexer.
     const robots = document.createElement('meta')
     robots.name = 'robots'
     robots.content = 'noindex, nofollow'
