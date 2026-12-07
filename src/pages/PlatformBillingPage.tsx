@@ -276,7 +276,7 @@ export default function PlatformBillingPage() {
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-[#9fb8a8]">
                   اتبعت {new Date(payment.requested_at).toLocaleString('ar-EG-u-nu-latn', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })}
-                  {payment.method ? ` · عن طريق ${payment.method}` : ''}
+                  {payment.method ? ` · عن طريق ${channels.find((c) => c.method === payment.method)?.label_ar || payment.method}` : ''}
                   {payment.reference ? ` · رقم العملية ${payment.reference}` : ''}
                   {payment.requested_by_email ? ` · ${payment.requested_by_email}` : ''}
                   {payment.note ? ` · ${payment.note}` : ''}

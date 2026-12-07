@@ -274,7 +274,7 @@ export default function ShopSubscriptionPage() {
             return (
               <section
                 key={item.code}
-                className={`relative flex flex-col rounded-[26px] border p-4 ${
+                className={`relative flex flex-col rounded-[26px] border p-4 ${best ? 'pt-7 ' : ''}${
                   open
                     ? 'border-[#8ee035]/70 bg-[#8ee035]/[0.1]'
                     : best
