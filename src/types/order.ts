@@ -71,6 +71,10 @@ export interface OrderRecord {
   table_number?: number | null
   /** How the order left the shop: 'delivery', or null/'table' for dine-in. */
   channel?: string | null
+  /** True once the shop has confirmed a delivery order (by calling the customer).
+   *  Returned with the customer's own order so the tracking page knows whether its
+   *  first step is a confirmation yet. */
+  delivery_confirmed?: boolean
   /** Why an online order was cancelled at the cashier, when it was. */
   cancel_reason?: string | null
   table_session_id?: string | null
