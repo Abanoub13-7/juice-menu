@@ -12,6 +12,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
+import ConfirmOrderDeleteDialog from '../components/ConfirmOrderDeleteDialog'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { listOpenTables, type ShopTable } from '../lib/tables'
@@ -50,6 +51,11 @@ export default function BaristaDashboardPage() {
   // delivery switched off never gets an entry here and the board is what it was.
   const [deliveryInfo, setDeliveryInfo] = useState<Record<string, DeliveryOrderInfo>>({})
   const [printJob, setPrintJob] = useState<{ order: OrderWithItems; delivery: DeliveryOrderInfo | null; nonce: number } | null>(null)
+  // The order waiting on the delete confirmation, so the dialog owns the code typing
+  // instead of a browser prompt that cannot be tapped.
+  const [deleteTarget, setDeleteTarget] = useState<OrderWithItems | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const navigate = useNavigate()
 
   // A notification tap opens the board as ?focus=<order id>: that order is scrolled to
@@ -175,18 +181,18 @@ export default function BaristaDashboardPage() {
     }
   }
 
-  async function handleDeleteOrder(order: OrderWithItems) {
-    const typed = window.prompt(`هتحذف الطلب ${order.display_code} نهائيًا ومش هينفع نرجّعه.\nاكتب كود الطلب للتأكيد.`)
-    if (typed === null) return
-    if (typed.trim().toUpperCase() !== order.display_code.toUpperCase()) {
-      setError('الكود مش مطابق، الطلب زي ما هو')
-      return
-    }
+  async function confirmDeleteOrder() {
+    if (!deleteTarget || deleting) return
+    setDeleting(true)
+    setDeleteError(null)
     try {
-      await deleteOrder(order.id)
+      await deleteOrder(deleteTarget.id)
+      setDeleteTarget(null)
       await refresh()
     } catch (err) {
-      setError(err instanceof OrderError ? err.userMessage : 'تعذر حذف الطلب')
+      setDeleteError(err instanceof OrderError ? err.userMessage : 'تعذر حذف الطلب')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -273,7 +279,7 @@ export default function BaristaDashboardPage() {
                       onPrint={() => setPrintJob({ order, delivery: deliveryInfo[order.id] ?? null, nonce: Date.now() })}
                     />
                     {status === 'completed' && platformAdmin && (
-                      <button type="button" onClick={() => void handleDeleteOrder(order)} className="self-end rounded-lg px-2 py-1 text-[10px] font-bold text-[#eef6ea]/30 transition hover:text-[#ff9b9b]">حذف الطلب {order.display_code}</button>
+                      <button type="button" onClick={() => { setDeleteError(null); setDeleteTarget(order) }} className="self-end rounded-lg px-2 py-1 text-[10px] font-bold text-[#eef6ea]/30 transition hover:text-[#ff9b9b]">حذف الطلب {order.display_code}</button>
                     )}
                   </div>
                 ))}
@@ -286,6 +292,15 @@ export default function BaristaDashboardPage() {
         })}
       </div>
 
+      {deleteTarget && (
+        <ConfirmOrderDeleteDialog
+          displayCode={deleteTarget.display_code}
+          busy={deleting}
+          error={deleteError}
+          onClose={() => { if (!deleting) { setDeleteTarget(null); setDeleteError(null) } }}
+          onConfirm={() => void confirmDeleteOrder()}
+        />
+      )}
     </div>
   )
 }

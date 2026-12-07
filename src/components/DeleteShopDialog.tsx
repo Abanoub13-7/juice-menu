@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, Copy, Trash2, X } from 'lucide-react'
+import { copyText } from '../lib/clipboard'
 import { deleteShop, shopImpact, type PlatformShopRow, type ShopDeleteResult, type ShopImpact } from '../lib/platform'
 
 type Props = {
@@ -22,6 +23,7 @@ export default function DeleteShopDialog({ shop, onClose, onDeleted }: Props) {
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [copyState, setCopyState] = useState<'idle' | 'done' | 'failed'>('idle')
 
   useEffect(() => {
     let cancelled = false
@@ -40,6 +42,12 @@ export default function DeleteShopDialog({ shop, onClose, onDeleted }: Props) {
   }, [busy, onClose])
 
   const matches = [shop.name_ar.trim(), shop.shop_id.trim()].includes(typed.trim())
+
+  async function copyName() {
+    const copied = await copyText(shop.name_ar)
+    setCopyState(copied ? 'done' : 'failed')
+    window.setTimeout(() => setCopyState('idle'), 2500)
+  }
 
   async function confirmDelete() {
     if (!matches || busy) return
@@ -86,10 +94,21 @@ export default function DeleteShopDialog({ shop, onClose, onDeleted }: Props) {
           هيتشال المحل وكل اللي متسجل عليه. الحذف مفيش رجوع فيه.
         </p>
 
-        <div className="mb-3 rounded-2xl border border-[#e8e0d2] bg-[#fbf8f1] px-3 py-2.5">
-          <p className="font-display text-base font-bold">{shop.name_ar}</p>
-          <p dir="ltr" className="mt-0.5 text-xs text-[#8a9187]">{shop.shop_id}</p>
-        </div>
+        <button
+          type="button"
+          onClick={() => void copyName()}
+          aria-label={`انسخ اسم المحل ${shop.name_ar}`}
+          className="mb-3 flex w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[#d9cfba] bg-[#fbf8f1] px-3 py-2.5 text-start active:scale-[0.99]"
+        >
+          <span className="min-w-0">
+            <span className="block font-display text-base font-bold">{shop.name_ar}</span>
+            <span dir="ltr" className="mt-0.5 block text-xs text-[#8a9187]">{shop.shop_id}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-[10.5px] font-bold text-[#7a857a]">
+            {copyState === 'done' ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+            {copyState === 'done' ? 'اتنسخ' : copyState === 'failed' ? 'مش قادر ينسخ' : 'دوس يتنسخ'}
+          </span>
+        </button>
 
         <p className="mb-2 text-xs font-bold text-[#687268]">اللي هيتشال مع المحل</p>
         <dl className="mb-3 grid grid-cols-3 gap-2 text-center">

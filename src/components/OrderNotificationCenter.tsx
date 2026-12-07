@@ -32,12 +32,13 @@ function playAlert() {
   const master = context.createGain()
   master.gain.value = 0.95
   master.connect(context.destination)
-  // [start offset, frequency, length] - two short rising pairs, about 0.9s in all.
+  // [start offset, frequency, length] - two short rising pairs, about 0.5s in all.
+  // Tighter than it was: the alert should be heard and over, not a slow tune.
   const pattern: Array<[number, number, number]> = [
-    [0, 988, 0.16],
-    [0.18, 1319, 0.2],
-    [0.46, 988, 0.16],
-    [0.64, 1568, 0.26],
+    [0, 988, 0.09],
+    [0.11, 1319, 0.11],
+    [0.27, 988, 0.09],
+    [0.38, 1568, 0.15],
   ]
   for (const [offset, frequency, length] of pattern) {
     const oscillator = context.createOscillator()
@@ -56,9 +57,10 @@ function playAlert() {
   window.setTimeout(() => void context.close(), 1500)
 }
 
-/** How far apart the three chimes of one arrival are. Far enough to read as a
- *  repeated alert, close enough that the whole ring lasts under four seconds. */
-const RING_GAP_MS = 1400
+/** How far apart the three chimes of one arrival are. Close enough to read as one
+ *  repeated alert and to be over in about two seconds, instead of the slow ring that
+ *  ran for nearly four. */
+const RING_GAP_MS = 650
 
 /** True when the phone asks for less motion: the alert then arrives and leaves
  *  without travelling, instead of animating. */
@@ -116,6 +118,39 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   }, [stopRinging])
 
   useEffect(() => stopRinging, [stopRinging])
+
+  // When the last ring started. A push rings the board the instant it lands; the feed
+  // then notices the same order a moment later, and must not ring for it again.
+  const lastRingAt = useRef(0)
+
+  // The push worker tells this page the moment an order lands, so the chime and the
+  // phone's notification are one event instead of two a second apart.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string } | null
+      if (data?.type !== 'order-alert') return
+      if (!soundEnabled || !soundReady) return
+      ringThrice([])
+      lastRingAt.current = Date.now()
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [ringThrice, soundEnabled, soundReady])
+
+  // The worker keeps its own note of whether this board can ring, so it knows whether
+  // the phone's sound would be a second sound or the only one.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+    const announce = () => {
+      void navigator.serviceWorker.ready
+        .then((registration) => registration.active?.postMessage({ type: 'alert-ready', ready: soundEnabled && soundReady }))
+        .catch(() => undefined)
+    }
+    announce()
+    document.addEventListener('visibilitychange', announce)
+    return () => document.removeEventListener('visibilitychange', announce)
+  }, [soundEnabled, soundReady])
 
   // The preference survives page reloads; browsers still require a user gesture
   // after each page load before Web Audio can play. Unlock silently on the
@@ -203,7 +238,11 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       return [...added, ...current].slice(0, 3)
     })
     if (soundEnabled) {
-      if (soundReady) ringThrice(freshOrders.map((order) => order.id))
+      // The push already rang for an arrival it announced seconds ago; ringing again
+      // here is the second sound he hears on top of the first.
+      if (Date.now() - lastRingAt.current < 5000) {
+        // nothing to do: this arrival was heard when the notification landed
+      } else if (soundReady) ringThrice(freshOrders.map((order) => order.id))
       else pendingSounds.current += freshOrders.length
     }
   }, [orders, ringThrice, soundEnabled, soundReady])
