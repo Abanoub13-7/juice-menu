@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useShopPath } from '../context/ShopContext'
 import { MapPin, Minus, Plus, Trash2, X } from 'lucide-react'
@@ -7,6 +7,7 @@ import { createOrder, OrderError } from '../lib/orders'
 import { distanceKm, DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, placeDeliveryOrder, type DeliveryLocation, type PublicDelivery } from '../lib/delivery'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
+import { clearDeliveryDraft, readDeliveryDraft, writeDeliveryDraft } from '../lib/deliveryDraft'
 import { useLanguage } from '../lib/language'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
 import { useOnline } from '../hooks/useOnline'
@@ -47,20 +48,47 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const delivering = Boolean(delivery?.enabled)
   const mode: 'table' | 'delivery' = tableSession || !delivering ? 'table' : 'delivery'
 
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  // What this phone already knows about the guest, read once before the first paint so
+  // the form opens filled instead of filling itself in after he looks at it.
+  const savedDraft = useRef(readDeliveryDraft())
+  const [name, setName] = useState(savedDraft.current?.name ?? '')
+  const [phone, setPhone] = useState(savedDraft.current?.phone ?? '')
   const [phoneTouched, setPhoneTouched] = useState(false)
-  const [address, setAddress] = useState('')
-  const [areaId, setAreaId] = useState(delivery?.areas?.[0]?.id ?? '')
+  const [address, setAddress] = useState(savedDraft.current?.address ?? '')
+  const [areaId, setAreaId] = useState(() => {
+    const saved = savedDraft.current?.areaId
+    const areas = delivery?.areas ?? []
+    return saved && areas.some((item) => item.id === saved) ? saved : areas[0]?.id ?? ''
+  })
   const [payment, setPayment] = useState<'cash' | 'vodafone_cash'>(delivery?.payment_cash === false ? 'vodafone_cash' : 'cash')
-  const [location, setLocation] = useState<DeliveryLocation | null>(null)
+  const [location, setLocation] = useState<DeliveryLocation | null>(savedDraft.current?.location ?? null)
   const [locating, setLocating] = useState(false)
   // A point counts only after the guest confirms it: a thumb scrolling the sheet
-  // used to be able to move the map and change the address under them.
-  const [placeConfirmed, setPlaceConfirmed] = useState(false)
+  // used to be able to move the map and change the address under them. A point that
+  // was confirmed on a previous visit is still his confirmed point.
+  const [placeConfirmed, setPlaceConfirmed] = useState(Boolean(savedDraft.current?.location))
   const [locError, setLocError] = useState<string | null>(null)
   const [when, setWhen] = useState<'asap' | 'later'>('asap')
   const [slot, setSlot] = useState('')
+
+  // Written on every keystroke, not on submit: leaving the form half done has to keep it.
+  useEffect(() => {
+    if (mode !== 'delivery') return
+    writeDeliveryDraft({ name, phone, address, areaId, location })
+  }, [mode, name, phone, address, areaId, location])
+
+  const hasSavedDetails = Boolean(name || phone || address || location)
+  function clearSavedDetails() {
+    clearDeliveryDraft()
+    setName('')
+    setPhone('')
+    setPhoneTouched(false)
+    setAddress('')
+    setAreaId(delivery?.areas?.[0]?.id ?? '')
+    setLocation(null)
+    setPlaceConfirmed(false)
+    setLocError(null)
+  }
 
   const L = (ar: string, en: string) => (lang === 'en' ? en : ar)
   const areas = delivery?.areas ?? []
@@ -288,6 +316,20 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             fee and the total update as they pick an area. */}
         {lines.length > 0 && delivering && mode === 'delivery' && (
           <div className="mt-3 flex flex-col gap-2 rounded-[18px] border border-line bg-white p-3">
+            {hasSavedDetails && (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-paper-97 px-2.5 py-1.5">
+                <span className="text-[11px] font-bold text-muted-55">
+                  {L('بياناتك محفوظة على الجهاز ده', 'Your details are saved on this device')}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearSavedDetails}
+                  className="shrink-0 rounded-full border border-line bg-white px-2.5 py-1 text-[10.5px] font-bold text-muted"
+                >
+                  {L('مسح البيانات', 'Clear details')}
+                </button>
+              </div>
+            )}
             {!openNow && (
               <p role="status" className="rounded-xl bg-amber-100 px-3 py-2 text-[12px] font-bold text-amber-900">
                 {L(
