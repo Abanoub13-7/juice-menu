@@ -9,6 +9,7 @@ import { shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { addDaysToDateString, listOrdersForDay, todayInBusinessZone } from '../lib/dailyReport'
+import { isOrderSettled } from '../lib/settlement'
 import { listOpenTables, type ShopTable } from '../lib/tables'
 import { BUSINESS_TIME_ZONE, formatMoney } from '../utils/format'
 import type { OrderWithItems } from '../types/order'
@@ -122,16 +123,20 @@ export default function AdminDashboardPage() {
 
   const today = days[0]?.orders ?? []
 
+  // Money is counted only for finished orders: a delivery order when the driver
+  // confirms delivery, a dine-in order when it is completed. Anything still in the
+  // kitchen or on the way is «شغّال», not revenue.
   const summary = useMemo(() => {
-    const revenue = today.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
-    const completed = today.filter((order) => order.status === 'completed').length
-    const live = today.length - completed
+    const settled = today.filter((order) => isOrderSettled(order))
+    const cancelled = today.filter((order) => order.status === 'cancelled').length
+    const revenue = settled.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
+    const completed = settled.length
     return {
       orders: today.length,
       revenue,
-      average: today.length ? revenue / today.length : 0,
+      average: completed ? revenue / completed : 0,
       completed,
-      live,
+      live: today.length - completed - cancelled,
     }
   }, [today])
 
@@ -139,7 +144,7 @@ export default function AdminDashboardPage() {
     const rows = [...days].reverse().map((slice) => ({
       date: slice.date,
       orders: slice.orders.length,
-      revenue: slice.orders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0),
+      revenue: slice.orders.filter((order) => isOrderSettled(order)).reduce((sum, order) => sum + Number(order.total_amount || 0), 0),
     }))
     return {
       rows,
@@ -162,13 +167,17 @@ export default function AdminDashboardPage() {
 
   const products = useMemo(() => {
     const totals = new Map<string, { name: string; size: string; quantity: number; revenue: number }>()
-    days.forEach((slice) => slice.orders.forEach((order) => order.items.forEach((item) => {
-      const key = `${item.product_name_snapshot}::${item.size}`
-      const current = totals.get(key) ?? { name: item.product_name_snapshot, size: item.size, quantity: 0, revenue: 0 }
-      current.quantity += item.quantity
-      current.revenue += Number(item.subtotal || 0)
-      totals.set(key, current)
-    })))
+    days.forEach((slice) => slice.orders.forEach((order) => {
+      const settled = isOrderSettled(order)
+      order.items.forEach((item) => {
+        const key = `${item.product_name_snapshot}::${item.size}`
+        const current = totals.get(key) ?? { name: item.product_name_snapshot, size: item.size, quantity: 0, revenue: 0 }
+        current.quantity += item.quantity
+        // The units say what was ordered; the money says what was earned.
+        if (settled) current.revenue += Number(item.subtotal || 0)
+        totals.set(key, current)
+      })
+    }))
     return [...totals.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 5)
   }, [days])
 
@@ -237,7 +246,7 @@ export default function AdminDashboardPage() {
                 the day report say so; the two that are read-only look read-only. */}
             <div className="mt-1.5 grid grid-cols-2 gap-2.5">
               <Stat to={p('admin/day')} icon={<ReceiptText className="h-4 w-4" />} label="طلبات النهارده" value={count(summary.orders)} note={`${count(summary.completed)} مكتمل · ${count(summary.live)} شغّال`} />
-              <Stat to={p('admin/day')} icon={<Banknote className="h-4 w-4" />} label="إيراد النهارده" value={money(summary.revenue)} note={`متوسط الطلب ${money(summary.average)}`} />
+              <Stat to={p('admin/day')} icon={<Banknote className="h-4 w-4" />} label="إيراد النهارده" value={money(summary.revenue)} note={`${count(summary.completed)} طلب مكتمل · متوسط ${money(summary.average)}`} />
               <Stat icon={<Users className="h-4 w-4" />} label="طاولات مفتوحة" value={count(openTables.length)} note={openTables.length ? `فيها ${count(openTables.reduce((sum, table) => sum + table.orders_count, 0))} طلب` : 'مفيش حد قاعد دلوقتي'} />
               <Stat icon={<TrendingUp className="h-4 w-4" />} label="آخر ٧ أيام" value={money(week.revenue)} note={`${count(week.orders)} طلب`} />
             </div>

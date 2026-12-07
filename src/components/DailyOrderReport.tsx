@@ -4,6 +4,7 @@ import { OrderError } from '../lib/orders'
 import { isValidDateString, listOrdersForDay, todayInBusinessZone } from '../lib/dailyReport'
 import type { OrderStatus, OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
+import { isOrderSettled } from '../lib/settlement'
 import StatusBadge from './StatusBadge'
 import { formatMoney, formatOrderTime, formatPlainNumber } from '../utils/format'
 
@@ -52,28 +53,39 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
 
   const summary = useMemo(() => {
     const byStatus = new Map<OrderStatus, { count: number; cents: number }>()
-    let cents = 0
+    // Only finished orders are money. An order still in the kitchen or on the way is
+    // counted separately, so the report never calls it earned before it is.
+    let settledCents = 0
+    let openCents = 0
+    let settledCount = 0
+    let openCount = 0
     for (const order of orders) {
       const orderCents = toCents(order.total_amount)
-      cents += orderCents
       const entry = byStatus.get(order.status) ?? { count: 0, cents: 0 }
       entry.count += 1
       entry.cents += orderCents
       byStatus.set(order.status, entry)
+      if (isOrderSettled(order)) {
+        settledCents += orderCents
+        settledCount += 1
+      } else if (order.status !== 'cancelled') {
+        openCents += orderCents
+        openCount += 1
+      }
     }
-    return { count: orders.length, total: cents / 100, byStatus }
+    return { count: orders.length, settledTotal: settledCents / 100, openTotal: openCents / 100, settledCount, openCount, byStatus }
   }, [orders])
 
   const relation = date === today ? 'today' : date < today ? 'past' : 'future'
   const filteredOrders = useMemo(() => {
     if (orderFilter === 'new') return orders.filter((order) => order.status === 'new')
-    if (orderFilter === 'completed') return orders.filter((order) => order.status === 'completed')
+    if (orderFilter === 'completed') return orders.filter((order) => isOrderSettled(order))
     return orders
   }, [orders, orderFilter])
   const filterCounts = useMemo(() => ({
     all: orders.length,
     new: orders.filter((order) => order.status === 'new').length,
-    completed: orders.filter((order) => order.status === 'completed').length,
+    completed: orders.filter((order) => isOrderSettled(order)).length,
   }), [orders])
   const filteredTotal = useMemo(() => filteredOrders.reduce((sum, order) => sum + toCents(order.total_amount), 0) / 100, [filteredOrders])
   const allExpanded = filteredOrders.length > 0 && filteredOrders.every((order) => expanded.has(order.id))
@@ -147,9 +159,18 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
                 <p className="mt-1 font-display text-2xl font-bold">{formatPlainNumber(summary.count)}</p>
               </div>
               <div className="rounded-xl border border-line bg-white p-3">
-                <p className="text-xs font-bold text-muted-50">إجمالي طلبات اليوم</p>
-                <p className="mt-1 font-display text-2xl font-bold">{formatMoney(summary.total)}</p>
-                <p className="mt-1 text-[11px] text-muted-50">يشمل كل الحالات، بصرف النظر عن فلتر تفاصيل الجدول.</p>
+                <p className="text-xs font-bold text-muted-50">الإيراد المؤكد</p>
+                <p className="mt-1 font-display text-2xl font-bold">{formatMoney(summary.settledTotal)}</p>
+                <p className="mt-1 text-[11px] text-muted-50">
+                  {formatPlainNumber(summary.settledCount)} طلب خلص فعلاً: اتسلّم للتوصيل، أو اتقفل للصالة.
+                </p>
+              </div>
+              <div className="rounded-xl border border-line bg-white p-3">
+                <p className="text-xs font-bold text-muted-50">لسه مش محسوب</p>
+                <p className="mt-1 font-display text-2xl font-bold">{formatMoney(summary.openTotal)}</p>
+                <p className="mt-1 text-[11px] text-muted-50">
+                  {formatPlainNumber(summary.openCount)} طلب لسه في التحضير أو في الطريق — مش داخل الإيراد لحد ما يخلص.
+                </p>
               </div>
             </div>
 
@@ -195,7 +216,7 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
                     {([
                       { value: 'all', label: 'كل الطلبات', hint: 'عرض جميع الحالات', count: filterCounts.all },
                       { value: 'new', label: 'الطلبات الجديدة', hint: 'لم يبدأ تحضيرها بعد', count: filterCounts.new },
-                      { value: 'completed', label: 'الطلبات المكتملة', hint: 'تم تسليمها', count: filterCounts.completed },
+                      { value: 'completed', label: 'الطلبات المكتملة', hint: 'اتسلّمت أو اتقفلت', count: filterCounts.completed },
                     ] as const).map((option) => {
                       const active = orderFilter === option.value
                       return (
@@ -323,7 +344,7 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
                         </tbody>
                         <tfoot className="border-t-2 border-line bg-paper-97 text-sm font-bold">
                           <tr>
-                            <td className="px-3 py-3" colSpan={3}>إجمالي الطلبات في الجدول ({formatPlainNumber(filteredOrders.length)} طلب)</td>
+                            <td className="px-3 py-3" colSpan={3}>إجمالي المعروض في الجدول ({formatPlainNumber(filteredOrders.length)} طلب) — مش الإيراد المؤكد</td>
                             <td className="whitespace-nowrap px-3 py-3">{formatMoney(filteredTotal)}</td>
                             <td />
                           </tr>

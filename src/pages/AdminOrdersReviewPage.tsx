@@ -12,7 +12,8 @@ import { listOrders, reviewOrder, OrderError } from '../lib/orders'
 import { getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
-import type { OrderWithItems } from '../types/order'
+import { ORDER_STATUS_LABELS_AR } from '../types/order'
+import type { OrderStatus, OrderWithItems } from '../types/order'
 
 /**
  * The cashier's review queue: every online order, before the kitchen sees it.
@@ -32,6 +33,10 @@ export default function AdminOrdersReviewPage() {
   const [allowed, setAllowed] = useState(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [cancelled, setCancelled] = useState<OrderWithItems[]>([])
+  // Confirmed online orders that the kitchen or the driver still has. They stay on this
+  // page until the driver confirms delivery, so the cashier can see what was confirmed
+  // and has not landed yet instead of watching the page go empty.
+  const [confirmed, setConfirmed] = useState<OrderWithItems[]>([])
   const [info, setInfo] = useState<Record<string, DeliveryOrderInfo>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -49,6 +54,9 @@ export default function AdminOrdersReviewPage() {
     // outside. Newest first, and only the ones still waiting for a decision.
     const allInfo = fresh.length ? await getDeliveryOrderInfo(fresh.map((order) => order.id)) : {}
     const waiting = fresh.filter((order) => order.status === 'new' && allInfo[order.id]?.channel === 'delivery')
+    const inFlight = fresh.filter((order) => allInfo[order.id]?.channel === 'delivery'
+      && (order.status === 'preparing' || order.status === 'ready' || order.status === 'on_the_way'))
+    setConfirmed(inFlight)
     // What was turned away, newest first, with the reason it was turned away for.
     setCancelled(fresh.filter((order) => order.status === 'cancelled' && allInfo[order.id]?.channel === 'delivery'))
     setOrders(waiting)
@@ -188,12 +196,49 @@ export default function AdminOrdersReviewPage() {
 
         <PushSetupCard />
 
-        {orders.length === 0 && (
+        {orders.length === 0 && confirmed.length === 0 && (
           <div className={`${PANEL} text-center`}>
             <Bike className="mx-auto mb-2 h-7 w-7 text-white/30" aria-hidden="true" />
             <p className="text-sm font-bold text-white/70">مفيش طلبات أونلاين بانتظار المراجعة</p>
             <p className="mt-1 text-[12px] text-white/45">أي طلب أونلاين جديد هيظهر هنا أول ما ييجي</p>
           </div>
+        )}
+
+        {confirmed.length > 0 && (
+          <section className="mt-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="text-[13px] font-extrabold text-white">مؤكد</h2>
+              <span className="text-[11px] font-bold text-white/45">
+                {confirmed.length} طلب — هيفضل هنا لحد ما السواق يأكد التسليم
+              </span>
+            </div>
+            <div className="flex flex-col gap-2">
+              {confirmed.map((order) => {
+                const details = info[order.id] ?? null
+                const when = new Date(order.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+                return (
+                  <article key={order.id} id={`order-${order.id}`} className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span dir="ltr" className="font-mono text-[13px] font-bold text-[#8ee035]">{order.display_code}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="rounded-md bg-[#ff9f1c]/15 px-1.5 py-0.5 text-[11px] font-extrabold text-[#ffcf8a]">
+                          {ORDER_STATUS_LABELS_AR[order.status as OrderStatus] ?? order.status}
+                        </span>
+                        <span className="text-[11px] text-white/40">{when}</span>
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <span className="text-[12px] text-white/60">
+                        {order.items.length ? `${order.items.length} صنف` : 'من غير أصناف'}
+                        {details?.delivery_area ? ` · ${details.delivery_area}` : ''}
+                      </span>
+                      <span className="font-display text-[15px] text-[#ffcf8a]">{Number(order.total_amount)} ج.م</span>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
         )}
 
         <div className="flex flex-col gap-3">

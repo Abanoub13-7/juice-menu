@@ -15,6 +15,7 @@ import {
   listOrdersForDay,
   todayInBusinessZone,
 } from '../lib/dailyReport'
+import { isOrderSettled } from '../lib/settlement'
 import { formatMoney, formatOrderTime } from '../utils/format'
 import type { OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR } from '../types/order'
@@ -147,28 +148,36 @@ export default function AdminDayPage() {
   // «الإيراد» and out of the stock record, and it is listed on its own below.
   const cancelled = useMemo(() => orders.filter((row) => row.order.status === 'cancelled'), [orders])
 
+  // Revenue counts finished orders only: a delivery order once the driver confirms
+  // delivery, a dine-in order once it is completed. Units still count every order
+  // that was not cancelled, because the stock left the fridge when it was made.
   const summary = useMemo(() => {
     const sold = orders.filter((row) => row.order.status !== 'cancelled')
-    const revenue = sold.reduce((sum, row) => sum + Number(row.order.total_amount || 0), 0)
-    const completed = orders.filter((row) => row.order.status === 'completed').length
+    const settled = sold.filter((row) => isOrderSettled(row.order))
+    const revenue = settled.reduce((sum, row) => sum + Number(row.order.total_amount || 0), 0)
+    const completed = settled.length
     const units = sold.reduce(
       (sum, row) => sum + row.order.items.reduce((line, item) => line + Number(item.quantity || 0), 0),
       0,
     )
-    return { orders: orders.length, revenue, completed, live: orders.length - completed, units, cancelled: cancelled.length, days: groups.length }
+    return { orders: orders.length, revenue, completed, live: sold.length - completed, units, cancelled: cancelled.length, days: groups.length }
   }, [orders, groups.length, cancelled.length])
 
   // The stock record: one line per product and size, biggest quantity first.
   const products = useMemo(() => {
     const totals = new Map<string, { name: string; size: string; quantity: number; revenue: number; orders: number }>()
-    orders.forEach(({ order }) => order.items.forEach((item) => {
-      const key = `${item.product_name_snapshot}::${item.size}`
-      const current = totals.get(key) ?? { name: item.product_name_snapshot, size: item.size, quantity: 0, revenue: 0, orders: 0 }
-      current.quantity += Number(item.quantity || 0)
-      current.revenue += Number(item.subtotal || 0)
-      current.orders += 1
-      totals.set(key, current)
-    }))
+    orders.forEach(({ order }) => {
+      const settled = isOrderSettled(order)
+      order.items.forEach((item) => {
+        const key = `${item.product_name_snapshot}::${item.size}`
+        const current = totals.get(key) ?? { name: item.product_name_snapshot, size: item.size, quantity: 0, revenue: 0, orders: 0 }
+        current.quantity += Number(item.quantity || 0)
+        // Units are what left the fridge; money is only what the shop finished earning.
+        if (settled) current.revenue += Number(item.subtotal || 0)
+        current.orders += 1
+        totals.set(key, current)
+      })
+    })
     return [...totals.values()].sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name, 'ar'))
   }, [orders])
 
@@ -295,7 +304,7 @@ export default function AdminDayPage() {
                     <p className="mt-1 font-display text-lg font-bold text-[#eef6ea]">{count(summary.units)}</p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-3 text-center">
-                    <p className="text-[10px] font-bold text-[#9fb8a8]">إيراد</p>
+                    <p className="text-[10px] font-bold text-[#9fb8a8]">إيراد مكتمل</p>
                     <p className="mt-1 font-display text-lg font-bold text-[#eef6ea]">{money(summary.revenue)}</p>
                   </div>
                 </div>
@@ -366,7 +375,7 @@ export default function AdminDayPage() {
                             <div className="mb-1.5 flex items-center justify-between px-1">
                               <span className="text-[11px] font-extrabold text-[#9fb8a8]">{dayLabel(group.date)}</span>
                               <span className="text-[11px] font-bold text-[#9fb8a8]">
-                                {count(group.orders.length)} طلب · {money(group.orders.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + Number(order.total_amount || 0), 0))}
+                                {count(group.orders.length)} طلب · {money(group.orders.filter((order) => isOrderSettled(order)).reduce((sum, order) => sum + Number(order.total_amount || 0), 0))} مؤكد
                               </span>
                             </div>
                           )}
