@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Check, MapPin, Phone } from 'lucide-react'
+import { Check, MapPin, Phone, WifiOff } from 'lucide-react'
 import { getOrderByToken, subscribeToOrder, OrderError } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import type { OrderStatus } from '../types/order'
@@ -17,6 +17,7 @@ import { forgetCustomerOrder, getActiveCustomerOrderToken, setActiveCustomerOrde
 import { useShopPath } from '../context/ShopContext'
 import { storedTableToken } from '../lib/tables'
 import { getDeliveryTracking, mapLink, type DeliveryTracking } from '../lib/delivery'
+import { useOnlineStatus, useTick } from '../hooks/useOnlineStatus'
 
 export default function OrderPage() {
   const p = useShopPath()
@@ -35,6 +36,11 @@ export default function OrderPage() {
   // A delivery order waits for the shop to call and confirm it. This reads that
   // state (and the address and pin) on its own, so a table order is untouched.
   const [tracking, setTracking] = useState<DeliveryTracking | null>(null)
+  // When the page last read the order successfully. A page left open on a dropped
+  // connection keeps its last status, and has to say so rather than look live.
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null)
+  const online = useOnlineStatus()
+  const clock = useTick()
 
   useEffect(() => {
     if (!token) {
@@ -56,10 +62,17 @@ export default function OrderPage() {
           setError({ key: 'orderNotFound' })
         } else {
           setOrder(found)
-          unsubscribe = subscribeToOrder(orderToken, setOrder)
+          setLastUpdatedAt(Date.now())
+          unsubscribe = subscribeToOrder(orderToken, (fresh) => {
+            setOrder(fresh)
+            setLastUpdatedAt(Date.now())
+          })
         }
       } catch (err) {
-        setError(err instanceof OrderError ? { text: err.userMessage } : { key: 'orderLoadFailed' })
+        // A failed read on a phone with no connection is not a broken link, and saying
+        // the link is invalid would send the customer to the shop for nothing.
+        if (typeof navigator !== 'undefined' && !navigator.onLine) setError({ key: 'offlineTryAgain' })
+        else setError(err instanceof OrderError ? { text: err.userMessage } : { key: 'orderLoadFailed' })
       } finally {
         setLoading(false)
       }
@@ -73,7 +86,13 @@ export default function OrderPage() {
     if (!token) return
     let cancelled = false
     const load = () => {
-      void getDeliveryTracking(token).then((value) => { if (!cancelled) setTracking(value) })
+      // A read that fails leaves the address block as it was. Dropping it told the
+      // customer their own address had gone, when only the connection had.
+      void getDeliveryTracking(token).then((value) => {
+        if (cancelled || !value) return
+        setTracking(value)
+        setLastUpdatedAt(Date.now())
+      })
     }
     load()
     const timer = window.setInterval(load, 8000)
@@ -164,6 +183,24 @@ export default function OrderPage() {
           <p className="font-display text-2xl font-bold text-brand-strong">{pick(order.shop?.name_en ?? storeConfig.nameEn, order.shop?.name_ar ?? storeConfig.nameAr)}</p>
           <p className="text-[11px] text-muted-55">{lang === 'en' ? (order.shop?.name_ar ?? storeConfig.nameAr) : (order.shop?.name_en ?? storeConfig.nameEn)}</p>
         </div>
+
+        {(!online || (lastUpdatedAt !== null && clock - lastUpdatedAt > 60000)) && (
+          <div role="status" className="mb-3 flex items-start gap-2 rounded-[16px] border border-amber-300 bg-amber-50 px-3 py-2.5 text-[12px] font-bold leading-5 text-amber-900">
+            <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>
+              {online
+                ? (lang === 'en' ? 'We cannot refresh right now' : 'مش قادرين نحدّث دلوقتي')
+                : (lang === 'en' ? 'No connection right now' : 'مفيش نت دلوقتي')}
+              {lastUpdatedAt
+                ? (lang === 'en'
+                    ? ` — last updated ${new Date(lastUpdatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`
+                    : ` — آخر تحديث ${new Date(lastUpdatedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}.`)
+                : '.'}
+              {' '}
+              {lang === 'en' ? 'The status below may be out of date.' : 'الحالة اللي تحت ممكن تكون قديمة.'}
+            </p>
+          </div>
+        )}
 
         <div className="rounded-[24px] bg-white border border-line p-5 mb-4 shadow-sm">
           <div className="flex items-start justify-between gap-3">

@@ -113,6 +113,7 @@ export const STRINGS = {
   orderLinkInvalid: { ar: 'رابط الطلب غير صالح', en: 'This order link is not valid' },
   orderNotFound: { ar: 'لم يتم العثور على هذا الطلب، أو انتهت مدة متابعة الطلب (24 ساعة)', en: 'We could not find this order, or its 24-hour tracking window has ended' },
   orderLoadFailed: { ar: 'تعذر تحميل الطلب', en: 'We could not load your order' },
+  offlineTryAgain: { ar: 'مفيش نت، جرّب تاني', en: 'No connection. Try again.' },
   orderMissing: { ar: 'لم يتم العثور على هذا الطلب', en: 'We could not find this order' },
 } satisfies Record<string, Entry>
 

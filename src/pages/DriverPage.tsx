@@ -21,7 +21,7 @@ const PAYMENT: Record<string, string> = {
 export default function DriverPage() {
   const { token = '' } = useParams()
   const [order, setOrder] = useState<DriverOrder | null>(null)
-  const [refusal, setRefusal] = useState<'invalid' | 'throttled' | null>(null)
+  const [refusal, setRefusal] = useState<'invalid' | 'throttled' | 'offline' | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -55,8 +55,10 @@ export default function DriverPage() {
         setRefusal(result.reason === 'throttled' ? 'throttled' : 'invalid')
       }
     } catch {
+      // A read that could not be made is not a dead link: the driver on a weak signal
+      // must not be told to call the shop for a new one.
       setOrder(null)
-      setRefusal('invalid')
+      setRefusal(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'invalid')
     } finally {
       setLoading(false)
     }
@@ -118,13 +120,21 @@ export default function DriverPage() {
         <div className="relative mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center text-center">
           <AlertTriangle className="h-10 w-10 text-[#ff9f1c]" aria-hidden="true" />
           <h1 className="mt-3 font-display text-xl font-extrabold">
-            {refusal === 'throttled' ? 'محاولات كتير على اللينك' : 'اللينك ده مش شغال'}
+            {refusal === 'throttled' ? 'محاولات كتير على اللينك' : refusal === 'offline' ? 'مفيش نت، جرّب تاني' : 'اللينك ده مش شغال'}
           </h1>
           <p className="mt-2 text-[13px] leading-6 text-white/60">
             {refusal === 'throttled'
               ? 'استنى شوية وجرّب تاني، أو كلّم المحل يبعتلك لينك جديد.'
-              : 'اللينك ممكن يكون انتهى، أو الطلب اتسلّم، أو المحل لغاه. كلّم المحل يبعتلك لينك جديد.'}
+              : refusal === 'offline'
+                ? 'اللينك زي ما هو، بس مفيش اتصال. جرّب تاني أول ما النت يرجع.'
+                : 'اللينك ممكن يكون انتهى، أو الطلب اتسلّم، أو المحل لغاه. كلّمه يبعتلك لينك جديد.'}
           </p>
+          {refusal === 'offline' && (
+            <button type="button" onClick={() => void load()} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#8ee035] px-5 py-2.5 text-sm font-extrabold text-[#07170f]">
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              جرّب تاني
+            </button>
+          )}
         </div>
       </div>
     )

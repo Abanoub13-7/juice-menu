@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Download } from 'lucide-react'
+import { Download, WifiOff } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { advanceOrderStatus, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import { startOfBusinessDay, todayInBusinessZone } from '../lib/dailyReport'
@@ -13,6 +13,7 @@ import StaffNav from '../components/StaffNav'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import ConfirmOrderDeleteDialog from '../components/ConfirmOrderDeleteDialog'
+import { useOnlineStatus, useTick } from '../hooks/useOnlineStatus'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { listOpenTables, type ShopTable } from '../lib/tables'
@@ -56,6 +57,12 @@ export default function BaristaDashboardPage() {
   const [deleteTarget, setDeleteTarget] = useState<OrderWithItems | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  // When the board last read the shop successfully. With no connection, or a read that
+  // has not landed for a minute, the orders on screen may be old, and saying so is the
+  // difference between a stale board and a missed order.
+  const [lastLoadedAt, setLastLoadedAt] = useState<number | null>(null)
+  const online = useOnlineStatus()
+  const clock = useTick()
   const navigate = useNavigate()
 
   // A notification tap opens the board as ?focus=<order id>: that order is scrolled to
@@ -109,6 +116,7 @@ export default function BaristaDashboardPage() {
       // The open tables ride along with the feed, so the board shows who is
       // sitting down. Opening and closing a table belongs to the tables screen.
       setOpenTables(await listOpenTables())
+      setLastLoadedAt(Date.now())
       setError(null)
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
@@ -222,6 +230,19 @@ export default function BaristaDashboardPage() {
           <button type="button" onClick={refresh} className="shrink-0 font-bold underline">
             إعادة المحاولة
           </button>
+        </div>
+      )}
+
+      {(!online || (lastLoadedAt !== null && clock - lastLoadedAt > 60000)) && (
+        <div className="mb-3 flex items-start gap-2 rounded-lg border border-line bg-white px-3 py-2 text-[12px] font-bold leading-5 text-ink" role="status">
+          <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" aria-hidden="true" />
+          <p>
+            {online ? 'الطلبات مش بتتحدث' : 'مفيش نت'}
+            {lastLoadedAt
+              ? ` — آخر تحديث ${new Date(lastLoadedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}.`
+              : '.'}
+            {' '}اللي على الشاشة ممكن يكون قديم، متعتمدش عليه في قرار.
+          </p>
         </div>
       )}
 
