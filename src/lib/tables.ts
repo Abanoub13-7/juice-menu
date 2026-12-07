@@ -10,6 +10,7 @@
 import { supabase } from './supabase'
 import { getActiveShopId } from './shop'
 import { scopedGet, scopedRemove, scopedSet } from './scopedStorage'
+import { TABLE_TOKEN_KEY, TABLE_VISIT_KEY } from './tableKeys'
 
 export class TableError extends Error {
   /** Arabic message safe to show to staff or to a guest. */
@@ -44,6 +45,8 @@ export interface TableSession {
   shop_id: string
   table_number: number
   opened_at: string
+  /** The card this visit was opened from, when it is known. */
+  token?: string | null
 }
 
 /** Every table the shop has, with the state of the open one. Staff only. */
@@ -147,6 +150,15 @@ export function storedTableSession(): TableSession | null {
   }
 }
 
+/** The visit this tab opened from one card, if that is the card it is looking at now.
+ *  With no connection there is no way to ask the database whether the table is still
+ *  open, so the page shows this and says plainly that nothing can be sent. */
+export function storedTableSessionForToken(token: string): TableSession | null {
+  const session = storedTableSession()
+  if (!session) return null
+  return session.token && session.token.toLowerCase() === token.toLowerCase() ? session : null
+}
+
 export function forgetTableSession(): void {
   try {
     scopedRemove(STORAGE_KEY)
@@ -156,38 +168,34 @@ export function forgetTableSession(): void {
 }
 
 /** The table number in the scanned link, or null for the plain menu link. */
-const VISIT_KEY = 'juice-menu-table-visit'
-
 /** Marks this browser tab as one that arrived from a table's code. A plain shop
  *  link never sets it, so it never inherits a table left open by an earlier scan. */
 export function markTableVisit(): void {
-  try { window.sessionStorage.setItem(VISIT_KEY, '1') } catch { /* private mode */ }
+  try { window.sessionStorage.setItem(TABLE_VISIT_KEY, '1') } catch { /* private mode */ }
 }
 
 export function isTableVisit(): boolean {
-  try { return window.sessionStorage.getItem(VISIT_KEY) === '1' } catch { return false }
+  try { return window.sessionStorage.getItem(TABLE_VISIT_KEY) === '1' } catch { return false }
 }
 
 /** Drops the visit marker. A load with no token in its link does this first, so a
  *  plain shop link can never inherit a table from an earlier scan in this tab. */
 export function clearTableVisit(): void {
-  try { window.sessionStorage.removeItem(VISIT_KEY) } catch { /* private mode */ }
+  try { window.sessionStorage.removeItem(TABLE_VISIT_KEY) } catch { /* private mode */ }
 }
 
 /** The token of the card this tab scanned, kept only so an in-app trip to the
  *  order page and back can put the same table's code back in the link. */
-const TOKEN_KEY = 'juice-menu-table-token'
-
 export function rememberTableToken(token: string): void {
-  try { window.sessionStorage.setItem(TOKEN_KEY, token) } catch { /* private mode */ }
+  try { window.sessionStorage.setItem(TABLE_TOKEN_KEY, token) } catch { /* private mode */ }
 }
 
 export function storedTableToken(): string | null {
-  try { return window.sessionStorage.getItem(TOKEN_KEY) } catch { return null }
+  try { return window.sessionStorage.getItem(TABLE_TOKEN_KEY) } catch { return null }
 }
 
 export function forgetTableToken(): void {
-  try { window.sessionStorage.removeItem(TOKEN_KEY) } catch { /* private mode */ }
+  try { window.sessionStorage.removeItem(TABLE_TOKEN_KEY) } catch { /* private mode */ }
 }
 
 /** The code on a table's card: the table's own token, never the table number. */

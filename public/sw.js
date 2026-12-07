@@ -4,10 +4,12 @@
    2. keep a copy of the console's own shell, so the board still opens when the phone
       has no connection and the person can see the last thing it knew.
 
-   What it deliberately does not do: it never stores the shop's data, and it never
-   answers a navigation for the customer menu, the order page or the driver link.
-   Those keep the browser's own failure, so a menu that cannot load can never look
-   like a shop that takes orders. */
+   What it deliberately does not do: it never stores the shop's data. The customer
+   menu and its order pages open from the saved shell too, because a guest who scans a
+   table's card with no connection should still get the shop's menu, but the menu they
+   see comes from the copy the page itself saved on the phone and is labelled as that
+   copy. Nothing here can make an order look sent: the page refuses to send with no
+   connection, and the database refuses anything that never reached it. */
 
 /* The build this copy belongs to. The build step writes the real value in
    (see vite.config.ts), so a deploy ships a worker whose cache has a new name, and
@@ -15,7 +17,7 @@
 const BUILD = '__BUILD_ID__'
 const SHELL_CACHE = `shell-${BUILD}`
 
-/* The console, and only the console. */
+/* Every page the app serves from its own saved shell. */
 const SHELL_PATHS = [
   /^\/s\/[^/]+\/admin(\/|$)/,
   /^\/s\/[^/]+\/barista(\/|$)/,
@@ -26,6 +28,12 @@ const SHELL_PATHS = [
   // The driver's own link. It holds no order data offline either: it opens on the
   // same «مفيش نت، جرّب تاني» refusal instead of the browser's error page.
   /^\/d\//,
+  // The guest's menu and the order pages under it. The shell is the same file for every
+  // shop; the shop's own name, prices and cart come from that phone's saved copy, keyed
+  // by shop, and the page says plainly that it is a saved copy and that nothing can be
+  // sent. A menu that cannot reach the shop therefore never looks like a live one.
+  /^\/s\/[^/]+\/?$/,
+  /^\/s\/[^/]+\/order(\/|$)/,
 ]
 
 /** The network, or nothing after a few seconds. A phone on dead Wi-Fi can hang a

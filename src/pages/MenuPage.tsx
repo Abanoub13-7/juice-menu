@@ -19,6 +19,9 @@ import ShopUnavailable from '../components/ShopUnavailable'
 import PhotoVeil from '../components/PhotoVeil'
 import { useLanguage } from '../lib/language'
 import { getPublicDelivery, type PublicDelivery } from '../lib/delivery'
+import { setStorageTableScope } from '../lib/scopedStorage'
+import { useOnline } from '../hooks/useOnline'
+import { useCart } from '../context/CartContext'
 import { nextDeliveryOpening } from '../lib/deliveryHours'
 import { useLocation } from 'react-router-dom'
 import {
@@ -29,12 +32,25 @@ import {
   tableFromSearch,
   clearTableVisit,
   forgetTableToken,
+  storedTableSessionForToken,
   rememberTableToken,
   markTableVisit,
   tableSessionStatus,
   type TableSession,
   TableError,
 } from '../lib/tables'
+
+/** Whether a failed call failed because there was no connection, rather than because the
+ *  database said no. Supabase reports both as an error object, so the wording is all
+ *  there is to go on, and a refused table keeps its own message. */
+function isNetworkFailure(err: unknown): boolean {
+  if (err instanceof TableError && err.code === 'table-closed') return false
+  const cause = err instanceof Error ? (err as { cause?: unknown }).cause : null
+  const message = err instanceof Error
+    ? `${err.message} ${cause instanceof Error ? cause.message : ''}`
+    : ''
+  return /failed to fetch|network|fetch failed|load failed|timed? ?out|offline/i.test(message)
+}
 
 export default function MenuPage() {
   const subscription = useShopSubscription()
@@ -48,8 +64,10 @@ export default function MenuPage() {
   const ordersTriggerRef = useRef<HTMLButtonElement | null>(null)
   const [savedOrders, setSavedOrders] = useState<StoredCustomerOrder[]>([])
   const [orderStatuses, setOrderStatuses] = useState<Record<string, OrderStatus | 'loading' | 'unavailable'>>({})
-  const { categories, loading, error } = useLiveMenu()
-  const { t, pick } = useLanguage()
+  const { categories, loading, error, savedAt } = useLiveMenu()
+  const { t, pick, money } = useLanguage()
+  const online = useOnline()
+  const { reconciled, dismissReconciled } = useCart()
   // The visit the guest opened by scanning a table card. Without one the menu is
   // only a menu: the cart still builds, but the order has no table to go to.
   const location = useLocation()
@@ -71,7 +89,11 @@ export default function MenuPage() {
   useEffect(() => {
     let cancelled = false
     if (!shop?.id) return
-    void getPublicDelivery(shop.id).then((value) => { if (!cancelled) setDelivery(value?.enabled ? value : null) })
+    void getPublicDelivery(shop.id)
+      .then((value) => { if (!cancelled) setDelivery(value?.enabled ? value : null) })
+      // A shop's delivery settings are the first thing to go with no connection; the
+      // menu itself still opens, it just stops offering delivery until they are read.
+      .catch(() => { if (!cancelled) setDelivery(null) })
     return () => { cancelled = true }
   }, [shop?.id])
   const { activeId, registerSection, scrollToSection } = useActiveSection(categories[0]?.id ?? '')
@@ -120,6 +142,7 @@ export default function MenuPage() {
         // The old cards pointed at ?table=<number>. A number is not a key any more,
         // so this says what to do instead of failing like a broken link.
         setLegacyCode(true)
+        setStorageTableScope(null)
         return
       }
       if (token) {
@@ -127,15 +150,28 @@ export default function MenuPage() {
         // from here on, including after a trip to the order page and back.
         markTableVisit()
         rememberTableToken(token)
+        // The card's own token files the cart and the saved menu under this table. It is
+        // in the link, so it works with no connection at all: a guest who rescans the
+        // same card is back on his own picks, and another table's card never shows them.
+        setStorageTableScope(token)
         try {
           const session = await openTableSessionByToken(token)
           if (cancelled) return
-          rememberTableSession(session)
+          rememberTableSession({ ...session, token })
           setTableSession(session)
           setTableClosed(false)
           setTableRefused(false)
         } catch (err) {
           if (cancelled) return
+          // A phone with no connection cannot ask whether the table is open. That is not
+          // a closed table: the guest keeps the visit he already opened from this same
+          // card, picks what he wants, and the page says nothing can be sent yet.
+          if (!navigator.onLine || isNetworkFailure(err)) {
+            setTableSession(storedTableSessionForToken(token))
+            setTableClosed(false)
+            setTableRefused(false)
+            return
+          }
           // Staff closed this table, and a scan cannot open it: say so rather than
           // leaving the guest with a menu that silently refuses the order.
           setTableSession(null)
@@ -150,6 +186,7 @@ export default function MenuPage() {
       forgetTableSession()
       forgetTableToken()
       clearTableVisit()
+      setStorageTableScope(null)
       setTableSession(null)
       if (scanned) setLegacyCode(true)
     }
@@ -173,6 +210,11 @@ export default function MenuPage() {
     }, 20000)
     return () => window.clearInterval(timer)
   }, [tableSession])
+
+  // The clock time of the read the saved menu came from, in the language on screen.
+  const savedTime = savedAt
+    ? new Date(savedAt).toLocaleTimeString(pick('en-GB', 'ar-EG'), { hour: '2-digit', minute: '2-digit' })
+    : ''
 
   const closeOrders = () => {
     setOrdersOpen(false)
@@ -209,6 +251,16 @@ export default function MenuPage() {
 
       {/* A closed table says its piece in one small line: it is a note about this table,
           not a banner, and it must not push the menu down or reach under the sticky bars. */}
+      {!online && tableMenu && !tableSession && (
+        <div className="bg-paper">
+        <div className="mx-auto w-full max-w-6xl px-4 py-2 sm:px-6">
+          <p role="status" className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold leading-4 text-amber-900">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600" aria-hidden="true" />
+            <span className="min-w-0 truncate">{pick('No connection: the table is not confirmed yet', 'مفيش نت: الطاولة مش متأكدة لسه')}</span>
+          </p>
+        </div>
+        </div>
+      )}
       {(tableClosed || tableRefused || legacyCode) && !tableSession && (
         <div className="mx-auto w-full max-w-6xl px-4 pt-2 sm:px-6">
           <p
@@ -220,6 +272,65 @@ export default function MenuPage() {
           </p>
         </div>
       )}
+      {/* A menu that came from the phone, not from the shop. It says which visit it was
+          saved on and what that means: the picks are kept, the order is not going anywhere
+          until the connection is back. Nothing here is ever dressed up as the live menu. */}
+      {savedAt && (
+        <div className="bg-paper">
+        <div className="mx-auto w-full max-w-6xl px-4 py-2 sm:px-6">
+          <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-900">
+            <p className="text-[12.5px] font-extrabold leading-5">
+              {pick(
+                `Saved menu from your last visit · ${savedTime}`,
+                `منيو محفوظ من آخر زيارة · ${savedTime}`,
+              )}
+            </p>
+            <p className="mt-0.5 text-[11.5px] font-semibold leading-5 text-amber-800">
+              {pick(
+                'No connection right now. Your picks stay on your phone, but the order cannot be sent until the connection is back.',
+                'مفيش نت دلوقتي. اختياراتك محفوظة على تليفونك، بس الأوردر مش هينفع يتبعت غير لما الشبكة ترجع.',
+              )}
+            </p>
+          </div>
+        </div>
+        </div>
+      )}
+
+      {/* The live menu came back and disagreed with the saved cart. Said once, plainly. */}
+      {reconciled && online && (
+        <div className="bg-paper">
+        <div className="mx-auto w-full max-w-6xl px-4 py-2 sm:px-6">
+          <div role="status" className="rounded-2xl border border-line bg-paper-92 px-3.5 py-2.5">
+            <p className="text-[12.5px] font-extrabold leading-5 text-ink">
+              {pick('The menu changed since your last visit', 'المنيو اتغيرت عن آخر زيارة')}
+            </p>
+            <ul className="mt-1 space-y-0.5 text-[11.5px] font-semibold leading-5 text-muted">
+              {reconciled.removed.map((item) => (
+                <li key={`r-${item.productName}-${item.sizeLabel}`}>
+                  {pick(`Removed: ${item.productName} (${item.sizeLabel})`, `اتشال: ${item.productName} (${item.sizeLabel})`)}
+                </li>
+              ))}
+              {reconciled.repriced.map((item) => (
+                <li key={`p-${item.productName}-${item.sizeLabel}`}>
+                  {pick(
+                    `${item.productName} (${item.sizeLabel}): ${money(item.from)} → ${money(item.to)}`,
+                    `${item.productName} (${item.sizeLabel}): ${money(item.from)} ← ${money(item.to)}`,
+                  )}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={dismissReconciled}
+              className="mt-1.5 text-[11.5px] font-extrabold text-brand-strong underline"
+            >
+              {pick('Got it', 'تمام')}
+            </button>
+          </div>
+        </div>
+        </div>
+      )}
+
       {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}
 
 

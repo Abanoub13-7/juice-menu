@@ -10,6 +10,7 @@ import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
 import DeliveryMapPicker from './DeliveryMapPicker'
+import { useOnline } from '../hooks/useOnline'
 import type { TableSession } from '../lib/tables'
 
 interface CartDrawerProps {
@@ -32,6 +33,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const navigate = useNavigate()
   const p = useShopPath()
   const { t, tf, money, lang, pick } = useLanguage()
+  // A phone with no connection can still pick and change the cart; it cannot send it.
+  const online = useOnline()
 
   // The two entry points never mix. A menu opened from a table's code is that
   // table's dine-in cart and offers nothing else; delivery lives on the plain shop
@@ -176,6 +179,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
 
   const canSubmit =
     !submitting &&
+    online &&
     !outsideRange &&
     !belowMinimum &&
     isSupabaseConfigured &&
@@ -529,6 +533,16 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           {belowMinimum && (
             <p className="mb-2 rounded-lg bg-gold-300/25 px-3 py-2 text-center text-[12px] font-bold text-ink">
               {L('أقل حد للطلب', 'Minimum order')} {money(minimum)}
+            </p>
+          )}
+          {/* Nothing can leave the phone with no connection, and the button must not
+              look like it did. The picks stay where they are for the moment it returns. */}
+          {!online && (
+            <p role="status" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-[12px] font-bold leading-5 text-amber-900">
+              {L(
+                'مفيش نت: الأوردر مش هينفع يتبعت دلوقتي. اختياراتك محفوظة على تليفونك وهتلاقيها لما الشبكة ترجع.',
+                'No connection: the order cannot be sent now. Your picks are saved on your phone and will be here when it is back.',
+              )}
             </p>
           )}
           <button

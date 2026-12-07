@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { buildLiveCategories, getCatalog, getMenuCategories, getMenuSizeLabels, type MenuCategory } from '../lib/catalog'
 import { clearMenuBundle } from '../lib/menuBundle'
+import { loadMenuSnapshot, saveMenuSnapshotMenu } from '../lib/menuSnapshot'
+import { getActiveShopId } from '../lib/shop'
 import { isSupabaseConfigured } from '../lib/supabase'
 import type { Category } from '../types/menu'
 
+/**
+ * The shop's menu: the live one when the database answers, and otherwise the copy this
+ * phone saved on an earlier visit.
+ *
+ * The saved copy is never presented as the live menu. `savedAt` is the time of the read
+ * it came from, and the page shows it, so a guest who has no connection sees an honest
+ * «منيو محفوظ من آخر زيارة» instead of a menu that looks current.
+ */
 export function useLiveMenu() {
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /** When the shown menu is a saved copy, the moment it was read. Null for the live one. */
+  const [savedAt, setSavedAt] = useState<number | null>(null)
 
   const refresh = useCallback(async () => {
     try {
@@ -29,10 +41,25 @@ export function useLiveMenu() {
       let fallback: Category[] = []
       if (rows.length === 0) fallback = (await import('../data/menu')).menu
       setCategories(buildLiveCategories(rows, fallback, managedCategories, sizeLabels))
+      setSavedAt(null)
+      // Saved after the page has its menu, never before: a failed save costs the offline
+      // copy and nothing else.
+      if (rows.length > 0) {
+        saveMenuSnapshotMenu(getActiveShopId(), { catalog: rows, categories: managedCategories, sizeLabels })
+      }
     } catch (err) {
       if (isSupabaseConfigured) {
-        setCategories([])
-        setError(err instanceof Error ? err.message : 'تعذر تحميل المنيو الحالية')
+        // No database answer: a shop this phone has already opened keeps its menu,
+        // clearly marked as the copy from that visit.
+        const saved = loadMenuSnapshot(getActiveShopId())
+        if (saved && saved.catalog.length > 0) {
+          setCategories(buildLiveCategories(saved.catalog, [], saved.categories, saved.sizeLabels))
+          setSavedAt(saved.at)
+          setError(null)
+        } else {
+          setCategories([])
+          setError(err instanceof Error ? err.message : 'تعذر تحميل المنيو الحالية')
+        }
       }
     } finally {
       setLoading(false)
@@ -43,9 +70,15 @@ export function useLiveMenu() {
     void refresh()
     // Coming back to the tab asks the database again, so the cached bundle is dropped first.
     const onFocus = () => { clearMenuBundle(); void refresh() }
+    // The connection came back: replace the saved copy with the live menu straight away.
+    const onOnline = () => { clearMenuBundle(); void refresh() }
     window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
+    window.addEventListener('online', onOnline)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('online', onOnline)
+    }
   }, [refresh])
 
-  return { categories, loading, error, refresh }
+  return { categories, loading, error, refresh, savedAt }
 }

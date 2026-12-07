@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { storeConfig, type StoreConfig } from '../config/store'
 import { DEFAULT_SHOP_ID } from './shop'
 import { getMenuBundle } from './menuBundle'
+import { loadMenuSnapshot, saveMenuSnapshotShop } from './menuSnapshot'
 
 /** One row of `get_shop_by_slug`: the shop's public details. */
 export interface Shop {
@@ -115,17 +116,26 @@ export async function loadShop(slug: string): Promise<ShopLookup> {
   const bundled = bundle ? asShop(bundle.shop) : null
   if (bundled) {
     cache.set(slug, bundled)
+    saveMenuSnapshotShop(slug, bundled)
     return { status: 'found', shop: bundled }
   }
   const { data, error } = await supabase.rpc('get_shop_by_slug', { p_slug: slug })
   if (error) {
-    // A network or server problem is not "this shop does not exist". The
-    // original shop keeps working from its built-in details; others show a retry.
+    // A network or server problem is not "this shop does not exist". A shop this phone
+    // has already opened keeps its real record, so its menu still opens with no
+    // connection; without one, the original shop keeps its built-in details and the
+    // others show a retry.
+    const saved = loadMenuSnapshot(slug)?.shop
+    if (saved) {
+      cache.set(slug, saved)
+      return { status: 'found', shop: saved }
+    }
     return slug === DEFAULT_SHOP_ID ? { status: 'found', shop: fallbackShop() } : { status: 'error' }
   }
   const shop = asShop(data)
   if (!shop) return { status: 'missing' }
   cache.set(slug, shop)
+  saveMenuSnapshotShop(slug, shop)
   return { status: 'found', shop }
 }
 
