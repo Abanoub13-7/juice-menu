@@ -56,6 +56,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function LegalShell({ title, intro, current, operator, children }: { title: string; intro: string; current: string; operator?: boolean; children: ReactNode }) {
   useEffect(() => {
     document.title = `${title} | Juice Menu`
+    // These pages carry the operator's own name and address, and they are for a shop owner
+    // and a payment reviewer, not for search results. Kept out of every indexer.
+    const robots = document.createElement('meta')
+    robots.name = 'robots'
+    robots.content = 'noindex, nofollow'
+    document.head.appendChild(robots)
+    return () => { robots.remove() }
   }, [title])
 
   return (

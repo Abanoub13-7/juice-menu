@@ -586,6 +586,15 @@ export default function PlatformBillingPage() {
           </div>
         </section>
       </div>
+      {/* The same three pages the shop owner reads before he transfers, here for the
+          platform side, in the same quiet one-line row. */}
+      <p className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3 text-[11px] font-bold text-[#7f9a88]">
+        <Link to="/terms" className="underline decoration-white/20 underline-offset-4">الشروط والأحكام</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/privacy" className="underline decoration-white/20 underline-offset-4">الخصوصية</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/refunds" className="underline decoration-white/20 underline-offset-4">سياسة الاسترجاع</Link>
+      </p>
       <ProofViewer open={proof} onClose={() => setProof(null)} />
     </div>
   )

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AlertTriangle, Check, CheckCircle2, Clock3, Copy, ReceiptText, Sparkles, Wallet } from 'lucide-react'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import StaffNav from '../components/StaffNav'
@@ -459,6 +460,17 @@ export default function ShopSubscriptionPage() {
               {channel.note_ar && <p className="mt-1 text-[11.5px] leading-relaxed text-[#9fb8a8]">{channel.note_ar}</p>}
             </div>
           ))}
+
+          {/* The pages that say what he is agreeing to, right where the money leaves his
+              hand: the terms, what happens to the data, and the refund policy. Quiet on
+              purpose: one line under the number, not a second call to action. */}
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-bold text-[#9fb8a8]">
+            <Link to="/terms" className="underline decoration-white/20 underline-offset-4">الشروط والأحكام</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/privacy" className="underline decoration-white/20 underline-offset-4">الخصوصية</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/refunds" className="underline decoration-white/20 underline-offset-4">سياسة الاسترجاع</Link>
+          </p>
 
           {chosenPlan ? (
             <div className="mt-2 rounded-2xl border border-[#8ee035]/30 bg-[#8ee035]/[0.06] px-3 py-3">
