@@ -3,6 +3,7 @@ import { OrderError } from './orders'
 import type { Session } from '@supabase/supabase-js'
 import { forgetSessionAnswers } from './staff'
 import { forgetBillingAnswer } from './platform'
+import { clearBoardSnapshots } from './boardSnapshot'
 
 function requireClient() {
   if (!supabase) {
@@ -25,6 +26,8 @@ export async function signOutBarista(): Promise<void> {
   await client.auth.signOut()
   forgetSessionAnswers()
   forgetBillingAnswer()
+  // The board's offline copy is this login's own orders: it goes with the session.
+  clearBoardSnapshots()
 }
 
 export async function getBaristaSession(): Promise<Session | null> {

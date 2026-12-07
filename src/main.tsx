@@ -12,12 +12,15 @@ window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault()
 })
 
-// 2) Remove any service worker a previous deploy may have left in a browser,
-//    and clear its caches, so nothing keeps working offline as an "app".
-//    The order-alert worker is the one exception: it exists to show a notification,
-//    has no fetch handler, and the site has no manifest, so it cannot make this
-//    installable. Unregistering it on every load is why the alert switch read off
-//    after a reload and why the phone kept getting a new push endpoint each visit.
+// 2) The worker at /sw.js stays: it shows the order notification, and it keeps the
+//    console's shell so the board opens when the phone has no connection. Any other
+//    worker a previous deploy left behind is removed.
+//    It is registered on every load, not only when someone turns alerts on, because
+//    the board has to open offline for staff who never touched the alert switch.
+//    updateViaCache: 'none' fetches the worker itself from the network instead of the
+//    browser's HTTP cache, and update() asks for the newest one now rather than on
+//    the browser's own schedule. There is still no manifest, so this stays a website
+//    and never becomes an installed app.
 const PUSH_WORKER_PATH = '/sw.js'
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {
@@ -27,13 +30,14 @@ if ('serviceWorker' in navigator) {
       registration.unregister()
     })
   })
-}
-if ('caches' in window) {
-  caches.keys().then((names) => {
-    names.forEach((name) => {
-      caches.delete(name)
+  navigator.serviceWorker
+    .register(PUSH_WORKER_PATH, { scope: '/', updateViaCache: 'none' })
+    .then((registration) => {
+      void registration.update()
     })
-  })
+    .catch(() => {
+      /* a browser that refuses the worker still runs the site, just not offline */
+    })
 }
 
 // The page title and meta tags are set per shop by ShopProvider once the shop is loaded.

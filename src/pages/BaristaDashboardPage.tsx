@@ -14,6 +14,7 @@ import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import ConfirmOrderDeleteDialog from '../components/ConfirmOrderDeleteDialog'
 import { useOnlineStatus, useTick } from '../hooks/useOnlineStatus'
+import { loadBoardSnapshot, saveBoardSnapshot } from '../lib/boardSnapshot'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { listOpenTables, type ShopTable } from '../lib/tables'
@@ -61,6 +62,13 @@ export default function BaristaDashboardPage() {
   // has not landed for a minute, the orders on screen may be old, and saying so is the
   // difference between a stale board and a missed order.
   const [lastLoadedAt, setLastLoadedAt] = useState<number | null>(null)
+  // True while what is on screen is the phone's own copy of the last good read rather
+  // than an answer from the server. The strip above says how old it is, and nothing on
+  // the board can be changed until a real read lands.
+  const [fromCopy, setFromCopy] = useState(false)
+  // Whose copy it is: the offline snapshot is keyed by the shop and the login together.
+  const userIdRef = useRef<string | null>(null)
+  const accessRef = useRef<{ role: ShopRole | null; canManage: boolean }>({ role: null, canManage: false })
   const online = useOnlineStatus()
   const clock = useTick()
   const navigate = useNavigate()
@@ -115,13 +123,34 @@ export default function BaristaDashboardPage() {
       setDeliveryInfo(kept)
       // The open tables ride along with the feed, so the board shows who is
       // sitting down. Opening and closing a table belongs to the tables screen.
-      setOpenTables(await listOpenTables())
+      const tables = await listOpenTables()
+      setOpenTables(tables)
       setLastLoadedAt(Date.now())
       setError(null)
+      setFromCopy(false)
+      // Kept for the next load with no connection: this shop, this login, nothing else.
+      const userId = userIdRef.current
+      if (userId) {
+        saveBoardSnapshot(shop.id, userId, { orders: board, deliveryInfo: kept, tables, ...accessRef.current })
+      }
     } catch (err) {
-      setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
+      // A read that did not land is not an empty shop. The board shows the last read it
+      // had, the strip above says how old it is, and every change is refused, so a press
+      // can never look like it worked when nothing reached the server.
+      const userId = userIdRef.current
+      const copy = userId ? loadBoardSnapshot(shop.id, userId) : null
+      if (copy) {
+        setOrders(copy.orders)
+        setDeliveryInfo(copy.deliveryInfo)
+        setOpenTables(copy.tables)
+        setLastLoadedAt(copy.at)
+        setFromCopy(true)
+        setError(null)
+      } else {
+        setError(err instanceof OrderError ? err.userMessage : 'تعذر تحميل الطلبات')
+      }
     }
-  }, [])
+  }, [shop.id])
 
   useEffect(() => {
     let cancelled = false
@@ -147,9 +176,24 @@ export default function BaristaDashboardPage() {
         navigate(p('barista/login'))
         return
       }
+      // The offline copy belongs to this login, so it is keyed by it as well as the shop.
+      userIdRef.current = session.user.id
       const access = await shopAccess(shop.id)
-      setRole(access.role)
-      setAdmin(isAdminSession(session) || access.canManage)
+      // With no connection the role cannot be asked for, and it comes back empty rather
+      // than as an error. The copy remembers what this login could do last time, so the
+      // navigation does not shrink to nothing offline.
+      let role = access.role
+      let canManage = access.canManage
+      if (typeof navigator !== 'undefined' && !navigator.onLine && !role) {
+        const copy = loadBoardSnapshot(shop.id, session.user.id)
+        if (copy) {
+          role = copy.role
+          canManage = canManage || copy.canManage
+        }
+      }
+      setRole(role)
+      setAdmin(isAdminSession(session) || canManage)
+      accessRef.current = { role, canManage }
       setCheckingAuth(false)
       if (initial) {
         await refresh()
@@ -171,7 +215,18 @@ export default function BaristaDashboardPage() {
     }
   }, [navigate, refresh, p])
 
+  /**
+   * Offline, a press must not look like it worked. Nothing reaches the server with no
+   * connection, so the board says so and leaves the card exactly as it was.
+   */
+  function refuseOffline(): boolean {
+    if (online) return false
+    setError('مفيش نت — التغيير مش هيتحفظ. جرّب أول ما النت يرجع.')
+    return true
+  }
+
   async function handleConfirmDelivery(order: OrderWithItems) {
+    if (refuseOffline()) return
     try {
       await confirmDeliveryOrder(order.id)
       await refresh()
@@ -181,6 +236,7 @@ export default function BaristaDashboardPage() {
   }
 
   async function handleAdvance(order: OrderWithItems) {
+    if (refuseOffline()) return
     try {
       await advanceOrderStatus(order.id, order.status, deliveryInfo[order.id]?.channel ?? order.channel)
       refresh()
@@ -191,6 +247,7 @@ export default function BaristaDashboardPage() {
 
   async function confirmDeleteOrder() {
     if (!deleteTarget || deleting) return
+    if (refuseOffline()) return
     setDeleting(true)
     setDeleteError(null)
     try {
@@ -233,7 +290,7 @@ export default function BaristaDashboardPage() {
         </div>
       )}
 
-      {(!online || (lastLoadedAt !== null && clock - lastLoadedAt > 60000)) && (
+      {(!online || fromCopy || (lastLoadedAt !== null && clock - lastLoadedAt > 60000)) && (
         <div className="mb-3 flex items-start gap-2 rounded-lg border border-line bg-white px-3 py-2 text-[12px] font-bold leading-5 text-ink" role="status">
           <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" aria-hidden="true" />
           <p>
@@ -242,6 +299,7 @@ export default function BaristaDashboardPage() {
               ? ` — آخر تحديث ${new Date(lastLoadedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}.`
               : '.'}
             {' '}اللي على الشاشة ممكن يكون قديم، متعتمدش عليه في قرار.
+            {!online && ' التعديل مقفول لحد ما النت يرجع.'}
           </p>
         </div>
       )}
@@ -295,12 +353,13 @@ export default function BaristaDashboardPage() {
                     <OrderCard
                       order={order}
                       delivery={deliveryInfo[order.id] ?? null}
+                      readOnly={!online}
                       onConfirm={() => void handleConfirmDelivery(order)}
                       onAdvance={() => void handleAdvance(order)}
                       onPrint={() => setPrintJob({ order, delivery: deliveryInfo[order.id] ?? null, nonce: Date.now() })}
                     />
                     {status === 'completed' && platformAdmin && (
-                      <button type="button" onClick={() => { setDeleteError(null); setDeleteTarget(order) }} className="self-end rounded-lg px-2 py-1 text-[10px] font-bold text-[#eef6ea]/30 transition hover:text-[#ff9b9b]">حذف الطلب {order.display_code}</button>
+                      <button type="button" disabled={!online} onClick={() => { setDeleteError(null); setDeleteTarget(order) }} className="self-end rounded-lg px-2 py-1 text-[10px] font-bold text-[#eef6ea]/30 transition hover:text-[#ff9b9b] disabled:opacity-30">حذف الطلب {order.display_code}</button>
                     )}
                   </div>
                 ))}
@@ -326,7 +385,7 @@ export default function BaristaDashboardPage() {
   )
 }
 
-function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: OrderWithItems; delivery: DeliveryOrderInfo | null; onConfirm: () => void; onAdvance: () => void; onPrint: () => void }) {
+function OrderCard({ order, delivery, readOnly, onConfirm, onAdvance, onPrint }: { order: OrderWithItems; delivery: DeliveryOrderInfo | null; readOnly: boolean; onConfirm: () => void; onAdvance: () => void; onPrint: () => void }) {
   const channel = delivery?.channel ?? order.channel
   const advanceLabel = advanceLabelFor(order.status, channel)
   const next = nextOrderStatus(order.status, channel)
@@ -399,7 +458,8 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
           <button
             type="button"
             onClick={onConfirm}
-            className="flex-1 rounded-full bg-emerald-400 py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95"
+            disabled={readOnly}
+            className="flex-1 rounded-full bg-emerald-400 py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95 disabled:opacity-40"
           >
             تأكيد الطلب
           </button>
@@ -408,7 +468,8 @@ function OrderCard({ order, delivery, onConfirm, onAdvance, onPrint }: { order: 
           <button
             type="button"
             onClick={onAdvance}
-            className="flex-1 rounded-full bg-[#8ee035] py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95"
+            disabled={readOnly}
+            className="flex-1 rounded-full bg-[#8ee035] py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95 disabled:opacity-40"
           >
             {advanceLabel}
           </button>
