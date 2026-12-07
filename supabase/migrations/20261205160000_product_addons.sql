@@ -76,6 +76,13 @@ begin
 end;
 $$;
 
+-- A database that already carries the size-aware version below has a function with a
+-- different return type, and Postgres refuses to replace a function in place when its
+-- return type changes (SQLSTATE 42P13). Dropping the old one first is what lets this file
+-- run both on a fresh branch and on a database that already has the newer shape; the
+-- size-aware version is created further down this same file.
+drop function if exists public.get_product_addons_admin(text);
+
 create or replace function public.get_product_addons_admin(p_shop_id text default 'alharam')
 returns table(product_id text, addon_id text, allowed boolean)
 language plpgsql security definer set search_path to 'pg_catalog', 'public'
