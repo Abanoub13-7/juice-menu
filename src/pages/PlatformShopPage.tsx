@@ -9,6 +9,7 @@ import { amIPlatformAdmin } from '../lib/staff'
 import {
   addDays,
   cairoToday,
+  confirmPayment,
   dayMonth,
   duePhase,
   markShopPaid,
@@ -16,11 +17,14 @@ import {
   platformSaveShopPosterLayout,
   platformShopPosterLayout,
   platformShopStats,
+  planPrice,
+  rejectPayment,
   resetAccountPassword,
   setShopSubscription,
   shopSubscriptionHistory,
   shopSubscriptionStates,
   shopThemeStates,
+  subscriptionPlans,
   subscribeToOrders,
   type PlatformShopRow,
   type PlatformShopStats,
@@ -28,6 +32,7 @@ import {
   type ShopSubscriptionState,
   type ShopThemeState,
   type SubscriptionEvent,
+  type SubscriptionPlan,
   type SubscriptionReason,
   type SubscriptionStatus,
 } from '../lib/platform'
@@ -71,8 +76,9 @@ function stamp(iso: string) {
 }
 
 function reasonText(reason: SubscriptionReason | null, status: SubscriptionStatus) {
-  if (reason === 'auto_due') return 'إيقاف تلقائي'
+  if (reason === 'auto_due') return status === 'expired' ? 'انتهاء تلقائي' : 'إيقاف تلقائي'
   if (reason === 'payment') return 'دفعة'
+  if (status === 'expired') return 'انتهاء'
   return status === 'suspended' ? 'إيقاف يدوي' : 'تفعيل يدوي'
 }
 
@@ -143,6 +149,10 @@ export default function PlatformShopPage() {
   const [busySub, setBusySub] = useState(false)
   const [payBusy, setPayBusy] = useState(false)
   const [payNotice, setPayNotice] = useState<string | null>(null)
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([])
+  const [payPlan, setPayPlan] = useState<string>('')
+  const [payDay, setPayDay] = useState<string>('')
+  const [requestBusy, setRequestBusy] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [history, setHistory] = useState<SubscriptionEvent[]>([])
   const qrRef = useRef<HTMLDivElement | null>(null)
@@ -151,13 +161,15 @@ export default function PlatformShopPage() {
 
   const load = useCallback(async () => {
     try {
-      const [list, states, looks, figures] = await Promise.all([
+      const [list, states, looks, figures, planRows] = await Promise.all([
         platformOverview(),
         shopSubscriptionStates().catch(() => null),
         shopThemeStates().catch(() => [] as ShopThemeState[]),
         platformShopStats(shopId),
+        subscriptionPlans().catch(() => [] as SubscriptionPlan[]),
       ])
       setStats(figures)
+      setPlans(planRows)
       const found = list.find((item) => item.shop_id === shopId) ?? null
       setRow(found)
       setMissing(!found)
@@ -367,14 +379,53 @@ export default function PlatformShopPage() {
   async function markPaid(target: PlatformShopRow) {
     setPayBusy(true)
     setError(null)
+    setPayNotice(null)
     try {
-      const result = await markShopPaid(target.shop_id)
-      setPayNotice(result.due_on)
+      const result = await markShopPaid(target.shop_id, payPlan || null)
+      setPayNotice(`${result.plan_name_ar} · ${planPrice(result.amount_egp)} ج.م · الاستحقاق الجاي ${dayMonth(result.due_on)}`)
+      setPayPlan('')
+      setPayDay('')
       await load()
     } catch {
       setError('تعذر تسجيل الدفعة')
     } finally {
       setPayBusy(false)
+    }
+  }
+
+  /** Confirms the request the shop owner sent, so his own page shows the new period. */
+  async function confirmRequest() {
+    const id = state?.pending_payment_id
+    if (!id) return
+    setRequestBusy(true)
+    setError(null)
+    setPayNotice(null)
+    try {
+      const result = await confirmPayment(id, payDay || null)
+      setPayNotice(`${result.plan_name_ar} · ${planPrice(result.amount_egp)} ج.م · الاستحقاق الجاي ${dayMonth(result.due_on)}`)
+      setPayDay('')
+      await load()
+    } catch {
+      setError('تعذر تأكيد الدفعة')
+    } finally {
+      setRequestBusy(false)
+    }
+  }
+
+  async function rejectRequest() {
+    const id = state?.pending_payment_id
+    if (!id) return
+    const reason = window.prompt('سبب الرفض (اختياري)') ?? ''
+    setRequestBusy(true)
+    setError(null)
+    setPayNotice(null)
+    try {
+      await rejectPayment(id, reason || null)
+      await load()
+    } catch {
+      setError('تعذر رفض الطلب')
+    } finally {
+      setRequestBusy(false)
     }
   }
 
@@ -426,25 +477,25 @@ export default function PlatformShopPage() {
   const loginUrl = `${origin}/s/${row.shop_id}/barista/login`
   const status: SubscriptionStatus = state?.status ?? 'active'
   const suspended = status === 'suspended'
+  const expired = status === 'expired'
   const grace = state?.grace_days ?? 0
   const phase = duePhase(state?.due_on ?? null, grace, cairoToday())
-  const late = !suspended && (phase === 'due-today' || phase === 'grace' || phase === 'late')
+  const late = !suspended && !expired && (phase === 'due-today' || phase === 'grace' || phase === 'late')
   const lastOrder = lastOrderFigure(row.last_order_at)
   const dueLine = (() => {
     if (!state?.due_on || phase === 'none') return 'مفيش استحقاق مسجّل'
     const due = dayMonth(state.due_on)
     const lastOpen = addDays(state.due_on, grace)
+    if (expired) return `الاشتراك منتهي · كان مستحق ${due} · المحل شغال لحد ما تقرر`
     if (phase === 'upcoming') return `الاستحقاق الجاي: ${due}${grace > 0 ? ` · سماح ${count(grace)} يوم` : ''}`
     if (phase === 'due-today') return `الاستحقاق النهارده · آخر يوم ${dayMonth(lastOpen)}`
-    if (phase === 'grace') {
-      return cairoToday() === lastOpen
-        ? 'آخر يوم سماح · هيتوقف تلقائي بكرة'
-        : `في فترة السماح · هيتوقف ${dayMonth(addDays(lastOpen, 1))}`
-    }
-    return 'متأخر · هيتوقف في التشغيل الجاي'
+    if (phase === 'grace') return `في فترة السماح · آخر يوم ${dayMonth(lastOpen)}`
+    return `متأخر · المحل شغال لحد ما تقرر`
   })()
 
-  const subSummary = subsReady ? `${suspended ? 'موقوف' : late ? 'متأخر' : 'نشط'} · ${dueLine}` : 'مش متاح'
+  const subSummary = subsReady
+    ? `${suspended ? 'موقوف' : expired ? 'منتهي' : late ? 'متأخر' : 'نشط'}${state?.plan_name_ar ? ` · ${state.plan_name_ar}` : ''} · ${dueLine}`
+    : 'مش متاح'
   const accountSummary = (row.owner_emails ?? '').split(',')[0]?.trim() || 'إيميل الدخول والروابط'
 
   // The shop's own figures, in the same rhythm as the platform dashboard: the day's
@@ -491,12 +542,14 @@ export default function PlatformShopPage() {
               className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
                 suspended
                   ? 'border-[#ff6b6b]/40 bg-[#ff6b6b]/15 text-[#ffb4b4]'
-                  : late
-                    ? 'border-[#ff9f1c]/40 bg-[#ff9f1c]/15 text-[#ffd7a1]'
-                    : 'border-[#8ee035]/40 bg-[#8ee035]/15 text-[#c8f08a]'
+                  : expired
+                    ? 'border-[#ff9f1c]/45 bg-[#ff9f1c]/15 text-[#ffd7a1]'
+                    : late
+                      ? 'border-[#ff9f1c]/40 bg-[#ff9f1c]/15 text-[#ffd7a1]'
+                      : 'border-[#8ee035]/40 bg-[#8ee035]/15 text-[#c8f08a]'
               }`}
             >
-              {suspended ? 'موقوف' : late ? 'متأخر' : 'نشط'}
+              {suspended ? 'موقوف' : expired ? 'منتهي' : late ? 'متأخر' : 'نشط'}
             </span>
           )}
         </header>
@@ -663,10 +716,12 @@ export default function PlatformShopPage() {
 
         {subsReady && (
           <Accordion title="الاشتراك" summary={subSummary}>
-            <div className={`rounded-2xl border px-3 py-2.5 ${suspended ? 'border-[#ff6b6b]/35 bg-[#ff6b6b]/10' : 'border-[#8ee035]/30 bg-[#8ee035]/10'}`}>
+            <div className={`rounded-2xl border px-3 py-2.5 ${suspended ? 'border-[#ff6b6b]/35 bg-[#ff6b6b]/10' : expired ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10' : 'border-[#8ee035]/30 bg-[#8ee035]/10'}`}>
               <div className="flex items-center justify-between gap-2">
-                <span className={`text-[11px] font-bold ${suspended ? 'text-[#ffb4b4]' : 'text-[#8ee035]'}`}>
-                  {suspended ? 'الاشتراك موقوف' : 'الاشتراك نشط'}
+                <span className={`text-[11px] font-bold ${suspended ? 'text-[#ffb4b4]' : expired ? 'text-[#ffd7a1]' : 'text-[#8ee035]'}`}>
+                  {suspended ? 'الاشتراك موقوف' : expired ? 'الاشتراك منتهي' : 'الاشتراك نشط'}
+                  {state?.plan_name_ar ? ` · ${state.plan_name_ar}` : ''}
+                  {state?.amount_egp !== null && state?.amount_egp !== undefined ? ` · ${planPrice(state.amount_egp)} ج.م` : ''}
                 </span>
                 <button
                   type="button"
@@ -685,18 +740,75 @@ export default function PlatformShopPage() {
                 </p>
               )}
               {!suspended && (
-                <p className={`mt-1 text-[10px] leading-relaxed ${late ? 'text-[#ffd7a1]' : 'text-[#9fb8a8]'}`}>{dueLine}</p>
+                <p className={`mt-1 text-[10px] leading-relaxed ${late || expired ? 'text-[#ffd7a1]' : 'text-[#9fb8a8]'}`}>{dueLine}</p>
               )}
+
+              {/* what the shop owner asked for, and the two buttons that answer it */}
+              {state?.pending_payment_id && (
+                <div className="mt-2 rounded-xl border border-[#ff9f1c]/35 bg-[#ff9f1c]/10 px-2.5 py-2">
+                  <p className="text-[11px] font-bold text-[#ffd7a1]">
+                    طلب تجديد من المحل · {plans.find((plan) => plan.code === state.pending_plan_code)?.name_ar ?? state.pending_plan_code}
+                    {state.pending_amount_egp !== null ? ` · ${planPrice(state.pending_amount_egp)} ج.م` : ''}
+                  </p>
+                  <div className="mt-1.5 flex gap-1.5">
+                    <button
+                      type="button"
+                      disabled={requestBusy}
+                      onClick={() => void confirmRequest()}
+                      className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-full bg-[#8ee035] px-2.5 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
+                    >
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      تأكيد الدفع
+                    </button>
+                    <button
+                      type="button"
+                      disabled={requestBusy}
+                      onClick={() => void rejectRequest()}
+                      className="inline-flex min-h-8 items-center justify-center rounded-full border border-[#ff6b6b]/45 px-2.5 text-[11px] font-bold text-[#ffb4b4] disabled:opacity-50"
+                    >
+                      رفض
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* recording a payment himself: which plan, and the day the money arrived */}
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <select
+                  value={payPlan}
+                  onChange={(event) => setPayPlan(event.target.value)}
+                  aria-label="الباقة"
+                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
+                >
+                  <option value="">الباقة (حسب الطلب)</option>
+                  {plans.map((plan) => (
+                    <option key={plan.code} value={plan.code}>
+                      {plan.name_ar} · {planPrice(plan.price_egp)} ج.م
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={payDay}
+                  onChange={(event) => setPayDay(event.target.value)}
+                  aria-label="يوم الدفع"
+                  dir="ltr"
+                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
+                />
+              </div>
               <button
                 type="button"
                 disabled={payBusy}
                 onClick={() => void markPaid(row)}
-                className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
+                className="mt-1.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 {payBusy ? 'بنسجّل الدفعة...' : 'تم الدفع'}
               </button>
-              {payNotice && <p className="mt-1 text-[10px] font-bold text-[#8ee035]">اتسجّلت · الاستحقاق الجاي {dayMonth(payNotice)}</p>}
+              <p className="mt-1 text-[10px] leading-relaxed text-[#7f9a88]">
+                الاستحقاق بيتحسب من يوم الدفع: شهر للباقة الشهرية، وسنة كاملة على نفس اليوم للسنوية.
+              </p>
+              {payNotice && <p className="mt-1 text-[10px] font-bold text-[#8ee035]">اتسجّلت · {payNotice}</p>}
               <button
                 type="button"
                 onClick={() => void openHistory(row)}
@@ -710,6 +822,8 @@ export default function PlatformShopPage() {
                   {history.map((event, index) => (
                     <li key={`${event.changed_at}-${index}`} className="text-[10px] text-[#9fb8a8]">
                       {reasonText(event.reason, event.status)} · {stamp(event.changed_at)}
+                      {event.plan_name_ar ? ` · ${event.plan_name_ar}` : ''}
+                      {event.amount_egp !== null && event.amount_egp !== undefined ? ` · ${planPrice(event.amount_egp)} ج.م` : ''}
                       {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
                       {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
                       {event.note ? ` · ${event.note}` : ''}

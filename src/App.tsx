@@ -28,6 +28,8 @@ const CreateShopPage = lazy(() => import('./pages/CreateShopPage'))
 const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
 const PlatformShopPage = lazy(() => import('./pages/PlatformShopPage'))
+const PlatformBillingPage = lazy(() => import('./pages/PlatformBillingPage'))
+const ShopSubscriptionPage = lazy(() => import('./pages/ShopSubscriptionPage'))
 const DriverPage = lazy(() => import('./pages/DriverPage'))
 
 function PageFallback() {
@@ -61,6 +63,7 @@ export default function App() {
             <Route path="admin/delivery" element={<AdminDeliveryPage />} />
             <Route path="admin/orders" element={<AdminOrdersReviewPage />} />
             <Route path="admin/dashboard" element={<ConsoleHubPage />} />
+            <Route path="admin/subscription" element={<ShopSubscriptionPage />} />
             <Route path="admin/overview" element={<AdminDashboardPage />} />
             <Route path="admin/day" element={<AdminDayPage />} />
             <Route path="admin/all-orders" element={<AdminAllOrdersPage />} />
@@ -76,6 +79,7 @@ export default function App() {
           <Route path="/account/password" element={<ChangePasswordPage />} />
           <Route path="/platform" element={<PlatformPage />} />
           <Route path="/platform/shop/:shopId" element={<PlatformShopPage />} />
+          <Route path="/platform/billing" element={<PlatformBillingPage />} />
 
           {/* Old addresses: redirect to the same page of the original shop (alharam). */}
           <Route path="/" element={<LegacyRedirect />} />

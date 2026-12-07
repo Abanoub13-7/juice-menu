@@ -394,6 +394,7 @@ export default function PlatformPage() {
           {rows.map((row, index) => {
             const state = subs[row.shop_id]
             const suspended = (state?.status ?? 'active') === 'suspended'
+            const expired = (state?.status ?? 'active') === 'expired'
             const logo = themes[row.shop_id]?.logo_url ?? null
             return (
               <Link
@@ -411,8 +412,13 @@ export default function PlatformPage() {
                   <p className="truncate font-display text-[15px] font-bold">{row.name_ar}</p>
                   <p dir="ltr" className="truncate text-right text-[11px] text-[#7f9a88]">{row.name_en}</p>
                 </div>
+                {state?.pending_payment_id ? (
+                  <span className="shrink-0 rounded-full border border-[#ff9f1c]/45 bg-[#ff9f1c]/15 px-2 py-0.5 text-[10px] font-bold text-[#ffd7a1]">
+                    دفعة مستنية
+                  </span>
+                ) : null}
                 {subsReady && (
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${suspended ? 'bg-[#ff6b6b]' : 'bg-[#8ee035]'}`} aria-hidden="true" />
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${suspended ? 'bg-[#ff6b6b]' : expired ? 'bg-[#ff9f1c]' : 'bg-[#8ee035]'}`} aria-hidden="true" />
                 )}
                 <ArrowUpLeft className="h-4 w-4 shrink-0 text-[#7f9a88]" aria-hidden="true" />
               </Link>
@@ -421,10 +427,16 @@ export default function PlatformPage() {
           {rows.length === 0 && <p className="px-4 py-6 text-center text-sm text-[#9fb8a8]">لسه مفيش محلات</p>}
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap gap-2">
           <Link to="/shops/new" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-extrabold text-[#07170f] active:scale-95" style={{ background: `linear-gradient(135deg,${LIME},${ORANGE})` }}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             إضافة محل جديد
+          </Link>
+          <Link
+            to="/platform/billing"
+            className="inline-flex items-center gap-2 rounded-full border border-[#8ee035]/50 px-5 py-3 text-sm font-extrabold text-[#c8f08a] active:scale-95"
+          >
+            الباقات والدفع
           </Link>
         </div>
       </div>

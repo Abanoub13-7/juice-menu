@@ -1,0 +1,475 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Check, CheckCircle2, Clock3, Copy, ReceiptText, Sparkles, Wallet } from 'lucide-react'
+import StaffNav from '../components/StaffNav'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL, count } from '../components/console'
+import { useShop } from '../context/ShopContext'
+import { getBaristaSession } from '../lib/baristaAuth'
+import { shopAccess } from '../lib/staff'
+import {
+  cancelSubscriptionRequest,
+  dayMonth,
+  planPrice,
+  requestSubscription,
+  shopBillingOverview,
+  type BillingOverview,
+  type PaymentChannel,
+  type SubscriptionPlan,
+} from '../lib/platform'
+import { isSupabaseConfigured } from '../lib/supabase'
+
+function stamp(iso: string) {
+  return new Date(iso).toLocaleString('ar-EG-u-nu-latn', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Africa/Cairo',
+  })
+}
+
+const REQUEST_LABEL: Record<string, string> = {
+  pending: 'مستني التأكيد',
+  confirmed: 'اتأكد',
+  rejected: 'مرفوض',
+  canceled: 'اتلغى',
+}
+
+const REQUEST_TONE: Record<string, string> = {
+  pending: 'bg-[#ff9f1c]/15 text-[#ffd7a1]',
+  confirmed: 'bg-[#8ee035]/15 text-[#c8f08a]',
+  rejected: 'bg-[#ff6b6b]/15 text-[#ffb4b4]',
+  canceled: 'bg-white/10 text-[#9fb8a8]',
+}
+
+/** How much the yearly plan saves against paying monthly for the same number of months. */
+function yearlySaving(plans: SubscriptionPlan[], plan: SubscriptionPlan): number | null {
+  const monthly = plans.find((entry) => entry.months === 1)
+  if (!monthly || plan.months <= 1) return null
+  const saving = Number(monthly.price_egp) * plan.months - Number(plan.price_egp)
+  return saving > 0 ? saving : null
+}
+
+/**
+ * /s/<slug>/admin/subscription: the shop's plan, what each plan costs and includes, the
+ * number the money goes to, and the log. Prices, features and the number all come from the
+ * database, so the platform owner changes them from the platform page with no deploy.
+ */
+export default function ShopSubscriptionPage() {
+  const shop = useShop()
+  const [ready, setReady] = useState(false)
+  const [allowed, setAllowed] = useState(false)
+  const [overview, setOverview] = useState<BillingOverview | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [method, setMethod] = useState<string>('')
+  const [reference, setReference] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      setError(null)
+      const next = await shopBillingOverview(shop.id)
+      setOverview(next)
+      const usable = (next?.channels ?? []).filter((channel) => Boolean(channel.account))
+      setMethod((current) => current || usable[0]?.method || '')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'تعذر تحميل بيانات الاشتراك')
+    } finally {
+      setLoading(false)
+    }
+  }, [shop.id])
+
+  useEffect(() => {
+    let mounted = true
+    async function check() {
+      if (!isSupabaseConfigured) {
+        setLoading(false)
+        return
+      }
+      const session = await getBaristaSession()
+      if (!mounted) return
+      if (!session) {
+        setAllowed(false)
+        setReady(true)
+        setLoading(false)
+        return
+      }
+      const access = await shopAccess(shop.id).catch(() => null)
+      if (!mounted) return
+      setAllowed(Boolean(access?.canManage))
+      setReady(true)
+      if (access?.canManage) await load()
+      else setLoading(false)
+    }
+    void check()
+    return () => {
+      mounted = false
+    }
+  }, [load, shop.id])
+
+  const usableChannels = useMemo<PaymentChannel[]>(
+    () => (overview?.channels ?? []).filter((channel) => Boolean(channel.account)),
+    [overview],
+  )
+  const plans = overview?.plans ?? []
+
+  async function copyAccount(value: string) {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(value)
+      window.setTimeout(() => setCopied((current) => (current === value ? null : current)), 2500)
+    } catch {
+      setCopied(null)
+    }
+  }
+
+  async function submit(plan: SubscriptionPlan) {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await requestSubscription(shop.id, plan.code, method || null, reference, note)
+      setNotice(
+        `طلبك وصل · ${plan.name_ar} · ${planPrice(result.amount_egp)} ج.م. مستني صاحب المنصة يأكّد الدفعة، والاشتراك هيتفعّل أول ما يأكّدها.`,
+      )
+      setChosen(null)
+      setReference('')
+      setNote('')
+      await load()
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : ''
+      setError(
+        /not allowed/i.test(message)
+          ? 'الطلب ده لصاحب المحل أو المدير بس.'
+          : /plan_not_found/.test(message)
+            ? 'الباقة دي مش متاحة دلوقتي.'
+            : 'تعذر إرسال الطلب، جرّب تاني.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function cancelRequest(paymentId: number) {
+    setBusy(true)
+    setError(null)
+    try {
+      await cancelSubscriptionRequest(paymentId)
+      setNotice('الطلب اتلغى.')
+      await load()
+    } catch {
+      setError('تعذر إلغاء الطلب، جرّب تاني.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!isSupabaseConfigured) {
+    return <Centered>الصفحة دي مش متاحة — قاعدة البيانات مش متوصّلة</Centered>
+  }
+  if (!ready || loading) return <Centered>جارِ التحميل...</Centered>
+  if (!allowed) return <Centered>الشاشة دي لصاحب المحل أو المدير.</Centered>
+
+  const status = overview?.status ?? 'active'
+  const days = overview?.days_left ?? null
+  const plan = overview?.plan ?? null
+  const pending = overview?.pending ?? null
+  const chosenPlan = plans.find((entry) => entry.code === chosen) ?? null
+  const statusText = status === 'active' ? 'نشط' : status === 'expired' ? 'منتهي' : 'موقوف'
+  const dueLine = (() => {
+    if (!overview?.due_on) return 'مفيش استحقاق مسجّل لسه'
+    if (status === 'suspended') return `آخر استحقاق ${dayMonth(overview.due_on)}`
+    if (status === 'expired') return `كان مستحق ${dayMonth(overview.due_on)}`
+    if (days !== null && days < 0) return `الاستحقاق عدّى (${dayMonth(overview.due_on)})`
+    if (days === 0) return `الاستحقاق النهارده (${dayMonth(overview.due_on)})`
+    return `الاستحقاق الجاي ${dayMonth(overview.due_on)} · فاضل ${count(days ?? 0)} يوم`
+  })()
+
+  return (
+    <div dir="rtl" className={CONSOLE_PAGE}>
+      <ConsoleStyle />
+      <ConsoleGlow />
+      <StaffNav admin role="owner" />
+      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4 lg:max-w-4xl">
+        <PageHeader
+          icon={<ReceiptText className="h-4 w-4" aria-hidden="true" />}
+          title="الاشتراك"
+          subtitle="الباقة اللي المحل شغال بيها، والباقات المتاحة، والرقم اللي بتحوّل عليه."
+          badge={
+            <HeaderBadge tone={status === 'active' ? 'lime' : status === 'expired' ? 'orange' : 'quiet'}>{statusText}</HeaderBadge>
+          }
+        />
+
+        {error && (
+          <p className="mb-3 rounded-2xl border border-[#ff6b6b]/35 bg-[#ff6b6b]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#ffb4b4]">{error}</p>
+        )}
+        {notice && (
+          <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f08a]">{notice}</p>
+        )}
+
+        {/* the plan the shop is on, and when it ends */}
+        <section
+          className={`mb-3 rounded-[28px] border p-4 ${
+            status === 'active'
+              ? 'border-[#8ee035]/30 bg-[#8ee035]/[0.07]'
+              : 'border-[#ff9f1c]/40 bg-[#ff9f1c]/[0.08]'
+          }`}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#7f9a88]">الباقة الحالية</p>
+              <p className="mt-0.5 font-display text-[19px] font-extrabold text-[#eef6ea]">
+                {plan ? plan.name_ar : 'مفيش باقة مسجّلة'}
+              </p>
+            </div>
+            {plan && (
+              <div className="text-left">
+                <p className="font-display text-[22px] font-extrabold text-[#c8f08a]">{planPrice(plan.amount_egp)}</p>
+                <p className="text-[10.5px] font-bold text-[#7f9a88]">ج.م</p>
+              </div>
+            )}
+          </div>
+          <p className={`mt-1.5 text-[12.5px] font-bold ${status === 'active' ? 'text-[#9fb8a8]' : 'text-[#ffd7a1]'}`}>{dueLine}</p>
+          {status === 'expired' && (
+            <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-[#07170f]/40 px-2.5 py-2 text-[11.5px] leading-relaxed text-[#ffd7a1]">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              المحل شغال عادي دلوقتي. الإيقاف قرار صاحب المنصة، مش حاجة بتحصل لوحدها. جدّد الباقة عشان تفضل مرتاح.
+            </p>
+          )}
+        </section>
+
+        {pending && (
+          <section className={`${PANEL} mb-3 border-[#8ee035]/30`}>
+            <div className="flex items-center gap-2">
+              <Clock3 className="h-4 w-4 shrink-0 text-[#8ee035]" aria-hidden="true" />
+              <p className="min-w-0 flex-1 text-[13px] font-bold text-[#eef6ea]">
+                طلبك مستني تأكيد · {pending.plan_name_ar} · {planPrice(pending.amount_egp)} ج.م
+              </p>
+            </div>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-[#9fb8a8]">
+              اتبعت {stamp(pending.requested_at)}
+              {pending.reference ? ` · رقم العملية ${pending.reference}` : ''}
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void cancelRequest(pending.id)}
+              className="mt-2 min-h-9 rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-[#cfe3d3] disabled:opacity-50"
+            >
+              إلغاء الطلب
+            </button>
+          </section>
+        )}
+
+        {/* the two plans, side by side, priced and itemised */}
+        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          {plans.map((item) => {
+            const saving = yearlySaving(plans, item)
+            const best = item.months > 1
+            const open = chosen === item.code
+            return (
+              <section
+                key={item.code}
+                className={`relative flex flex-col rounded-[26px] border p-4 ${
+                  open
+                    ? 'border-[#8ee035]/70 bg-[#8ee035]/[0.1]'
+                    : best
+                      ? 'border-[#ff9f1c]/40 bg-white/[0.05]'
+                      : 'border-white/10 bg-white/[0.045]'
+                }`}
+              >
+                {best && (
+                  <span className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-[#ff9f1c] px-2 py-0.5 text-[10.5px] font-extrabold text-[#07170f]">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    الأكثر توفيرًا
+                  </span>
+                )}
+                <p className="text-[13.5px] font-extrabold text-[#eef6ea]">{item.name_ar}</p>
+                <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
+                  <span className="font-display text-[30px] font-extrabold leading-none text-[#c8f08a]">
+                    {planPrice(item.price_egp)}
+                  </span>
+                  <span className="text-[12px] font-bold text-[#9fb8a8]">ج.م</span>
+                  {item.list_price_egp ? (
+                    <span className="text-[12px] font-bold text-[#7f9a88] line-through">{planPrice(item.list_price_egp)}</span>
+                  ) : null}
+                </div>
+                <p className="mt-0.5 text-[11px] font-bold text-[#7f9a88]">
+                  {item.months === 1 ? 'لكل شهر' : `لكل ${count(item.months)} شهر`}
+                </p>
+
+                {item.offer_note_ar && (
+                  <p className="mt-2 inline-flex w-fit rounded-full bg-[#ff9f1c]/15 px-2 py-0.5 text-[11px] font-bold text-[#ffd7a1]">
+                    {item.offer_note_ar}
+                  </p>
+                )}
+                {saving !== null && (
+                  <p className="mt-1 text-[11.5px] font-bold text-[#c8f08a]">
+                    بتوفّر {planPrice(saving)} ج.م عن الدفع الشهري
+                  </p>
+                )}
+
+                {(item.features_ar ?? []).length > 0 && (
+                  <ul className="mt-2.5 space-y-1">
+                    {(item.features_ar ?? []).map((feature) => (
+                      <li key={feature} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-[#cfe3d3]">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8ee035]" aria-hidden="true" />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setChosen(open ? null : item.code)}
+                  className={`mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-[12.5px] font-extrabold ${
+                    open ? 'border border-[#8ee035]/60 text-[#c8f08a]' : 'bg-[#8ee035] text-[#07170f]'
+                  }`}
+                >
+                  {open ? 'اقفل' : 'اطلب الباقة دي'}
+                </button>
+              </section>
+            )
+          })}
+        </div>
+
+        {/* how to pay, and the request that follows */}
+        <section className={`${PANEL} mb-3`}>
+          <p className="mb-2 text-[13px] font-bold text-[#eef6ea]">إزاي تدفع</p>
+          {usableChannels.length === 0 && (
+            <p className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-[11.5px] leading-relaxed text-[#9fb8a8]">
+              صاحب المنصة لسه ما سجّلش رقم للدفع. ابعت الطلب وسيتواصل معاك.
+            </p>
+          )}
+          {usableChannels.map((channel) => (
+            <div key={channel.method} className="mb-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3">
+              <div className="flex items-center gap-2">
+                <Wallet className="h-4 w-4 shrink-0 text-[#8ee035]" aria-hidden="true" />
+                <span className="min-w-0 flex-1 text-[12px] font-bold text-[#eef6ea]">{channel.label_ar}</span>
+              </div>
+              <div className="mt-1.5 flex items-center gap-2">
+                <span dir="ltr" className="min-w-0 flex-1 font-display text-[19px] font-extrabold tracking-wider text-[#c8f08a]">
+                  {channel.account}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copyAccount(channel.account as string)}
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-white/20 px-3 text-[11.5px] font-bold text-[#cfe3d3]"
+                >
+                  {copied === channel.account ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                  {copied === channel.account ? 'اتنسخ' : 'نسخ الرقم'}
+                </button>
+              </div>
+              {channel.holder && <p className="mt-1 text-[11px] text-[#9fb8a8]">باسم {channel.holder}</p>}
+              {channel.note_ar && <p className="mt-1 text-[11.5px] leading-relaxed text-[#9fb8a8]">{channel.note_ar}</p>}
+            </div>
+          ))}
+
+          {chosenPlan ? (
+            <div className="mt-2 rounded-2xl border border-[#8ee035]/30 bg-[#8ee035]/[0.06] px-3 py-3">
+              <p className="text-[12px] font-bold text-[#eef6ea]">
+                حوّل {planPrice(chosenPlan.price_egp)} ج.م على الرقم، وبعدها ابعت الطلب
+              </p>
+              <div className="mt-2 grid gap-2">
+                {usableChannels.length > 1 && (
+                  <label className="block text-[11.5px] font-bold text-[#9fb8a8]">
+                    حوّلت على
+                    <select
+                      value={method}
+                      onChange={(event) => setMethod(event.target.value)}
+                      className="mt-1 min-h-10 w-full rounded-xl border border-white/15 bg-[#07170f] px-2.5 text-[12.5px] font-bold text-[#eef6ea]"
+                    >
+                      {usableChannels.map((channel) => (
+                        <option key={channel.method} value={channel.method}>{channel.label_ar}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="block text-[11.5px] font-bold text-[#9fb8a8]">
+                  رقم العملية أو آخر ٤ أرقام من الرقم اللي حوّلت منه (اختياري)
+                  <input
+                    value={reference}
+                    onChange={(event) => setReference(event.target.value)}
+                    inputMode="numeric"
+                    dir="ltr"
+                    className="mt-1 min-h-10 w-full rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-[12.5px] font-bold text-[#eef6ea]"
+                  />
+                </label>
+                <label className="block text-[11.5px] font-bold text-[#9fb8a8]">
+                  ملاحظة (اختياري)
+                  <input
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                    className="mt-1 min-h-10 w-full rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-[12.5px] font-bold text-[#eef6ea]"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void submit(chosenPlan)}
+                className="mt-2.5 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[13px] font-extrabold text-[#07170f] disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                {busy ? 'بيبعت...' : `ابعت طلب تجديد · ${planPrice(chosenPlan.price_egp)} ج.م`}
+              </button>
+            </div>
+          ) : (
+            <p className="mt-2 text-[11.5px] leading-relaxed text-[#7f9a88]">
+              اختار باقة فوق، وبعد ما تحوّل المبلغ ابعت الطلب. الاشتراك بيتفعّل أول ما صاحب المنصة يأكّد الدفعة،
+              والاستحقاق الجاي بيتحسب من يوم الدفع.
+            </p>
+          )}
+        </section>
+
+        <section className={`${PANEL} mb-3`}>
+          <p className="mb-2 text-[13px] font-bold text-[#eef6ea]">طلباتك</p>
+          {(overview?.requests ?? []).length === 0 && <p className="text-[11.5px] text-[#9fb8a8]">مفيش طلبات لسه.</p>}
+          <ul className="space-y-1.5">
+            {(overview?.requests ?? []).map((request) => (
+              <li key={request.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[#9fb8a8]">
+                <span className="font-bold text-[#cfe3d3]">{request.plan_name_ar}</span>
+                <span>· {planPrice(request.amount_egp)} ج.م</span>
+                <span>· {stamp(request.requested_at)}</span>
+                <span className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-bold ${REQUEST_TONE[request.status] ?? 'bg-white/10 text-[#9fb8a8]'}`}>
+                  {REQUEST_LABEL[request.status] ?? request.status}
+                </span>
+                {request.period_end && <span>· لحد {dayMonth(request.period_end)}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={PANEL}>
+          <p className="mb-2 text-[13px] font-bold text-[#eef6ea]">سجل الاشتراك</p>
+          {(overview?.events ?? []).length === 0 && <p className="text-[11.5px] text-[#9fb8a8]">مفيش تغييرات مسجّلة.</p>}
+          <ul className="space-y-1">
+            {(overview?.events ?? []).map((event, index) => (
+              <li key={`${event.changed_at}-${index}`} className="text-[11.5px] leading-relaxed text-[#9fb8a8]">
+                {event.status === 'active' ? 'تفعيل' : event.status === 'expired' ? 'انتهاء' : 'إيقاف'}
+                {event.plan_name_ar ? ` · ${event.plan_name_ar}` : ''}
+                {event.amount_egp !== null && event.amount_egp !== undefined ? ` · ${planPrice(event.amount_egp)} ج.م` : ''}
+                {' · '}
+                {stamp(event.changed_at)}
+                {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function Centered({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-sm font-bold text-white/60">
+      {children}
+    </div>
+  )
+}

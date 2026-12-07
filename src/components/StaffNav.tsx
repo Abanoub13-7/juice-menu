@@ -19,6 +19,7 @@ export default function StaffNav({ admin, role }: Props) {
   const storeConfig = useStoreConfig()
   const subscription = useShopSubscription()
   const suspended = subscription?.subscription_status === 'suspended'
+  const expired = subscription?.subscription_status === 'expired'
   const shop = useShopIfReady()
   const shopId = shop?.id
   const [billing, setBilling] = useState<ShopBilling | null>(null)
@@ -49,24 +50,27 @@ export default function StaffNav({ admin, role }: Props) {
     return () => { cancelled = true }
   }, [shopId])
 
-  // A shop inside its due day or its grace day keeps working, so warn it before it stops.
+  // A plan that runs out no longer closes the shop by itself: the owner is warned, and the
+  // platform owner is the one who decides to switch it off.
   const warning = (() => {
-    if (suspended || !billing?.due_on) return null
+    if (suspended) return null
+    if (expired) return 'الاشتراك منتهي. المحل شغال عادي، وجدّد الباقة عشان تفضل مرتاح.'
+    if (!billing?.due_on) return null
     const today = cairoToday()
     const phase = duePhase(billing.due_on, billing.grace_days, today)
     if (phase === 'none' || phase === 'upcoming') return null
     const lastOpen = addDays(billing.due_on, billing.grace_days)
-    const stops = dayMonth(addDays(lastOpen, 1))
     if (phase === 'due-today') {
-      return `الاشتراك مستحق النهارده ولسه ما اتسجلش دفع. آخر يوم للاشتراك ${dayMonth(lastOpen)}، وبعده هيتوقف تلقائي.`
+      return `الاشتراك مستحق النهارده ولسه ما اتسجلش دفع. آخر يوم للاشتراك ${dayMonth(lastOpen)}.`
     }
     if (phase === 'grace') {
       return today === lastOpen
-        ? `آخر يوم قبل الإيقاف: الاشتراك هيتوقف بكرة الصبح (${stops}) لو ما اتسجلش دفع.`
-        : `الاشتراك في فترة السماح: هيتوقف تلقائي ${stops} لو ما اتسجلش دفع.`
+        ? `آخر يوم في فترة السماح للاشتراك (${dayMonth(lastOpen)}).`
+        : `الاشتراك في فترة السماح لحد ${dayMonth(lastOpen)}.`
     }
-    return `الاشتراك المفروض يكون وقف خلاص — كلم صاحب المنصة يسجّل الدفعة.`
+    return 'الاشتراك مستحق ولسه ما اتسجلش دفع.'
   })()
+  const warningTitle = expired ? 'اشتراك المحل منتهي' : 'اشتراك المحل مستحق'
   const p = useShopPath()
   const location = useLocation()
   const [platformAdmin, setPlatformAdmin] = useState(false)
@@ -94,7 +98,7 @@ export default function StaffNav({ admin, role }: Props) {
       label: 'لوحة التحكم',
       icon: LayoutDashboard,
       show: manager,
-      also: ['admin/overview', 'admin/day', 'admin/orders', 'admin/all-orders', 'admin/tables', 'admin/delivery', 'admin/staff'].map((path) => p(path)),
+      also: ['admin/overview', 'admin/day', 'admin/orders', 'admin/all-orders', 'admin/tables', 'admin/delivery', 'admin/staff', 'admin/subscription'].map((path) => p(path)),
     },
     { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, show: manager, also: [p('admin/prices')] },
   ]
@@ -236,8 +240,13 @@ export default function StaffNav({ admin, role }: Props) {
                 <AlertTriangle className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-[13px] font-bold text-[#ffd7a1]">اشتراك المحل هيتوقف تلقائي</p>
+                <p className="text-[13px] font-bold text-[#ffd7a1]">{warningTitle}</p>
                 <p className="mt-0.5 text-[12px] font-bold leading-relaxed text-[#ffd7a1]">{warning}</p>
+                {manager && (
+                  <Link to={p('admin/subscription')} className="mt-1 inline-block text-[12px] font-extrabold text-[#8ee035] underline">
+                    تجديد الاشتراك
+                  </Link>
+                )}
               </div>
             </div>
             <button
@@ -253,6 +262,9 @@ export default function StaffNav({ admin, role }: Props) {
       {warning && noticeRead && (
         <div dir="rtl" className="border-t border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#ffd7a1]">
           {warning}
+          {manager && (
+            <Link to={p('admin/subscription')} className="mr-1 text-[#8ee035] underline">تجديد الاشتراك</Link>
+          )}
         </div>
       )}
       {suspended && (

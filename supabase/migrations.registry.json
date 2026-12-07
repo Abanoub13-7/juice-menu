@@ -210,6 +210,21 @@
       "version": "20261205150000",
       "name": "shop_poster_layout",
       "md5": "f66f47a1dea33afc341b813f8c34b437"
+    },
+    {
+      "version": "20261207200000",
+      "name": "subscription_plans_and_payments",
+      "md5": "d6fab802da9317194e4a10d279c0dcee"
+    },
+    {
+      "version": "20261207201000",
+      "name": "subscription_payment_wallet",
+      "md5": "f9094e12bf350c18266d8a4d43e15f9a"
+    },
+    {
+      "version": "20261207202000",
+      "name": "subscription_plan_features_and_currency",
+      "md5": "18958704b073bea2e6601de44bc19d73"
     }
   ]
 }

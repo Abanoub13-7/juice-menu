@@ -9,6 +9,7 @@ import {
   QrCode,
   Settings2,
   Users,
+  Wallet,
 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, count } from '../components/console'
@@ -166,6 +167,13 @@ export default function ConsoleHubPage() {
       note: 'مين شغّال في المحل وبأي صلاحية، وإضافة حد جديد.',
       icon: Users,
       badge: counts.staff !== undefined ? { text: `${count(counts.staff)} حساب`, tone: 'quiet' } : undefined,
+    },
+    {
+      key: 'subscription',
+      path: 'admin/subscription',
+      label: 'الاشتراك',
+      note: 'الباقة اللي المحل عليها، والباقات المتاحة، والرقم اللي بتحوّل عليه.',
+      icon: Wallet,
     },
   ]
 

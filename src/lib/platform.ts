@@ -171,9 +171,11 @@ export async function platformStats(): Promise<PlatformStats> {
   return todayOnlyStats()
 }
 
-export type SubscriptionStatus = 'active' | 'suspended'
+/** active: paid and running. expired: the period ran out but the shop still works, because
+ *  switching a shop off is the platform owner's decision. suspended: closed by hand. */
+export type SubscriptionStatus = 'active' | 'expired' | 'suspended'
 
-/** Why the state changed: the admin did it, a payment came in, or the nightly run suspended it. */
+/** Why the state changed: the admin did it, a payment came in, or the nightly run marked it expired. */
 export type SubscriptionReason = 'manual' | 'payment' | 'auto_due'
 
 export interface ShopSubscriptionState {
@@ -185,6 +187,14 @@ export interface ShopSubscriptionState {
   due_on: string | null
   grace_days: number
   last_reason: SubscriptionReason | null
+  /** The plan of the last confirmed payment, when there is one. */
+  plan_code: string | null
+  plan_name_ar: string | null
+  amount_egp: number | null
+  /** The request the shop owner sent and is still waiting on, if any. */
+  pending_payment_id: number | null
+  pending_plan_code: string | null
+  pending_amount_egp: number | null
 }
 
 export interface SubscriptionEvent {
@@ -195,6 +205,10 @@ export interface SubscriptionEvent {
   changed_at: string
   reason: SubscriptionReason | null
   due_on: string | null
+  plan_code: string | null
+  plan_name_ar: string | null
+  amount_egp: number | null
+  payment_id: number | null
 }
 
 export interface MarkPaidResult {
@@ -202,8 +216,12 @@ export interface MarkPaidResult {
   status: SubscriptionStatus
   previous_status: SubscriptionStatus | null
   previous_due_on: string | null
+  plan_code: string
+  plan_name_ar: string
+  amount_egp: number
   paid_on: string
   due_on: string
+  payment_id: number
   changed_by_email: string | null
 }
 
@@ -229,10 +247,18 @@ export async function setShopSubscription(
   return data as { shop_id: string; status: SubscriptionStatus; previous_status: SubscriptionStatus | null; changed_at: string }
 }
 
-/** Records a payment: reactivates the shop and moves the due date one month on. */
-export async function markShopPaid(shopId: string): Promise<MarkPaidResult> {
-  const { data, error } = await client().rpc('platform_mark_shop_paid', { p_shop_id: shopId })
+/**
+ * Records a payment: reactivates the shop and starts the new period on the day it was paid —
+ * one month for the monthly plan, a full year on the same day for the yearly one. Without a
+ * plan it uses the shop's open request, then the plan of its last payment, then monthly.
+ */
+export async function markShopPaid(shopId: string, planCode?: string | null): Promise<MarkPaidResult> {
+  const { data, error } = await client().rpc('platform_mark_shop_paid', {
+    p_shop_id: shopId,
+    p_plan_code: planCode ?? null,
+  })
   if (error) throw error
+  forgetBillingAnswer(shopId)
   return data as MarkPaidResult
 }
 
@@ -504,4 +530,236 @@ export async function platformShopPosterLayout(shopId: string): Promise<unknown>
 export async function platformSaveShopPosterLayout(shopId: string, layout: unknown): Promise<void> {
   const { error } = await client().rpc('platform_save_shop_poster_layout', { p_shop_id: shopId, p_layout: layout })
   if (error) throw new Error(error.message)
+}
+
+/* ------------------------------------------------------------------ *
+ * The plans, where the shop owner pays, and the payment he sends us.
+ * Every price here is read from the database, so the platform owner
+ * changes a plan from the platform page and no deploy is needed.
+ * ------------------------------------------------------------------ */
+
+/** One plan as stored: the price the shop owner pays, and the old price it is compared to. */
+export interface SubscriptionPlan {
+  code: string
+  name_ar: string
+  name_en?: string | null
+  months: number
+  price_egp: number
+  list_price_egp: number | null
+  offer_note_ar: string | null
+  is_active: boolean
+  /** What the plan includes, one line each. Empty when the platform owner clears it. */
+  features_ar?: string[] | null
+  sort_order?: number
+  updated_at?: string
+  updated_by_email?: string | null
+}
+
+/** One way to pay. A method with no account yet is shown as not set up, never as a blank. */
+export interface PaymentChannel {
+  method: string
+  label_ar: string
+  account: string | null
+  holder: string | null
+  note_ar: string | null
+  is_active?: boolean
+}
+
+export type RequestStatus = 'pending' | 'confirmed' | 'rejected' | 'canceled'
+
+/** A payment the shop owner says he made, and what the platform owner did with it. */
+export interface SubscriptionRequest {
+  id: number
+  plan_code: string
+  plan_name_ar: string
+  amount_egp: number
+  currency?: string
+  months: number
+  status: RequestStatus
+  method: string | null
+  reference?: string | null
+  note: string | null
+  requested_at: string
+  decided_at?: string | null
+  paid_on?: string | null
+  period_end?: string | null
+}
+
+/** Everything the shop owner's subscription page shows, in one call. */
+export interface BillingOverview {
+  shop_id: string
+  shop_name: string
+  status: SubscriptionStatus
+  due_on: string | null
+  days_left: number | null
+  grace_days: number
+  plan: {
+    code: string
+    name_ar: string
+    amount_egp: number
+    currency?: string
+    months: number
+    period_start: string | null
+    period_end: string | null
+  } | null
+  /** EGP today; the currency travels with every payment row so a gateway can write another. */
+  currency?: string
+  pending: {
+    id: number
+    plan_code: string
+    plan_name_ar: string
+    amount_egp: number
+    currency?: string
+    months: number
+    method: string | null
+    reference: string | null
+    note: string | null
+    status: RequestStatus
+    requested_at: string
+  } | null
+  plans: SubscriptionPlan[]
+  channels: PaymentChannel[]
+  requests: SubscriptionRequest[]
+  events: SubscriptionEvent[]
+}
+
+export interface PendingPayment {
+  payment_id: number
+  shop_id: string
+  shop_name: string
+  plan_code: string
+  plan_name_ar: string
+  amount_egp: number
+  months: number
+  method: string | null
+  reference: string | null
+  note: string | null
+  requested_at: string
+  requested_by_email: string | null
+}
+
+/** The shop owner's own view: state, plans, where to pay, his open request and his log. */
+export async function shopBillingOverview(shopId: string): Promise<BillingOverview | null> {
+  const { data, error } = await client().rpc('shop_billing_overview', { p_shop_id: shopId })
+  if (error) throw new Error(error.message)
+  return (data ?? null) as BillingOverview | null
+}
+
+/** The shop owner asks to renew. The price comes from the plan row, never from the page. */
+export async function requestSubscription(
+  shopId: string,
+  planCode: string,
+  method?: string | null,
+  reference?: string | null,
+  note?: string | null,
+): Promise<{ payment_id: number; plan_code: string; amount_egp: number; months: number }> {
+  const { data, error } = await client().rpc('shop_request_subscription', {
+    p_shop_id: shopId,
+    p_plan_code: planCode,
+    p_method: method ?? null,
+    p_reference: reference ?? null,
+    p_note: note ?? null,
+  })
+  if (error) throw new Error(error.message)
+  return data as { payment_id: number; plan_code: string; amount_egp: number; months: number }
+}
+
+/** The shop owner withdraws his open request before the platform owner decides on it. */
+export async function cancelSubscriptionRequest(paymentId: number): Promise<void> {
+  const { error } = await client().rpc('shop_cancel_subscription_request', { p_payment_id: paymentId })
+  if (error) throw new Error(error.message)
+}
+
+/** Every plan as stored, for the platform editor. */
+export async function subscriptionPlans(): Promise<SubscriptionPlan[]> {
+  const { data, error } = await client().rpc('platform_subscription_plans')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as SubscriptionPlan[]
+}
+
+/** Changes a plan's price, length or offer line without a deploy. */
+export async function saveSubscriptionPlan(plan: {
+  code: string
+  name_ar: string
+  months: number
+  price_egp: number
+  list_price_egp?: number | null
+  offer_note_ar?: string | null
+  is_active: boolean
+  sort_order?: number | null
+  features_ar?: string[] | null
+}): Promise<void> {
+  const { error } = await client().rpc('platform_save_subscription_plan', {
+    p_code: plan.code,
+    p_name_ar: plan.name_ar,
+    p_months: plan.months,
+    p_price_egp: plan.price_egp,
+    p_list_price_egp: plan.list_price_egp ?? null,
+    p_offer_note_ar: plan.offer_note_ar ?? null,
+    p_is_active: plan.is_active,
+    p_sort_order: plan.sort_order ?? null,
+    p_features_ar: plan.features_ar ?? null,
+  })
+  if (error) throw new Error(error.message)
+}
+
+/** Every way to pay, as stored, for the platform editor. */
+export async function paymentChannels(): Promise<PaymentChannel[]> {
+  const { data, error } = await client().rpc('platform_payment_channels')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PaymentChannel[]
+}
+
+/** Sets the number or account the shop owner pays to. An empty string clears it. */
+export async function savePaymentChannel(channel: {
+  method: string
+  label_ar?: string | null
+  account: string
+  holder?: string | null
+  note_ar?: string | null
+  is_active: boolean
+}): Promise<void> {
+  const { error } = await client().rpc('platform_save_payment_channel', {
+    p_method: channel.method,
+    p_label_ar: channel.label_ar ?? null,
+    p_account: channel.account,
+    p_holder: channel.holder ?? null,
+    p_note_ar: channel.note_ar ?? null,
+    p_is_active: channel.is_active,
+  })
+  if (error) throw new Error(error.message)
+}
+
+/** The requests waiting on the platform owner, across every shop. */
+export async function pendingPayments(): Promise<PendingPayment[]> {
+  const { data, error } = await client().rpc('platform_pending_payments')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PendingPayment[]
+}
+
+/** Confirms a payment: the shop goes active and the period starts on the day it was paid. */
+export async function confirmPayment(paymentId: number, paidOn?: string | null): Promise<{ shop_id: string; due_on: string; amount_egp: number; plan_name_ar: string }> {
+  const { data, error } = await client().rpc('platform_confirm_payment', {
+    p_payment_id: paymentId,
+    p_paid_on: paidOn ?? null,
+  })
+  if (error) throw new Error(error.message)
+  const result = data as { shop_id: string; due_on: string; amount_egp: number; plan_name_ar: string }
+  forgetBillingAnswer(result.shop_id)
+  return result
+}
+
+/** Refuses a request. The shop keeps whatever state it had. */
+export async function rejectPayment(paymentId: number, note?: string | null): Promise<void> {
+  const { error } = await client().rpc('platform_reject_payment', {
+    p_payment_id: paymentId,
+    p_note: note ?? null,
+  })
+  if (error) throw new Error(error.message)
+}
+
+/** 499 as "499", 5000 as "5,000": the figures as he reads them. */
+export function planPrice(value: number | string | null | undefined): string {
+  const amount = Number(value ?? 0)
+  return Number.isFinite(amount) ? amount.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'
 }
