@@ -79,6 +79,8 @@ export default function MenuPage() {
   // is closed: it offers no delivery, because delivery is the plain link's job.
   const tableMenu = Boolean(tableTokenFromSearch(location.search))
   const [tableClosed, setTableClosed] = useState(false)
+  /** The number of the table a scan found closed, when the server told us which one. */
+  const [closedTableNumber, setClosedTableNumber] = useState<number | null>(null)
   const [tableRefused, setTableRefused] = useState(false)
   /** An old card carried the table number. The number stopped being a key. */
   const [legacyCode, setLegacyCode] = useState(false)
@@ -177,6 +179,10 @@ export default function MenuPage() {
           // leaving the guest with a menu that silently refuses the order.
           setTableSession(null)
           setTableClosed(false)
+          const named = err instanceof TableError && err.code === 'table-closed'
+            ? /Table is closed:(\d+)/.exec(err.message ?? '')
+            : null
+          setClosedTableNumber(named ? Number(named[1]) : null)
           setTableRefused(err instanceof TableError && err.code === 'table-closed')
         }
         return
@@ -235,7 +241,7 @@ export default function MenuPage() {
         nameAr={shop?.name_ar ?? ''}
         nameEn={shop?.name_en ?? null}
         phone={shop?.phone ?? null}
-        tableNumber={tableFromSearch(location.search)}
+        tableNumber={closedTableNumber ?? tableFromSearch(location.search)}
       />
     )
   }
