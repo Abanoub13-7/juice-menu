@@ -16,8 +16,8 @@ export class TableError extends Error {
   /** Arabic message safe to show to staff or to a guest. */
   userMessage: string
   /** Set when the refusal has its own line in the interface. */
-  code?: 'table-closed'
-  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed') {
+  code?: 'table-closed' | 'table-limit'
+  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed' | 'table-limit') {
     super(technicalMessage ?? userMessage)
     this.userMessage = userMessage
     this.code = code
@@ -60,8 +60,27 @@ export async function listTables(shopId = getActiveShopId()): Promise<ShopTable[
  *  the ones with guests sitting at them right now. Staff only. */
 export async function setTableCount(count: number, shopId = getActiveShopId()): Promise<{ count: number; removed: number }> {
   const { data, error } = await requireClient().rpc('admin_set_table_count', { p_shop_id: shopId, p_count: count })
-  if (error) throw new TableError('تعذر حفظ عدد الطاولات', error.message)
+  if (error) {
+    // The platform's ceiling: say the number instead of a generic refusal.
+    const refused = /table_limit:(\d+)/.exec(error.message)
+    if (refused) throw new TableError(`الحد الأقصى اللي حددته المنصة ${refused[1]} طاولات`, error.message, 'table-limit')
+    throw new TableError('تعذر حفظ عدد الطاولات', error.message)
+  }
   return data as { count: number; removed: number }
+}
+
+/** The most tables the platform allows this shop, or null when it has set none. */
+export async function tableLimit(shopId = getActiveShopId()): Promise<number | null> {
+  const { data, error } = await requireClient().rpc('admin_table_limit', { p_shop_id: shopId })
+  if (error) throw new TableError('تعذر تحميل حد الطاولات', error.message)
+  return data === null || data === undefined ? null : Number(data)
+}
+
+/** Sets that ceiling. Platform side only: the shop works under it, it does not set it. */
+export async function setTableLimit(limit: number, shopId: string): Promise<{ limit: number; count: number }> {
+  const { data, error } = await requireClient().rpc('platform_set_table_limit', { p_shop_id: shopId, p_limit: limit })
+  if (error) throw new TableError('تعذر حفظ الحد الأقصى', error.message)
+  return data as { limit: number; count: number }
 }
 
 /** The tables that are open right now, for the board's table strip. Staff only. */

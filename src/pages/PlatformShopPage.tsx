@@ -38,7 +38,7 @@ import {
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { listTables, setTableCount, TableError } from '../lib/tables'
+import { listTables, setTableLimit, tableLimit, TableError } from '../lib/tables'
 import MenuExportProgress from '../components/MenuExportProgress'
 import MenuPdfPreview from '../components/MenuPdfPreview'
 import DeleteShopDialog from '../components/DeleteShopDialog'
@@ -119,27 +119,29 @@ function Accordion({
 }
 
 /**
- * How many tables this shop has, set from the platform side.
+ * The most tables this shop may have, set from the platform side.
  *
- * The shop owner sets the same number from his own tables tab; this is the platform's
- * own handle on it, for a shop the platform admin does not sit inside. It is the same
- * server call the shop side uses, so a table that has guests on it is never removed by
- * lowering the number here either.
+ * The shop owner sets how many of them he actually uses from his own tables tab;
+ * this number is only the ceiling over it. The shop cannot save past it, and
+ * lowering it here never removes a table: one with guests on it keeps working
+ * until it empties.
  */
 function PlatformTablesCard({ shopId }: { shopId: string }) {
   const [current, setCurrent] = useState<number | null>(null)
-  const [countInput, setCountInput] = useState('')
+  const [limit, setLimit] = useState<number | null>(null)
+  const [limitInput, setLimitInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    listTables(shopId)
-      .then((rows) => {
+    Promise.all([listTables(shopId), tableLimit(shopId)])
+      .then(([rows, ceiling]) => {
         if (cancelled) return
         setCurrent(rows.length)
-        setCountInput(String(rows.length))
+        setLimit(ceiling)
+        setLimitInput(ceiling === null ? '' : String(ceiling))
       })
       .catch(() => {
         if (!cancelled) setProblem('تعذر تحميل عدد الطاولات')
@@ -148,7 +150,7 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
   }, [shopId])
 
   async function save() {
-    const parsed = Number.parseInt(countInput, 10)
+    const parsed = Number.parseInt(limitInput, 10)
     if (!Number.isFinite(parsed) || parsed < 0 || parsed > 200) {
       setProblem('اكتب رقم من 0 لـ 200')
       return
@@ -157,12 +159,13 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
     setProblem(null)
     setNote(null)
     try {
-      const result = await setTableCount(parsed, shopId)
+      const result = await setTableLimit(parsed, shopId)
+      setLimit(result.limit)
+      setLimitInput(String(result.limit))
       setCurrent(result.count)
-      setCountInput(String(result.count))
-      setNote(result.removed > 0 ? `تم حفظ ${result.count} طاولة، واتشال ${result.removed}` : `تم حفظ ${result.count} طاولة`)
+      setNote(`تم حفظ الحد الأقصى: ${count(result.limit)} طاولة`)
     } catch (err) {
-      setProblem(err instanceof TableError ? err.userMessage : 'تعذر حفظ عدد الطاولات')
+      setProblem(err instanceof TableError ? err.userMessage : 'تعذر حفظ الحد الأقصى')
     } finally {
       setBusy(false)
     }
@@ -174,7 +177,9 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
         <p className="text-[12px] font-bold text-[#cfe3d3]">
           الطاولات الحالية: {current === null ? '...' : count(current)}
         </p>
-        <span className="text-[10.5px] text-[#9fb8a8]">صاحب المحل يقدر يغيّرها من صفحته كمان</span>
+        <span className="text-[10.5px] text-[#9fb8a8]">
+          الحد الأقصى الحالي: {limit === null ? 'مش محدد' : `${count(limit)} طاولة`}
+        </span>
       </div>
       <div className="mt-2 flex items-stretch gap-2">
         <input
@@ -182,9 +187,10 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
           inputMode="numeric"
           min={0}
           max={200}
-          value={countInput}
-          onChange={(event) => setCountInput(event.target.value)}
-          aria-label="عدد الطاولات"
+          value={limitInput}
+          onChange={(event) => setLimitInput(event.target.value)}
+          aria-label="الحد الأقصى للطاولات"
+          placeholder="الحد الأقصى"
           className="h-11 w-24 rounded-xl border border-white/10 bg-[#07170f] px-3 text-center text-base font-bold text-white outline-none focus:border-[#8ee035]"
         />
         <button
@@ -193,11 +199,11 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
           disabled={busy}
           className="h-11 flex-1 rounded-xl bg-[#8ee035] px-4 text-sm font-extrabold text-[#07170f] active:scale-[0.99] disabled:opacity-50"
         >
-          {busy ? 'بيتحفظ...' : 'حفظ عدد الطاولات'}
+          {busy ? 'بيتحفظ...' : 'حفظ الحد الأقصى'}
         </button>
       </div>
       <p className="mt-2 text-[11px] leading-5 text-[#9fb8a8]">
-        لو قللت العدد، الطاولات اللي فيها ناس دلوقتي مش بتتحذف. كل طاولة ليها كود QR، وصاحب المحل بيطبع الورقة من صفحة الطاولات.
+        صاحب المحل أو المدير بيحدد عدد الطاولات اللي بيستخدمها، من 0 لـ الحد الأقصى ده. لو طلب أكتر منه بيترفض ومش بيتحفظ. ولو نزّلت الحد تحت العدد المستخدم، الطاولات اللي فيها ناس دلوقتي مش بتتحذف.
       </p>
       {note && <p className="mt-1.5 text-[11px] font-bold text-[#b9ef7a]">{note}</p>}
       {problem && <p className="mt-1.5 text-[11px] font-bold text-[#ffb4b4]">{problem}</p>}
@@ -802,7 +808,7 @@ export default function PlatformShopPage() {
           <ShopDetailsForm shopId={shopId} onSaved={() => void load()} />
         </Accordion>
 
-        <Accordion title="الطاولات" summary="عدد طاولات المحل وأكواد الـQR">
+        <Accordion title="الطاولات" summary="الحد الأقصى للطاولات وأكواد الـQR">
           <PlatformTablesCard shopId={shopId} />
         </Accordion>
 

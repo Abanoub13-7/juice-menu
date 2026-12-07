@@ -12,7 +12,7 @@ import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { closeTable, listTableTokens, listTables, setTableCount, staffOpenTable, TableError, type ShopTable } from '../lib/tables'
+import { closeTable, listTableTokens, listTables, setTableCount, staffOpenTable, tableLimit, TableError, type ShopTable } from '../lib/tables'
 import { downloadTableSheet } from '../lib/tableSheet'
 
 /**
@@ -36,6 +36,8 @@ export default function AdminTablesPage() {
   /** Each table's own code token, so the printed card carries the token and not the number. */
   const [tokens, setTokens] = useState<Record<string, string>>({})
   const [count, setCount] = useState('')
+  /** The platform's ceiling on this shop, or null when it has set none. */
+  const [limit, setLimit] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -52,6 +54,8 @@ export default function AdminTablesPage() {
     try {
       const rows = await listTables(shop.id)
       setTables(rows)
+      const ceiling = await tableLimit(shop.id).catch(() => null)
+      setLimit(ceiling)
       const tokenRows = await listTableTokens(shop.id)
       setTokens(Object.fromEntries(tokenRows.map((row) => [String(row.table_number), row.access_token])))
       setCount((current) => (current === '' ? String(rows.length) : current))
@@ -106,6 +110,11 @@ export default function AdminTablesPage() {
     const parsed = Number.parseInt(count, 10)
     if (!Number.isFinite(parsed) || parsed < 0 || parsed > 200) {
       setError('اكتب عدد من 0 إلى 200')
+      return
+    }
+    // The platform's ceiling, said the same way the server would say it.
+    if (limit !== null && parsed > limit) {
+      setError(`الحد الأقصى اللي حددته المنصة ${limit} طاولات`)
       return
     }
     setBusy(true)
@@ -213,13 +222,16 @@ export default function AdminTablesPage() {
           <>
             <section className="mt-5 rounded-[22px] border border-white/10 bg-white/[0.045] p-4 shadow-sm">
               <label htmlFor="table-count" className="block text-[13px] font-extrabold text-white">عدد الطاولات</label>
+              {limit !== null && (
+                <p className="mt-1 text-[11.5px] font-bold text-white/50">الحد الأقصى اللي حددته المنصة {limit} طاولة</p>
+              )}
               <div className="mt-2 flex items-stretch gap-2">
                 <input
                   id="table-count"
                   type="number"
                   inputMode="numeric"
                   min={0}
-                  max={200}
+                  max={limit ?? 200}
                   value={count}
                   onChange={(event) => setCount(event.target.value)}
                   className="h-11 w-24 rounded-xl border border-white/10 bg-[#07170f] px-3 text-center text-base font-bold text-white outline-none focus:border-brand"
