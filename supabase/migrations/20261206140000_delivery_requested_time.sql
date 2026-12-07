@@ -385,6 +385,11 @@ end;
 $function$
 ;
 
+-- A database that already carries the later shape of this function (an extra column)
+-- cannot be replaced in place: Postgres refuses a change of return type (SQLSTATE
+-- 42P13). Dropping it first keeps this file replayable on a preview branch.
+drop function if exists public.list_order_delivery_info(uuid[]);
+
 CREATE OR REPLACE FUNCTION public.list_order_delivery_info(p_order_ids uuid[])
  RETURNS TABLE(id uuid, channel text, customer_name text, customer_phone text, customer_address text, delivery_area text, delivery_fee numeric, delivery_distance_km numeric, payment_method text, delivery_confirmed boolean, customer_location jsonb, requested_for timestamp with time zone)
  LANGUAGE plpgsql
