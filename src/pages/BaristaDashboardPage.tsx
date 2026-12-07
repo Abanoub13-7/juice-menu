@@ -335,7 +335,10 @@ export default function BaristaDashboardPage() {
             <div key={status} className="rounded-xl bg-white/[0.045] border border-white/5 p-3">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-bold text-sm">
-                  {ORDER_STATUS_LABELS_AR[status]}
+                  {/* The last column holds what is finished, whether it was handed over or
+                      closed afterwards: one heading says both instead of two identical
+                      «تم التسليم» headers. The order's own status word is untouched. */}
+                  {status === 'completed' ? 'مكتمل / تم التسليم' : ORDER_STATUS_LABELS_AR[status]}
                   {(status === 'completed' || status === 'delivered') && (
                     <span className="ms-1 text-[10px] font-normal text-[#eef6ea]/40">النهارده</span>
                   )}

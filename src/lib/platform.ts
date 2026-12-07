@@ -372,7 +372,8 @@ const ASSET_BUCKET = 'shop-assets'
 
 /**
  * Uploads a logo or a cover and returns its public URL. The name carries the time, so a
- * replaced image is never served from a cache.
+ * replaced image is never served from a cache, and that is also why the copy itself can
+ * be cached for a year: the name changes when the picture does.
  */
 export async function uploadShopAsset(shopId: string, kind: 'logo' | 'cover', file: File): Promise<string> {
   const sb = client()
@@ -380,7 +381,7 @@ export async function uploadShopAsset(shopId: string, kind: 'logo' | 'cover', fi
   const path = `${shopId}/${kind}-${Date.now()}.${extension}`
   const { error } = await sb.storage.from(ASSET_BUCKET).upload(path, file, {
     upsert: false,
-    cacheControl: '3600',
+    cacheControl: '31536000',
     contentType: file.type || undefined,
   })
   if (error) throw error

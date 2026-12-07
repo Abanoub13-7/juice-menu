@@ -8,6 +8,16 @@
  */
 export const CATEGORY_IMAGE_MAX_SIDE = 400
 
+/**
+ * A shop's cover is the top of its menu, and the box it fills is a phone-width strip a
+ * few hundred pixels tall: 1600 px on the long side is still sharp on a wide screen and
+ * on a 2x phone, and it keeps a 1.6 MB camera photo from being 80% of the page.
+ */
+export const COVER_IMAGE_MAX_SIDE = 1600
+
+/** A logo is drawn at 32-56 px in the header and the splash. 512 keeps it crisp at 3x. */
+export const LOGO_IMAGE_MAX_SIDE = 512
+
 export interface ResizedImage {
   file: File
   width: number

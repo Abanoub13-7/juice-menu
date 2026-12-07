@@ -197,7 +197,7 @@ export default function StaffNav({ admin, role }: Props) {
           ref={navRef}
           onScroll={updateEdges}
           aria-label="تنقل الموظفين"
-          className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 pb-2.5 pt-2.5 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-2 pb-2.5 pt-2.5 sm:gap-1.5 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {sections.filter((section) => section.show).map((section) => {
             const Icon = section.icon
@@ -210,7 +210,7 @@ export default function StaffNav({ admin, role }: Props) {
                 to={section.to}
                 ref={active ? activeRef : undefined}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12.5px] font-bold transition ${
+                className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 text-[12.5px] font-bold transition sm:gap-1.5 sm:px-3 ${
                   active ? 'bg-[#8ee035] text-[#07170f]' : 'text-[#9fb8a8] hover:bg-white/[0.06]'
                 }`}
               >

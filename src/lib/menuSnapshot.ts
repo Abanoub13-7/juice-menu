@@ -59,11 +59,30 @@ function empty(at: number): MenuSnapshot {
   return { at, shop: null, catalog: [], categories: [], sizeLabels: {} }
 }
 
+/**
+ * Runs a save once the browser is idle.
+ *
+ * A full menu copy is a few hundred kilobytes of JSON: reading it, merging and writing
+ * it back is main-thread work, and doing it while the first screen is still settling is
+ * work the guest feels as a stutter. Nothing reads this copy before the next visit, so
+ * it can wait for a quiet moment. If the tab closes first, the copy is simply older.
+ */
+function soon(task: () => void): void {
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
+  if (typeof idle === 'function') idle(task, { timeout: 2000 })
+  else window.setTimeout(task, 200)
+}
+
 /** The shop's own record, saved as soon as it is known, so its name, phone and colour
  *  are right on the offline page too. */
 export function saveMenuSnapshotShop(shopId: string, shop: Shop): void {
-  const current = read(shopId) ?? empty(Date.now())
-  write(shopId, { ...current, shop })
+  soon(() => {
+    const current = read(shopId)
+    // The record is usually the same one this phone already has: rewriting it would mean
+    // re-serialising the whole menu behind it for nothing.
+    if (current?.shop && JSON.stringify(current.shop) === JSON.stringify(shop)) return
+    write(shopId, { ...(current ?? empty(Date.now())), shop })
+  })
 }
 
 /** The menu itself, saved after a successful read. */
@@ -71,13 +90,15 @@ export function saveMenuSnapshotMenu(
   shopId: string,
   input: { catalog: CatalogRow[]; categories: MenuCategory[]; sizeLabels: Record<string, string> },
 ): void {
-  const current = read(shopId) ?? empty(Date.now())
-  write(shopId, {
-    ...current,
-    at: Date.now(),
-    catalog: input.catalog,
-    categories: input.categories,
-    sizeLabels: input.sizeLabels,
+  soon(() => {
+    const current = read(shopId) ?? empty(Date.now())
+    write(shopId, {
+      ...current,
+      at: Date.now(),
+      catalog: input.catalog,
+      categories: input.categories,
+      sizeLabels: input.sizeLabels,
+    })
   })
 }
 
