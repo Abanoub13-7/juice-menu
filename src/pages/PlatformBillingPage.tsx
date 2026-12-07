@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, RefreshCw, Wallet, X } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
+import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
@@ -16,6 +17,7 @@ import {
   saveSubscriptionPlan,
   saveSubscriptionSettings,
   subscriptionPlans,
+  subscriptionProofUrl,
   subscriptionSettings,
   type PaymentChannel,
   type PendingPayment,
@@ -87,6 +89,7 @@ export default function PlatformBillingPage() {
   const [windowDays, setWindowDays] = useState('14')
   const [savedWindowDays, setSavedWindowDays] = useState('14')
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [proof, setProof] = useState<ProofToShow | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -133,6 +136,15 @@ export default function PlatformBillingPage() {
       cancelled = true
     }
   }, [load, navigate])
+
+  async function openProof(path: string) {
+    try {
+      const url = await subscriptionProofUrl(path)
+      if (url) setProof({ url, pdf: path.toLowerCase().endsWith('.pdf') })
+    } catch {
+      setError('تعذر فتح صورة التحويل')
+    }
+  }
 
   async function saveWindow() {
     setBusyId('window')
@@ -315,7 +327,16 @@ export default function PlatformBillingPage() {
                       : ''}
                   </p>
                 )}
-                <div className="mt-2 flex gap-2">
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {payment.proof_path && (
+                    <button
+                      type="button"
+                      onClick={() => void openProof(payment.proof_path as string)}
+                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/20 px-3 text-[11.5px] font-bold text-[#cfe3d3]"
+                    >
+                      صورة التحويل
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={busyId === `pay-${payment.payment_id}`}
@@ -565,6 +586,7 @@ export default function PlatformBillingPage() {
           </div>
         </section>
       </div>
+      <ProofViewer open={proof} onClose={() => setProof(null)} />
     </div>
   )
 }

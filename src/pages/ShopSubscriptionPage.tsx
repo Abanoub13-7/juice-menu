@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Check, CheckCircle2, Clock3, Copy, ReceiptText, Sparkles, Wallet } from 'lucide-react'
+import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL, count } from '../components/console'
 import { useShop } from '../context/ShopContext'
@@ -12,6 +13,8 @@ import {
   PLAN_ACTION_LABEL,
   requestSubscription,
   shopBillingOverview,
+  subscriptionProofUrl,
+  uploadSubscriptionProof,
   type BillingOverview,
   type PaymentChannel,
   type SubscriptionPlan,
@@ -69,6 +72,9 @@ export default function ShopSubscriptionPage() {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
+  const [proofFile, setProofFile] = useState<File | null>(null)
+  const [proofPreview, setProofPreview] = useState<string | null>(null)
+  const [proof, setProof] = useState<ProofToShow | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -128,12 +134,46 @@ export default function ShopSubscriptionPage() {
     }
   }
 
+  function chooseProof(file: File | null) {
+    if (proofPreview) URL.revokeObjectURL(proofPreview)
+    if (!file) {
+      setProofFile(null)
+      setProofPreview(null)
+      return
+    }
+    if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.type)) {
+      setError('الملف لازم يكون صورة JPG أو PNG، أو PDF.')
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setError('الملف كبير. خلّيه أقل من 8 ميجا.')
+      return
+    }
+    setError(null)
+    setProofFile(file)
+    setProofPreview(file.type === 'application/pdf' ? null : URL.createObjectURL(file))
+  }
+
+  async function openProof(path: string) {
+    try {
+      const url = await subscriptionProofUrl(path)
+      if (url) setProof({ url, pdf: path.toLowerCase().endsWith('.pdf') })
+    } catch {
+      setError('تعذر فتح الصورة، جرّب تاني.')
+    }
+  }
+
   async function submit(plan: SubscriptionPlan) {
+    if (!proofFile) {
+      setError('ارفع صورة تأكيد التحويل الأول، الطلب مش بيتبعت من غيرها.')
+      return
+    }
     setBusy(true)
     setError(null)
     setNotice(null)
     try {
-      const result = await requestSubscription(shop.id, plan.code, method || null, reference, note)
+      const proofPath = await uploadSubscriptionProof(shop.id, proofFile)
+      const result = await requestSubscription(shop.id, plan.code, method || null, reference, note, proofPath)
       const what =
         result.kind === 'renewal'
           ? 'طلب التجديد'
@@ -148,13 +188,16 @@ export default function ShopSubscriptionPage() {
       setChosen(null)
       setReference('')
       setNote('')
+      chooseProof(null)
       await load()
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : ''
       setError(
         /not allowed/i.test(message)
           ? 'الطلب ده لصاحب المحل أو المدير بس.'
-          : /renewal_not_open/.test(message)
+          : /proof_required|proof_missing|bad_proof_path/.test(message)
+            ? 'صورة التحويل ماوصلتش. ارفعها تاني وابعت الطلب.'
+            : /renewal_not_open/.test(message)
             ? 'التجديد لسه مقفول. بيفتح قبل ما الباقة تخلص بأيام قليلة.'
             : /plan_not_found/.test(message)
               ? 'الباقة دي مش متاحة دلوقتي.'
@@ -447,6 +490,37 @@ export default function ShopSubscriptionPage() {
                     className="mt-1 min-h-10 w-full rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-[12.5px] font-bold text-[#eef6ea]"
                   />
                 </label>
+                <div className="block text-[11.5px] font-bold text-[#9fb8a8]">
+                  حوّل المبلغ الأول، وبعدين ارفع صورة تأكيد التحويل من المحفظة. الطلب مش بيتبعت من غيرها.
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,application/pdf"
+                    disabled={busy}
+                    onChange={(event) => chooseProof(event.target.files?.[0] ?? null)}
+                    className="mt-1 block w-full cursor-pointer rounded-xl border border-white/15 bg-white/[0.04] px-2.5 py-2 text-[11.5px] font-bold text-[#cfe3d3] file:mr-2 file:rounded-full file:border-0 file:bg-[#8ee035] file:px-3 file:py-1.5 file:text-[11.5px] file:font-extrabold file:text-[#07170f]"
+                  />
+                  {proofFile && (
+                    <span className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#8ee035]/40 bg-[#8ee035]/[0.06] p-2">
+                      {proofPreview ? (
+                        <img src={proofPreview} alt="صورة التحويل" className="h-12 w-12 rounded-lg object-cover" />
+                      ) : (
+                        <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-white/10 text-[10px] font-bold text-[#cfe3d3]">
+                          PDF
+                        </span>
+                      )}
+                      <span dir="ltr" className="min-w-0 flex-1 truncate text-[10.5px] font-bold text-[#cfe3d3]">
+                        {proofFile.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => chooseProof(null)}
+                        className="shrink-0 rounded-full border border-white/20 px-2 py-1 text-[10.5px] font-bold text-[#cfe3d3]"
+                      >
+                        شيل
+                      </button>
+                    </span>
+                  )}
+                </div>
                 <label className="block text-[11.5px] font-bold text-[#9fb8a8]">
                   ملاحظة (اختياري)
                   <input
@@ -513,6 +587,15 @@ export default function ShopSubscriptionPage() {
                   {REQUEST_LABEL[request.status] ?? request.status}
                 </span>
                 {request.period_end && <span>· لحد {dayMonth(request.period_end)}</span>}
+                {request.proof_path && (
+                  <button
+                    type="button"
+                    onClick={() => void openProof(request.proof_path as string)}
+                    className="rounded-full border border-white/15 px-1.5 py-0.5 text-[10.5px] font-bold text-[#cfe3d3]"
+                  >
+                    صورة التحويل
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -536,6 +619,7 @@ export default function ShopSubscriptionPage() {
           </ul>
         </section>
       </div>
+      <ProofViewer open={proof} onClose={() => setProof(null)} />
     </div>
   )
 }

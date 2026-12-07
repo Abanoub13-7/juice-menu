@@ -396,6 +396,8 @@ export async function setShopTheme(
 }
 
 const ASSET_BUCKET = 'shop-assets'
+/** Private: the transfer confirmation that comes with a subscription request. */
+const PROOF_BUCKET = 'subscription-proofs'
 
 /**
  * Uploads a logo or a cover and returns its public URL. The name carries the time, so a
@@ -447,6 +449,30 @@ export async function deleteShopAsset(url: string | null): Promise<void> {
   } catch {
     // the new value is already saved; a stale file left in the bucket is not worth a failure
   }
+}
+
+/**
+ * Uploads the transfer confirmation into the shop's own folder of a private bucket and
+ * returns its path. Nothing here is public: the path is stored on the payment row and a
+ * file is only ever opened through a short-lived signed link.
+ */
+export async function uploadSubscriptionProof(shopId: string, file: File): Promise<string> {
+  const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+  const path = `${shopId}/transfer-${Date.now()}.${extension}`
+  const { error } = await client().storage.from(PROOF_BUCKET).upload(path, file, {
+    upsert: false,
+    contentType: file.type || undefined,
+  })
+  if (error) throw error
+  return path
+}
+
+/** A ten-minute link to one proof. The bucket's rules decide who gets one at all. */
+export async function subscriptionProofUrl(path: string | null | undefined, seconds = 600): Promise<string | null> {
+  if (!path) return null
+  const { data, error } = await client().storage.from(PROOF_BUCKET).createSignedUrl(path, seconds)
+  if (error) throw new Error(error.message)
+  return data?.signedUrl ?? null
 }
 
 /** One shop's own figures, for the platform dashboard. Null when the function is not installed. */
@@ -605,6 +631,8 @@ export interface SubscriptionRequest {
   method: string | null
   reference?: string | null
   note: string | null
+  /** Where the transfer confirmation lives, in the private bucket. */
+  proof_path?: string | null
   requested_at: string
   decided_at?: string | null
   paid_on?: string | null
@@ -647,6 +675,7 @@ export interface BillingOverview {
     reference: string | null
     note: string | null
     status: RequestStatus
+    proof_path?: string | null
     requested_at: string
   } | null
   plans: SubscriptionPlan[]
@@ -671,6 +700,7 @@ export interface PendingPayment {
   method: string | null
   reference: string | null
   note: string | null
+  proof_path: string | null
   requested_at: string
   requested_by_email: string | null
 }
@@ -686,9 +716,10 @@ export async function shopBillingOverview(shopId: string): Promise<BillingOvervi
 export async function requestSubscription(
   shopId: string,
   planCode: string,
-  method?: string | null,
-  reference?: string | null,
-  note?: string | null,
+  method: string | null | undefined,
+  reference: string | null | undefined,
+  note: string | null | undefined,
+  proofPath: string,
 ): Promise<{
   payment_id: number
   plan_code: string
@@ -698,10 +729,12 @@ export async function requestSubscription(
   carried_days: number
   period_start: string
   period_end: string
+  proof_path: string
 }> {
   const { data, error } = await client().rpc('shop_request_subscription', {
     p_shop_id: shopId,
     p_plan_code: planCode,
+    p_proof_path: proofPath,
     p_method: method ?? null,
     p_reference: reference ?? null,
     p_note: note ?? null,
@@ -716,6 +749,7 @@ export async function requestSubscription(
     carried_days: number
     period_start: string
     period_end: string
+    proof_path: string
   }
 }
 

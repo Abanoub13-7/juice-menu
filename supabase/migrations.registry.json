@@ -230,6 +230,11 @@
       "version": "20261207210000",
       "name": "subscription_renewal_and_plan_change",
       "md5": "cfa3f0cf023e1fffd1c66632ad6f95da"
+    },
+    {
+      "version": "20261207220000",
+      "name": "subscription_transfer_proof",
+      "md5": "e8751b8b5ce6a19e6980d9790170f198"
     }
   ]
 }
