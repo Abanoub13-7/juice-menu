@@ -253,14 +253,20 @@ export async function listOrderArchive(
   return { total: Number(payload.total ?? 0), rows: payload.rows ?? [] }
 }
 
-/** Deletes the shop's completed orders older than the retention window, and answers
- *  how many went. Only the shop's owner or the platform admin: the database refuses
- *  everyone else, and it never touches an order that is not completed. These rows are
- *  the shop's revenue history, so the CSV exported just before this call is the record
- *  that outlives them. */
-export async function deleteOldCompletedOrders(months = ARCHIVE_RETENTION_MONTHS): Promise<number> {
-  const { data, error } = await requireClient().rpc('delete_completed_orders_older_than', {
+/** Deletes exactly the orders the caller names, and answers how many went.
+ *
+ *  The names are the ids the cleanup file carried, so a row that was not in that file
+ *  cannot be removed: the database matches on the id list and nothing else. It still
+ *  re-checks every row itself (this shop, completed, older than the window), so a
+ *  forged id for a live order deletes nothing. Only the shop's owner or the platform
+ *  admin: the database refuses everyone else. These rows are the shop's revenue
+ *  history, so the CSV exported just before this call is the record that outlives
+ *  them. */
+export async function deleteCompletedOrdersByIds(ids: string[], months = ARCHIVE_RETENTION_MONTHS): Promise<number> {
+  if (ids.length === 0) return 0
+  const { data, error } = await requireClient().rpc('delete_completed_orders_by_id', {
     p_shop_id: getActiveShopId(),
+    p_ids: ids,
     p_months: months,
   })
   if (error) throw new OrderError('تعذر حذف الطلبات القديمة', error.message)

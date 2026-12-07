@@ -11,7 +11,7 @@ import {
   ARCHIVE_PAGE_SIZE,
   ARCHIVE_RETENTION_MONTHS,
   OrderError,
-  deleteOldCompletedOrders,
+  deleteCompletedOrdersByIds,
   listOrderArchive,
   type ArchiveOrderRow,
   type ArchiveQuery,
@@ -111,6 +111,9 @@ export default function AdminAllOrdersPage() {
   // them the downloaded file actually carried. The delete stays shut until the two
   // numbers are equal, so the file always covers everything it removes.
   const [purgeCount, setPurgeCount] = useState<number | null>(null)
+  // The ids the downloaded file carried. The delete is handed exactly this list and
+  // nothing else, so a row that was not in the file cannot be removed.
+  const [purgeIds, setPurgeIds] = useState<string[] | null>(null)
   const [purgeExported, setPurgeExported] = useState<number | null>(null)
   const [purgeExporting, setPurgeExporting] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -120,7 +123,7 @@ export default function AdminAllOrdersPage() {
   // The delete opens only when a downloaded file carried exactly the rows the database
   // would remove. A narrower file leaves it shut: the export is the only record that
   // outlives those orders, so it has to cover every one of them.
-  const purgeReady = purgeCount !== null && purgeCount > 0 && purgeExported === purgeCount
+  const purgeReady = purgeCount !== null && purgeCount > 0 && purgeIds !== null && purgeIds.length === purgeCount
 
   const load = useCallback(async (query: ArchiveQuery, pageIndex: number) => {
     setLoading(true)
@@ -259,11 +262,12 @@ export default function AdminAllOrdersPage() {
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
+      setPurgeIds(collected.map((row) => row.id))
       setPurgeExported(collected.length)
       const live = await refreshPurgeCount()
       setNotice(
         live !== null && live === collected.length
-          ? `تم تنزيل ${count(collected.length)} طلب — دول بالظبط اللي الحذف هيمسحهم.`
+          ? `تم تنزيل ${count(collected.length)} طلب — الحذف بيمسح الطلبات دي بالظبط، مش أي طلب تاني.`
           : `تم تنزيل ${count(collected.length)} طلب، بس العدد اتغيّر بعد التنزيل. نزّل الملف تاني.`,
       )
     } catch (err) {
@@ -276,8 +280,10 @@ export default function AdminAllOrdersPage() {
   async function deleteOld() {
     setDeleting(true)
     try {
-      const removed = await deleteOldCompletedOrders(ARCHIVE_RETENTION_MONTHS)
+      if (!purgeIds || purgeIds.length === 0) return
+      const removed = await deleteCompletedOrdersByIds(purgeIds, ARCHIVE_RETENTION_MONTHS)
       setConfirming(false)
+      setPurgeIds(null)
       setPurgeExported(null)
       const left = await refreshPurgeCount()
       setNotice(
@@ -541,7 +547,7 @@ export default function AdminAllOrdersPage() {
           )}
           {canDelete && !purgeReady && purgeCount !== null && purgeCount > 0 && (
             <p className="mt-2 text-[11px] font-bold text-[#9fb8a8]">
-              الحذف مقفول لحد ما ملف الطلبات القديمة ينزل ويطابق العدد ({count(purgeCount)} طلب).
+              الحذف مقفول لحد ما ملف الطلبات القديمة ينزل ويطابق العدد ({count(purgeCount)} طلب). الحذف بيمسح الطلبات اللي في الملف بس.
             </p>
           )}
         </div>
@@ -562,7 +568,7 @@ export default function AdminAllOrdersPage() {
               وبيتحذفوا مع الطلب ومش بيرجعوا منه.
             </p>
             <p className="mt-2 text-[12px] font-bold text-[#9fb8a8]">
-              هيتحذف {purgeCount === null ? '—' : count(purgeCount)} طلب بالظبط، نفس عدد اللي في الملف.
+              هيتحذف الطلبات اللي في الملف بالظبط{purgeCount === null ? '' : ` (${count(purgeCount)} طلب)`}، ومش أي طلب تاني.
               الطلبات اللي مش مكتملة مش هتتلمس، والحد {windowLabel} بس.
             </p>
             <div className="mt-4 flex gap-2">
