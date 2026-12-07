@@ -429,7 +429,7 @@ export default function DeliveryMapPicker({
         onChange={(event) => setQuery(event.target.value)}
         placeholder={say('دوّر على شارع أو مكان', 'Search a street or place')}
         aria-label={say('دوّر على شارع أو مكان', 'Search a street or place')}
-        className="h-9 w-full rounded-lg border border-line bg-white px-2 text-[12px] font-bold text-ink outline-none placeholder:font-normal focus:border-brand"
+        className="h-10 w-full rounded-lg border border-line bg-white px-2 text-[16px] font-bold text-ink outline-none placeholder:font-normal focus:border-brand"
       />
       {(searching || found.length > 0 || nothingFound) && (
         <div className="max-h-[148px] overflow-y-auto rounded-lg border border-line bg-white">

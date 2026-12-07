@@ -116,7 +116,7 @@ function ProductCard({ product }: ProductCardProps) {
             onChange={(event) => setNotes(event.target.value)}
             maxLength={500}
             placeholder={t('notes')}
-            className="block h-9 w-full rounded-lg border border-line bg-paper-97 px-2.5 text-[12px] text-ink outline-none placeholder:text-muted-61 focus:border-brand focus:ring-2 focus:ring-brand/10"
+            className="block h-10 w-full rounded-lg border border-line bg-paper-97 px-2.5 text-[16px] text-ink outline-none placeholder:text-muted-61 focus:border-brand focus:ring-2 focus:ring-brand/10"
           />
         </label>
 

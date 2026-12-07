@@ -17,7 +17,7 @@ export default function CartButton({ onOpen }: CartButtonProps) {
       type="button"
       onClick={onOpen}
       aria-label={`${t('cart')}: ${itemCount} · ${money(subtotal)}`}
-      className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-2xl items-center justify-between rounded-[20px] bg-accent px-5 py-3.5 shadow-[0_12px_30px_rgba(113,62,19,0.2)] active:scale-[0.98] transition-transform"
+      className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-2xl items-center justify-between rounded-[20px] bg-accent px-5 py-3.5 shadow-[0_12px_30px_rgba(113,62,19,0.2)] active:scale-[0.98] transition-transform"
     >
       <span className="flex items-center gap-2 font-bold text-on-accent">
         <ShoppingBag className="h-5 w-5" aria-hidden="true" />

@@ -298,7 +298,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             )}
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('الاسم', 'Name')}</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" className="h-11 rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink outline-none focus:border-brand" />
+              <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" className="h-11 rounded-xl border border-line bg-white px-3 text-base font-bold text-ink outline-none focus:border-brand" />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('الموبايل', 'Phone')}</span>
@@ -310,7 +310,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 dir="ltr"
                 autoComplete="tel"
                 aria-invalid={phoneTouched && !phoneOk}
-                className={'h-11 rounded-xl border bg-white px-3 text-sm font-bold text-ink outline-none ' + (phoneTouched && !phoneOk ? 'border-clay-500 focus:border-clay-500' : 'border-line focus:border-brand')}
+                className={'h-11 rounded-xl border bg-white px-3 text-base font-bold text-ink outline-none ' + (phoneTouched && !phoneOk ? 'border-clay-500 focus:border-clay-500' : 'border-line focus:border-brand')}
               />
               {phoneTouched && !phoneOk && (
                 <span role="alert" className="text-[11.5px] font-bold leading-5 text-clay-500">
@@ -320,7 +320,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('العنوان بالتفصيل', 'Full address')}</span>
-              <textarea value={address} onChange={(event) => setAddress(event.target.value)} rows={2} className="rounded-xl border border-line bg-white px-3 py-2 text-sm font-bold text-ink outline-none focus:border-brand" />
+              <textarea value={address} onChange={(event) => setAddress(event.target.value)} rows={2} className="rounded-xl border border-line bg-white px-3 py-2 text-base font-bold text-ink outline-none focus:border-brand" />
             </label>
 
             {/* The map is how a guest says where the order goes: tap it, drag the
@@ -402,7 +402,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 <select
                   value={areaId}
                   onChange={(event) => setAreaId(event.target.value)}
-                  className="h-11 rounded-xl border border-line bg-white px-2 text-sm font-bold text-ink outline-none focus:border-brand"
+                  className="h-11 rounded-xl border border-line bg-white px-2 text-base font-bold text-ink outline-none focus:border-brand"
                 >
                   <option value="">{L('اختار المنطقة', 'Choose your area')}</option>
                   {areas.map((item) => (
@@ -463,7 +463,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                   value={chosenSlot}
                   onChange={(event) => setSlot(event.target.value)}
                   aria-label={L('وقت الطلب', 'Order time')}
-                  className="h-11 rounded-xl border border-line bg-white px-2 text-sm font-bold text-ink outline-none focus:border-brand"
+                  className="h-11 rounded-xl border border-line bg-white px-2 text-base font-bold text-ink outline-none focus:border-brand"
                 >
                   {slots.map((option) => (
                     <option key={option.value} value={option.value}>{option.label[lang === 'en' ? 'en' : 'ar']}</option>
