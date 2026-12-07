@@ -27,6 +27,23 @@ const PAGES = [
   { to: '/refunds', label: 'سياسة الاسترجاع' },
 ]
 
+/**
+ * Who runs the service, in his own words. He runs it as an individual with no company, so
+ * this is his own name and address exactly as he gave them: no company name, no tax number
+ * and no registration number exist, and none is invented here.
+ */
+const OPERATOR_NAME = 'ابانوب اسحق جالي فهمي'
+const OPERATOR_ADDRESS = 'البحيرة - مركز بدر - قرية النجاح - خلف السوق التجاري'
+
+function OperatorLines() {
+  return (
+    <div className="space-y-1 text-[13px] leading-7">
+      <p><span className="font-bold text-ink">الاسم:</span> {OPERATOR_NAME}</p>
+      <p><span className="font-bold text-ink">العنوان:</span> {OPERATOR_ADDRESS}</p>
+    </div>
+  )
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mb-7">
@@ -36,7 +53,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function LegalShell({ title, intro, current, children }: { title: string; intro: string; current: string; children: ReactNode }) {
+function LegalShell({ title, intro, current, operator, children }: { title: string; intro: string; current: string; operator?: boolean; children: ReactNode }) {
   useEffect(() => {
     document.title = `${title} | Juice Menu`
   }, [title])
@@ -69,6 +86,12 @@ function LegalShell({ title, intro, current, children }: { title: string; intro:
           <p className="text-[13px] leading-7 text-muted">
             أي سؤال عن الصفحة دي أو عن حساب المحل: <span dir="ltr" className="font-bold text-ink">{CONTACT_EMAIL}</span>
           </p>
+          {operator && (
+            <div className="mt-3 border-t border-line pt-3">
+              <p className="mb-1 text-[12.5px] font-bold text-ink">المسؤول عن البيانات</p>
+              <OperatorLines />
+            </div>
+          )}
         </div>
 
         <nav className="mt-6 flex flex-wrap gap-2">
@@ -101,6 +124,10 @@ export function TermsPage() {
           لفريق المحل والباريستا، وتقارير يومية، وإشعارات طلبات على الموبايل، ودعم على واتساب.
         </p>
         <p>المنصة بتشغّل الموقع وبتوفر الحساب والبنية التقنية. المحل هو المسؤول عن محتواه: المنتجات والأسعار والصور ومواعيد العمل.</p>
+        <div className="rounded-2xl border border-line bg-white p-3.5">
+          <p className="mb-1 text-[12.5px] font-bold text-ink">مقدم الخدمة</p>
+          <OperatorLines />
+        </div>
       </Section>
 
       <Section title="٢. مين يقدر يفتح محل">
@@ -164,6 +191,7 @@ export function PrivacyPage() {
     <LegalShell
       title="الخصوصية"
       current="/privacy"
+      operator
       intro="الصفحة دي بتقول بالظبط إيه البيانات اللي بتتجمع، وليه، وفين بتتخزن، ومين بيشوفها، ومين من الخدمات الخارجية بيوصلها حاجة منها."
     >
       <Section title="١. البيانات اللي بنجمعها">
