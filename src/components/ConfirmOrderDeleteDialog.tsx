@@ -49,7 +49,7 @@ export default function ConfirmOrderDeleteDialog({ displayCode, busy, error, onC
         <div className="mb-2 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#ff9b9b]" aria-hidden="true" />
-            <h2 id="confirm-order-delete-title" className="font-display text-base font-bold">حذف الطلب نهائيًا</h2>
+            <h2 id="confirm-order-delete-title" className="font-display text-base font-bold text-[#eef6ea]">حذف الطلب نهائيًا</h2>
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="إغلاق" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#eef6ea]/60 disabled:opacity-40">
             <X className="h-4 w-4" aria-hidden="true" />
