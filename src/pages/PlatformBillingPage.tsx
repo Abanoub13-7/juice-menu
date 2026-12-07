@@ -9,11 +9,14 @@ import {
   dayMonth,
   paymentChannels,
   pendingPayments,
+  PLAN_ACTION_LABEL,
   planPrice,
   rejectPayment,
   savePaymentChannel,
   saveSubscriptionPlan,
+  saveSubscriptionSettings,
   subscriptionPlans,
+  subscriptionSettings,
   type PaymentChannel,
   type PendingPayment,
   type SubscriptionPlan,
@@ -81,19 +84,24 @@ export default function PlatformBillingPage() {
   const [pending, setPending] = useState<PendingPayment[]>([])
   const [plans, setPlans] = useState<PlanDraft[]>([])
   const [channels, setChannels] = useState<ChannelDraft[]>([])
+  const [windowDays, setWindowDays] = useState('14')
+  const [savedWindowDays, setSavedWindowDays] = useState('14')
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
       setError(null)
-      const [waiting, storedPlans, storedChannels] = await Promise.all([
+      const [waiting, storedPlans, storedChannels, settings] = await Promise.all([
         pendingPayments(),
         subscriptionPlans(),
         paymentChannels(),
+        subscriptionSettings(),
       ])
       setPending(waiting)
       setPlans(storedPlans.map(toPlanDraft))
       setChannels(storedChannels.map(toChannelDraft))
+      setWindowDays(String(settings.renewal_window_days))
+      setSavedWindowDays(String(settings.renewal_window_days))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'تعذر تحميل البيانات')
     } finally {
@@ -125,6 +133,22 @@ export default function PlatformBillingPage() {
       cancelled = true
     }
   }, [load, navigate])
+
+  async function saveWindow() {
+    setBusyId('window')
+    setError(null)
+    setNotice(null)
+    try {
+      const saved = await saveSubscriptionSettings(Number(windowDays) || 0)
+      setWindowDays(String(saved.renewal_window_days))
+      setSavedWindowDays(String(saved.renewal_window_days))
+      setNotice(`اتحفظ · التجديد بيفتح قبل الانتهاء بـ ${saved.renewal_window_days} يوم`)
+    } catch {
+      setError('تعذر حفظ إعداد التجديد')
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   async function confirm(payment: PendingPayment) {
     setBusyId(`pay-${payment.payment_id}`)
@@ -271,6 +295,7 @@ export default function PlatformBillingPage() {
                     {payment.shop_name}
                   </Link>
                   <span className="text-[12.5px] font-extrabold text-[#c8f08a]">
+                    {payment.kind ? `${PLAN_ACTION_LABEL[payment.kind]} · ` : ''}
                     {payment.plan_name_ar} · {planPrice(payment.amount_egp)} ج.م
                   </span>
                 </div>
@@ -281,6 +306,15 @@ export default function PlatformBillingPage() {
                   {payment.requested_by_email ? ` · ${payment.requested_by_email}` : ''}
                   {payment.note ? ` · ${payment.note}` : ''}
                 </p>
+                {payment.period_end && (
+                  <p className="mt-0.5 text-[11px] font-bold text-[#cfe3d3]">
+                    المدة: من {dayMonth(payment.period_start ?? payment.requested_at.slice(0, 10))} لحد{' '}
+                    {dayMonth(payment.period_end)}
+                    {payment.carried_days
+                      ? ` · فيه ${payment.carried_days} يوم مرحّلين من الباقة القديمة`
+                      : ''}
+                  </p>
+                )}
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"
@@ -304,6 +338,35 @@ export default function PlatformBillingPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section className={`${PANEL} mb-3`}>
+          <p className="mb-1 text-[13px] font-bold text-[#eef6ea]">إعدادات التجديد</p>
+          <p className="mb-2 text-[11px] leading-relaxed text-[#9fb8a8]">
+            المحل بيقدر يجدّد قبل ما باقته تخلص بالأيام دي. قبل كده بتظهرله الباقة الحالية من غير زرار تجديد.
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block text-[11.5px] font-bold text-[#9fb8a8]">
+              التجديد بيفتح قبل الانتهاء بـ (يوم)
+              <input
+                type="number"
+                min={0}
+                max={365}
+                value={windowDays}
+                onChange={(event) => setWindowDays(event.target.value)}
+                className="mt-1 min-h-10 w-28 rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-[12.5px] font-bold text-[#eef6ea]"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={busyId === 'window' || windowDays === savedWindowDays}
+              onClick={() => void saveWindow()}
+              className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#8ee035] px-4 text-[11.5px] font-extrabold text-[#07170f] disabled:opacity-50"
+            >
+              حفظ
+            </button>
+            <span className="text-[11px] text-[#7f9a88]">دلوقتي: {savedWindowDays} يوم</span>
+          </div>
         </section>
 
         <section className={`${PANEL} mb-3`}>

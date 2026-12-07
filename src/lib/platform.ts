@@ -204,6 +204,7 @@ export interface SubscriptionEvent {
   changed_by_email: string | null
   changed_at: string
   reason: SubscriptionReason | null
+  kind: PlanAction | null
   due_on: string | null
   plan_code: string | null
   plan_name_ar: string | null
@@ -547,6 +548,15 @@ export interface SubscriptionPlan {
   price_egp: number
   list_price_egp: number | null
   offer_note_ar: string | null
+  /** True for the plan the shop is on right now. */
+  current?: boolean
+  /** What asking for this plan means for this shop today. */
+  action?: PlanAction
+  /** Days left on the current plan, carried onto the end of a change of plan. */
+  carried_days?: number
+  /** The period this plan would cover if the shop asked for it now. */
+  period_start?: string | null
+  period_end?: string | null
   is_active: boolean
   /** What the plan includes, one line each. Empty when the platform owner clears it. */
   features_ar?: string[] | null
@@ -567,6 +577,19 @@ export interface PaymentChannel {
 
 export type RequestStatus = 'pending' | 'confirmed' | 'rejected' | 'canceled'
 
+/**
+ * What a payment is for: a first plan, a renewal of the plan the shop is on, or a
+ * move to the other one. Stored on the payment row, so the log can say which it was.
+ */
+export type PlanAction = 'new' | 'renewal' | 'upgrade' | 'downgrade'
+
+export const PLAN_ACTION_LABEL: Record<PlanAction, string> = {
+  new: 'باقة جديدة',
+  renewal: 'تجديد',
+  upgrade: 'ترقية',
+  downgrade: 'تغيير باقة',
+}
+
 /** A payment the shop owner says he made, and what the platform owner did with it. */
 export interface SubscriptionRequest {
   id: number
@@ -576,6 +599,9 @@ export interface SubscriptionRequest {
   currency?: string
   months: number
   status: RequestStatus
+  kind?: PlanAction
+  carried_days?: number
+  period_start?: string | null
   method: string | null
   reference?: string | null
   note: string | null
@@ -593,6 +619,12 @@ export interface BillingOverview {
   due_on: string | null
   days_left: number | null
   grace_days: number
+  /** The plan of the last confirmed payment, or null when the shop never had one. */
+  current_plan_code: string | null
+  /** Renewal opens this many days before the end date, and stays open after it. */
+  renewal_window_days: number
+  renewal_opens_on: string | null
+  renewal_open: boolean
   plan: {
     code: string
     name_ar: string
@@ -631,6 +663,11 @@ export interface PendingPayment {
   plan_name_ar: string
   amount_egp: number
   months: number
+  kind: PlanAction
+  previous_plan_code: string | null
+  carried_days: number
+  period_start: string | null
+  period_end: string | null
   method: string | null
   reference: string | null
   note: string | null
@@ -652,7 +689,16 @@ export async function requestSubscription(
   method?: string | null,
   reference?: string | null,
   note?: string | null,
-): Promise<{ payment_id: number; plan_code: string; amount_egp: number; months: number }> {
+): Promise<{
+  payment_id: number
+  plan_code: string
+  amount_egp: number
+  months: number
+  kind: PlanAction
+  carried_days: number
+  period_start: string
+  period_end: string
+}> {
   const { data, error } = await client().rpc('shop_request_subscription', {
     p_shop_id: shopId,
     p_plan_code: planCode,
@@ -661,13 +707,43 @@ export async function requestSubscription(
     p_note: note ?? null,
   })
   if (error) throw new Error(error.message)
-  return data as { payment_id: number; plan_code: string; amount_egp: number; months: number }
+  return data as {
+    payment_id: number
+    plan_code: string
+    amount_egp: number
+    months: number
+    kind: PlanAction
+    carried_days: number
+    period_start: string
+    period_end: string
+  }
 }
 
 /** The shop owner withdraws his open request before the platform owner decides on it. */
 export async function cancelSubscriptionRequest(paymentId: number): Promise<void> {
   const { error } = await client().rpc('shop_cancel_subscription_request', { p_payment_id: paymentId })
   if (error) throw new Error(error.message)
+}
+
+/** The renewal window and the rest of the platform owner's subscription settings. */
+export interface BillingSettings {
+  renewal_window_days: number
+  updated_at?: string | null
+  updated_by_email?: string | null
+}
+
+export async function subscriptionSettings(): Promise<BillingSettings> {
+  const { data, error } = await client().rpc('platform_subscription_settings')
+  if (error) throw new Error(error.message)
+  return (data ?? { renewal_window_days: 14 }) as BillingSettings
+}
+
+export async function saveSubscriptionSettings(renewalWindowDays: number): Promise<BillingSettings> {
+  const { data, error } = await client().rpc('platform_save_subscription_settings', {
+    p_renewal_window_days: renewalWindowDays,
+  })
+  if (error) throw new Error(error.message)
+  return (data ?? { renewal_window_days: renewalWindowDays }) as BillingSettings
 }
 
 /** Every plan as stored, for the platform editor. */
@@ -738,13 +814,23 @@ export async function pendingPayments(): Promise<PendingPayment[]> {
 }
 
 /** Confirms a payment: the shop goes active and the period starts on the day it was paid. */
-export async function confirmPayment(paymentId: number, paidOn?: string | null): Promise<{ shop_id: string; due_on: string; amount_egp: number; plan_name_ar: string }> {
+export async function confirmPayment(
+  paymentId: number,
+  paidOn?: string | null,
+): Promise<{ shop_id: string; due_on: string; amount_egp: number; plan_name_ar: string; kind?: PlanAction; carried_days?: number }> {
   const { data, error } = await client().rpc('platform_confirm_payment', {
     p_payment_id: paymentId,
     p_paid_on: paidOn ?? null,
   })
   if (error) throw new Error(error.message)
-  const result = data as { shop_id: string; due_on: string; amount_egp: number; plan_name_ar: string }
+  const result = data as {
+    shop_id: string
+    due_on: string
+    amount_egp: number
+    plan_name_ar: string
+    kind?: PlanAction
+    carried_days?: number
+  }
   forgetBillingAnswer(result.shop_id)
   return result
 }

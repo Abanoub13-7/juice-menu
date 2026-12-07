@@ -9,6 +9,7 @@ import {
   cancelSubscriptionRequest,
   dayMonth,
   planPrice,
+  PLAN_ACTION_LABEL,
   requestSubscription,
   shopBillingOverview,
   type BillingOverview,
@@ -133,8 +134,16 @@ export default function ShopSubscriptionPage() {
     setNotice(null)
     try {
       const result = await requestSubscription(shop.id, plan.code, method || null, reference, note)
+      const what =
+        result.kind === 'renewal'
+          ? 'طلب التجديد'
+          : result.kind === 'upgrade'
+            ? 'طلب الترقية'
+            : result.kind === 'downgrade'
+              ? 'طلب التغيير'
+              : 'طلبك'
       setNotice(
-        `طلبك وصل · ${plan.name_ar} · ${planPrice(result.amount_egp)} ج.م. مستني صاحب المنصة يأكّد الدفعة، والاشتراك هيتفعّل أول ما يأكّدها.`,
+        `${what} وصل · ${plan.name_ar} · ${planPrice(result.amount_egp)} ج.م. مستني صاحب المنصة يأكّد الدفعة، والاشتراك هيتفعّل أول ما يأكّدها.`,
       )
       setChosen(null)
       setReference('')
@@ -145,8 +154,10 @@ export default function ShopSubscriptionPage() {
       setError(
         /not allowed/i.test(message)
           ? 'الطلب ده لصاحب المحل أو المدير بس.'
-          : /plan_not_found/.test(message)
-            ? 'الباقة دي مش متاحة دلوقتي.'
+          : /renewal_not_open/.test(message)
+            ? 'التجديد لسه مقفول. بيفتح قبل ما الباقة تخلص بأيام قليلة.'
+            : /plan_not_found/.test(message)
+              ? 'الباقة دي مش متاحة دلوقتي.'
             : 'تعذر إرسال الطلب، جرّب تاني.',
       )
     } finally {
@@ -179,6 +190,7 @@ export default function ShopSubscriptionPage() {
   const plan = overview?.plan ?? null
   const pending = overview?.pending ?? null
   const chosenPlan = plans.find((entry) => entry.code === chosen) ?? null
+  const chosenAction = chosenPlan?.action ?? 'new'
   const statusText = status === 'active' ? 'نشط' : status === 'expired' ? 'منتهي' : 'موقوف'
   const dueLine = (() => {
     if (!overview?.due_on) return 'مفيش استحقاق مسجّل لسه'
@@ -271,23 +283,42 @@ export default function ShopSubscriptionPage() {
             const saving = yearlySaving(plans, item)
             const best = item.months > 1
             const open = chosen === item.code
+            const action = item.action ?? 'new'
+            const isCurrent = Boolean(item.current)
+            const shortName = item.name_ar.replace(/^الباقة\s+/, '')
+            const actionLabel =
+              action === 'renewal'
+                ? 'طلب تجديد'
+                : action === 'upgrade'
+                  ? `ترقية إلى ${shortName}`
+                  : action === 'downgrade'
+                    ? `تغيير إلى ${shortName}`
+                    : 'اطلب الباقة دي'
+            const blocked = action === 'renewal' && !overview?.renewal_open
             return (
               <section
                 key={item.code}
-                className={`relative flex flex-col rounded-[26px] border p-4 ${best ? 'pt-7 ' : ''}${
+                className={`relative flex flex-col rounded-[26px] border p-4 ${best || isCurrent ? 'pt-7 ' : ''}${
                   open
                     ? 'border-[#8ee035]/70 bg-[#8ee035]/[0.1]'
-                    : best
-                      ? 'border-[#ff9f1c]/40 bg-white/[0.05]'
-                      : 'border-white/10 bg-white/[0.045]'
+                    : isCurrent
+                      ? 'border-[#8ee035]/45 bg-[#8ee035]/[0.07]'
+                      : best
+                        ? 'border-[#ff9f1c]/40 bg-white/[0.05]'
+                        : 'border-white/10 bg-white/[0.045]'
                 }`}
               >
-                {best && (
+                {isCurrent ? (
+                  <span className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-[#8ee035] px-2 py-0.5 text-[10.5px] font-extrabold text-[#07170f]">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    باقتك الحالية
+                  </span>
+                ) : best ? (
                   <span className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-[#ff9f1c] px-2 py-0.5 text-[10.5px] font-extrabold text-[#07170f]">
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
                     الأكثر توفيرًا
                   </span>
-                )}
+                ) : null}
                 <p className="text-[13.5px] font-extrabold text-[#eef6ea]">{item.name_ar}</p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
                   <span className="font-display text-[30px] font-extrabold leading-none text-[#c8f08a]">
@@ -301,6 +332,11 @@ export default function ShopSubscriptionPage() {
                 <p className="mt-0.5 text-[11px] font-bold text-[#7f9a88]">
                   {item.months === 1 ? 'لكل شهر' : `لكل ${count(item.months)} شهر`}
                 </p>
+                {isCurrent && item.period_start && item.period_end && (
+                  <p className="mt-1 text-[11.5px] font-bold text-[#c8f08a]">
+                    من {dayMonth(item.period_start)} لحد {dayMonth(item.period_end)}
+                  </p>
+                )}
 
                 {item.offer_note_ar && (
                   <p className="mt-2 inline-flex w-fit rounded-full bg-[#ff9f1c]/15 px-2 py-0.5 text-[11px] font-bold text-[#ffd7a1]">
@@ -326,13 +362,24 @@ export default function ShopSubscriptionPage() {
 
                 <button
                   type="button"
+                  disabled={busy || blocked}
                   onClick={() => setChosen(open ? null : item.code)}
-                  className={`mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-[12.5px] font-extrabold ${
-                    open ? 'border border-[#8ee035]/60 text-[#c8f08a]' : 'bg-[#8ee035] text-[#07170f]'
+                  className={`mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-[12.5px] font-extrabold disabled:opacity-60 ${
+                    open
+                      ? 'border border-[#8ee035]/60 text-[#c8f08a]'
+                      : blocked
+                        ? 'border border-white/15 text-[#9fb8a8]'
+                        : 'bg-[#8ee035] text-[#07170f]'
                   }`}
                 >
-                  {open ? 'اقفل' : 'اطلب الباقة دي'}
+                  {open ? 'اقفل' : blocked ? 'التجديد لسه مقفول' : actionLabel}
                 </button>
+                {blocked && overview?.renewal_opens_on && (
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#9fb8a8]">
+                    التجديد بيفتح قبل ما الباقة تخلص بـ {count(overview.renewal_window_days)} يوم، يعني من{' '}
+                    {dayMonth(overview.renewal_opens_on)}
+                  </p>
+                )}
               </section>
             )
           })}
@@ -409,6 +456,17 @@ export default function ShopSubscriptionPage() {
                   />
                 </label>
               </div>
+              <p className="mt-2 rounded-xl bg-[#07170f]/40 px-2.5 py-2 text-[11.5px] leading-relaxed text-[#cfe3d3]">
+                {chosenAction === 'renewal'
+                  ? `التجديد بيبدأ من ${chosenPlan.period_start ? dayMonth(chosenPlan.period_start) : ''} لحد ${
+                      chosenPlan.period_end ? dayMonth(chosenPlan.period_end) : ''
+                    }، من غير ما تتقطع ولا يوم.`
+                  : chosenAction === 'new'
+                    ? `الباقة بتبدأ من النهارده لحد ${chosenPlan.period_end ? dayMonth(chosenPlan.period_end) : ''}.`
+                    : `${count(chosenPlan.carried_days ?? 0)} يوم فاضلين من باقتك الحالية هيتضافوا على آخر المدة، فالباقة الجديدة بتوصل لحد ${
+                        chosenPlan.period_end ? dayMonth(chosenPlan.period_end) : ''
+                      }.`}
+              </p>
               <button
                 type="button"
                 disabled={busy}
@@ -416,13 +474,23 @@ export default function ShopSubscriptionPage() {
                 className="mt-2.5 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[13px] font-extrabold text-[#07170f] disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                {busy ? 'بيبعت...' : `ابعت طلب تجديد · ${planPrice(chosenPlan.price_egp)} ج.م`}
+                {busy
+                  ? 'بيبعت...'
+                  : `${
+                      chosenAction === 'renewal'
+                        ? 'ابعت طلب التجديد'
+                        : chosenAction === 'upgrade'
+                          ? 'ابعت طلب الترقية'
+                          : chosenAction === 'downgrade'
+                            ? 'ابعت طلب التغيير'
+                            : 'ابعت الطلب'
+                    } · ${planPrice(chosenPlan.price_egp)} ج.م`}
               </button>
             </div>
           ) : (
             <p className="mt-2 text-[11.5px] leading-relaxed text-[#7f9a88]">
-              اختار باقة فوق، وبعد ما تحوّل المبلغ ابعت الطلب. الاشتراك بيتفعّل أول ما صاحب المنصة يأكّد الدفعة،
-              والاستحقاق الجاي بيتحسب من يوم الدفع.
+              اختار باقة فوق، وبعد ما تحوّل المبلغ ابعت الطلب. الاشتراك بيتفعّل أول ما صاحب المنصة يأكّد الدفعة.
+              التجديد بيكمّل من آخر يوم في باقتك، وتغيير الباقة بيحوّل الأيام الفاضلة على آخر المدة الجديدة.
             </p>
           )}
         </section>
@@ -433,6 +501,11 @@ export default function ShopSubscriptionPage() {
           <ul className="space-y-1.5">
             {(overview?.requests ?? []).map((request) => (
               <li key={request.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[#9fb8a8]">
+                {request.kind && (
+                  <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10.5px] font-bold text-[#cfe3d3]">
+                    {PLAN_ACTION_LABEL[request.kind]}
+                  </span>
+                )}
                 <span className="font-bold text-[#cfe3d3]">{request.plan_name_ar}</span>
                 <span>· {planPrice(request.amount_egp)} ج.م</span>
                 <span>· {stamp(request.requested_at)}</span>
@@ -452,6 +525,7 @@ export default function ShopSubscriptionPage() {
             {(overview?.events ?? []).map((event, index) => (
               <li key={`${event.changed_at}-${index}`} className="text-[11.5px] leading-relaxed text-[#9fb8a8]">
                 {event.status === 'active' ? 'تفعيل' : event.status === 'expired' ? 'انتهاء' : 'إيقاف'}
+                {event.kind ? ` · ${PLAN_ACTION_LABEL[event.kind]}` : ''}
                 {event.plan_name_ar ? ` · ${event.plan_name_ar}` : ''}
                 {event.amount_egp !== null && event.amount_egp !== undefined ? ` · ${planPrice(event.amount_egp)} ج.م` : ''}
                 {' · '}

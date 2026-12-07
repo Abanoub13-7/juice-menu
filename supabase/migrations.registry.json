@@ -225,6 +225,11 @@
       "version": "20261207202000",
       "name": "subscription_plan_features_and_currency",
       "md5": "18958704b073bea2e6601de44bc19d73"
+    },
+    {
+      "version": "20261207210000",
+      "name": "subscription_renewal_and_plan_change",
+      "md5": "cfa3f0cf023e1fffd1c66632ad6f95da"
     }
   ]
 }
