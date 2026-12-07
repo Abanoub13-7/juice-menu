@@ -1,5 +1,6 @@
 import { useLanguage } from '../lib/language'
 import { ExternalLink, MapPin } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useShopLogo, useStoreConfig } from '../context/ShopContext'
 import StoreContact from './StoreContact'
 
@@ -29,6 +30,13 @@ export default function Footer() {
             <span>{pick(storeConfig.addressEn, storeConfig.address)}</span>
             <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </a>
+        </div>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-line pt-4 text-[11.5px] font-bold text-muted-50">
+          <Link to="/terms" className="transition-colors hover:text-brand-strong">الشروط والأحكام</Link>
+          <span aria-hidden="true" className="text-line">•</span>
+          <Link to="/privacy" className="transition-colors hover:text-brand-strong">الخصوصية</Link>
+          <span aria-hidden="true" className="text-line">•</span>
+          <Link to="/refunds" className="transition-colors hover:text-brand-strong">سياسة الاسترجاع</Link>
         </div>
       </div>
     </footer>

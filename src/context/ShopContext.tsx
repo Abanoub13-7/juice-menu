@@ -39,9 +39,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   // The shop board (admin and barista pages) keeps the built-in look on purpose: it is a
   // work tool, and theming it would double the work for no benefit to the shop.
   const boardRoute = /\/(admin|barista)(\/|$)/.test(location.pathname)
-  // The platform's own pages - login, the dashboard, the shop list - are not a shop. They
-  // keep the platform's title, description and palette instead of the default shop's.
-  const platformRoute = /^\/(login|platform|shops|create-shop|change-password)(\/|$)/.test(location.pathname)
+  // The platform's own pages - login, the dashboard, the shop list, and the public terms,
+  // privacy and refund pages - are not a shop. They keep the platform's title, description
+  // and palette instead of the default shop's.
+  const platformRoute = /^\/(login|platform|shops|create-shop|change-password|terms|privacy|refunds)(\/|$)/.test(location.pathname)
   const urlSlug = match?.params.slug
   // Old paths (/, /order, /barista, ...) belong to the original shop and are redirected by the router.
   const slug = urlSlug ?? DEFAULT_SHOP_ID

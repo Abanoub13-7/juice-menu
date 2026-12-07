@@ -31,6 +31,11 @@ const PlatformShopPage = lazy(() => import('./pages/PlatformShopPage'))
 const PlatformBillingPage = lazy(() => import('./pages/PlatformBillingPage'))
 const ShopSubscriptionPage = lazy(() => import('./pages/ShopSubscriptionPage'))
 const DriverPage = lazy(() => import('./pages/DriverPage'))
+// The three public pages a shop owner (and a payment reviewer) opens once: kept out of
+// the visitor's download like every other page that is not the menu.
+const TermsPage = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.TermsPage })))
+const PrivacyPage = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.PrivacyPage })))
+const RefundsPage = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.RefundsPage })))
 
 function PageFallback() {
   return (
@@ -80,6 +85,11 @@ export default function App() {
           <Route path="/platform" element={<PlatformPage />} />
           <Route path="/platform/shop/:shopId" element={<PlatformShopPage />} />
           <Route path="/platform/billing" element={<PlatformBillingPage />} />
+
+          {/* Public pages: no login, and nothing from the database is needed to read them. */}
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/refunds" element={<RefundsPage />} />
 
           {/* Old addresses: redirect to the same page of the original shop (alharam). */}
           <Route path="/" element={<LegacyRedirect />} />
