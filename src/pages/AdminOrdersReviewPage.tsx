@@ -226,11 +226,11 @@ export default function AdminOrdersReviewPage() {
             orders.length ? 'rounded-xl border border-[#ff9f1c]/25 bg-[#ff9f1c]/10 px-2.5 py-1.5' : 'py-0.5'
           }`}
         >
-          <h1 className="font-display text-[19px] font-bold leading-tight text-white">مراجعة طلبات الأونلاين</h1>
-          <HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار المراجعة</HeaderBadge>
+          <h1 className="font-display text-[18px] font-bold leading-tight text-white">مراجعة طلبات الأونلاين</h1>
+          <HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار</HeaderBadge>
           <Link
             to={p('admin/dashboard')}
-            className="ms-auto inline-flex min-h-8 shrink-0 items-center gap-1 text-[11.5px] font-bold text-[#9fb8a8]"
+            className="ms-auto inline-flex min-h-8 shrink-0 items-center gap-1 text-[11px] font-bold text-[#9fb8a8]"
           >
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             كل الأقسام
