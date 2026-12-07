@@ -235,6 +235,11 @@
       "version": "20261207220000",
       "name": "subscription_transfer_proof",
       "md5": "e8751b8b5ce6a19e6980d9790170f198"
+    },
+    {
+      "version": "20261207230000",
+      "name": "subscription_proof_policies_fix",
+      "md5": "41a7969c43744b18828e51922cf94248"
     }
   ]
 }
