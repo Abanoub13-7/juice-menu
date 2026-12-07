@@ -352,7 +352,7 @@ begin
     'created_at', new_order.created_at
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.recalc_order_total()
@@ -372,7 +372,7 @@ begin
    where o.id = affected_order_id;
   return null;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.list_order_delivery_info(p_order_ids uuid[])
@@ -407,5 +407,5 @@ begin
      where o.id = any(p_order_ids)
        and o.channel = 'delivery';
 end;
-$function$
+$function$;
 
