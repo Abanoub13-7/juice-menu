@@ -38,6 +38,7 @@ import {
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { listTables, setTableCount, TableError } from '../lib/tables'
 import MenuExportProgress from '../components/MenuExportProgress'
 import MenuPdfPreview from '../components/MenuPdfPreview'
 import DeleteShopDialog from '../components/DeleteShopDialog'
@@ -114,6 +115,93 @@ function Accordion({
       </button>
       {open && <div className="border-t border-white/10 px-4 py-3.5">{children}</div>}
     </section>
+  )
+}
+
+/**
+ * How many tables this shop has, set from the platform side.
+ *
+ * The shop owner sets the same number from his own tables tab; this is the platform's
+ * own handle on it, for a shop the platform admin does not sit inside. It is the same
+ * server call the shop side uses, so a table that has guests on it is never removed by
+ * lowering the number here either.
+ */
+function PlatformTablesCard({ shopId }: { shopId: string }) {
+  const [current, setCurrent] = useState<number | null>(null)
+  const [countInput, setCountInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    listTables(shopId)
+      .then((rows) => {
+        if (cancelled) return
+        setCurrent(rows.length)
+        setCountInput(String(rows.length))
+      })
+      .catch(() => {
+        if (!cancelled) setProblem('تعذر تحميل عدد الطاولات')
+      })
+    return () => { cancelled = true }
+  }, [shopId])
+
+  async function save() {
+    const parsed = Number.parseInt(countInput, 10)
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 200) {
+      setProblem('اكتب رقم من 0 لـ 200')
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    setNote(null)
+    try {
+      const result = await setTableCount(parsed, shopId)
+      setCurrent(result.count)
+      setCountInput(String(result.count))
+      setNote(result.removed > 0 ? `تم حفظ ${result.count} طاولة، واتشال ${result.removed}` : `تم حفظ ${result.count} طاولة`)
+    } catch (err) {
+      setProblem(err instanceof TableError ? err.userMessage : 'تعذر حفظ عدد الطاولات')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[12px] font-bold text-[#cfe3d3]">
+          الطاولات الحالية: {current === null ? '...' : count(current)}
+        </p>
+        <span className="text-[10.5px] text-[#9fb8a8]">صاحب المحل يقدر يغيّرها من صفحته كمان</span>
+      </div>
+      <div className="mt-2 flex items-stretch gap-2">
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={200}
+          value={countInput}
+          onChange={(event) => setCountInput(event.target.value)}
+          aria-label="عدد الطاولات"
+          className="h-11 w-24 rounded-xl border border-white/10 bg-[#07170f] px-3 text-center text-base font-bold text-white outline-none focus:border-[#8ee035]"
+        />
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={busy}
+          className="h-11 flex-1 rounded-xl bg-[#8ee035] px-4 text-sm font-extrabold text-[#07170f] active:scale-[0.99] disabled:opacity-50"
+        >
+          {busy ? 'بيتحفظ...' : 'حفظ عدد الطاولات'}
+        </button>
+      </div>
+      <p className="mt-2 text-[11px] leading-5 text-[#9fb8a8]">
+        لو قللت العدد، الطاولات اللي فيها ناس دلوقتي مش بتتحذف. كل طاولة ليها كود QR، وصاحب المحل بيطبع الورقة من صفحة الطاولات.
+      </p>
+      {note && <p className="mt-1.5 text-[11px] font-bold text-[#b9ef7a]">{note}</p>}
+      {problem && <p className="mt-1.5 text-[11px] font-bold text-[#ffb4b4]">{problem}</p>}
+    </div>
   )
 }
 
@@ -712,6 +800,10 @@ export default function PlatformShopPage() {
 
         <Accordion title="بيانات المحل" summary="الاسم والوصف والعنوان والموبايل والعملة">
           <ShopDetailsForm shopId={shopId} onSaved={() => void load()} />
+        </Accordion>
+
+        <Accordion title="الطاولات" summary="عدد طاولات المحل وأكواد الـQR">
+          <PlatformTablesCard shopId={shopId} />
         </Accordion>
 
         {subsReady && (
