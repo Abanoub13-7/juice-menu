@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useShopPath } from '../context/ShopContext'
 import { MapPin, Minus, Plus, Trash2, X } from 'lucide-react'
@@ -9,8 +9,12 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { useLanguage } from '../lib/language'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
-import DeliveryMapPicker from './DeliveryMapPicker'
 import { useOnline } from '../hooks/useOnline'
+
+// The map is the heaviest thing a customer page can carry, and most guests never open
+// it: a delivery order by area needs no map at all. It is fetched the moment the guest
+// reaches for the pin, so the menu's first open does not pay for it.
+const DeliveryMapPicker = lazy(() => import('./DeliveryMapPicker'))
 import type { TableSession } from '../lib/tables'
 
 interface CartDrawerProps {
@@ -348,6 +352,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 </button>
               </div>
               {shopPoint ? (
+                <Suspense fallback={<div className="h-[150px] rounded-lg bg-white" aria-hidden="true" />}>
                 <DeliveryMapPicker
                   shop={shopPoint}
                   bands={mapBands}
@@ -371,6 +376,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                     setLocError(null)
                   }}
                 />
+                </Suspense>
               ) : (
                 <p className="rounded-lg bg-white px-2 py-2 text-[11.5px] font-bold text-muted">
                   {L('المحل مش حاطط مكانه، اختار المنطقة تحت', 'The shop has no map point yet. Pick your area below.')}

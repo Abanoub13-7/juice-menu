@@ -28,4 +28,24 @@ function stampServiceWorker() {
 
 export default defineConfig({
   plugins: [react(), stampServiceWorker()],
+  build: {
+    rollupOptions: {
+      output: {
+        /**
+         * Three files instead of one, so the guest's first screen does not wait behind
+         * the parts it does not use yet:
+         *  - react: the framework, which never changes between deploys and stays cached
+         *    on the phone;
+         *  - supabase: the database client, needed by every data read;
+         *  - the app's own code, which is what a deploy actually changes.
+         * The menu itself stays in the entry, because a walk-in customer opens nothing
+         * else; every other page is already fetched on demand.
+         */
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          supabase: ['@supabase/supabase-js'],
+        },
+      },
+    },
+  },
 })
