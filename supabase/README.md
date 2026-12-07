@@ -19,3 +19,29 @@ Version `20261024221225` is the UTC time the migration was applied (22:12:25 UTC
 `20260913_live_catalog_management.generated.sql` is where
 `scripts/generate-live-catalog-migration.mjs` now writes its output, so running the
 generator can no longer create a duplicate migration version.
+
+## Backups (the free plan keeps none)
+
+Production keeps no automatic backup, so the data exists in exactly two copies outside
+Supabase:
+
+| What | Where | Produced by |
+|---|---|---|
+| Structure only | `supabase/schema.sql`, in this repo | `node scripts/backup-db.mjs --schema-only` |
+| Structure + every row | a **private** repo, never this one | `node scripts/backup-db.mjs --out <dir> --push --retention 14` |
+
+`schema.sql` is a live snapshot of production, last taken 2026-12-07: 22 tables, 126
+functions, 9 triggers, 7 policies, 45 indexes, 79 constraints. It is a reference and a
+rebuild aid, not a migration: applying it to an existing database will not work, use
+`supabase/migrations/` for changes. The 2026-10-25 replay snapshot it replaced is kept at
+`supabase/history/schema-2026-10-25.sql`.
+
+`scripts/backup-db.mjs` reads production through the management API and never writes to it.
+The one exception is `--verify`, which creates a throwaway schema, replays every row into
+it, compares a full-row hash per table against the live table, prints `MATCH` and drops the
+schema. It needs no database password. On 2026-12-07 the first dump matched on all 22
+tables, 1426 rows.
+
+A dump carries customer names and phone numbers and the `auth.users` password hashes, so it
+must never be committed to this repo. `scripts/backup.sh` (pg_dump) still works if a
+`SUPABASE_DB_URL` is ever set, but it needs the database password; the script above does not.
