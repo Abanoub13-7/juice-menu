@@ -32,8 +32,9 @@ const PAGES = [
  * Who runs the service: his brand, ABN Code, and nothing else. No personal name, no address,
  * no company name, no tax or registration number exist on these pages, and none is invented
  * here. The logo is the whole lockup (monogram, ABN CODE wordmark and the FRONT-END DEVELOPER
- * line) cut out of its white background, so it sits on the card with no box behind it. It is
- * 330x260 for a 110px-wide box, i.e. exported at 3x so it stays sharp on a retina phone.
+ * line) cut out of its white background with 3.5% transparent padding on every side, so it
+ * sits straight on the page with no box or edge behind it. It is 330x264 for a 110px-wide
+ * box, i.e. exported at 3x so it stays sharp on a retina phone.
  */
 const BRAND_NAME = 'ABN Code'
 const BRAND_LOGO = '/abn-code-logo.png'
@@ -45,7 +46,7 @@ function OperatorLines() {
         src={BRAND_LOGO}
         alt={BRAND_NAME}
         width={330}
-        height={260}
+        height={264}
         className="h-auto w-[110px] select-none"
         draggable={false}
       />
@@ -102,13 +103,14 @@ function LegalShell({ title, intro, current, operator, children }: { title: stri
           <p className="text-[13px] leading-7 text-muted">
             أي سؤال عن الصفحة دي أو عن حساب المحل: <span dir="ltr" className="font-bold text-ink">{CONTACT_EMAIL}</span>
           </p>
-          {operator && (
-            <div className="mt-3 border-t border-line pt-3">
-              <p className="mb-1 text-[12.5px] font-bold text-ink">المسؤول عن البيانات</p>
-              <OperatorLines />
-            </div>
-          )}
         </div>
+
+        {operator && (
+          <div className="mt-4">
+            <p className="mb-1 text-[12.5px] font-bold text-ink">المسؤول عن البيانات</p>
+            <OperatorLines />
+          </div>
+        )}
 
         <nav className="mt-6 flex flex-wrap gap-2">
           {PAGES.filter((page) => page.to !== current).map((page) => (
@@ -140,7 +142,7 @@ export function TermsPage() {
           لفريق المحل والباريستا، وتقارير يومية، وإشعارات طلبات على الموبايل، ودعم على واتساب.
         </p>
         <p>المنصة بتشغّل الموقع وبتوفر الحساب والبنية التقنية. المحل هو المسؤول عن محتواه: المنتجات والأسعار والصور ومواعيد العمل.</p>
-        <div className="rounded-2xl border border-line bg-white p-3.5">
+        <div className="mt-1">
           <p className="mb-1 text-[12.5px] font-bold text-ink">مقدم الخدمة</p>
           <OperatorLines />
         </div>
