@@ -343,7 +343,7 @@ export default function AdminAllOrdersPage() {
   if (checking) return <Centered>جارِ التحقق من الدخول...</Centered>
   if (!allowed) return <Centered>الشاشة دي لصاحب المحل أو المدير.</Centered>
 
-  const field = 'min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[13px] font-bold text-[#eef6ea]'
+  const field = 'min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[16px] md:text-[13px] font-bold text-[#eef6ea]'
 
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
