@@ -4,7 +4,9 @@ import { useShopPath } from '../context/ShopContext'
 
 /**
  * The strip under a console page's header: the pages that make up «لوحة التحكم»,
- * with the one you are on lit, and the way back to the hub that lists them all.
+ * with the one you are on lit, and the way back to the hub that lists them all. The way
+ * back rides in the same wrapping row as the pages, so it costs no line of its own; a
+ * page that prints it in its own header passes back="none" so it is not printed twice.
  *
  * It wraps instead of scrolling, so every page of the section is visible on a phone
  * without a sideways swipe and without pushing the page itself sideways.
@@ -21,17 +23,10 @@ const PAGES: { key: ConsoleSectionKey; path: string; label: string }[] = [
   { key: 'staff', path: 'admin/staff', label: 'الموظفين' },
 ]
 
-export default function ConsoleSectionNav({ current }: { current: ConsoleSectionKey }) {
+export default function ConsoleSectionNav({ current, back = 'inline' }: { current: ConsoleSectionKey; back?: 'inline' | 'none' }) {
   const p = useShopPath()
   return (
-    <nav aria-label="أقسام لوحة التحكم" className="mb-4">
-      <Link
-        to={p('admin/dashboard')}
-        className="mb-2 inline-flex min-h-8 items-center gap-1 text-[12px] font-bold text-[#9fb8a8]"
-      >
-        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        كل الأقسام
-      </Link>
+    <nav aria-label="أقسام لوحة التحكم" className="mb-3">
       <div className="flex flex-wrap items-center gap-1.5">
         {PAGES.map((page) => {
           const active = page.key === current
@@ -50,6 +45,15 @@ export default function ConsoleSectionNav({ current }: { current: ConsoleSection
             </Link>
           )
         })}
+        {back === 'inline' && (
+          <Link
+            to={p('admin/dashboard')}
+            className="ms-auto inline-flex min-h-9 items-center gap-1 px-1 text-[11.5px] font-bold text-[#9fb8a8]"
+          >
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            كل الأقسام
+          </Link>
+        )}
       </div>
     </nav>
   )

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
+import { ArrowRight, Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import DriverLinkButton from '../components/DriverLinkButton'
-import PushSetupCard from '../components/PushSetupCard'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { looksOffline } from '../lib/adminQueue'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PANEL } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
@@ -219,12 +218,25 @@ export default function AdminOrdersReviewPage() {
       <ConsoleGlow />
       <StaffNav admin role={role} />
       <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
-        <PageHeader
-          title="مراجعة طلبات الأونلاين"
-          subtitle="الطلب ما بيوصلش للمطبخ غير لما تأكده هنا."
-          badge={<HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار المراجعة</HeaderBadge>}
-        />
-        <ConsoleSectionNav current="online" />
+        {/* One thin row: what the page is, how many orders are waiting, and the way back to
+            the hub. Nothing here grows with the page; it only takes colour when orders are
+            actually waiting, so a quiet day costs a single line. */}
+        <div
+          className={`mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 ${
+            orders.length ? 'rounded-xl border border-[#ff9f1c]/25 bg-[#ff9f1c]/10 px-2.5 py-1.5' : 'py-0.5'
+          }`}
+        >
+          <h1 className="font-display text-[19px] font-bold leading-tight text-white">مراجعة طلبات الأونلاين</h1>
+          <HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار المراجعة</HeaderBadge>
+          <Link
+            to={p('admin/dashboard')}
+            className="ms-auto inline-flex min-h-8 shrink-0 items-center gap-1 text-[11.5px] font-bold text-[#9fb8a8]"
+          >
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            كل الأقسام
+          </Link>
+        </div>
+        <ConsoleSectionNav current="online" back="none" />
 
         {offline && (
           <OfflineBanner
@@ -262,8 +274,6 @@ export default function AdminOrdersReviewPage() {
             <button type="button" onClick={clearFocus} aria-label="إغلاق" className="shrink-0 px-1">×</button>
           </div>
         )}
-
-        <PushSetupCard />
 
         {orders.length === 0 && confirmed.length === 0 && (
           <div className={`${PANEL} text-center`}>

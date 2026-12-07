@@ -12,8 +12,9 @@ import { alertSoundOn, onAlertSoundChange, setAlertSound, unlockAlertSound } fro
  * again silences the device: the sound goes off and the push subscription is removed.
  *
  * It never guesses. A browser that blocked notifications, or an iPhone that is not
- * running the installed app, is told so instead of looking broken; the card on the
- * orders screen explains the same state in full.
+ * running the installed app, is told so instead of looking broken: the tooltip and the
+ * spoken label carry the short version, and a tap on a blocked device answers with the
+ * one fix in a small notice. There is no card anywhere for it.
  */
 export default function DeviceAlertsButton({ className = '' }: { className?: string }) {
   const [push, setPush] = useState<PushState>('checking')
@@ -54,13 +55,18 @@ export default function DeviceAlertsButton({ className = '' }: { className?: str
     }
   }, [busy, fullyOn])
 
+  // One line, and the fix when the device itself is in the way.
   const label = push === 'checking'
     ? 'تنبيهات الطلبات: بنتأكد'
     : fullyOn
       ? 'صوت التنبيهات شغّال والتنبيهات مفعّلة — اضغط للكتم'
-      : sound
-        ? 'الصوت شغّال، والتنبيهات مقفولة — اضغط للتفعيل'
-        : 'التنبيهات مقفولة على الجهاز ده — اضغط للتفعيل'
+      : push === 'denied'
+        ? 'الإشعارات مقفولة من إعدادات المتصفح للموقع ده — اضغط للتفعيل، ولو فضلت مقفولة اسمح بالإشعارات من إعدادات الموقع'
+        : push === 'ios-install'
+          ? 'على الآيفون التنبيهات بتحتاج الموقع مضاف للشاشة الرئيسية — اضغط للتفعيل'
+          : sound
+            ? 'الصوت شغّال، والتنبيهات مقفولة — اضغط للتفعيل'
+            : 'التنبيهات مقفولة على الجهاز ده — اضغط للتفعيل'
 
   return (
     <>
