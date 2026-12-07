@@ -156,11 +156,12 @@ export default function AdminDayPage() {
     const settled = sold.filter((row) => isOrderSettled(row.order))
     const revenue = settled.reduce((sum, row) => sum + Number(row.order.total_amount || 0), 0)
     const completed = settled.length
-    const units = sold.reduce(
+    // Units wait for completion too: a tray still on the counter is not a sale yet.
+    const units = settled.reduce(
       (sum, row) => sum + row.order.items.reduce((line, item) => line + Number(item.quantity || 0), 0),
       0,
     )
-    return { orders: orders.length, revenue, completed, live: sold.length - completed, units, cancelled: cancelled.length, days: groups.length }
+    return { orders: settled.length, revenue, completed, live: sold.length - completed, units, cancelled: cancelled.length, days: groups.length }
   }, [orders, groups.length, cancelled.length])
 
   // The stock record: one line per product and size, biggest quantity first.
@@ -171,9 +172,11 @@ export default function AdminDayPage() {
       order.items.forEach((item) => {
         const key = `${item.product_name_snapshot}::${item.size}`
         const current = totals.get(key) ?? { name: item.product_name_snapshot, size: item.size, quantity: 0, revenue: 0, orders: 0 }
-        current.quantity += Number(item.quantity || 0)
-        // Units are what left the fridge; money is only what the shop finished earning.
-        if (settled) current.revenue += Number(item.subtotal || 0)
+        // Units and money both wait for the order to finish.
+        if (settled) {
+          current.quantity += Number(item.quantity || 0)
+          current.revenue += Number(item.subtotal || 0)
+        }
         current.orders += 1
         totals.set(key, current)
       })
@@ -375,7 +378,7 @@ export default function AdminDayPage() {
                             <div className="mb-1.5 flex items-center justify-between px-1">
                               <span className="text-[11px] font-extrabold text-[#9fb8a8]">{dayLabel(group.date)}</span>
                               <span className="text-[11px] font-bold text-[#9fb8a8]">
-                                {count(group.orders.length)} طلب · {money(group.orders.filter((order) => isOrderSettled(order)).reduce((sum, order) => sum + Number(order.total_amount || 0), 0))} مؤكد
+                                {count(group.orders.filter((order) => isOrderSettled(order)).length)} طلب · {money(group.orders.filter((order) => isOrderSettled(order)).reduce((sum, order) => sum + Number(order.total_amount || 0), 0))} مؤكد
                               </span>
                             </div>
                           )}

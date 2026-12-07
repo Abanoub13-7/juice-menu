@@ -132,7 +132,8 @@ export default function AdminDashboardPage() {
     const revenue = settled.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
     const completed = settled.length
     return {
-      orders: today.length,
+      // Counts wait for the same finish line as the money.
+      orders: completed,
       revenue,
       average: completed ? revenue / completed : 0,
       completed,
@@ -172,9 +173,11 @@ export default function AdminDashboardPage() {
       order.items.forEach((item) => {
         const key = `${item.product_name_snapshot}::${item.size}`
         const current = totals.get(key) ?? { name: item.product_name_snapshot, size: item.size, quantity: 0, revenue: 0 }
-        current.quantity += item.quantity
-        // The units say what was ordered; the money says what was earned.
-        if (settled) current.revenue += Number(item.subtotal || 0)
+        // Units and money both wait for the order to finish.
+        if (settled) {
+          current.quantity += item.quantity
+          current.revenue += Number(item.subtotal || 0)
+        }
         totals.set(key, current)
       })
     }))

@@ -302,9 +302,11 @@ export default function AdminAllOrdersPage() {
 
   const windowLabel = useMemo(() => `${count(ARCHIVE_RETENTION_MONTHS)} شهور`, [])
 
-  /** The window `delete_completed_orders_older_than` removes: completed orders created
-   *  before now minus the retention window. The archive filter treats `to` as an
-   *  exclusive upper bound, which is the same comparison the delete makes. */
+  /** The window the cleanup removes: finished orders created before now minus the
+   *  retention window. «Finished» is the same rule the money uses, so a delivery order
+   *  that was delivered counts here too, not only a dine-in order marked completed.
+   *  The archive filter treats `to` as an exclusive upper bound, which is the same
+   *  comparison the delete makes. */
   const purgeQuery = useMemo<ArchiveQuery>(() => {
     // Same arithmetic as `now() - make_interval(months => n)`: step back the month and
     // clamp the day, so a cutoff on the 29th-31st lands where the database lands and the
@@ -317,7 +319,7 @@ export default function AdminAllOrdersPage() {
     cutoff.setMonth(cutoff.getMonth() - ARCHIVE_RETENTION_MONTHS)
     const lastDay = new Date(cutoff.getFullYear(), cutoff.getMonth() + 1, 0).getDate()
     cutoff.setDate(Math.min(day, lastDay))
-    return { to: cutoff.toISOString(), status: 'completed' }
+    return { to: cutoff.toISOString(), status: 'settled' }
   }, [])
 
   const refreshPurgeCount = useCallback(async () => {

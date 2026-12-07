@@ -224,7 +224,9 @@ export interface ArchiveQuery {
   /** ISO instants, already resolved to trading-day boundaries by the caller. */
   from?: string | null
   to?: string | null
-  status?: OrderStatus | null
+  /** One exact status, or 'settled' for the finished set: a delivery order that was
+   *  delivered, or a dine-in order that was completed. */
+  status?: OrderStatus | 'settled' | null
   channel?: string | null
   search?: string | null
 }

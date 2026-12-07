@@ -155,8 +155,9 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
           <>
             <div className="mb-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-line bg-white p-3">
-                <p className="text-xs font-bold text-muted-50">عدد الطلبات</p>
-                <p className="mt-1 font-display text-2xl font-bold">{formatPlainNumber(summary.count)}</p>
+                <p className="text-xs font-bold text-muted-50">طلبات خلصت</p>
+                <p className="mt-1 font-display text-2xl font-bold">{formatPlainNumber(summary.settledCount)}</p>
+                <p className="mt-1 text-[11px] text-muted-50">من {formatPlainNumber(summary.count)} طلب اتطلبوا في اليوم ده.</p>
               </div>
               <div className="rounded-xl border border-line bg-white p-3">
                 <p className="text-xs font-bold text-muted-50">الإيراد المؤكد</p>
