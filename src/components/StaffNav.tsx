@@ -160,7 +160,7 @@ export default function StaffNav({ admin, role }: Props) {
               to="/platform"
               aria-label="لوحة المنصة"
               title="لوحة المنصة"
-              className="flex h-8 items-center gap-1.5 rounded-full border border-white/15 px-2 text-[11px] font-bold text-[#cfe3d3] sm:h-9 sm:px-2.5 sm:text-[11.5px]"
+              className="flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-2 text-[11px] font-bold text-[#cfe3d3] sm:h-9 sm:px-2.5 sm:text-[11.5px]"
             >
               <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">المنصة</span>
@@ -170,7 +170,7 @@ export default function StaffNav({ admin, role }: Props) {
             to={p('')}
             aria-label="منيو المحل للزوار"
             title="منيو المحل للزوار"
-            className="flex h-8 items-center gap-1.5 rounded-full border border-white/15 px-2 text-[11px] font-bold text-[#cfe3d3] sm:h-9 sm:px-2.5 sm:text-[11.5px]"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-2 text-[11px] font-bold text-[#cfe3d3] sm:h-9 sm:px-2.5 sm:text-[11.5px]"
           >
             <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">المنيو</span>

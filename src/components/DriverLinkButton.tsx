@@ -107,7 +107,7 @@ export default function DriverLinkButton({ orderId, status }: { orderId: string;
             readOnly
             value={driverLinkUrl(token)}
             onFocus={(event) => event.currentTarget.select()}
-            className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/[0.06] px-2 py-1.5 text-[11px] text-white/80"
+            className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/[0.06] px-2 py-1.5 text-[16px] md:text-[11px] text-white/80"
             dir="ltr"
           />
           <button

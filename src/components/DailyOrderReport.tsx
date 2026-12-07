@@ -119,7 +119,7 @@ export default function DailyOrderReport({ onClose }: { onClose: () => void }) {
             value={date}
             max={today}
             onChange={(event) => { if (isValidDateString(event.target.value)) setDate(event.target.value) }}
-            className="mt-1 block min-h-10 rounded-xl border border-line-86 px-3 text-sm font-bold text-ink"
+            className="mt-1 block min-h-10 rounded-xl border border-line-86 px-3 text-[16px] md:text-sm font-bold text-ink"
           />
         </label>
         {date !== today && (

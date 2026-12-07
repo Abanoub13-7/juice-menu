@@ -84,7 +84,7 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('searchPlaceholder')}
-          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-muted-64 outline-none text-[15px]"
+          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-muted-64 outline-none text-[16px] md:text-[15px]"
         />
         {query && (
           <button

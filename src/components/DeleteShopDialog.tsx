@@ -134,7 +134,7 @@ export default function DeleteShopDialog({ shop, onClose, onDeleted }: Props) {
           onChange={(event) => setTyped(event.target.value)}
           placeholder={shop.name_ar}
           disabled={busy}
-          className="mb-3 w-full rounded-xl border border-[#e5ded1] px-3 py-2.5 text-sm outline-none focus:border-[#9b2c2c] disabled:opacity-60"
+          className="mb-3 w-full rounded-xl border border-[#e5ded1] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#9b2c2c] disabled:opacity-60"
         />
 
         {error && <p className="mb-3 rounded-xl bg-[#fdecec] px-3 py-2 text-xs font-bold text-[#9b2c2c]">{error}</p>}

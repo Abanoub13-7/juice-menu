@@ -241,7 +241,7 @@ export default function AdminDayPage() {
                       const value = event.target.value
                       if (isValidDateString(value)) applyPeriod(value, value)
                     }}
-                    className="min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[13px] font-bold text-[#eef6ea]"
+                    className="min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[16px] md:text-[13px] font-bold text-[#eef6ea]"
                   />
                 </label>
               )}
@@ -258,7 +258,7 @@ export default function AdminDayPage() {
                         const value = event.target.value
                         if (isValidDateString(value)) applyPeriod(value, to)
                       }}
-                      className="mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-2 text-[13px] font-bold text-[#eef6ea]"
+                      className="mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-2 text-[16px] md:text-[13px] font-bold text-[#eef6ea]"
                     />
                   </label>
                   <label className="block">
@@ -272,7 +272,7 @@ export default function AdminDayPage() {
                         const value = event.target.value
                         if (isValidDateString(value)) applyPeriod(from, value)
                       }}
-                      className="mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-2 text-[13px] font-bold text-[#eef6ea]"
+                      className="mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-2 text-[16px] md:text-[13px] font-bold text-[#eef6ea]"
                     />
                   </label>
                 </div>

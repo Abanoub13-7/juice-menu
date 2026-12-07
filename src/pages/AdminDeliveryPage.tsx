@@ -273,7 +273,7 @@ export default function AdminDeliveryPage() {
               value={settings.name}
               onChange={(event) => patch({ name: event.target.value })}
               placeholder="دليفري"
-              className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
+              className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-[16px] md:text-sm font-bold outline-none focus:border-[#8ee035]"
             />
           </Field>
           <div className="grid grid-cols-2 gap-2">
@@ -285,7 +285,7 @@ export default function AdminDeliveryPage() {
                 step="0.5"
                 value={settings.minimum}
                 onChange={(event) => patch({ minimum: Number(event.target.value) })}
-                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
+                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-[16px] md:text-sm font-bold outline-none focus:border-[#8ee035]"
               />
             </Field>
             <Field label="وقت التوصيل التقريبي">
@@ -293,7 +293,7 @@ export default function AdminDeliveryPage() {
                 value={settings.estimate}
                 onChange={(event) => patch({ estimate: event.target.value })}
                 placeholder="30-45 دقيقة"
-                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
+                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-[16px] md:text-sm font-bold outline-none focus:border-[#8ee035]"
               />
             </Field>
           </div>
@@ -383,7 +383,7 @@ export default function AdminDeliveryPage() {
                         aria-label={`فتح ${dayName(day)}`}
                         value={row.open ?? DEFAULT_OPEN}
                         onChange={(event) => setDay(day, { open: event.target.value })}
-                        className="h-10 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 text-[13px] font-bold outline-none focus:border-[#8ee035]"
+                        className="h-11 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 text-[16px] md:text-[13px] font-bold outline-none focus:border-[#8ee035]"
                       />
                       <span className="shrink-0 text-[12px] text-[#9aa39a]">→</span>
                       <input
@@ -391,7 +391,7 @@ export default function AdminDeliveryPage() {
                         aria-label={`قفل ${dayName(day)}`}
                         value={row.close ?? DEFAULT_CLOSE}
                         onChange={(event) => setDay(day, { close: event.target.value })}
-                        className="h-10 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 text-[13px] font-bold outline-none focus:border-[#8ee035]"
+                        className="h-11 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 text-[16px] md:text-[13px] font-bold outline-none focus:border-[#8ee035]"
                       />
                     </div>
                   )}
@@ -413,7 +413,7 @@ export default function AdminDeliveryPage() {
                     onChange={(event) => updateArea(area.id, { name: event.target.value })}
                     placeholder="اسم المنطقة"
                     aria-label="اسم المنطقة"
-                    className="h-10 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] px-2 text-[13px] font-bold outline-none focus:border-[#8ee035]"
+                    className="h-11 min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] px-2 text-[16px] md:text-[13px] font-bold outline-none focus:border-[#8ee035]"
                   />
                   <button
                     type="button"
@@ -445,7 +445,7 @@ export default function AdminDeliveryPage() {
                       value={area.fee}
                       onChange={(event) => updateArea(area.id, { fee: Number(event.target.value) })}
                       aria-label={`أجرة ${area.name || 'المنطقة'}`}
-                      className="h-7 w-full min-w-0 bg-transparent text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
+                      className="h-9 w-full min-w-0 bg-transparent text-[16px] md:text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
                     />
                   </label>
                   <label className="flex flex-col gap-0.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
@@ -459,7 +459,7 @@ export default function AdminDeliveryPage() {
                       onChange={(event) => updateArea(area.id, { radius_km: event.target.value === '' ? null : Number(event.target.value) })}
                       placeholder="—"
                       aria-label={`بعد ${area.name || 'المنطقة'} بالكيلومتر`}
-                      className="h-7 w-full min-w-0 bg-transparent text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
+                      className="h-9 w-full min-w-0 bg-transparent text-[16px] md:text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
                     />
                   </label>
                 </div>
@@ -505,7 +505,7 @@ export default function AdminDeliveryPage() {
                 value={settings.vodafone_number}
                 onChange={(event) => patch({ vodafone_number: event.target.value })}
                 placeholder="01012345678"
-                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-sm font-bold outline-none focus:border-[#8ee035]"
+                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-[16px] md:text-sm font-bold outline-none focus:border-[#8ee035]"
               />
             </Field>
           )}

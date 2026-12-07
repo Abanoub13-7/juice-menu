@@ -142,7 +142,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
           value={color}
           placeholder="#2f805e"
           onChange={(event) => setColor(event.target.value.trim())}
-          className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2 py-2 text-xs text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2 py-2 text-[16px] md:text-xs text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
         />
         <button
           type="button"

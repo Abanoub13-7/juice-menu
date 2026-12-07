@@ -152,7 +152,7 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
                 rows={2}
                 placeholder={field.placeholder}
                 onChange={(event) => setField(field.key, event.target.value)}
-                className="w-full resize-y rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[13px] leading-relaxed text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
+                className="w-full resize-y rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[16px] md:text-[13px] leading-relaxed text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
               />
             ) : (
               <input
@@ -160,7 +160,7 @@ export default function ShopDetailsForm({ shopId, onSaved }: { shopId: string; o
                 dir={field.dir}
                 placeholder={field.placeholder}
                 onChange={(event) => setField(field.key, event.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[13px] text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
+                className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[16px] md:text-[13px] text-[#eef6ea] focus:border-[#8ee035] focus:outline-none"
               />
             )}
             {field.hint && <span className="mt-1 block text-[10px] leading-relaxed text-[#7f9a88]">{field.hint}</span>}

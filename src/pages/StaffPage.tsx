@@ -153,7 +153,7 @@ export default function StaffPage() {
                 <select
                   value={member.role}
                   onChange={(e) => void handleRole(member, e.target.value as ShopRole)}
-                  className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 py-2 text-xs"
+                  className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 py-2 text-[16px] md:text-xs"
                   aria-label={`دور ${member.email ?? member.user_id}`}
                 >
                   <option value="owner">صاحب المحل</option>
@@ -184,7 +184,7 @@ export default function StaffPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="person@example.com"
-              className="min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] px-3 py-2.5 text-sm outline-none focus:border-[#8ee035]"
+              className="min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#8ee035]"
             />
             <select value={newRole} onChange={(e) => setNewRole(e.target.value as ShopRole)} className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 py-2.5 text-[16px] md:text-sm" aria-label="الدور">
               <option value="barista">باريستا</option>
