@@ -16,6 +16,7 @@ import { getOrderByToken } from '../lib/orders'
 import type { OrderStatus } from '../types/order'
 import { useShopIfReady, useShopSubscription } from '../context/ShopContext'
 import ShopUnavailable from '../components/ShopUnavailable'
+import TableClosed from '../components/TableClosed'
 import PhotoVeil from '../components/PhotoVeil'
 import { useLanguage } from '../lib/language'
 import { getPublicDelivery, type PublicDelivery } from '../lib/delivery'
@@ -223,6 +224,20 @@ export default function MenuPage() {
 
   const scrollToStoreInfo = () => {
     document.getElementById('store-info')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  // A table staff closed is not a menu with a note on it: it is a closed table. The guest
+  // gets one clear screen with the number in front of him and nothing to order, because a
+  // scan cannot open a table by itself. The row, the code and the history all stay.
+  if (tableMenu && !tableSession && (tableRefused || tableClosed)) {
+    return (
+      <TableClosed
+        nameAr={shop?.name_ar ?? ''}
+        nameEn={shop?.name_en ?? null}
+        phone={shop?.phone ?? null}
+        tableNumber={tableFromSearch(location.search)}
+      />
+    )
   }
 
   // A suspended shop shows a message instead of the menu and the order form. The order
