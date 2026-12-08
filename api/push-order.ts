@@ -134,6 +134,10 @@ async function handle(request: Request): Promise<Response> {
       }
     }
 
+    // Stamped before the response: this is the moment the push service took the alert,
+    // and everything after it belongs to the phone.
+    await rpc<void>('push_trace_log', { p_order_id: orderId, p_hop: 'fcm_accepted' }).catch(() => undefined)
+
     return json({ sent, pruned, failed })
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : 'unknown' }, 500)

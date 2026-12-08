@@ -21,7 +21,11 @@ function stampServiceWorker() {
       const match = html.match(/assets\/index-([\w-]+)\.js/)
       const build = match ? match[1] : `t${Date.now()}`
       const swPath = join(dist, 'sw.js')
-      writeFileSync(swPath, readFileSync(swPath, 'utf8').split('__BUILD_ID__').join(build).split('__VAPID_PUBLIC_KEY__').join('BIj97_WO2Oh_4cfvOllbORTVnUCJ078gw27mL93pzJ0ATGFWHNWjLUd3VzhEJH8uVn0MOVWPx-EwILSfuO0Hh5o'))
+      writeFileSync(swPath, readFileSync(swPath, 'utf8').split('__BUILD_ID__').join(build).split('__VAPID_PUBLIC_KEY__').join('BIj97_WO2Oh_4cfvOllbORTVnUCJ078gw27mL93pzJ0ATGFWHNWjLUd3VzhEJH8uVn0MOVWPx-EwILSfuO0Hh5o')
+        // The worker reports when the phone actually drew an alert, so the one hop no
+        // server can see stops being a guess. Same public values the page already ships.
+        .split('__SUPABASE_URL__').join(process.env.VITE_SUPABASE_URL || '')
+        .split('__SUPABASE_ANON_KEY__').join(process.env.VITE_SUPABASE_ANON_KEY || ''))
     },
   }
 }

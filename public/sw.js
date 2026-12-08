@@ -194,6 +194,22 @@ self.addEventListener('push', (event) => {
       try { open.postMessage({ type: 'order-alert', orderId: tag ? tag.replace(/^order-/, '') : null }) } catch { /* a closed tab needs nothing */ }
     }
     await self.registration.showNotification(title, { ...options, silent: !ringHere })
+    // The one hop no server can see: the moment the phone drew the alert. Reported
+    // after the banner is up, best effort, so a failed report never delays it.
+    const orderId = tag ? tag.replace(/^order-/, '') : ''
+    if (orderId && '__SUPABASE_URL__' && '__SUPABASE_ANON_KEY__') {
+      try {
+        await fetch('__SUPABASE_URL__/rest/v1/rpc/push_trace_log', {
+          method: 'POST',
+          headers: {
+            apikey: '__SUPABASE_ANON_KEY__',
+            authorization: 'Bearer __SUPABASE_ANON_KEY__',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ p_order_id: orderId, p_hop: 'worker_shown' }),
+        })
+      } catch { /* nothing to report to */ }
+    }
   })())
 })
 

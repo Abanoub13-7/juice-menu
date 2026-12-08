@@ -82,19 +82,98 @@ async function alertOwner(orderId: unknown) {
   try {
     const { data: cfg } = await service
       .from('push_config')
-      .select('webhook_secret, site_url')
+      .select('webhook_secret, vapid_public_key, vapid_private_key, site_url')
       .limit(1)
       .maybeSingle()
-    const row = cfg as { webhook_secret?: string; site_url?: string } | null
+    const row = cfg as {
+      webhook_secret?: string
+      vapid_public_key?: string
+      vapid_private_key?: string
+      site_url?: string
+    } | null
     const secret = String(row?.webhook_secret ?? '').trim()
     const base = (String(row?.site_url ?? '').trim() || url).replace(/\/+$/, '')
     if (!secret) return
-    await fetch(`${base}/api/push-order`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-push-secret': secret },
-      body: JSON.stringify({ order_id: orderId }),
-      signal: AbortSignal.timeout(4000),
+
+    // Straight to the push service from here. The webhook route adds its own cold
+    // start to every alert it sends after an idle spell, and that was the last second
+    // between the order and the phone.
+    let webpush: typeof import('npm:web-push@3').default | null = null
+    try {
+      webpush = (await import('npm:web-push@3')).default
+    } catch {
+      webpush = null
+    }
+
+    if (!webpush) {
+      // The library did not load in this runtime: fall back to the route that has
+      // always sent these rather than lose the alert.
+      await service.rpc('push_trace_log', { p_order_id: orderId, p_hop: 'route_fallback' })
+      await fetch(`${base}/api/push-order`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-push-secret': secret },
+        body: JSON.stringify({ order_id: orderId }),
+        signal: AbortSignal.timeout(4000),
+      })
+      return
+    }
+
+    // The same claim guard the route uses: one order rings once, whichever path
+    // reaches the push service first.
+    const { data: claim } = await service.rpc('push_claim_order', { p_secret: secret, p_order_id: orderId })
+    const taken = claim as {
+      first?: boolean
+      code?: string
+      total?: number
+      shop_id?: string
+      channel?: string | null
+      table_number?: number | null
+    } | null
+    if (!taken?.first) return
+
+    const { data: subs } = await service.rpc('push_subscriptions_for_shop', {
+      p_secret: secret,
+      p_shop_id: taken.shop_id,
     })
+    const devices = (subs as { endpoint: string; p256dh: string; auth: string }[] | null) ?? []
+    if (!devices.length) return
+
+    const publicKey = String(row?.vapid_public_key ?? '')
+    const privateKey = String(row?.vapid_private_key ?? '')
+    if (!publicKey || !privateKey) return
+    webpush.setVapidDetails('mailto:abanoub@adminjuice.app', publicKey, privateKey)
+
+    const kind = taken.channel === 'delivery'
+      ? 'أونلاين'
+      : taken.table_number != null
+        ? `طاولة ${taken.table_number}`
+        : 'طاولة'
+    const payload = JSON.stringify({
+      title: taken.channel === 'delivery' ? 'طلب أونلاين جديد' : 'طلب جديد',
+      body: `${taken.code} · ${Number(taken.total).toLocaleString('en-US')} ج.م · ${kind}`,
+      url: taken.channel === 'delivery'
+        ? `${base}/s/${taken.shop_id}/admin/orders?focus=${orderId}`
+        : `${base}/s/${taken.shop_id}/barista?focus=${orderId}`,
+      tag: `order-${orderId}`,
+    })
+
+    for (const device of devices) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
+          payload,
+          { urgency: 'high', TTL: 3600, headers: { Urgency: 'high' } },
+        )
+      } catch (error) {
+        const status = (error as { statusCode?: number })?.statusCode
+        if (status === 404 || status === 410) {
+          // The device is gone: drop it instead of ringing a dead endpoint forever.
+          await service.rpc('push_prune_endpoint', { p_secret: secret, p_endpoint: device.endpoint })
+        }
+      }
+    }
+
+    await service.rpc('push_trace_log', { p_order_id: orderId, p_hop: 'fcm_accepted' })
   } catch {
     // The trigger still has its own send; the order is already placed either way.
   }

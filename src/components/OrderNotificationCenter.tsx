@@ -78,6 +78,20 @@ function usePrefersReducedMotion() {
 
 type Swipe = { id: string; deltaX: number; dragging: boolean; pointerId: number }
 
+
+/** Stamps the moment the board actually alerted, so the gap from the row landing to
+ *  the sound is a number instead of an impression. Best effort: it never blocks a ring. */
+function reportShown(orderId?: string) {
+  const url = import.meta.env.VITE_SUPABASE_URL
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+  if (!orderId || !url || !key) return
+  void fetch(`${url}/rest/v1/rpc/push_trace_log`, {
+    method: 'POST',
+    headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_order_id: orderId, p_hop: 'page_shown' }),
+  }).catch(() => undefined)
+}
+
 export default function OrderNotificationCenter({ orders: suppliedOrders }: Props) {
   const [fetchedOrders, setFetchedOrders] = useState<OrderWithItems[]>([])
   const [notices, setNotices] = useState<Notice[]>([])
@@ -128,11 +142,16 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string } | null
+      const data = event.data as { type?: string; orderId?: string | null } | null
       if (data?.type !== 'order-alert') return
       if (!soundEnabled || !soundReady) return
+      // The board's own feed can notice the same order before the push lands, and it
+      // rings from there. One order is one sound: a chime already playing is not
+      // interrupted by a second one arriving a second later.
+      if (Date.now() - lastRingAt.current < 4000) return
       ringThrice([])
       lastRingAt.current = Date.now()
+      reportShown(typeof data.orderId === 'string' ? data.orderId : undefined)
     }
     navigator.serviceWorker.addEventListener('message', onMessage)
     return () => navigator.serviceWorker.removeEventListener('message', onMessage)
@@ -254,7 +273,10 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       // here is the second sound he hears on top of the first.
       if (Date.now() - lastRingAt.current < 5000) {
         // nothing to do: this arrival was heard when the notification landed
-      } else if (soundReady) ringThrice(freshOrders.map((order) => order.id))
+      } else if (soundReady) {
+        ringThrice(freshOrders.map((order) => order.id))
+        reportShown(freshOrders[freshOrders.length - 1]?.id)
+      }
       else pendingSounds.current += freshOrders.length
     }
   }, [orders, ringThrice, soundEnabled, soundReady])
