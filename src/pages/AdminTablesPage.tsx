@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Download, QrCode } from 'lucide-react'
+import TableCountDialog from '../components/TableCountDialog'
 import TableStateDialog from '../components/TableStateDialog'
 import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
@@ -12,7 +13,7 @@ import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { closeTable, listTableTokens, listTables, setTableCount, staffOpenTable, tableLimit, TableError, type ShopTable } from '../lib/tables'
+import { closeTable, listTableTokens, listTables, setTableCount, staffOpenTable, tableCountPreview, tableLimit, TableError, type ShopTable } from '../lib/tables'
 import { downloadTableSheet } from '../lib/tableSheet'
 
 /**
@@ -43,6 +44,8 @@ export default function AdminTablesPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<{ table: number; mode: 'open' | 'close' } | null>(null)
+  // A lower count deletes tables and their codes, so it asks first and names them.
+  const [countConfirm, setCountConfirm] = useState<{ count: number; remove: number[]; kept: number[] } | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   // The tables this phone last read, so the page opens on them with no connection.
   const copy = useAdminCopy<TablesCopy>('tables', shop.id, userId)
@@ -117,6 +120,23 @@ export default function AdminTablesPage() {
       setError(`الحد الأقصى اللي حددته المنصة ${limit} طاولات`)
       return
     }
+    // Nothing to lose: saving the same or a bigger count only adds tables.
+    if (navigator.onLine !== false) {
+      try {
+        const preview = await tableCountPreview(parsed, shop.id)
+        if (preview.remove.length > 0) {
+          setCountConfirm({ count: parsed, remove: preview.remove, kept: preview.kept })
+          return
+        }
+      } catch (err) {
+        setError(err instanceof TableError ? err.userMessage : 'تعذر التحقق من الطاولات')
+        return
+      }
+    }
+    await saveCount(parsed)
+  }
+
+  async function saveCount(parsed: number) {
     setBusy(true)
     setError(null)
     setNotice(null)
@@ -304,6 +324,21 @@ export default function AdminTablesPage() {
           </>
         )}
       </div>
+
+      {countConfirm && (
+        <TableCountDialog
+          count={countConfirm.count}
+          remove={countConfirm.remove}
+          kept={countConfirm.kept}
+          busy={busy}
+          onCancel={() => setCountConfirm(null)}
+          onConfirm={() => {
+            const target = countConfirm.count
+            setCountConfirm(null)
+            void saveCount(target)
+          }}
+        />
+      )}
 
       {confirming && (
         <TableStateDialog

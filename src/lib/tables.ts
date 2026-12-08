@@ -69,6 +69,20 @@ export async function setTableCount(count: number, shopId = getActiveShopId()): 
   return data as { count: number; removed: number }
 }
 
+/** What saving this count would delete, without saving anything: the tables that go,
+ *  and the ones kept because someone is sitting at them right now. Staff only. */
+export async function tableCountPreview(count: number, shopId = getActiveShopId()): Promise<{ current: number; count: number; remove: number[]; kept: number[] }> {
+  const { data, error } = await requireClient().rpc('admin_table_count_preview', { p_shop_id: shopId, p_count: count })
+  if (error) throw new TableError('تعذر التحقق من الطاولات', error.message)
+  const row = (data ?? {}) as { current?: number; count?: number; to_delete?: number[]; kept_open?: number[] }
+  return {
+    current: Number(row.current ?? 0),
+    count: Number(row.count ?? count),
+    remove: (row.to_delete ?? []).map(Number),
+    kept: (row.kept_open ?? []).map(Number),
+  }
+}
+
 /** The most tables the platform allows this shop. Ten when the platform never set one. */
 export async function tableLimit(shopId = getActiveShopId()): Promise<number | null> {
   const { data, error } = await requireClient().rpc('admin_table_limit', { p_shop_id: shopId })
