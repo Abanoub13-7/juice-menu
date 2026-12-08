@@ -378,7 +378,7 @@ export default function PlatformSubscriptionsPage() {
           <p className="mb-3 rounded-2xl border border-[#ff6b6b]/35 bg-[#ff6b6b]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#ffb4b4]">{error}</p>
         )}
         {notice && (
-          <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f09a]">{notice}</p>
+          <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f08a]">{notice}</p>
         )}
 
         {/* The four numbers he opens the page for. */}
@@ -455,7 +455,7 @@ export default function PlatformSubscriptionsPage() {
           delay={140}
         >
           {requests.length === 0 ? (
-            <p className={`${PANEL} !rounded-[20px] text-[12px] leading-6 text-white/55`}>
+            <p className={`${PANEL} !rounded-[20px] text-[12px] leading-6 text-white/50`}>
               مفيش طلبات مستنية. أول ما محل يبعت طلب تجديد أو تغيير باقة، هيظهر هنا بصوره التحويل وكل تفاصيله.
             </p>
           ) : (
@@ -474,7 +474,7 @@ export default function PlatformSubscriptionsPage() {
                     <p className="shrink-0 font-display text-[17px] font-extrabold text-white">{price(request.amount_egp)} <span className="text-[11px] font-bold text-white/50">ج.م</span></p>
                   </div>
 
-                  <div className="mt-2 space-y-0.5 text-[11px] leading-5 text-white/55">
+                  <div className="mt-2 space-y-0.5 text-[11px] leading-5 text-white/50">
                     <p>اتبعت {stamp(request.requested_at)}{request.requested_by_email ? ` · ${request.requested_by_email}` : ''}</p>
                     {request.method && <p>طريقة الدفع: {request.method}{request.reference ? ` · رقم العملية ${request.reference}` : ''}</p>}
                     {request.period_end && (
@@ -497,7 +497,7 @@ export default function PlatformSubscriptionsPage() {
                         شوف إثبات التحويل
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-white/35">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-white/40">
                         <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
                         مفيش إثبات تحويل مرفوع
                       </span>
@@ -615,7 +615,7 @@ function PlanCard({ plan }: { plan: SubPlan }) {
             {price(plan.price_egp)} <span className="text-[11px] font-bold text-white/50">ج.م</span>
           </p>
           {plan.list_price_egp ? (
-            <p className="mt-0.5 text-[10.5px] text-white/35 line-through">{price(plan.list_price_egp)} ج.م</p>
+            <p className="mt-0.5 text-[10.5px] text-white/40 line-through">{price(plan.list_price_egp)} ج.م</p>
           ) : null}
         </div>
       </div>
@@ -625,7 +625,7 @@ function PlanCard({ plan }: { plan: SubPlan }) {
       {features.length > 0 && (
         <ul className="mt-2 space-y-1">
           {features.map((feature) => (
-            <li key={feature} className="flex items-start gap-1.5 text-[11.5px] leading-5 text-white/65">
+            <li key={feature} className="flex items-start gap-1.5 text-[11.5px] leading-5 text-white/60">
               <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8ee035]" aria-hidden="true" />
               {feature}
             </li>

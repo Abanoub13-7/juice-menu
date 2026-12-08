@@ -157,7 +157,7 @@ export default function SecurityPanel() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[12.5px] font-bold text-white">{alert.title}</p>
                   <p className="mt-0.5 text-[11.5px] leading-5 text-white/60">{alert.detail}</p>
-                  <p className="mt-1 text-[10px] text-white/35">{ago(alert.created_at)}</p>
+                  <p className="mt-1 text-[10px] text-white/40">{ago(alert.created_at)}</p>
                 </div>
               </li>
             ))}
