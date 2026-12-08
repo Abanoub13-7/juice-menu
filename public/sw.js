@@ -19,6 +19,25 @@ const BUILD = '__BUILD_ID__'
 const VAPID_PUBLIC_KEY = '__VAPID_PUBLIC_KEY__'
 const SHELL_CACHE = `shell-${BUILD}`
 
+/* The worker's own line in the trace. A push that the server sent, the push service
+   accepted, and the phone never drew is the one failure no server can see, so every
+   step the worker takes is stamped here: received, shown, or failed. Best effort
+   always: a trace that cannot be written must never stop an alert. */
+const TRACE_URL = '__SUPABASE_URL__'
+const TRACE_KEY = '__SUPABASE_ANON_KEY__'
+function trace(hop, orderId) {
+  if (!orderId || !TRACE_URL || !TRACE_KEY) return Promise.resolve()
+  return fetch(`${TRACE_URL}/rest/v1/rpc/push_trace_log`, {
+    method: 'POST',
+    headers: {
+      apikey: TRACE_KEY,
+      authorization: `Bearer ${TRACE_KEY}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ p_order_id: orderId, p_hop: hop }),
+  }).catch(() => undefined)
+}
+
 /* Every page the app serves from its own saved shell. */
 const SHELL_PATHS = [
   /^\/s\/[^/]+\/admin(\/|$)/,
@@ -194,39 +213,37 @@ self.addEventListener('push', (event) => {
     vibrate: [0, 400, 180, 400, 180, 600],
     data: { url: typeof data.url === 'string' ? data.url : '/' },
   }
+  const orderId = tag ? tag.replace(/^order-/, '') : ''
+  // Stamped first, before anything that can fail: if this row is the last one for an
+  // order, the push did reach the phone and the fault is in drawing it; if it never
+  // appears, the push never got here at all and the showing code was never the issue.
+  const received = trace('worker_received', orderId)
   event.waitUntil((async () => {
-    let open = null
+    let shown = false
     try {
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      open = windows.find((client) => client.visibilityState === 'visible') || null
-    } catch {
-      open = null
-    }
-    const ringHere = Boolean(open) && boardCanRing
-    if (open) {
-      // Told even when the board cannot chime: the page refreshes its list from this
-      // message, so the alert card is on screen in the same second as the banner
-      // instead of waiting for the next poll. Whether it also rings is the page's
-      // call, and it makes it from the audio state it actually has.
-      try { open.postMessage({ type: 'order-alert', orderId: tag ? tag.replace(/^order-/, '') : null }) } catch { /* a closed tab needs nothing */ }
-    }
-    await self.registration.showNotification(title, { ...options, silent: !ringHere })
-    // The one hop no server can see: the moment the phone drew the alert. Reported
-    // after the banner is up, best effort, so a failed report never delays it.
-    const orderId = tag ? tag.replace(/^order-/, '') : ''
-    if (orderId && '__SUPABASE_URL__' && '__SUPABASE_ANON_KEY__') {
+      let open = null
       try {
-        await fetch('__SUPABASE_URL__/rest/v1/rpc/push_trace_log', {
-          method: 'POST',
-          headers: {
-            apikey: '__SUPABASE_ANON_KEY__',
-            authorization: 'Bearer __SUPABASE_ANON_KEY__',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ p_order_id: orderId, p_hop: 'worker_shown' }),
-        })
-      } catch { /* nothing to report to */ }
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        open = windows.find((client) => client.visibilityState === 'visible') || null
+      } catch {
+        open = null
+      }
+      const ringHere = Boolean(open) && boardCanRing
+      if (open) {
+        // Told even when the board cannot chime: the page refreshes its list from this
+        // message, so the alert card is on screen in the same second as the banner
+        // instead of waiting for the next poll. Whether it also rings is the page's
+        // call, and it makes it from the audio state it actually has.
+        try { open.postMessage({ type: 'order-alert', orderId }) } catch { /* a closed tab needs nothing */ }
+      }
+      await self.registration.showNotification(title, { ...options, silent: !ringHere })
+      shown = true
+    } catch {
+      // A notification the phone refused to draw: said out loud in the trace instead
+      // of vanishing, because the order is already real and nobody was told.
+      shown = false
     }
+    await Promise.allSettled([received, trace(shown ? 'worker_shown' : 'worker_failed', orderId)])
   })())
 })
 
