@@ -142,14 +142,26 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   // the phone's sound would be a second sound or the only one.
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+    // Only claim the ring when this page can actually make it: the tab has to be the
+    // one on screen and the audio unlocked. A phone with the screen off, another app in
+    // front, or a browser that has suspended Web Audio cannot chime, and a silent
+    // notification followed by a chime a minute later is worse than the phone's own
+    // sound at the right moment. Anything short of that leaves the sound to the phone.
+    const canRing = () => soundEnabled && soundReady && document.hasFocus() && document.visibilityState === 'visible'
     const announce = () => {
       void navigator.serviceWorker.ready
-        .then((registration) => registration.active?.postMessage({ type: 'alert-ready', ready: soundEnabled && soundReady }))
+        .then((registration) => registration.active?.postMessage({ type: 'alert-ready', ready: canRing() }))
         .catch(() => undefined)
     }
     announce()
     document.addEventListener('visibilitychange', announce)
-    return () => document.removeEventListener('visibilitychange', announce)
+    window.addEventListener('focus', announce)
+    window.addEventListener('blur', announce)
+    return () => {
+      document.removeEventListener('visibilitychange', announce)
+      window.removeEventListener('focus', announce)
+      window.removeEventListener('blur', announce)
+    }
   }, [soundEnabled, soundReady])
 
   // The preference survives page reloads; browsers still require a user gesture
