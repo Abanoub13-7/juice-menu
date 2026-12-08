@@ -15,6 +15,8 @@
    (see vite.config.ts), so a deploy ships a worker whose cache has a new name, and
    the old copy is deleted the moment this one takes over. */
 const BUILD = '__BUILD_ID__'
+/* The same public VAPID key the page subscribes with (public by definition). */
+const VAPID_PUBLIC_KEY = '__VAPID_PUBLIC_KEY__'
 const SHELL_CACHE = `shell-${BUILD}`
 
 /* Every page the app serves from its own saved shell. */
@@ -192,6 +194,26 @@ self.addEventListener('push', (event) => {
       try { open.postMessage({ type: 'order-alert', orderId: tag ? tag.replace(/^order-/, '') : null }) } catch { /* a closed tab needs nothing */ }
     }
     await self.registration.showNotification(title, { ...options, silent: !ringHere })
+  })())
+})
+
+/* The push service can hand a phone a new endpoint on its own, without the page ever
+   running: a browser update, a token rotation, a long silence. When that happens the row
+   the server has is the old endpoint, and an alert sent to it is accepted by the push
+   service and never shown — which is exactly how an order rings silently. Re-subscribe
+   here, so the next console load finds a live subscription and saves it again. */
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const key = self.registration.pushManager && VAPID_PUBLIC_KEY
+  event.waitUntil((async () => {
+    try {
+      if (!key) return
+      await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: VAPID_PUBLIC_KEY,
+      })
+    } catch {
+      /* the page re-subscribes on its next load anyway */
+    }
   })())
 })
 

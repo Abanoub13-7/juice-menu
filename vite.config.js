@@ -20,7 +20,7 @@ function stampServiceWorker() {
             var match = html.match(/assets\/index-([\w-]+)\.js/);
             var build = match ? match[1] : "t".concat(Date.now());
             var swPath = join(dist, 'sw.js');
-            writeFileSync(swPath, readFileSync(swPath, 'utf8').split('__BUILD_ID__').join(build));
+            writeFileSync(swPath, readFileSync(swPath, 'utf8').split('__BUILD_ID__').join(build).split('__VAPID_PUBLIC_KEY__').join('BIj97_WO2Oh_4cfvOllbORTVnUCJ078gw27mL93pzJ0ATGFWHNWjLUd3VzhEJH8uVn0MOVWPx-EwILSfuO0Hh5o'));
         },
     };
 }
