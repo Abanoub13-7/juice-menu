@@ -137,8 +137,10 @@ export default async function handler(req: any, res: any) {
       addressdetails: '1',
     })
     if (viewbox) {
+      // A bias, not a fence. The page sends the box around the shop so nearby streets
+      // rank first, but a guest typing the name of a district ten minutes away still
+      // has to find it: bounding the search to the map hid those entirely.
       params.set('viewbox', viewbox)
-      params.set('bounded', '1')
     }
     const rows = (await upstream('autocomplete', params)) as any[]
     const body = (Array.isArray(rows) ? rows : []).slice(0, 5).map((row) => ({
