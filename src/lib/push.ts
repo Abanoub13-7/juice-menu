@@ -182,6 +182,11 @@ async function readPushState(): Promise<PushState> {
   if (!supported()) return needsHomeScreenInstall() ? 'ios-install' : 'unsupported'
   if (needsHomeScreenInstall()) return 'ios-install'
   if (Notification.permission === 'denied') return 'denied'
+  // Not 'granted' means Chrome will drop every push on the floor, silently, while the
+  // browser still hands out a subscription and the row still looks healthy. Clearing a
+  // site's data puts it back to 'default', which is exactly how a phone ends up
+  // registered and never ringing. Say off, so the bell asks again.
+  if (Notification.permission !== 'granted') return 'off'
   if (!supabase) return 'off'
 
   let subscription: PushSubscription | null = null
