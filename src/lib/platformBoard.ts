@@ -127,8 +127,11 @@ export function cairoTime(iso: string): string {
   })
 }
 
+/** The weekday as he says it, short enough to sit under a dot at phone width. */
+const SHORT_DAYS = ['حد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت']
+
 export function shortDay(day: string): string {
-  return new Date(`${day}T00:00:00`).toLocaleDateString('ar-EG', { weekday: 'short' })
+  return SHORT_DAYS[new Date(`${day}T00:00:00`).getDay()] ?? ''
 }
 
 /** "النهارده 10:50" / "امبارح" / "من 5 أيام" — how long the shop has been quiet. */
