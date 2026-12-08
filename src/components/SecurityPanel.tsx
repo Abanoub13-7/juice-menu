@@ -26,7 +26,7 @@ function ago(iso: string): string {
   return `من ${count(days)} يوم`
 }
 
-const field = 'w-full rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-[13px] text-[#eef6ea] outline-none placeholder:text-[#7e9184] focus:border-[#8ee035]/60'
+const field = 'w-full rounded-xl border border-[#e5ded1] bg-[#fbfaf6] px-3 py-2 text-[13px] text-[#20352a] outline-none placeholder:text-[#8a988c] focus:border-[#2f805e]'
 
 /**
  * The platform page's security panel: what the hourly scan found, the ceiling on
@@ -137,7 +137,7 @@ export default function SecurityPanel() {
       </div>
 
       {alerts.length === 0 ? (
-        <p className="rounded-2xl bg-[#0d2b18] px-3 py-3 text-[12px] leading-6 text-[#cfe3d3]">
+        <p className="rounded-2xl border border-[#e5ded1] bg-white px-3 py-3 text-[12px] leading-6 text-[#4a5b4f]">
           مفيش حاجة غريبة حصلت. الفحص بيشتغل كل ساعة لوحده، وبيقول هنا لو حصل حاجة زي محاولات دخول كتير، أو طلبات غريبة، أو حد بيجرّب يخمّن لينك سواق.
         </p>
       ) : (
@@ -158,11 +158,11 @@ export default function SecurityPanel() {
       )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl bg-[#0d2b18] p-3">
-          <p className="text-[12px] font-bold text-[#cfe3d3]">سقف طلبات الدليفري</p>
-          <p className="mt-1 text-[11px] leading-5 text-[#9fb8a8]">
+        <div className="rounded-2xl border border-[#e5ded1] bg-white p-3">
+          <p className="text-[12px] font-bold text-[#20352a]">سقف طلبات الدليفري</p>
+          <p className="mt-1 text-[11px] leading-5 text-[#4a5b4f]">
             أقصى عدد طلبات دليفري للمحل في الساعة. لو حد حاول يغرق المحل بطلبات، الباقي بيترفض برسالة للزبون.
-            آخر ساعة على المنصة: <span className="font-bold text-[#cfe3d3]">{count(cap?.last_hour ?? 0)}</span> طلب.
+            آخر ساعة على المنصة: <span className="font-bold text-[#20352a]">{count(cap?.last_hour ?? 0)}</span> طلب.
           </p>
           <div className="mt-2 flex items-center gap-2">
             <input
@@ -178,13 +178,13 @@ export default function SecurityPanel() {
             <button type="button" onClick={() => void saveCap()} disabled={busy} className="rounded-full px-3 py-1.5 text-[11px] font-extrabold disabled:opacity-40" style={{ background: LIME, color: '#07170f' }}>
               حفظ
             </button>
-            <span className="text-[10px] text-[#7e9184]">0 = مفتوح</span>
+            <span className="text-[10px] text-[#687268]">0 = مفتوح</span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#0d2b18] p-3">
-          <p className="text-[12px] font-bold text-[#cfe3d3]">التحقق قبل الطلب (كابتشا)</p>
-          <p className="mt-1 text-[11px] leading-5 text-[#9fb8a8]">
+        <div className="rounded-2xl border border-[#e5ded1] bg-white p-3">
+          <p className="text-[12px] font-bold text-[#20352a]">التحقق قبل الطلب (كابتشا)</p>
+          <p className="mt-1 text-[11px] leading-5 text-[#4a5b4f]">
             {captcha?.enabled
               ? 'شغالة: الزبون بيعدي تحقق سريع قبل ما يبعت طلب الدليفري.'
               : 'مقفولة. لما تحط مفتاحي Cloudflare Turnstile بتشتغل لوحدها، والطلب بيتقفل من غير تحقق.'}
@@ -215,14 +215,14 @@ export default function SecurityPanel() {
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-[#0d2b18] px-3 py-2.5">
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[#e5ded1] bg-white px-3 py-2.5">
         <div>
-          <p className="text-[12px] font-bold text-[#cfe3d3]">التحقق بخطوتين على حسابك</p>
-          <p className="mt-0.5 text-[11px] text-[#9fb8a8]">
+          <p className="text-[12px] font-bold text-[#20352a]">التحقق بخطوتين على حسابك</p>
+          <p className="mt-0.5 text-[11px] text-[#4a5b4f]">
             {twoStep === 'on' ? 'مفعّل: الدخول بيطلب كود من تطبيق المصادقة.' : 'مقفول. كلمة المرور لوحدها كفاية لحد دلوقتي.'}
           </p>
         </div>
-        <Link to="/account/security" className="shrink-0 rounded-full border border-[#8ee035]/40 px-3 py-1.5 text-[11px] font-bold text-[#8ee035]">
+        <Link to="/account/security" className="shrink-0 rounded-full border border-[#2f805e]/40 px-3 py-1.5 text-[11px] font-bold text-[#2f805e]">
           {twoStep === 'on' ? 'إدارة' : 'فعّلها'}
         </Link>
       </div>
