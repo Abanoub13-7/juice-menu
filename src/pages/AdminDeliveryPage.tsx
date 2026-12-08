@@ -436,7 +436,7 @@ export default function AdminDeliveryPage() {
           )}
         </Card>
 
-        <Card title="مواعيد التوصيل" hint="كل يوم له موعده، والجمعة لوحدها زي باقي الأيام.">
+        <Card title="مواعيد التوصيل" hint="كل يوم له موعده، وكل يوم تقدر تقفله لوحده.">
           <div className="flex flex-col gap-1.5">
             {WEEK_ORDER.map((day) => {
               const row = hours[String(day)] ?? { open: DEFAULT_OPEN, close: DEFAULT_CLOSE }
@@ -604,7 +604,7 @@ export default function AdminDeliveryPage() {
       </main>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-[#07170f]/95 px-3 py-2.5 backdrop-blur sm:px-6">
-        <div className="mx-auto flex max-w-3xl items-center gap-2">
+        <div className="mx-auto flex max-w-3xl lg:max-w-5xl items-center gap-2">
           <button
             type="button"
             onClick={() => void handleSave()}

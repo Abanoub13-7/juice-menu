@@ -22,6 +22,34 @@ export function count(value: number) {
   return Number(value).toLocaleString('en-US')
 }
 
+/** Arabic counts in threes: one and two have their own words, three to ten take the
+ *  plural, and from eleven the noun goes back to the singular. "16 طلبات" is the kind
+ *  of sentence that makes a screen read as translated instead of written. */
+export function counted(value: number, one: string, two: string, few: string, many: string) {
+  const n = Math.abs(value)
+  const rest = n % 100
+  if (n === 1) return one
+  if (n === 2) return two
+  if (rest >= 3 && rest <= 10) return `${count(n)} ${few}`
+  return `${count(n)} ${many}`
+}
+
+/** One sentence for an arrival, because the sentence changes shape with the number. */
+export function newOrdersPhrase(value: number) {
+  if (value === 1) return 'وصل طلب جديد!'
+  if (value === 2) return 'وصل طلبين جديدين'
+  if (value >= 3 && value <= 10) return `وصلت ${count(value)} طلبات جديدة`
+  return `وصل ${count(value)} طلب جديد`
+}
+
+export function orderPhrase(value: number) {
+  return counted(value, 'طلب واحد', 'طلبين', 'طلبات', 'طلب')
+}
+
+export function tablePhrase(value: number) {
+  return counted(value, 'طاولة واحدة', 'طاولتين', 'طاولات', 'طاولة')
+}
+
 /** Counts up to the figure once, then follows it. Reduced motion shows it at once. */
 export function useCountUp(target: number, duration = 900) {
   const [shown, setShown] = useState(0)

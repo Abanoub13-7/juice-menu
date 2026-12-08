@@ -134,7 +134,7 @@ export default function LoginPage() {
         ) : (
           <>
             <p className="mt-4 text-center text-[11.5px] leading-5 text-[#687268]">
-              نسيت كلمة المرور؟ كلّم صاحب المنصة يعملك واحدة جديدة.
+              نسيت كلمة المرور؟ كلّم صاحب المحل أو مسؤول المنصة يعملك واحدة جديدة.
             </p>
             <p className="mt-2 text-center text-[11.5px]">
               <Link to="/account/password" className="font-bold text-[#2f805e]">تغيير كلمة المرور</Link>

@@ -86,7 +86,7 @@ export default function Header({
         <MapPin className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
         {/* The address follows the language like the name does: the English line when the shop
             has one and the menu is in English, the Arabic one otherwise. */}
-        <span className="min-w-0 flex-1 truncate">{pick(storeConfig.addressEn, storeConfig.address)}</span>
+        <span className="min-w-0 flex-1 leading-snug line-clamp-2">{pick(storeConfig.addressEn, storeConfig.address)}</span>
         {tableNumber ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-94b px-2 py-0.5 text-[10px] font-extrabold text-brand-strong">
             <Utensils className="h-3 w-3" aria-hidden="true" />

@@ -55,7 +55,8 @@ export default function StoreLocation() {
           />
         )}
       </div>
-      <div className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+        <p className="text-[11px] text-muted-35">© OpenStreetMap</p>
         <a href={storeConfig.location.mapUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-on-accent transition-colors hover:bg-accent-67 sm:w-auto">
           <ExternalLink className="h-4 w-4" aria-hidden="true" /> {t('openLocationInMaps')}
         </a>

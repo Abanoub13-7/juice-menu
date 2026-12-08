@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { tablePhrase } from './console'
 
 /**
  * The last step before a lower table count removes tables.
@@ -34,7 +35,7 @@ export default function TableCountDialog({
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="table-count-title" className="font-display text-lg font-bold text-ink">
-            تقليل العدد لـ {count} طاولة؟
+            تقليل العدد لـ {tablePhrase(count)}؟
           </h2>
           <button
             type="button"

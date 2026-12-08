@@ -63,6 +63,12 @@ export default function TurnstileWidget({
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const [failed, setFailed] = useState(false)
+  // Cloudflare's box can open in its own failure state and never answer: no token, no
+  // error of ours, and a guest left with a disabled button and nothing to press. A
+  // second clock, and a button that draws the box again, are the difference between a
+  // lost order and one more try.
+  const [stuck, setStuck] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const token = useRef(onToken)
   token.current = onToken
 
@@ -70,8 +76,11 @@ export default function TurnstileWidget({
     if (!siteKey) return
     let widgetId: string | null = null
     let gone = false
+    let answered = false
     setFailed(false)
+    setStuck(false)
     token.current(null)
+    const patience = window.setTimeout(() => { if (!gone && !answered) setStuck(true) }, 9000)
 
     loadScript()
       .then(() => {
@@ -82,10 +91,14 @@ export default function TurnstileWidget({
           sitekey: siteKey,
           language: 'ar',
           theme: 'light',
-          callback: (value: string) => token.current(value),
+          callback: (value: string) => { answered = true; setStuck(false); token.current(value) },
           'expired-callback': () => token.current(null),
           'error-callback': () => {
+            answered = true
             token.current(null)
+            setStuck(true)
+            // true stops Cloudflare from drawing its own error card over the box: the
+            // guest gets one sentence and one button instead of a dead widget.
             return true
           },
         })
@@ -96,6 +109,7 @@ export default function TurnstileWidget({
 
     return () => {
       gone = true
+      window.clearTimeout(patience)
       const ts = (window as TurnstileWindow).turnstile
       if (ts && widgetId) {
         try {
@@ -105,17 +119,26 @@ export default function TurnstileWidget({
         }
       }
     }
-  }, [siteKey, nonce])
+  }, [siteKey, nonce, attempt])
 
   if (!siteKey) return null
 
   return (
     <div className="mt-3">
       <div ref={box} className="min-h-[65px]" />
-      {failed && (
-        <p className="mt-1 text-[11.5px] leading-5 text-[#9b2c2c]">
-          التحقق مش راضي يحمّل. حدّث الصفحة، ولو فضل كده كلّم المحل واطلب على التليفون.
-        </p>
+      {(failed || stuck) && (
+        <div className="mt-1 rounded-lg bg-[#9b2c2c]/8 px-2.5 py-2">
+          <p className="text-[11.5px] leading-5 text-[#9b2c2c]">
+            التحقق مش راضي يظهر. دوس الزرار ده، ولو فضل كده كلّم المحل واطلب على التليفون.
+          </p>
+          <button
+            type="button"
+            onClick={() => { setFailed(false); setStuck(false); setAttempt((value) => value + 1) }}
+            className="mt-1.5 h-8 rounded-lg bg-[#9b2c2c] px-3 text-[12px] font-extrabold text-white active:scale-95"
+          >
+            جرّب التحقق تاني
+          </button>
+        </div>
       )}
     </div>
   )

@@ -40,7 +40,7 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
     >
       <div
         ref={containerRef}
-        className="no-scrollbar mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 py-3 [mask-image:linear-gradient(to_right,transparent,black_38px,black_calc(100%-38px),transparent)] sm:px-6 sm:[mask-image:none]"
+        className="no-scrollbar mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 py-3 [mask-image:linear-gradient(to_right,transparent,black_38px,black_calc(100%-38px),transparent)] sm:px-6 sm:[mask-image:none] md:flex-wrap md:overflow-visible"
       >
         {categories.map((cat) => {
           const isActive = cat.id === activeId

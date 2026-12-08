@@ -45,7 +45,7 @@ import DeleteShopDialog from '../components/DeleteShopDialog'
 import QrPosterEditor from '../components/QrPosterEditor'
 import ShopDetailsForm from '../components/ShopDetailsForm'
 import ShopThemePanel from '../components/ShopThemePanel'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, LIME, Num, ORANGE, PANEL, count, money } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, LIME, Num, ORANGE, PANEL, count, money, tablePhrase } from '../components/console'
 
 function cairoDayOf(iso: string) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -166,7 +166,7 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
       setDefaultLimit(false)
       setLimitInput(String(result.limit))
       setCurrent(result.count)
-      setNote(`تم حفظ الحد الأقصى: ${count(result.limit)} طاولة`)
+      setNote(`تم حفظ الحد الأقصى: ${tablePhrase(result.limit)}`)
     } catch (err) {
       setProblem(err instanceof TableError ? err.userMessage : 'تعذر حفظ الحد الأقصى')
     } finally {
@@ -181,7 +181,7 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
           الطاولات الحالية: {current === null ? '...' : count(current)}
         </p>
         <span className="text-[10.5px] text-[#9fb8a8]">
-          الحد الأقصى الحالي: {limit === null ? 'مش محدد' : `${count(limit)} طاولة${defaultLimit ? ' (افتراضي)' : ''}`}
+          الحد الأقصى الحالي: {limit === null ? 'مش محدد' : `${tablePhrase(limit)}${defaultLimit ? ' (افتراضي)' : ''}`}
         </span>
       </div>
       <div className="mt-2 flex items-stretch gap-2">

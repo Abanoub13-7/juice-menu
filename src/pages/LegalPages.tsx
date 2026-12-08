@@ -78,7 +78,7 @@ function LegalShell({ title, intro, current, operator, children }: { title: stri
   return (
     <div className="min-h-screen bg-paper text-ink">
       <header className="border-b border-line bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5">
+        <div className="mx-auto flex max-w-3xl lg:max-w-5xl items-center justify-between gap-3 px-4 py-3.5">
           <Link to="/" className="flex min-w-0 items-center gap-2">
             <img src="/platform-logo.png" alt="Juice Menu" className="h-8 w-8 rounded-lg object-contain" />
             <span className="min-w-0">
@@ -90,7 +90,7 @@ function LegalShell({ title, intro, current, operator, children }: { title: stri
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-14 pt-7">
+      <main className="mx-auto max-w-3xl lg:max-w-5xl px-4 pb-14 pt-7">
         <h1 className="font-display text-[22px] font-extrabold leading-9 text-brand-strong">{title}</h1>
         <p className="mb-6 mt-1.5 text-[13px] leading-7 text-muted">{intro}</p>
         {children}
@@ -238,8 +238,8 @@ export function PrivacyPage() {
         <p>دي الخدمات اللي المتصفح بيتصل بيها فعلًا، وكل واحدة وبيوصلها إيه:</p>
         <div className="space-y-2">
           <div className="rounded-2xl border border-line bg-white p-3.5">
-            <p className="text-[13px] font-bold text-ink">OpenStreetMap (Nominatim)</p>
-            <p className="mt-1">البحث عن عنوان أو تحويل موقع على الخريطة لعنوان. بيتبعت نص العنوان أو الإحداثيات اللي اختارها العميل، وبيرجع العنوان.</p>
+            <p className="text-[13px] font-bold text-ink">LocationIQ (خرائط OpenStreetMap)</p>
+            <p className="mt-1">البحث عن عنوان أو تحويل موقع على الخريطة لعنوان. بيتبعت نص العنوان اللي بيكتبه العميل أو الإحداثيات اللي بيختارها بنفسه على الخريطة، وبيرجع العنوان. اختيار المكان بالدبوس على الخريطة بديل شغّال لو رفض البحث.</p>
           </div>
           <div className="rounded-2xl border border-line bg-white p-3.5">
             <p className="text-[13px] font-bold text-ink">Google Maps</p>

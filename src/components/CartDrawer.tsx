@@ -10,6 +10,7 @@ import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { clearDeliveryDraft, readDeliveryDraft, writeDeliveryDraft } from '../lib/deliveryDraft'
 import TurnstileWidget from './TurnstileWidget'
 import { useLanguage } from '../lib/language'
+import { sizeLabelAr } from '../lib/sizes'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
 import { useOnline } from '../hooks/useOnline'
 
@@ -176,7 +177,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
       if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
       if (when === 'later' && !chosenSlot) return setError(L('اختار وقت للطلب', 'Pick a time for the order'))
-      if (captchaSiteKey && !captchaToken) return setError(L('استنى ثانية لحد ما التحقق يخلص', 'Wait for the quick check to finish'))
+      if (captchaSiteKey && !captchaToken) return setError(L('التحقق لسه ما خلصش. لو المربع مش ظاهر، دوس «جرّب التحقق تاني» اللي تحت المربع.', 'The check has not finished. If the box is not showing, tap "Try the check again" under it.'))
     }
 
     submitLock.current = true
@@ -256,7 +257,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               // stays as the fallback for a product that has since left the menu.
               const live = catalogNames.get(line.productId + '__' + line.sizeLabel)
               const name = pick(live?.nameEn, live?.name ?? line.productName)
-              const sizeText = lang === 'en' ? (sizeLabelsEn[line.sizeLabel] ?? line.sizeLabel) : line.sizeLabel
+              const sizeText = lang === 'en' ? (sizeLabelsEn[line.sizeLabel] ?? line.sizeLabel) : sizeLabelAr(line.sizeLabel)
               const addonName = (addon: { id: string; name: string }) => {
                 const current = availableAddons.find((item) => item.id === addon.id)
                 return pick(current?.nameEn, current?.name ?? addon.name)
@@ -538,9 +539,15 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               )}
             </div>
 
-            {delivery?.estimate && (
-              <p className="text-[11.5px] font-bold text-muted">{L('وقت التوصيل التقريبي', 'Estimated delivery')}: {delivery.estimate}</p>
-            )}
+            {delivery?.estimate && (() => {
+              // The estimate is a sentence the shop wrote in Arabic. English gets the
+              // numbers out of it rather than an Arabic sentence in a Latin page.
+              if (lang !== 'en') return <p className="text-[11.5px] font-bold text-muted">{L('وقت التوصيل التقريبي', 'Estimated delivery')}: {delivery.estimate}</p>
+              const numbers = delivery.estimate.match(/\d+/g) ?? []
+              if (!numbers.length) return null
+              const span = numbers.length > 1 ? `${numbers[0]}–${numbers[1]}` : numbers[0]
+              return <p className="text-[11.5px] font-bold text-muted">Estimated delivery: {span} min</p>
+            })()}
           </div>
         )}
       </div>

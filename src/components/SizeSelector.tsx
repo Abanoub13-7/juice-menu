@@ -1,5 +1,6 @@
 import type { SizeOption } from '../types/menu'
 import { useLanguage } from '../lib/language'
+import { sizeLabelAr } from '../lib/sizes'
 
 interface SizeSelectorProps {
   sizes: SizeOption[]
@@ -32,7 +33,7 @@ export default function SizeSelector({ sizes, selectedLabel, onSelect }: SizeSel
             }
           >
             <span className={'text-[10px] font-semibold leading-none ' + (isSelected ? 'text-on-brand/80' : 'text-accent-ink-42')}>
-              {lang === 'en' ? (s.labelEn ?? s.label) : s.label}
+              {lang === 'en' ? (s.labelEn ?? s.label) : sizeLabelAr(s.label)}
             </span>
             <span className="mt-0.5 text-[13px] font-extrabold leading-tight">{s.price}</span>
           </button>

@@ -235,7 +235,10 @@ export default function ShopSubscriptionPage() {
   const pending = overview?.pending ?? null
   const chosenPlan = plans.find((entry) => entry.code === chosen) ?? null
   const chosenAction = chosenPlan?.action ?? 'new'
-  const statusText = status === 'active' ? 'نشط' : status === 'expired' ? 'منتهي' : 'موقوف'
+  // A shop with no plan on record is not "active": saying both at once is how the page
+  // ended up reading «نشط» over «مفيش باقة مسجّلة». One true sentence wins.
+  const hasPlan = Boolean(plan)
+  const statusText = !hasPlan ? 'من غير باقة' : status === 'active' ? 'نشط' : status === 'expired' ? 'منتهي' : 'موقوف'
   const dueLine = (() => {
     if (!overview?.due_on) return 'مفيش استحقاق مسجّل لسه'
     if (status === 'suspended') return `آخر استحقاق ${dayMonth(overview.due_on)}`
@@ -250,13 +253,13 @@ export default function ShopSubscriptionPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role="owner" />
-      <div className="relative z-10 mx-auto w-full max-w-3xl pt-4 lg:max-w-4xl">
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl pt-4 lg:max-w-4xl">
         <PageHeader
           icon={<ReceiptText className="h-4 w-4" aria-hidden="true" />}
           title="الاشتراك"
           subtitle="الباقة اللي المحل شغال بيها، والباقات المتاحة، والرقم اللي بتحوّل عليه."
           badge={
-            <HeaderBadge tone={status === 'active' ? 'lime' : status === 'expired' ? 'orange' : 'quiet'}>{statusText}</HeaderBadge>
+            <HeaderBadge tone={!hasPlan ? 'quiet' : status === 'active' ? 'lime' : status === 'expired' ? 'orange' : 'quiet'}>{statusText}</HeaderBadge>
           }
         />
 
@@ -270,9 +273,11 @@ export default function ShopSubscriptionPage() {
         {/* the plan the shop is on, and when it ends */}
         <section
           className={`mb-3 rounded-[28px] border p-4 ${
-            status === 'active'
-              ? 'border-[#8ee035]/30 bg-[#8ee035]/[0.07]'
-              : 'border-[#ff9f1c]/40 bg-[#ff9f1c]/[0.08]'
+            !hasPlan
+              ? 'border-white/12 bg-white/[0.03]'
+              : status === 'active'
+                ? 'border-[#8ee035]/30 bg-[#8ee035]/[0.07]'
+                : 'border-[#ff9f1c]/40 bg-[#ff9f1c]/[0.08]'
           }`}
         >
           <div className="flex flex-wrap items-start justify-between gap-2">

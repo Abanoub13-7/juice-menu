@@ -308,7 +308,7 @@ export default function PlatformPage() {
       <ConsoleStyle />
       <ConsoleGlow />
 
-      <div className="relative mx-auto w-full max-w-3xl">
+      <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
         <header className="pf-rise mb-4 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/platform-logo.webp" alt="Juice Menu" className="h-12 w-12 shrink-0" />

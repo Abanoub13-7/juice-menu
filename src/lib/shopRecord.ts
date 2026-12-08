@@ -140,6 +140,17 @@ export async function loadShop(slug: string): Promise<ShopLookup> {
 }
 
 /** Builds the StoreConfig shape the info components already use, from the shop record. */
+/** A framed OpenStreetMap view around the shop's pin, or Google's search frame without one. */
+export function osmEmbed(latitude: number | null, longitude: number | null, mapQuery: string): string {
+  const lat = Number(latitude)
+  const lon = Number(longitude)
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) {
+    return `https://www.google.com/maps?q=${mapQuery}&output=embed`
+  }
+  const box = [lon - 0.006, lat - 0.003, lon + 0.006, lat + 0.003].map((n) => n.toFixed(4)).join('%2C')
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat.toFixed(5)}%2C${lon.toFixed(5)}`
+}
+
 export function shopToConfig(shop: Shop): StoreConfig {
   const isDefault = shop.id === DEFAULT_SHOP_ID
   const address = shop.address ?? ''
@@ -161,7 +172,10 @@ export function shopToConfig(shop: Shop): StoreConfig {
       latitude: shop.latitude ?? undefined,
       longitude: shop.longitude ?? undefined,
       mapUrl,
-      embedUrl: `https://www.google.com/maps?q=${mapQuery}&output=embed`,
+      // The shop's pin, drawn from its own coordinates. Google's `output=embed` frame is
+      // refused on most phones now, which is what left this card blank, so the frame comes
+      // from OpenStreetMap, which is meant to be embedded and needs no key.
+      embedUrl: osmEmbed(shop.latitude, shop.longitude, mapQuery),
     },
     branches: [{ name: shop.name_ar, nameEn: shop.name_en, address, addressEn: shop.address_en?.trim() || undefined, phone, mapUrl }],
     social: isDefault ? storeConfig.social : undefined,

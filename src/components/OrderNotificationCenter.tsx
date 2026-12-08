@@ -4,11 +4,15 @@ import { listOrders, subscribeToOrderFeed } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
 import { alertSoundOn, alertSoundRunning, onAlertSoundChange, playAlertChime, unlockAlertSound } from '../lib/alertSound'
+import { newOrdersPhrase } from './console'
 
 type Props = { orders?: OrderWithItems[] }
 type Notice = { id: string; code: string; createdAt: string; total: number; table: number | null; count?: number }
 
 const SEEN_ORDERS_KEY = 'juice-menu-seen-order-ids'
+
+/** How recent an order has to be to count as an arrival worth a card and a chime. */
+const ARRIVAL_WINDOW_MS = 15 * 60 * 1000
 
 function readSeenOrderIds(): Set<string> {
   try { return new Set(JSON.parse(scopedGet(SEEN_ORDERS_KEY) || '[]') as string[]) } catch { return new Set() }
@@ -217,9 +221,23 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       knownIds.current = saved
     }
 
-    const freshOrders = orders
-      .filter((order) => !knownIds.current?.has(order.id))
+    // An arrival is an order that just happened. Anything older that this phone has no
+    // record of is a backlog, not news: after the site's data was cleared the board
+    // announced sixteen orders from the day before as if they had just come in. They
+    // are added to the known list below and never raised.
+    const arrivalCutoff = Date.now() - ARRIVAL_WINDOW_MS
+    const unseen = orders.filter((order) => !knownIds.current?.has(order.id))
+    const freshOrders = unseen
+      .filter((order) => new Date(order.created_at).getTime() >= arrivalCutoff)
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    if (unseen.length && !freshOrders.length) {
+      // Quietly take the backlog into the known list so it stops being "unseen".
+      const nextKnown = new Set(knownIds.current)
+      unseen.forEach((order) => nextKnown.add(order.id))
+      knownIds.current = nextKnown
+      saveSeenOrderIds(nextKnown)
+      return
+    }
     if (!freshOrders.length) return
 
     const nextKnown = new Set(knownIds.current)
@@ -402,7 +420,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-display text-base font-extrabold">{notice.count && notice.count > 1 ? `وصلت ${notice.count} طلبات جديدة` : 'وصل طلب جديد!'}</p>
+                    <p className="font-display text-base font-extrabold">{newOrdersPhrase(notice.count && notice.count > 1 ? notice.count : 1)}</p>
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">{notice.count && notice.count > 1 ? 'دفعة واحدة' : 'طلب جديد'}</span>
                   </div>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-36">
@@ -412,7 +430,11 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
                     ) : null}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-43b">
-                    <span>{new Date(notice.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>{new Date(notice.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(notice.createdAt).toDateString() !== new Date().toDateString()
+                        ? ` · ${new Date(notice.createdAt).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}`
+                        : ''}
+                    </span>
                     <span className="font-bold text-brand-17">{notice.total} ج.م</span>
                   </div>
                 </div>

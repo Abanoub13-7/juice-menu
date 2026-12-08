@@ -84,23 +84,24 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('searchPlaceholder')}
-          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-muted-64 outline-none text-[16px] md:text-[15px]"
+          className="min-w-0 flex-1 appearance-none bg-transparent text-ink placeholder:text-muted-64 outline-none text-[16px] md:text-[15px] [&::-webkit-search-cancel-button]:hidden"
         />
+        {/* Two round X buttons side by side read as one control twice. Clearing the
+            words is a different job from closing the search, so it says so in words. */}
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
-            aria-label={t('searchClear')}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-43 hover:bg-paper-92 active:scale-95"
+            className="me-1 shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold text-muted-43 hover:bg-paper-92 active:scale-95"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            {t('searchClear')}
           </button>
         )}
         <button
           type="button"
           onClick={onClose}
           aria-label={t('searchClose')}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-43 hover:bg-paper-92 active:scale-95"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-s border-line ps-2 text-muted-43 hover:bg-paper-92 active:scale-95"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -117,15 +118,21 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
 
         {results.length > 0 && (
           <div className="flex flex-col gap-2 pb-6">
-            {results.map(({ product, categoryName, categoryNameEn, subcategoryName, subcategoryNameEn }) => (
-              <div key={product.id}>
-                <p className="text-[11px] text-accent-ink font-semibold mb-1">
-                  {pick(categoryNameEn, categoryName)}
-                  {subcategoryName ? ` · ${pick(subcategoryNameEn, subcategoryName)}` : ''}
-                </p>
-                <ProductCard product={product} />
-              </div>
-            ))}
+            {results.map(({ product, categoryName, categoryNameEn }, index) => {
+              const label = pick(categoryNameEn, categoryName)
+              const previous = results[index - 1]
+              const previousLabel = previous ? pick(previous.categoryNameEn, previous.categoryName) : null
+              // One heading per run of results from the same menu section. The section name
+              // over every card was the same sentence repeated down the page.
+              return (
+                <div key={product.id}>
+                  {label !== previousLabel && (
+                    <p className="mt-2 text-[11px] font-semibold text-accent-ink">{label}</p>
+                  )}
+                  <ProductCard product={product} />
+                </div>
+              )
+            })}
           </div>
         )}
       </div>

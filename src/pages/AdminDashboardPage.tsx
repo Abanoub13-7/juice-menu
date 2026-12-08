@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Banknote, ChevronLeft, ClipboardList, Clock, LayoutDashboard, ReceiptText, TrendingUp, Users } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, orderPhrase } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
@@ -284,10 +284,10 @@ export default function AdminDashboardPage() {
             {/* Today in four numbers: what he opens the phone for. The two that open
                 the day report say so; the two that are read-only look read-only. */}
             <div className="mt-1.5 grid grid-cols-2 gap-2.5">
-              <Stat to={p('admin/day')} icon={<ReceiptText className="h-4 w-4" />} label="طلبات النهارده" value={count(summary.orders)} note={`${count(summary.completed)} مكتمل · ${count(summary.live)} شغّال`} />
-              <Stat to={p('admin/day')} icon={<Banknote className="h-4 w-4" />} label="إيراد النهارده" value={money(summary.revenue)} note={`${count(summary.completed)} طلب مكتمل · متوسط ${money(summary.average)}`} />
-              <Stat icon={<Users className="h-4 w-4" />} label="طاولات مفتوحة" value={count(openTables.length)} note={openTables.length ? `فيها ${count(openTables.reduce((sum, table) => sum + table.orders_count, 0))} طلب` : 'مفيش حد قاعد دلوقتي'} />
-              <Stat icon={<TrendingUp className="h-4 w-4" />} label="آخر ٧ أيام" value={money(week.revenue)} note={`${count(week.orders)} طلب`} />
+              <Stat to={p('admin/day')} icon={<ReceiptText className="h-4 w-4" />} label="طلبات النهارده" value={count(summary.orders)} note={`مكتمل ${count(summary.completed)} · شغّال ${count(summary.live)}`} />
+              <Stat to={p('admin/day')} icon={<Banknote className="h-4 w-4" />} label="إيراد النهارده" value={money(summary.revenue)} note={`مكتمل ${count(summary.completed)} · متوسط ${money(summary.average)}`} />
+              <Stat icon={<Users className="h-4 w-4" />} label="طاولات مفتوحة" value={count(openTables.length)} note={openTables.length ? `فيها ${orderPhrase(openTables.reduce((sum, table) => sum + table.orders_count, 0))}` : 'مفيش حد قاعد دلوقتي'} />
+              <Stat icon={<TrendingUp className="h-4 w-4" />} label="آخر ٧ أيام" value={money(week.revenue)} note={orderPhrase(week.orders)} />
             </div>
 
             {/* Where today's orders stand, and where they came from, in one strip. */}

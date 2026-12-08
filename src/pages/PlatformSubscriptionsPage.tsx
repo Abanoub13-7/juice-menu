@@ -352,7 +352,7 @@ export default function PlatformSubscriptionsPage() {
       <ConsoleStyle />
       <ConsoleGlow />
 
-      <div className="relative mx-auto w-full max-w-3xl">
+      <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
         <div className="pf-rise mb-3 flex items-center justify-between gap-3">
           <Link to="/platform" className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#8ee035]">
             <ArrowLeft className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />

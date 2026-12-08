@@ -88,7 +88,7 @@ export default function ChangePasswordPage() {
       <form onSubmit={stage === 'code' ? handleCode : handleSubmit} className="mx-auto w-full max-w-sm">
         <h1 className="font-display text-2xl font-bold">كلمة المرور</h1>
         <p className="mt-1 text-sm text-[#687268]">
-          {stage === 'code' ? 'خطوة أخيرة: الكود من تطبيق المصادقة.' : 'غيّر كلمة المرور اللي جاتلك من صاحب المنصة.'}
+          {stage === 'code' ? 'خطوة أخيرة: الكود من تطبيق المصادقة.' : 'غيّر كلمة المرور اللي جاتلك من مسؤول الحساب.'}
         </p>
 
         {done && <p className="mt-4 rounded-xl bg-[#eef5f1] px-4 py-3 text-sm text-[#2f805e]">اتغيّرت. استخدم كلمة المرور الجديدة في الدخول الجاي، وأي جهاز تاني عليه الحساب اتقفل.</p>}
