@@ -16,8 +16,8 @@ export class TableError extends Error {
   /** Arabic message safe to show to staff or to a guest. */
   userMessage: string
   /** Set when the refusal has its own line in the interface. */
-  code?: 'table-closed' | 'table-limit'
-  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed' | 'table-limit') {
+  code?: 'table-closed' | 'table-limit' | 'table-delete'
+  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed' | 'table-limit' | 'table-delete') {
     super(technicalMessage ?? userMessage)
     this.userMessage = userMessage
     this.code = code
@@ -58,12 +58,21 @@ export async function listTables(shopId = getActiveShopId()): Promise<ShopTable[
 
 /** Sets how many tables the shop has. Tables above the count are removed, except
  *  the ones with guests sitting at them right now. Staff only. */
-export async function setTableCount(count: number, shopId = getActiveShopId()): Promise<{ count: number; removed: number }> {
-  const { data, error } = await requireClient().rpc('admin_set_table_count', { p_shop_id: shopId, p_count: count })
+export async function setTableCount(count: number, shopId = getActiveShopId(), confirmDelete: number[] = []): Promise<{ count: number; removed: number }> {
+  const { data, error } = await requireClient().rpc('admin_set_table_count', {
+    p_shop_id: shopId,
+    p_count: count,
+    // The tables the owner was shown and said yes to. The server removes exactly these
+    // and refuses the save when the set it would remove is anything else.
+    p_confirm_delete: confirmDelete,
+  })
   if (error) {
     // The platform's ceiling: say the number instead of a generic refusal.
     const refused = /table_limit:(\d+)/.exec(error.message)
     if (refused) throw new TableError(`الحد الأقصى اللي حددته المنصة ${refused[1]} طاولات`, error.message, 'table-limit')
+    const unconfirmed = /table_delete_unconfirmed:(\d+)/.exec(error.message)
+    if (unconfirmed) throw new TableError(`العدد ده هيمسح ${unconfirmed[1]} طاولة. راجع الطاولات اللي هتتشال الأول`, error.message, 'table-delete')
+    if (/table_delete_mismatch/.test(error.message)) throw new TableError('الطاولات اتغيرت من وقت ما راجعت العدد. راجع العدد تاني', error.message, 'table-delete')
     throw new TableError('تعذر حفظ عدد الطاولات', error.message)
   }
   return data as { count: number; removed: number }

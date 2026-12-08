@@ -265,6 +265,11 @@
       "version": "20261208140000",
       "name": "table_count_preview",
       "md5": "f250621dbfbb582e45fc4b0426298f10"
+    },
+    {
+      "version": "20261208150000",
+      "name": "table_count_confirm_delete",
+      "md5": "ea19754dfa975d62f12564d9b123ce97"
     }
   ]
 }

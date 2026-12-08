@@ -139,32 +139,32 @@ export default function AdminTablesPage() {
         return
       }
     }
-    await saveCount(parsed)
+    await saveCount(parsed, [])
   }
 
-  async function saveCount(parsed: number) {
+  async function saveCount(parsed: number, remove: number[]) {
     setBusy(true)
     setError(null)
     setNotice(null)
-    // The count is a single number, so sending it twice lands the same number.
+    // A table count is never queued for replay: it can delete tables, and a save that
+    // lands an hour later would delete ones the owner was never shown.
     if (navigator.onLine === false) {
-      queue.add([{ kind: 'tableCount', count: parsed }])
-      setNotice(`عدد الطاولات (${parsed}) اتحفظ على التليفون — هيتطبق لوحده أول ما الشبكة ترجع`)
+      setError('محتاج نت عشان تحفظ عدد الطاولات. جرّب تاني وأنت متصل.')
       setBusy(false)
       return
     }
     try {
-      const result = await setTableCount(parsed, shop.id)
+      const result = await setTableCount(parsed, shop.id, remove)
       await refresh()
       setNotice(result.removed > 0 ? `تم حفظ ${result.count} طاولة، واتشال ${result.removed}` : `تم حفظ ${result.count} طاولة`)
     } catch (err) {
-      if (looksOffline(err)) {
-        queue.add([{ kind: 'tableCount', count: parsed }])
-        setNotice(`عدد الطاولات (${parsed}) اتحفظ على التليفون — هيتطبق لوحده أول ما الشبكة ترجع`)
-        setError(null)
-      } else {
-        setError(err instanceof TableError ? err.userMessage : 'تعذر حفظ عدد الطاولات')
-      }
+      setError(
+        looksOffline(err)
+          ? 'الشبكة قطعت قبل ما الحفظ يتم. جرّب تاني وأنت متصل.'
+          : err instanceof TableError
+            ? err.userMessage
+            : 'تعذر حفظ عدد الطاولات',
+      )
     } finally {
       setBusy(false)
     }
@@ -340,8 +340,9 @@ export default function AdminTablesPage() {
           onCancel={() => setCountConfirm(null)}
           onConfirm={() => {
             const target = countConfirm.count
+            const remove = countConfirm.remove
             setCountConfirm(null)
-            void saveCount(target)
+            void saveCount(target, remove)
           }}
         />
       )}

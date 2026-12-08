@@ -10,7 +10,6 @@ import {
 } from './catalog'
 import { saveProductAddons, setProductAddonsOff } from './addons'
 import { patchDeliverySettings, type DeliverySettings } from './delivery'
-import { setTableCount } from './tables'
 
 /**
  * The owner's changes, kept on the phone until the database takes them.
@@ -42,7 +41,6 @@ export type AdminOp =
   | { kind: 'addonsOff'; productId: string; on: boolean }
   | { kind: 'addons'; productId: string; payload: Record<string, string[]> }
   | { kind: 'deliveryField'; key: string; value: unknown }
-  | { kind: 'tableCount'; count: number }
 
 export interface QueuedOp {
   id: string
@@ -65,7 +63,6 @@ function identity(op: AdminOp): string {
   if (op.kind === 'price' || op.kind === 'sizeActive') return `${op.kind}:${op.productId}:${op.size}`
   if (op.kind === 'addons') return `addons:${op.productId}`
   if (op.kind === 'deliveryField') return `deliveryField:${op.key}`
-  if (op.kind === 'tableCount') return op.kind
   return `${op.kind}:${op.productId}`
 }
 
@@ -153,9 +150,6 @@ async function runOp(op: AdminOp): Promise<void> {
       return
     case 'deliveryField':
       await patchDeliverySettings({ [op.key]: op.value } as Partial<DeliverySettings>)
-      return
-    case 'tableCount':
-      await setTableCount(op.count)
       return
   }
 }
