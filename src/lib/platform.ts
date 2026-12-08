@@ -337,11 +337,15 @@ export function forgetBillingAnswer(shopId?: string): void {
   else billingAnswers.clear()
 }
 
+/**
+ * What a visitor's page may know about a shop's subscription: whether it is open and
+ * why it is not. The platform's internal note and the moment the status changed are
+ * not part of the answer any more - get_shop_state_by_slug stopped returning them, so
+ * typing another shop's id into the page tells a stranger nothing about its billing.
+ */
 export interface ShopSubscriptionSnapshot {
   shop_id: string
   subscription_status: SubscriptionStatus
-  subscription_changed_at: string | null
-  subscription_note: string | null
   is_active: boolean
 }
 

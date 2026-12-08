@@ -240,6 +240,11 @@
       "version": "20261207230000",
       "name": "subscription_proof_policies_fix",
       "md5": "41a7969c43744b18828e51922cf94248"
+    },
+    {
+      "version": "20261208100000",
+      "name": "security_audit_fixes",
+      "md5": "a6dd64f245fbf8a5c54d4c8d77e3c1e9"
     }
   ]
 }
