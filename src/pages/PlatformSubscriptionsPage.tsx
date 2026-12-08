@@ -1,0 +1,642 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  ArrowLeft,
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  CreditCard,
+  History,
+  Receipt,
+  RefreshCw,
+  Store,
+  Wallet,
+} from 'lucide-react'
+import ThemeToggle from '../components/ThemeToggle'
+import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
+import { getBaristaSession } from '../lib/baristaAuth'
+import { amIPlatformAdmin } from '../lib/staff'
+import { confirmPayment, rejectPayment, subscriptionProofUrl, PLAN_ACTION_LABEL } from '../lib/platform'
+import {
+  price,
+  REQUEST_STATUS_LABEL,
+  shopState,
+  stamp,
+  STATUS_LABEL,
+  subscriptionsBoard,
+  type DecidedRequest,
+  type ShopStateKey,
+  type SubPlan,
+  type SubRequest,
+  type SubShop,
+  type SubscriptionsBoardData,
+} from '../lib/platformSubscriptions'
+import { isSupabaseConfigured } from '../lib/supabase'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, Num, PANEL, count } from '../components/console'
+import { dayMonth, type Tone } from '../lib/platformBoard'
+
+/**
+ * /platform/subscriptions: every shop's subscription in one place.
+ *
+ * Where each shop stands, the requests waiting on him with the transfer confirmation
+ * that came with them, the requests already decided, the plans and what each one
+ * includes, and the last changes of state per shop. All of it from one call
+ * (public.platform_subscriptions_board), and all of it in the console's own language.
+ */
+
+const CHIP: Record<Tone, string> = {
+  lime: 'border-[#8ee035]/35 bg-[#8ee035]/12 text-[#b9ef7a]',
+  orange: 'border-[#ff9f1c]/40 bg-[#ff9f1c]/12 text-[#ffd7a1]',
+  red: 'border-[#ff6b6b]/40 bg-[#ff6b6b]/12 text-[#ffb4b4]',
+  quiet: 'border-white/15 bg-white/5 text-white/60',
+}
+
+function Chip({ tone = 'quiet', children }: { tone?: Tone; children: ReactNode }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${CHIP[tone]}`}>
+      {children}
+    </span>
+  )
+}
+
+function Section({
+  icon,
+  title,
+  meta,
+  delay = 0,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  meta?: ReactNode
+  delay?: number
+  children: ReactNode
+}) {
+  return (
+    <section className="pf-rise mb-4" style={{ animationDelay: `${delay}ms` }}>
+      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+        <h2 className="flex min-w-0 items-center gap-2 font-display text-[15px] font-bold text-white">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[#8ee035]">
+            {icon}
+          </span>
+          <span className="truncate">{title}</span>
+        </h2>
+        {meta && <span className="shrink-0 text-[11px] text-white/45">{meta}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Tile({ label, value, hint, tone = 'quiet' }: { label: string; value: number; hint: string; tone?: Tone }) {
+  const accent =
+    tone === 'orange'
+      ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10'
+      : tone === 'red'
+        ? 'border-[#ff6b6b]/35 bg-[#ff6b6b]/10'
+        : 'border-white/10 bg-white/[0.045]'
+  return (
+    <div className={`rounded-2xl border p-3 ${accent}`}>
+      <p className="text-[11px] leading-4 text-white/50">{label}</p>
+      <p className="mt-1 font-display text-[26px] font-extrabold leading-none text-white">
+        <Num value={value} format={count} />
+      </p>
+      <p className="mt-1.5 text-[10.5px] leading-4 text-white/40">{hint}</p>
+    </div>
+  )
+}
+
+const FILTERS: { key: ShopStateKey | 'all' | 'needs'; label: string }[] = [
+  { key: 'all', label: 'الكل' },
+  { key: 'needs', label: 'محتاج إجراء' },
+  { key: 'due', label: 'قرب يستحق' },
+  { key: 'late', label: 'متأخر' },
+  { key: 'expired', label: 'منتهي' },
+  { key: 'suspended', label: 'موقوف' },
+  { key: 'active', label: 'نشط' },
+]
+
+/** One shop, with its own history folded inside it so a long list stays short. */
+function ShopRow({ shop, windowDays }: { shop: SubShop; windowDays: number }) {
+  const state = shopState(shop, windowDays)
+  return (
+    <details className="group border-b border-white/10 last:border-b-0">
+      <summary className="flex cursor-pointer items-center gap-2.5 px-3.5 py-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10">
+          {shop.logo_url ? (
+            <img src={shop.logo_url} alt="" className="h-full w-full object-contain" />
+          ) : (
+            <Store className="h-4 w-4 text-white/40" aria-hidden="true" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13.5px] font-bold text-white">{shop.name_ar}</p>
+          <p className="truncate text-[11px] text-white/45">
+            {shop.plan_name_ar ?? 'من غير باقة متسجلة'} · {state.note}
+          </p>
+        </div>
+        {shop.pending_payment_id !== null && <Chip tone="orange">دفعة مستنية</Chip>}
+        <Chip tone={state.tone}>{state.text}</Chip>
+        <ChevronDown className="h-4 w-4 shrink-0 text-white/40 transition group-open:rotate-180" aria-hidden="true" />
+      </summary>
+
+      <div className="px-3.5 pb-3.5">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-white/60">
+            <span>
+              آخر دفعة:{' '}
+              <span className="font-bold text-white/85">
+                {shop.last_paid_on ? `${dayMonth(shop.last_paid_on)} · ${price(shop.last_amount_egp)} ج.م` : 'مفيش دفعة متسجلة'}
+              </span>
+            </span>
+            <span>
+              الاستحقاق:{' '}
+              <span className="font-bold text-white/85">
+                {shop.due_on ? dayMonth(shop.due_on) : 'مش متحدد'}
+              </span>
+            </span>
+            <span>
+              أيام السماح: <span className="font-bold text-white/85">{count(shop.grace_days)}</span>
+            </span>
+          </div>
+          {shop.pending_payment_id !== null && (
+            <p className="mt-1.5 text-[11.5px] font-bold text-[#ffd7a1]">
+              طلب مستني قرارك: {shop.pending_plan_name_ar ?? 'باقة'} · {price(shop.pending_amount_egp)} ج.م
+              {shop.pending_requested_at ? ` · اتبعت ${stamp(shop.pending_requested_at)}` : ''}
+            </p>
+          )}
+          {shop.note && <p className="mt-1.5 text-[11.5px] text-white/60">ملاحظتك: {shop.note}</p>}
+        </div>
+
+        <p className="mt-3 mb-1.5 flex items-center gap-1.5 px-0.5 text-[11px] font-bold text-white/45">
+          <History className="h-3.5 w-3.5" aria-hidden="true" />
+          اللي اتغير على الاشتراك
+        </p>
+        {shop.events.length === 0 ? (
+          <p className="px-0.5 text-[11.5px] text-white/45">مفيش أي تغيير متسجل على اشتراك المحل ده.</p>
+        ) : (
+          <ul className="space-y-2">
+            {shop.events.map((event, index) => (
+              <li key={`${event.changed_at}-${index}`} className="flex items-start gap-2">
+                <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#8ee035]/70" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-[12px] font-bold text-white/90">
+                    {STATUS_LABEL[event.status]}
+                    {event.previous_status ? (
+                      <span className="font-normal text-white/45"> · كان {STATUS_LABEL[event.previous_status]}</span>
+                    ) : null}
+                    {event.kind ? <span className="font-normal text-white/45"> · {PLAN_ACTION_LABEL[event.kind]}</span> : null}
+                  </p>
+                  <p className="text-[10.5px] text-white/40">
+                    {stamp(event.changed_at)}
+                    {event.amount_egp !== null ? ` · ${price(event.amount_egp)} ج.م` : ''}
+                    {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
+                    {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
+                  </p>
+                  {event.note && <p className="text-[11px] text-white/50">{event.note}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <Link
+          to={`/platform/shop/${shop.id}`}
+          className="mt-3 inline-flex items-center gap-1 text-[11.5px] font-bold text-[#8ee035]"
+        >
+          افتح صفحة المحل
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </div>
+    </details>
+  )
+}
+
+export default function PlatformSubscriptionsPage() {
+  const navigate = useNavigate()
+  const [loading, setLoading] = useState(true)
+  const [allowed, setAllowed] = useState(false)
+  const [board, setBoard] = useState<SubscriptionsBoardData | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [filter, setFilter] = useState<ShopStateKey | 'all' | 'needs'>('all')
+  const [proof, setProof] = useState<ProofToShow | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      setBoard(await subscriptionsBoard())
+      setError(null)
+    } catch {
+      setError('تعذر تحميل بيانات الاشتراكات')
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    async function check() {
+      if (!isSupabaseConfigured) {
+        setError('قاعدة البيانات مش متوصّلة حاليًا')
+        setLoading(false)
+        return
+      }
+      const session = await getBaristaSession()
+      if (!session) {
+        navigate('/login', { replace: true })
+        return
+      }
+      const admin = await amIPlatformAdmin().catch(() => false)
+      if (cancelled) return
+      setAllowed(admin)
+      if (admin) await load()
+      if (!cancelled) setLoading(false)
+    }
+    void check()
+    return () => {
+      cancelled = true
+    }
+  }, [load, navigate])
+
+  const windowDays = board?.renewal_window_days ?? 14
+  const shops = board?.shops ?? []
+
+  const withState = useMemo(
+    () => shops.map((shop) => ({ shop, state: shopState(shop, windowDays) })),
+    [shops, windowDays],
+  )
+
+  const counts = useMemo(() => {
+    const tally: Record<string, number> = { all: withState.length, needs: 0, active: 0, due: 0, late: 0, expired: 0, suspended: 0 }
+    for (const item of withState) {
+      tally[item.state.key] = (tally[item.state.key] ?? 0) + 1
+      if (item.state.needsOwner) tally.needs += 1
+    }
+    return tally
+  }, [withState])
+
+  const shown = withState.filter((item) => {
+    if (filter === 'all') return true
+    if (filter === 'needs') return item.state.needsOwner
+    return item.state.key === filter
+  })
+
+  async function openProof(path: string) {
+    try {
+      const url = await subscriptionProofUrl(path)
+      if (url) setProof({ url, pdf: path.toLowerCase().endsWith('.pdf') })
+    } catch {
+      setError('تعذر فتح إثبات التحويل')
+    }
+  }
+
+  async function confirm(request: SubRequest) {
+    setBusy(`pay-${request.payment_id}`)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await confirmPayment(request.payment_id)
+      setNotice(
+        `اتأكدت دفعة ${request.shop_name} · ${request.plan_name_ar ?? 'باقة'} · ${price(result.amount_egp)} ج.م · الاستحقاق الجاي ${dayMonth(result.due_on)}`,
+      )
+      await load()
+    } catch {
+      setError('تعذر تأكيد الدفعة')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function reject(request: SubRequest) {
+    const reason = window.prompt('سبب الرفض (اختياري)') ?? ''
+    setBusy(`pay-${request.payment_id}`)
+    setError(null)
+    setNotice(null)
+    try {
+      await rejectPayment(request.payment_id, reason || null)
+      setNotice(`طلب ${request.shop_name} اترفض.`)
+      await load()
+    } catch {
+      setError('تعذر رفض الطلب')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-sm text-[#9fb8a8]">جارِ التحميل...</div>
+    )
+  }
+
+  if (!allowed) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#07170f] px-6 text-center">
+        <p className="text-sm text-[#9fb8a8]">الصفحة دي لصاحب المنصة بس</p>
+        <Link to="/shops" className="text-sm font-bold text-[#8ee035]">كل المحلات</Link>
+      </div>
+    )
+  }
+
+  const totals = board?.totals
+  const requests = board?.requests ?? []
+  const decided = board?.decided ?? []
+  const plans = board?.plans ?? []
+
+  return (
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+      <ConsoleStyle />
+      <ConsoleGlow />
+
+      <div className="relative mx-auto w-full max-w-3xl">
+        <div className="pf-rise mb-3 flex items-center justify-between gap-3">
+          <Link to="/platform" className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#8ee035]">
+            <ArrowLeft className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
+            لوحة المنصة
+          </Link>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ThemeToggle className="h-9 w-9" />
+            <button
+              type="button"
+              onClick={() => void load()}
+              aria-label="تحديث"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <header className="pf-rise mb-4">
+          <h1 className="font-display text-[23px] font-extrabold leading-tight text-white">الاشتراكات</h1>
+          <p className="mt-1 max-w-[46ch] text-[12.5px] leading-6 text-white/50">
+            كل محل ووين واقف في اشتراكه، والطلبات المستنية قرارك، والباقات وشروطها، واللي اتغير على كل محل.
+          </p>
+        </header>
+
+        {error && (
+          <p className="mb-3 rounded-2xl border border-[#ff6b6b]/35 bg-[#ff6b6b]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#ffb4b4]">{error}</p>
+        )}
+        {notice && (
+          <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f09a]">{notice}</p>
+        )}
+
+        {/* The four numbers he opens the page for. */}
+        <div className="pf-rise mb-4 grid grid-cols-2 gap-2.5" style={{ animationDelay: '40ms' }}>
+          <Tile
+            label="محلات نشطة"
+            value={totals?.active ?? 0}
+            hint={`من ${count(totals?.shops ?? 0)} محل · ${count(totals?.no_due ?? 0)} من غير تاريخ استحقاق`}
+            tone="lime"
+          />
+          <Tile
+            label="قربت تستحق"
+            value={totals?.due_soon ?? 0}
+            hint={`في خلال ${count(windowDays)} يوم من النهارده`}
+            tone={(totals?.due_soon ?? 0) > 0 ? 'orange' : 'quiet'}
+          />
+          <Tile
+            label="محتاجة متابعة"
+            value={(totals?.late ?? 0) + (totals?.expired ?? 0) + (totals?.suspended ?? 0)}
+            hint={`${count(totals?.late ?? 0)} متأخر · ${count(totals?.expired ?? 0)} منتهي · ${count(totals?.suspended ?? 0)} موقوف`}
+            tone={(totals?.needs_owner ?? 0) > 0 ? 'orange' : 'quiet'}
+          />
+          <Tile
+            label="طلبات مستنية"
+            value={totals?.requests_pending ?? 0}
+            hint={requests.length > 0 ? 'مستنية قرارك تحت' : 'مفيش حاجة مستنية منك'}
+            tone={(totals?.requests_pending ?? 0) > 0 ? 'orange' : 'quiet'}
+          />
+        </div>
+
+        {/* The shops, filtered by where they stand. */}
+        <Section
+          icon={<Store className="h-4 w-4" aria-hidden="true" />}
+          title="حالة كل محل"
+          meta={`${count(shown.length)} من ${count(shops.length)}`}
+          delay={90}
+        >
+          <div className="mb-2 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            {FILTERS.map((item) => {
+              const active = filter === item.key
+              const value = counts[item.key] ?? 0
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setFilter(item.key)}
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-bold active:scale-95 ${
+                    active ? 'border-[#8ee035] bg-[#8ee035] text-[#07170f]' : 'border-white/15 bg-white/5 text-white/60'
+                  }`}
+                >
+                  {item.label} · {count(value)}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className={`${PANEL} !rounded-[20px] !p-0 overflow-hidden`}>
+            {shown.map((item) => (
+              <ShopRow key={item.shop.id} shop={item.shop} windowDays={windowDays} />
+            ))}
+            {shown.length === 0 && (
+              <p className="px-3.5 py-5 text-center text-[12.5px] text-white/45">
+                {shops.length === 0 ? 'لسه مفيش محلات على المنصة' : 'مفيش محل في الحالة دي'}
+              </p>
+            )}
+          </div>
+        </Section>
+
+        {/* What is waiting on him, with the transfer confirmation that came with it. */}
+        <Section
+          icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
+          title="طلبات مستنية قرارك"
+          meta={requests.length > 0 ? `${count(requests.length)} طلب` : undefined}
+          delay={140}
+        >
+          {requests.length === 0 ? (
+            <p className={`${PANEL} !rounded-[20px] text-[12px] leading-6 text-white/55`}>
+              مفيش طلبات مستنية. أول ما محل يبعت طلب تجديد أو تغيير باقة، هيظهر هنا بصوره التحويل وكل تفاصيله.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {requests.map((request) => (
+                <div key={request.payment_id} className="rounded-[20px] border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-bold text-white">{request.shop_name}</p>
+                      <p className="text-[11.5px] text-white/60">
+                        {request.kind ? `${PLAN_ACTION_LABEL[request.kind]} · ` : ''}
+                        {request.plan_name_ar ?? 'باقة'}
+                        {request.months ? ` · ${count(request.months)} شهر` : ''}
+                      </p>
+                    </div>
+                    <p className="shrink-0 font-display text-[17px] font-extrabold text-white">{price(request.amount_egp)} <span className="text-[11px] font-bold text-white/50">ج.م</span></p>
+                  </div>
+
+                  <div className="mt-2 space-y-0.5 text-[11px] leading-5 text-white/55">
+                    <p>اتبعت {stamp(request.requested_at)}{request.requested_by_email ? ` · ${request.requested_by_email}` : ''}</p>
+                    {request.method && <p>طريقة الدفع: {request.method}{request.reference ? ` · رقم العملية ${request.reference}` : ''}</p>}
+                    {request.period_end && (
+                      <p>
+                        المدة: من {dayMonth(request.period_start ?? request.requested_at.slice(0, 10))} لحد {dayMonth(request.period_end)}
+                        {request.carried_days ? ` · ${count(request.carried_days)} يوم مرحّلين` : ''}
+                      </p>
+                    )}
+                    {request.note && <p>ملاحظة المحل: {request.note}</p>}
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {request.proof_path ? (
+                      <button
+                        type="button"
+                        onClick={() => void openProof(request.proof_path as string)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1.5 text-[11px] font-bold text-white/80 active:scale-95"
+                      >
+                        <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                        شوف إثبات التحويل
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-white/35">
+                        <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                        مفيش إثبات تحويل مرفوع
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busy === `pay-${request.payment_id}`}
+                      onClick={() => void confirm(request)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#8ee035] px-3 py-1.5 text-[11px] font-extrabold text-[#07170f] disabled:opacity-40"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      تأكيد الدفعة
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy === `pay-${request.payment_id}`}
+                      onClick={() => void reject(request)}
+                      className="rounded-full border border-[#ff6b6b]/40 px-3 py-1.5 text-[11px] font-bold text-[#ffb4b4] disabled:opacity-40"
+                    >
+                      رفض
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+
+        {/* What was decided, so the list does not disappear without a trace. */}
+        <Section
+          icon={<ClipboardList className="h-4 w-4" aria-hidden="true" />}
+          title="آخر الطلبات اللي اتحسمت"
+          meta={decided.length > 0 ? `${count(decided.length)}` : undefined}
+          delay={190}
+        >
+          <div className={`${PANEL} !rounded-[20px] !p-0 overflow-hidden`}>
+            {decided.length === 0 && (
+              <p className="px-3.5 py-4 text-center text-[12px] text-white/45">مفيش طلبات اتحسمت لحد دلوقتي</p>
+            )}
+            {decided.map((request) => (
+              <DecidedRow key={request.payment_id} request={request} />
+            ))}
+          </div>
+        </Section>
+
+        {/* The plans themselves. Editing them stays on the billing page. */}
+        <Section
+          icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
+          title="الباقات وشروطها"
+          meta={<Link to="/platform/billing" className="text-[#8ee035]">تعديل الباقات</Link>}
+          delay={240}
+        >
+          <div className="space-y-2.5">
+            {plans.length === 0 && (
+              <p className={`${PANEL} !rounded-[20px] text-center text-[12px] text-white/45`}>مفيش باقات متسجلة</p>
+            )}
+            {plans.map((plan) => (
+              <PlanCard key={plan.code} plan={plan} />
+            ))}
+          </div>
+        </Section>
+
+        <div className="mb-2 mt-5 flex flex-wrap gap-2">
+          <Link
+            to="/platform/billing"
+            className="inline-flex items-center gap-2 rounded-full border border-[#8ee035]/50 px-5 py-3 text-sm font-extrabold text-[#c8f08a] active:scale-95"
+          >
+            <CreditCard className="h-4 w-4" aria-hidden="true" />
+            الباقات وأرقام الدفع
+          </Link>
+          <Link
+            to="/platform"
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/70 active:scale-95"
+          >
+            رجوع للوحة
+          </Link>
+        </div>
+      </div>
+
+      <ProofViewer open={proof} onClose={() => setProof(null)} />
+    </div>
+  )
+}
+
+function DecidedRow({ request }: { request: DecidedRequest }) {
+  const tone: Tone = request.status === 'confirmed' ? 'lime' : request.status === 'rejected' ? 'red' : 'quiet'
+  return (
+    <div className="flex items-center gap-2.5 border-b border-white/10 px-3.5 py-2.5 last:border-b-0">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[12.5px] font-bold text-white">{request.shop_name}</p>
+        <p className="truncate text-[10.5px] text-white/40">
+          {request.plan_name_ar ?? 'باقة'}
+          {request.kind ? ` · ${PLAN_ACTION_LABEL[request.kind]}` : ''}
+          {request.amount_egp !== null ? ` · ${price(request.amount_egp)} ج.م` : ''}
+          {` · ${stamp(request.decided_at ?? request.requested_at)}`}
+        </p>
+      </div>
+      <Chip tone={tone}>{REQUEST_STATUS_LABEL[request.status]}</Chip>
+    </div>
+  )
+}
+
+function PlanCard({ plan }: { plan: SubPlan }) {
+  const per = plan.months === 1 ? 'شهر' : plan.months === 12 ? 'سنة' : `${count(plan.months)} شهر`
+  const features = plan.features_ar ?? []
+  return (
+    <div className="rounded-[20px] border border-white/10 bg-white/[0.045] p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-[14px] font-bold text-white">{plan.name_ar}</p>
+          <p className="text-[11px] text-white/45">كل {per}</p>
+        </div>
+        <div className="shrink-0 text-left">
+          <p className="font-display text-[18px] font-extrabold leading-none text-white">
+            {price(plan.price_egp)} <span className="text-[11px] font-bold text-white/50">ج.م</span>
+          </p>
+          {plan.list_price_egp ? (
+            <p className="mt-0.5 text-[10.5px] text-white/35 line-through">{price(plan.list_price_egp)} ج.م</p>
+          ) : null}
+        </div>
+      </div>
+
+      {plan.offer_note_ar && <p className="mt-1.5 text-[11px] font-bold text-[#ffd7a1]">{plan.offer_note_ar}</p>}
+
+      {features.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {features.map((feature) => (
+            <li key={feature} className="flex items-start gap-1.5 text-[11.5px] leading-5 text-white/65">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8ee035]" aria-hidden="true" />
+              {feature}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        <Chip tone={plan.is_active ? 'lime' : 'quiet'}>{plan.is_active ? 'معروضة للمحلات' : 'مقفولة'}</Chip>
+        <Link to="/platform/billing" className="text-[11px] font-bold text-[#8ee035]">تعديل السعر والشروط</Link>
+      </div>
+    </div>
+  )
+}

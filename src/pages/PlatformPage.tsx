@@ -424,14 +424,14 @@ export default function PlatformPage() {
           </div>
         </Section>
 
-        {/* 4. Subscriptions, one line per shop. */}
+        {/* 4. Subscriptions, one line per shop. The block opens the subscriptions page. */}
         <Section
           icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
           title="الاشتراكات"
-          meta={<Link to="/platform/billing" className="text-[#8ee035]">الباقات والدفع</Link>}
+          meta={<span className="font-bold text-[#8ee035]">كل الاشتراكات</span>}
           delay={260}
         >
-          <div className={`${PANEL} !p-0 overflow-hidden`}>
+          <Link to="/platform/subscriptions" className={`${PANEL} block !p-0 overflow-hidden active:bg-white/[0.08]`}>
             {shops.map((shop) => {
               const sub = subscriptionLine(shop)
               return (
@@ -448,7 +448,11 @@ export default function PlatformPage() {
               )
             })}
             {shops.length === 0 && <p className="px-3.5 py-4 text-center text-[12.5px] text-white/45">مفيش محلات</p>}
-          </div>
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[11.5px] font-bold text-[#8ee035]">
+              <span>الطلبات والباقات وحالة كل محل</span>
+              <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            </div>
+          </Link>
         </Section>
 
         {/* 5. What needs fixing on each shop, and the security scan. */}

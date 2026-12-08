@@ -30,6 +30,7 @@ const AccountSecurityPage = lazy(() => import('./pages/AccountSecurityPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
 const PlatformShopPage = lazy(() => import('./pages/PlatformShopPage'))
 const PlatformBillingPage = lazy(() => import('./pages/PlatformBillingPage'))
+const PlatformSubscriptionsPage = lazy(() => import('./pages/PlatformSubscriptionsPage'))
 const ShopSubscriptionPage = lazy(() => import('./pages/ShopSubscriptionPage'))
 const DriverPage = lazy(() => import('./pages/DriverPage'))
 // The three public pages a shop owner (and a payment reviewer) opens once: kept out of
@@ -87,6 +88,7 @@ export default function App() {
           <Route path="/platform" element={<PlatformPage />} />
           <Route path="/platform/shop/:shopId" element={<PlatformShopPage />} />
           <Route path="/platform/billing" element={<PlatformBillingPage />} />
+          <Route path="/platform/subscriptions" element={<PlatformSubscriptionsPage />} />
 
           {/* Public pages: no login, and nothing from the database is needed to read them. */}
           <Route path="/terms" element={<TermsPage />} />
