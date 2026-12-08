@@ -145,7 +145,7 @@ export function osmEmbed(latitude: number | null, longitude: number | null, mapQ
   const lat = Number(latitude)
   const lon = Number(longitude)
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) {
-    return `https://www.google.com/maps?q=${mapQuery}&output=embed`
+    return `https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`
   }
   const box = [lon - 0.006, lat - 0.003, lon + 0.006, lat + 0.003].map((n) => n.toFixed(4)).join('%2C')
   return `https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat.toFixed(5)}%2C${lon.toFixed(5)}`
