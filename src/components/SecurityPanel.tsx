@@ -137,19 +137,19 @@ export default function SecurityPanel() {
       </div>
 
       {alerts.length === 0 ? (
-        <p className="rounded-2xl bg-black/20 px-3 py-3 text-[12px] leading-6 text-[#9fb8a8]">
+        <p className="rounded-2xl bg-[#0d2b18] px-3 py-3 text-[12px] leading-6 text-[#cfe3d3]">
           مفيش حاجة غريبة حصلت. الفحص بيشتغل كل ساعة لوحده، وبيقول هنا لو حصل حاجة زي محاولات دخول كتير، أو طلبات غريبة، أو حد بيجرّب يخمّن لينك سواق.
         </p>
       ) : (
         <ul className="space-y-2">
           {alerts.slice(0, 6).map((alert) => (
-            <li key={alert.id} className={`rounded-2xl border px-3 py-2.5 ${alert.seen ? 'border-white/10 bg-black/15' : 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10'}`}>
+            <li key={alert.id} className={`rounded-2xl border px-3 py-2.5 ${alert.seen ? 'border-[#d8e2d6] bg-white' : 'border-[#ff9f1c] bg-[#fff3e0]'}`}>
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: ORANGE }} aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="text-[12.5px] font-bold text-[#eef6ea]">{alert.title}</p>
-                  <p className="mt-0.5 text-[11.5px] leading-5 text-[#b9cdbf]">{alert.detail}</p>
-                  <p className="mt-1 text-[10px] text-[#7e9184]">{ago(alert.created_at)}</p>
+                  <p className="text-[12.5px] font-bold text-[#20352a]">{alert.title}</p>
+                  <p className="mt-0.5 text-[11.5px] leading-5 text-[#4a5b4f]">{alert.detail}</p>
+                  <p className="mt-1 text-[10px] text-[#687268]">{ago(alert.created_at)}</p>
                 </div>
               </div>
             </li>
@@ -158,7 +158,7 @@ export default function SecurityPanel() {
       )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl bg-black/20 p-3">
+        <div className="rounded-2xl bg-[#0d2b18] p-3">
           <p className="text-[12px] font-bold text-[#cfe3d3]">سقف طلبات الدليفري</p>
           <p className="mt-1 text-[11px] leading-5 text-[#9fb8a8]">
             أقصى عدد طلبات دليفري للمحل في الساعة. لو حد حاول يغرق المحل بطلبات، الباقي بيترفض برسالة للزبون.
@@ -182,7 +182,7 @@ export default function SecurityPanel() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-black/20 p-3">
+        <div className="rounded-2xl bg-[#0d2b18] p-3">
           <p className="text-[12px] font-bold text-[#cfe3d3]">التحقق قبل الطلب (كابتشا)</p>
           <p className="mt-1 text-[11px] leading-5 text-[#9fb8a8]">
             {captcha?.enabled
@@ -215,7 +215,7 @@ export default function SecurityPanel() {
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-black/20 px-3 py-2.5">
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-[#0d2b18] px-3 py-2.5">
         <div>
           <p className="text-[12px] font-bold text-[#cfe3d3]">التحقق بخطوتين على حسابك</p>
           <p className="mt-0.5 text-[11px] text-[#9fb8a8]">
