@@ -453,7 +453,16 @@ export default function DeliveryMapPicker({
             </button>
           ))}
           <p className="border-t border-line/60 px-2 py-1 text-[9.5px] leading-4 text-muted-55">
-            {say('نتايج البحث © مساهمو OpenStreetMap', 'Search results © OpenStreetMap contributors')}
+            {/* The free plan requires this exact attribution wherever suggestions appear,
+                so it stays in English even on the Arabic screens. */}
+            <a
+              href="https://locationiq.com"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="underline decoration-dotted underline-offset-2"
+            >
+              Search by LocationIQ.com
+            </a>
           </p>
         </div>
       )}
