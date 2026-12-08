@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowUpLeft, LogOut, Plus, RefreshCw } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
+import SecurityPanel from '../components/SecurityPanel'
 import { getBaristaSession, signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
@@ -324,6 +325,8 @@ export default function PlatformPage() {
             </div>
           </section>
         )}
+
+        <SecurityPanel />
 
         <section className="pf-rise mb-4" style={{ animationDelay: '180ms' }}>
           <div className="mb-3 flex items-baseline justify-between gap-3 px-1">

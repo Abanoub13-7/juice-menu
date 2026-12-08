@@ -187,13 +187,35 @@ export async function createShop(input: CreateShopInput): Promise<CreateShopResu
   return data as CreateShopResult
 }
 
-/** Change the signed-in account's own password. */
-export async function changeMyPassword(password: string): Promise<void> {
-  const { error } = await client().auth.updateUser({ password })
+/**
+ * Proves the person at the keyboard knows the password in use before anything is
+ * changed. The provider has no "confirm current password" of its own, so the page
+ * signs in again with it: a wrong password fails here and changes nothing.
+ */
+export async function confirmCurrentPassword(current: string): Promise<void> {
+  const c = client()
+  const { data } = await c.auth.getUser()
+  const email = data.user?.email
+  if (!email) throw new OrderError('مش قادرين نتأكد من الحساب، اعمل دخول تاني')
+  const { error } = await c.auth.signInWithPassword({ email, password: current })
+  if (error) throw new OrderError('كلمة المرور الحالية غلط', error.message)
+}
+
+/** Sets the new password and ends every other session; this device stays signed in. */
+export async function setMyPassword(password: string): Promise<void> {
+  const c = client()
+  const { error } = await c.auth.updateUser({ password })
   if (error) {
     const message = error.message.toLowerCase()
     if (message.includes('at least')) throw new OrderError('كلمة المرور لازم تكون 10 حروف على الأقل', error.message)
     if (message.includes('same')) throw new OrderError('كلمة المرور الجديدة لازم تختلف عن القديمة', error.message)
     throw new OrderError('تعذر تغيير كلمة المرور', error.message)
+  }
+  // Anyone else holding a session on this account is out. If the provider refuses,
+  // the password still changed, so this is not worth failing the page over.
+  try {
+    await c.auth.signOut({ scope: 'others' })
+  } catch {
+    // keep going: the change itself succeeded
   }
 }

@@ -245,6 +245,16 @@
       "version": "20261208100000",
       "name": "security_audit_fixes",
       "md5": "a6dd64f245fbf8a5c54d4c8d77e3c1e9"
+    },
+    {
+      "version": "20261208120000",
+      "name": "four_hardening_items",
+      "md5": "8154467e50fc8cc10ffa534520b23a30"
+    },
+    {
+      "version": "20261208121000",
+      "name": "captcha_passes",
+      "md5": "ac3209379949af711d3f0d873185f093"
     }
   ]
 }

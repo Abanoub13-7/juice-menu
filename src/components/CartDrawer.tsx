@@ -8,6 +8,7 @@ import { distanceKm, DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, p
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { clearDeliveryDraft, readDeliveryDraft, writeDeliveryDraft } from '../lib/deliveryDraft'
+import TurnstileWidget from './TurnstileWidget'
 import { useLanguage } from '../lib/language'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
 import { useOnline } from '../hooks/useOnline'
@@ -33,6 +34,11 @@ interface CartDrawerProps {
 export default function CartDrawer({ onClose, tableSession, delivery, tableMenu }: CartDrawerProps) {
   const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames, sizeLabelsEn } = useCart()
   const [submitting, setSubmitting] = useState(false)
+  // The quick check the platform can switch on for delivery orders. Empty site key
+  // means it is off and the form looks and behaves exactly as it did.
+  const captchaSiteKey = delivery?.turnstile_site_key ?? ''
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaNonce, setCaptchaNonce] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const submitLock = useRef(false)
   const navigate = useNavigate()
@@ -170,6 +176,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
       if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
       if (when === 'later' && !chosenSlot) return setError(L('اختار وقت للطلب', 'Pick a time for the order'))
+      if (captchaSiteKey && !captchaToken) return setError(L('استنى ثانية لحد ما التحقق يخلص', 'Wait for the quick check to finish'))
     }
 
     submitLock.current = true
@@ -185,6 +192,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           payment,
           location,
           requestedFor: when === 'later' ? chosenSlot : null,
+          captchaToken: captchaSiteKey ? captchaToken : null,
         })
         rememberCustomerOrder(order)
         clearCart()
@@ -199,6 +207,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       onClose()
       navigate(p('order'), { state: { token: order.public_token } })
     } catch (err) {
+      // A captcha answer is spent by one attempt: a refusal has to come with a fresh one.
+      if (captchaSiteKey) setCaptchaNonce((nonce) => nonce + 1)
       if (err instanceof DeliveryError) setError(err.userMessage)
       else if (err instanceof OrderError && err.code === 'table-closed') setError(t('tableClosedError'))
       else if (err instanceof OrderError && err.code === 'table-required') setError(t('tableRequiredError'))
@@ -215,7 +225,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     !outsideRange &&
     !belowMinimum &&
     isSupabaseConfigured &&
-    (mode === 'delivery' ? openNow && (!location || placeConfirmed) : Boolean(tableSession))
+    (mode === 'delivery' ? openNow && (!location || placeConfirmed) : Boolean(tableSession)) &&
+    (!captchaSiteKey || Boolean(captchaToken))
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('cartReview')} className="fixed inset-0 z-40 flex flex-col justify-end bg-ink/45 sm:items-center sm:justify-center sm:p-6">
@@ -592,6 +603,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 'No connection: the order cannot be sent now. Your picks are saved on your phone and will be here when it is back.',
               )}
             </p>
+          )}
+          {captchaSiteKey && (
+            <TurnstileWidget siteKey={captchaSiteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
           )}
           <button
             type="button"

@@ -121,6 +121,8 @@ export interface PublicDelivery {
   latitude?: number | null
   longitude?: number | null
   today?: { day: number; window: DeliveryDay; open_now: boolean }
+  /** Present only when the platform has both captcha keys set. Empty means no check. */
+  turnstile_site_key?: string
 }
 
 const DAY_NAMES_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
@@ -207,6 +209,8 @@ export interface DeliveryOrderInput {
   location?: DeliveryLocation | null
   /** The moment the guest asked for, when they did not want it as soon as possible. */
   requestedFor?: string | null
+  /** The captcha answer, when the shop's page asked for one. */
+  captchaToken?: string | null
 }
 
 export interface PlacedDeliveryOrder {
@@ -235,8 +239,53 @@ function refusalText(technical?: string): string | null {
   if (technical.includes('valid phone number')) return 'رقم الموبايل مش مظبوط'
   if (technical.includes('address is required')) return 'اكتب العنوان بالتفصيل'
   if (technical.includes('Too many open orders')) return 'عندك طلبات لسه مفتوحة من الرقم ده، كلّم المحل أو استنى شوية'
+  if (technical.includes('too many delivery orders')) return 'المحل واخد طلبات كتير دلوقتي، جرّب تاني بعد شوية'
+  if (technical.includes('quick check')) return 'التحقق مش عدّى، جرّب تاني'
   if (technical.includes('Unknown payment method')) return 'اختار طريقة الدفع'
   return null
+}
+
+/**
+ * The captcha path: the order goes through the edge function, which checks the
+ * answer with Cloudflare and leaves a one-use pass the database will not accept
+ * an order without. Used only when the shop's page showed the check.
+ */
+async function placeDeliveryOrderWithCaptcha(
+  input: DeliveryOrderInput,
+  shopId: string,
+  items: unknown[],
+  captchaToken: string,
+): Promise<PlacedDeliveryOrder> {
+  const client = requireClient()
+  const { data, error } = await client.functions.invoke('place-delivery-order', {
+    body: {
+      shop_id: shopId,
+      items,
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      address: input.address.trim(),
+      area_id: input.areaId,
+      payment: input.payment,
+      location: input.location ?? null,
+      requested_for: input.requestedFor ?? null,
+      captcha_token: captchaToken,
+    },
+  })
+  if (error) {
+    let technical = ''
+    try {
+      const response = (error as { context?: Response }).context
+      if (response && typeof response.json === 'function') {
+        const body = (await response.json()) as { message?: string }
+        technical = body?.message ?? ''
+      }
+    } catch {
+      // the function said something that was not JSON; the generic line stands
+    }
+    throw new DeliveryError(refusalText(technical) ?? 'تعذر إرسال الطلب، برجاء المحاولة تاني', technical || error.message)
+  }
+  if (!data) throw new DeliveryError('تعذر إرسال الطلب، برجاء المحاولة تاني')
+  return data as PlacedDeliveryOrder
 }
 
 export async function placeDeliveryOrder(input: DeliveryOrderInput, shopId = getActiveShopId()): Promise<PlacedDeliveryOrder> {
@@ -250,6 +299,10 @@ export async function placeDeliveryOrder(input: DeliveryOrderInput, shopId = get
     notes: line.notes,
     addon_ids: line.addons.map((addon) => addon.id),
   }))
+  if (input.captchaToken) {
+    return placeDeliveryOrderWithCaptcha(input, shopId, items, input.captchaToken)
+  }
+
   const { data, error } = await client.rpc('place_delivery_order', {
     p_shop_id: shopId,
     p_items: items,

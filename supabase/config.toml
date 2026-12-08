@@ -28,3 +28,11 @@ verify_jwt = true
 [functions.platform-reset-password]
 enabled = true
 verify_jwt = true
+
+# The customer's delivery order goes through this function so the captcha can be
+# checked server-side. It is called by guests with no account, so it carries no
+# JWT requirement: the database still judges the order (prices, hours, the hourly
+# ceiling, and the one-use pass the function leaves behind).
+[functions.place-delivery-order]
+enabled = true
+verify_jwt = false
