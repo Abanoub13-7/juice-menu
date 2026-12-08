@@ -3,7 +3,7 @@ import { BellRing, Check, ChevronLeft, X } from 'lucide-react'
 import { listOrders, subscribeToOrderFeed } from '../lib/orders'
 import type { OrderWithItems } from '../types/order'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
-import { alertSoundOn, onAlertSoundChange, unlockAlertSound } from '../lib/alertSound'
+import { alertSoundOn, alertSoundRunning, onAlertSoundChange, playAlertChime, unlockAlertSound } from '../lib/alertSound'
 
 type Props = { orders?: OrderWithItems[] }
 type Notice = { id: string; code: string; createdAt: string; total: number; table: number | null; count?: number }
@@ -16,45 +16,6 @@ function readSeenOrderIds(): Set<string> {
 
 function saveSeenOrderIds(ids: Set<string>) {
   try { scopedSet(SEEN_ORDERS_KEY, JSON.stringify([...ids].slice(-500))) } catch { /* Storage is optional. */ }
-}
-
-/**
- * One chime: two rising pairs, triangle waves through a shared master gain.
- * It is deliberately louder and sharper than a single soft beep, because the phone
- * sits on a counter next to a blender and the person has to hear it over that.
- */
-function playAlert() {
-  const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!AudioContextClass) return
-  const context = new AudioContextClass()
-  void context.resume?.().catch(() => undefined)
-  const now = context.currentTime
-  const master = context.createGain()
-  master.gain.value = 0.95
-  master.connect(context.destination)
-  // [start offset, frequency, length] - two short rising pairs, about 0.5s in all.
-  // Tighter than it was: the alert should be heard and over, not a slow tune.
-  const pattern: Array<[number, number, number]> = [
-    [0, 988, 0.09],
-    [0.11, 1319, 0.11],
-    [0.27, 988, 0.09],
-    [0.38, 1568, 0.15],
-  ]
-  for (const [offset, frequency, length] of pattern) {
-    const oscillator = context.createOscillator()
-    const gain = context.createGain()
-    oscillator.type = 'triangle'
-    oscillator.frequency.setValueAtTime(frequency, now + offset)
-    gain.gain.setValueAtTime(0.0001, now + offset)
-    gain.gain.exponentialRampToValueAtTime(0.55, now + offset + 0.02)
-    gain.gain.setValueAtTime(0.55, now + offset + length * 0.6)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + length)
-    oscillator.connect(gain)
-    gain.connect(master)
-    oscillator.start(now + offset)
-    oscillator.stop(now + offset + length + 0.02)
-  }
-  window.setTimeout(() => void context.close(), 1500)
 }
 
 /** How far apart the three chimes of one arrival are. Close enough to read as one
@@ -127,7 +88,7 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     stopRinging()
     ringingFor.current = orderIds
     for (let index = 0; index < 3; index += 1) {
-      ringTimers.current.push(window.setTimeout(() => playAlert(), index * RING_GAP_MS))
+      ringTimers.current.push(window.setTimeout(() => playAlertChime(), index * RING_GAP_MS))
     }
   }, [stopRinging])
 
@@ -144,7 +105,10 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     const onMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; orderId?: string | null } | null
       if (data?.type !== 'order-alert') return
-      if (!soundEnabled || !soundReady) return
+      // The sound is attempted whatever the audio context's state was a moment ago:
+      // the chime module resumes it itself. Waiting for a previous gesture to have
+      // been recorded is what made the sound arrive long after the banner.
+      if (!soundEnabled) return
       // The board's own feed can notice the same order before the push lands, and it
       // rings from there. One order is one sound: a chime already playing is not
       // interrupted by a second one arriving a second later.
@@ -166,22 +130,30 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     // front, or a browser that has suspended Web Audio cannot chime, and a silent
     // notification followed by a chime a minute later is worse than the phone's own
     // sound at the right moment. Anything short of that leaves the sound to the phone.
-    const canRing = () => soundEnabled && soundReady && document.hasFocus() && document.visibilityState === 'visible'
+    const canRing = () => soundEnabled && alertSoundRunning() && document.hasFocus() && document.visibilityState === 'visible'
     const announce = () => {
+      // Coming back to the tab is a fresh chance to wake the audio context, and the
+      // state the worker is told about has to be the state after that attempt.
+      if (document.visibilityState === 'visible') unlockAlertSound()
+      setSoundReady(alertSoundRunning())
       void navigator.serviceWorker.ready
         .then((registration) => registration.active?.postMessage({ type: 'alert-ready', ready: canRing() }))
         .catch(() => undefined)
     }
     announce()
+    // Resuming is asynchronous: say it again on the next tick, once the context has
+    // had its chance to leave 'suspended'.
+    const settle = window.setTimeout(announce, 250)
     document.addEventListener('visibilitychange', announce)
     window.addEventListener('focus', announce)
     window.addEventListener('blur', announce)
     return () => {
+      window.clearTimeout(settle)
       document.removeEventListener('visibilitychange', announce)
       window.removeEventListener('focus', announce)
       window.removeEventListener('blur', announce)
     }
-  }, [soundEnabled, soundReady])
+  }, [soundEnabled])
 
   // The preference survives page reloads; browsers still require a user gesture
   // after each page load before Web Audio can play. Unlock silently on the
@@ -189,23 +161,32 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   useEffect(() => {
     if (!soundEnabled || soundReady) return
 
+    // Any interaction counts, not only the two this used to listen for: a tap on the
+    // page, a scroll fling, a key. The listeners stay until the context is really
+    // running, so a first gesture that the browser still refused is not the last one.
     const unlockOnInteraction = () => {
       unlockAlertSound()
-      setSoundReady(true)
-      const count = pendingSounds.current
-      pendingSounds.current = 0
-      // Orders that landed while the browser still blocked audio: ring once now.
-      if (count > 0) ringThrice([])
+      window.setTimeout(() => {
+        if (!alertSoundRunning()) return
+        setSoundReady(true)
+        const count = pendingSounds.current
+        pendingSounds.current = 0
+        // Orders that landed while the browser still blocked audio: ring once now.
+        if (count > 0) ringThrice([])
+        detach()
+      }, 60)
+    }
+    const detach = () => {
       window.removeEventListener('pointerdown', unlockOnInteraction)
+      window.removeEventListener('touchstart', unlockOnInteraction)
+      window.removeEventListener('click', unlockOnInteraction)
       window.removeEventListener('keydown', unlockOnInteraction)
     }
-
     window.addEventListener('pointerdown', unlockOnInteraction)
+    window.addEventListener('touchstart', unlockOnInteraction)
+    window.addEventListener('click', unlockOnInteraction)
     window.addEventListener('keydown', unlockOnInteraction)
-    return () => {
-      window.removeEventListener('pointerdown', unlockOnInteraction)
-      window.removeEventListener('keydown', unlockOnInteraction)
-    }
+    return () => { detach() }
   }, [ringThrice, soundEnabled, soundReady])
 
   const refresh = useCallback(async () => {
@@ -216,9 +197,10 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     if (suppliedOrders) return
     let active = true
     void refresh()
+    // One feed, one cadence: the feed itself refreshes the instant a push lands and
+    // polls underneath it, so a second slower poll here was only extra traffic.
     const unsubscribe = subscribeToOrderFeed(() => { if (active) void refresh() })
-    const poll = window.setInterval(() => { if (active) void refresh() }, 15000)
-    return () => { active = false; unsubscribe(); window.clearInterval(poll) }
+    return () => { active = false; unsubscribe() }
   }, [refresh, suppliedOrders])
 
   useEffect(() => {
@@ -273,11 +255,13 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
       // here is the second sound he hears on top of the first.
       if (Date.now() - lastRingAt.current < 5000) {
         // nothing to do: this arrival was heard when the notification landed
-      } else if (soundReady) {
+      } else {
+        // Ring now, whether or not a gesture has unlocked audio yet: the chime resumes
+        // the context itself, and a locked one is retried on the next interaction.
         ringThrice(freshOrders.map((order) => order.id))
         reportShown(freshOrders[freshOrders.length - 1]?.id)
+        if (!alertSoundRunning()) pendingSounds.current += freshOrders.length
       }
-      else pendingSounds.current += freshOrders.length
     }
   }, [orders, ringThrice, soundEnabled, soundReady])
 

@@ -148,14 +148,26 @@ export async function listOrders(limit = 100, finalSince?: string | null): Promi
   return (data ?? []) as OrderWithItems[]
 }
 
-/** Keeps the barista dashboard live by polling. Realtime `postgres_changes` is gone:
- *  it needs direct table SELECT, and the browser no longer has it. Polling hits
- *  `list_orders_shop`, so it keeps working under the locked-down permissions. */
+/** Keeps the board live.
+ *
+ * The push is the fast path: the worker posts a message the instant an order lands,
+ * and that refreshes the list immediately, which is what raises the alert card.
+ * Underneath it a poll runs, so a phone with no push (permission refused, or a
+ * subscription the push service dropped) still sees the order within a couple of
+ * seconds instead of never. Realtime `postgres_changes` is still not used: it needs
+ * direct table SELECT, and the browser does not have it. */
 export function subscribeToOrderFeed(onChange: () => void) {
-  const poll = window.setInterval(onChange, 5000)
+  const onMessage = (event: MessageEvent) => {
+    const data = event.data as { type?: string } | null
+    if (data?.type === 'order-alert') onChange()
+  }
+  const listens = typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+  if (listens) navigator.serviceWorker.addEventListener('message', onMessage)
+  const poll = window.setInterval(onChange, 2500)
 
   return () => {
     window.clearInterval(poll)
+    if (listens) navigator.serviceWorker.removeEventListener('message', onMessage)
   }
 }
 

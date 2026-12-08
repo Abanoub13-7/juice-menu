@@ -137,6 +137,9 @@ async function handle(request: Request): Promise<Response> {
     // Stamped before the response: this is the moment the push service took the alert,
     // and everything after it belongs to the phone.
     await rpc<void>('push_trace_log', { p_order_id: orderId, p_hop: 'fcm_accepted' }).catch(() => undefined)
+    // Nothing reached the push service: said out loud, so a silent phone is a row in
+    // the trace instead of a mystery.
+    if (!sent) await rpc<void>('push_trace_log', { p_order_id: orderId, p_hop: 'fcm_refused' }).catch(() => undefined)
 
     return json({ sent, pruned, failed })
   } catch (error) {

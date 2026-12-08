@@ -97,7 +97,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 /** One row per device: the endpoint is the key, so a rotated endpoint is a new row
- *  and the old one is left for the sender to prune when the push service says 404. */
+ *  and the old one is left for the sender to mark when the push service says 404. */
 async function saveSubscription(subscription: PushSubscription, shopId: string, userId: string): Promise<void> {
   const json = subscription.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
   const endpoint = json.endpoint
@@ -113,10 +113,37 @@ async function saveSubscription(subscription: PushSubscription, shopId: string, 
       user_id: userId,
       last_seen: new Date().toISOString(),
       user_agent: navigator.userAgent.slice(0, 120),
+      // A row that is being saved is a row this device says is live. A dead one is
+      // handled by rotating the subscription, never by saving it again.
+      dead_at: null,
     },
     { onConflict: 'endpoint' },
   )
   if (error) throw new Error(error.message)
+}
+
+/**
+ * Throws away this browser's push subscription and takes a fresh one.
+ *
+ * A subscription can die at the push service while the browser still holds it: the
+ * site's data is cleared, the token expires, Chrome hands out a new one. Nothing on
+ * the phone notices, so the console used to keep saving the same dead endpoint and the
+ * next order rang nowhere. The sender marks the endpoint dead, and this is what turns
+ * that mark into a working alert again.
+ */
+async function rotateSubscription(userId: string, shopId: string): Promise<boolean> {
+  const reg = await registration()
+  const stale = await reg.pushManager.getSubscription()
+  if (stale) await stale.unsubscribe().catch(() => undefined)
+  const fresh = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) as unknown as BufferSource,
+  })
+  await saveSubscription(fresh, shopId, userId)
+  if (stale) {
+    await supabase!.from('push_subscriptions').delete().eq('endpoint', stale.endpoint).eq('user_id', userId)
+  }
+  return true
 }
 
 /**
@@ -174,14 +201,42 @@ async function readPushState(): Promise<PushState> {
 
     const { data: row, error } = await supabase
       .from('push_subscriptions')
-      .select('id')
+      .select('id, dead_at')
       .eq('endpoint', subscription.endpoint)
       .maybeSingle()
-    if (!error && row) return 'subscribed'
 
-    // The browser is subscribed but the server has no row for this endpoint: a pruned
-    // endpoint, or a save that failed. Restore it quietly; the next load retries.
-    await saveSubscription(subscription, getActiveShopId(), userId).catch(() => undefined)
+    if (!error && row && !row.dead_at) {
+      // Live. Say so, so the row's last_seen is the last time this device checked in.
+      void supabase
+        .from('push_subscriptions')
+        .update({ last_seen: new Date().toISOString() })
+        .eq('id', row.id)
+        .then(() => undefined, () => undefined)
+      return 'subscribed'
+    }
+
+    if (!error && row && row.dead_at) {
+      // The push service refused this endpoint: the row is marked dead while this
+      // browser still holds it. Saving it again would only fail again, so take a new
+      // subscription from the browser and register that one.
+      try {
+        await rotateSubscription(userId, getActiveShopId())
+        return 'subscribed'
+      } catch {
+        return 'off'
+      }
+    }
+
+    // No row at all: the server has never heard of this endpoint, or it was pruned
+    // before dead endpoints were kept. Either way the browser may be holding one the
+    // push service has already dropped, so take a fresh subscription instead of
+    // re-registering a maybe-dead one. If the browser will not rotate, save what it
+    // has and let the next send say whether it is alive.
+    try {
+      await rotateSubscription(userId, getActiveShopId())
+    } catch {
+      await saveSubscription(subscription, getActiveShopId(), userId).catch(() => undefined)
+    }
     return 'subscribed'
   } catch {
     return 'subscribed'

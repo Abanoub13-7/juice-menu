@@ -203,9 +203,11 @@ self.addEventListener('push', (event) => {
       open = null
     }
     const ringHere = Boolean(open) && boardCanRing
-    if (ringHere) {
-      // The chime starts in the same instant the notification is drawn, instead of
-      // waiting for the board's own feed to notice the order a moment later.
+    if (open) {
+      // Told even when the board cannot chime: the page refreshes its list from this
+      // message, so the alert card is on screen in the same second as the banner
+      // instead of waiting for the next poll. Whether it also rings is the page's
+      // call, and it makes it from the audio state it actually has.
       try { open.postMessage({ type: 'order-alert', orderId: tag ? tag.replace(/^order-/, '') : null }) } catch { /* a closed tab needs nothing */ }
     }
     await self.registration.showNotification(title, { ...options, silent: !ringHere })

@@ -157,6 +157,7 @@ async function alertOwner(orderId: unknown) {
       tag: `order-${orderId}`,
     })
 
+    let sent = 0
     for (const device of devices) {
       try {
         await webpush.sendNotification(
@@ -164,16 +165,21 @@ async function alertOwner(orderId: unknown) {
           payload,
           { urgency: 'high', TTL: 3600, headers: { Urgency: 'high' } },
         )
+        sent += 1
       } catch (error) {
         const status = (error as { statusCode?: number })?.statusCode
         if (status === 404 || status === 410) {
-          // The device is gone: drop it instead of ringing a dead endpoint forever.
+          // The push service dropped this endpoint. Marked, not deleted: the phone
+          // reads the mark on its next console load and takes a new subscription.
           await service.rpc('push_prune_endpoint', { p_secret: secret, p_endpoint: device.endpoint })
         }
       }
     }
 
     await service.rpc('push_trace_log', { p_order_id: orderId, p_hop: 'fcm_accepted' })
+    // Nothing reached the push service: said out loud, so a silent phone is a row
+    // in the trace instead of a mystery.
+    if (!sent) await service.rpc('push_trace_log', { p_order_id: orderId, p_hop: 'fcm_refused' })
   } catch {
     // The trigger still has its own send; the order is already placed either way.
   }
