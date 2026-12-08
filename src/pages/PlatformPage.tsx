@@ -1,92 +1,217 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowUpLeft, LogOut, Plus, RefreshCw } from 'lucide-react'
+import {
+  Activity,
+  ArrowUpLeft,
+  BadgeCheck,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCopy,
+  LogOut,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Store,
+  Table2,
+  TriangleAlert,
+} from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
 import SecurityPanel from '../components/SecurityPanel'
 import { getBaristaSession, signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
+import { resetAccountPassword, subscribeToOrders, type ResetResult } from '../lib/platform'
 import {
-  platformOverview,
-  platformStats,
-  resetAccountPassword,
-  shopSubscriptionStates,
-  shopThemeStates,
-  subscribeToOrders,
-  type PlatformShopRow,
-  type PlatformStats,
-  type ResetResult,
-  type ShopSubscriptionState,
-  type ShopThemeState,
-} from '../lib/platform'
+  healthIssues,
+  lastActivity,
+  platformBoard,
+  shortDay,
+  subscriptionLine,
+  weekMarks,
+  type BoardShop,
+  type HealthIssue,
+  type PlatformBoardData,
+  type Tone,
+} from '../lib/platformBoard'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, LIME, Num, ORANGE, PANEL, count, money } from '../components/console'
-
-function cairoDayOf(iso: string) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Cairo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(iso))
-}
-
-/** The last order the way he reads it: today, yesterday, or the date. */
-function lastOrderFigure(iso: string | null): { text: string; quiet: string | null } {
-  if (!iso) return { text: 'لسه مفيش طلبات', quiet: null }
-  const day = cairoDayOf(iso)
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-  const diff = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000)
-  const time = new Date(iso).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })
-  if (diff <= 0) return { text: `النهارده · ${time}`, quiet: null }
-  if (diff === 1) return { text: `امبارح · ${time}`, quiet: null }
-  return { text: `${day}`, quiet: diff >= 5 ? `بقاله ${count(diff)} أيام من غير طلب` : null }
-}
-
-
-function dayLabel(day: string) {
-  return new Date(`${day}T00:00:00`).toLocaleDateString('ar-EG', { weekday: 'short' })
-}
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, Num, PANEL, count } from '../components/console'
 
 /**
- * /platform: the platform's own numbers, then a short list of the shops.
- * Each shop has its own page (/platform/shop/<id>) with its subscription, links, look and figures.
+ * /platform: the platform owner's home page, about the shops rather than about orders.
+ *
+ * One screen, in the order he reads it: how many shops there are, what each one is
+ * doing with the platform this week, where its subscription stands, what needs fixing
+ * on it, how many tables it runs, and what the security scan found. Every figure comes
+ * from public.platform_board in one call, so nothing on the page is added up here.
+ *
+ * There is no revenue and no order total on this page on purpose: he owns the platform,
+ * and what tells him how the platform is doing is the shops themselves.
  */
+
+const CHIP: Record<Tone, string> = {
+  lime: 'border-[#8ee035]/35 bg-[#8ee035]/12 text-[#b9ef7a]',
+  orange: 'border-[#ff9f1c]/40 bg-[#ff9f1c]/12 text-[#ffd7a1]',
+  red: 'border-[#ff6b6b]/40 bg-[#ff6b6b]/12 text-[#ffb4b4]',
+  quiet: 'border-white/15 bg-white/5 text-white/60',
+}
+
+function Chip({ tone = 'quiet', children }: { tone?: Tone; children: ReactNode }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${CHIP[tone]}`}>
+      {children}
+    </span>
+  )
+}
+
+/** One titled block. Every section on the page wears the same head so the page reads as a list of jobs. */
+function Section({
+  icon,
+  title,
+  meta,
+  delay = 0,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  meta?: ReactNode
+  delay?: number
+  children: ReactNode
+}) {
+  return (
+    <section className="pf-rise mb-4" style={{ animationDelay: `${delay}ms` }}>
+      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+        <h2 className="flex min-w-0 items-center gap-2 font-display text-[15px] font-bold text-white">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[#8ee035]">
+            {icon}
+          </span>
+          <span className="truncate">{title}</span>
+        </h2>
+        {meta && <span className="shrink-0 text-[11px] text-white/45">{meta}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Tile({
+  label,
+  value,
+  hint,
+  tone = 'quiet',
+  delay = 0,
+}: {
+  label: string
+  value: ReactNode
+  hint: string
+  tone?: Tone
+  delay?: number
+}) {
+  const accent =
+    tone === 'orange'
+      ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10'
+      : tone === 'red'
+        ? 'border-[#ff6b6b]/35 bg-[#ff6b6b]/10'
+        : 'border-white/10 bg-white/[0.045]'
+  return (
+    <div className={`pf-rise rounded-2xl border p-3 ${accent}`} style={{ animationDelay: `${delay}ms` }}>
+      <p className="text-[11px] leading-4 text-white/50">{label}</p>
+      <p className="mt-1 font-display text-[26px] font-extrabold leading-none text-white">{value}</p>
+      <p className="mt-1.5 text-[10.5px] leading-4 text-white/40">{hint}</p>
+    </div>
+  )
+}
+
+/** One shop's week: which days it actually used the platform, and when it was last on. */
+function ShopCard({ shop, delay }: { shop: BoardShop; delay: number }) {
+  const sub = subscriptionLine(shop)
+  const marks = weekMarks(shop)
+  const issues = healthIssues(shop)
+  const high = issues.filter((issue) => issue.level === 'high')
+  return (
+    <Link
+      to={`/platform/shop/${shop.id}`}
+      className="pf-rise block rounded-[22px] border border-white/10 bg-white/[0.045] p-3.5 active:bg-white/[0.08]"
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <div className="flex items-center gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10">
+          {shop.logo_url ? (
+            <img src={shop.logo_url} alt="" className="h-full w-full object-contain" />
+          ) : (
+            <Store className="h-5 w-5 text-white/40" aria-hidden="true" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-[15px] font-bold text-white">{shop.name_ar}</p>
+          <p className="truncate text-[11px] text-white/45">{sub.note ?? sub.text}</p>
+        </div>
+        <Chip tone={sub.tone}>{sub.text}</Chip>
+        <ArrowUpLeft className="h-4 w-4 shrink-0 text-white/30" aria-hidden="true" />
+      </div>
+
+      <div className="mt-3.5 flex items-end justify-between gap-3">
+        <div className="flex items-end gap-2">
+          {marks.map((mark) => (
+            <div key={mark.day} className="flex flex-col items-center gap-1">
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${mark.active ? 'bg-[#8ee035]' : 'bg-white/15'} ${mark.today && mark.active ? 'pf-live' : ''}`}
+                aria-hidden="true"
+              />
+              <span className={`text-[9px] leading-none ${mark.today ? 'font-extrabold text-[#8ee035]' : 'text-white/30'}`}>
+                {shortDay(mark.day)}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="text-left">
+          <p className="text-[10px] text-white/40">آخر نشاط</p>
+          <p className="text-[12px] font-bold text-white/90">{lastActivity(shop.last_order_at)}</p>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-2.5 text-center">
+        <div>
+          <p className="font-display text-[14px] font-extrabold text-white">
+            {shop.active_days_7d} <span className="text-[10px] font-bold text-white/40">من ٧</span>
+          </p>
+          <p className="text-[9.5px] text-white/40">أيام شغل</p>
+        </div>
+        <div>
+          <p className="font-display text-[14px] font-extrabold text-white">{shop.tables}</p>
+          <p className="text-[9.5px] text-white/40">طاولات</p>
+        </div>
+        <div>
+          <p className="font-display text-[14px] font-extrabold text-white">{count(shop.menu_rows)}</p>
+          <p className="text-[9.5px] text-white/40">صنف في المنيو</p>
+        </div>
+      </div>
+
+      {high.length > 0 && (
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#ffb347]">
+          <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {high[0].text}
+          {high.length > 1 ? ` +${high.length - 1}` : ''}
+        </p>
+      )}
+    </Link>
+  )
+}
+
 export default function PlatformPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [allowed, setAllowed] = useState(false)
-  const [rows, setRows] = useState<PlatformShopRow[]>([])
-  const [stats, setStats] = useState<PlatformStats | null>(null)
+  const [board, setBoard] = useState<PlatformBoardData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const [live, setLive] = useState(false)
   const [me, setMe] = useState<string | null>(null)
   const [resetting, setResetting] = useState<string | null>(null)
   const [reset, setReset] = useState<ResetResult | null>(null)
-  const [subs, setSubs] = useState<Record<string, ShopSubscriptionState>>({})
-  const [subsReady, setSubsReady] = useState(false)
-  const [themes, setThemes] = useState<Record<string, ShopThemeState>>({})
   const refreshRef = useRef<() => void>(() => {})
 
   const load = useCallback(async () => {
     try {
-      let statesOk = true
-      const [list, figures, states, looks] = await Promise.all([
-        platformOverview(),
-        platformStats().catch(() => null),
-        shopSubscriptionStates().catch(() => {
-          // the subscription feature is not installed yet: show no state rather than a guess
-          statesOk = false
-          return [] as ShopSubscriptionState[]
-        }),
-        // the theme feature is not installed yet: the list then shows the built-in look
-        shopThemeStates().catch(() => [] as ShopThemeState[]),
-      ])
-      setRows(list)
-      if (figures) setStats(figures)
-      setSubs(Object.fromEntries(states.map((state) => [state.shop_id, state])))
-      setThemes(Object.fromEntries(looks.map((look) => [look.shop_id, look])))
-      setSubsReady(statesOk)
+      setBoard(await platformBoard())
       setError(null)
     } catch {
       setError('تعذر تحميل بيانات المحلات')
@@ -118,7 +243,9 @@ export default function PlatformPage() {
       if (!cancelled) setLoading(false)
     }
     void check()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [navigate, load])
 
   useEffect(() => {
@@ -168,195 +295,250 @@ export default function PlatformPage() {
     )
   }
 
-  const daily = stats?.daily ?? []
-  const maxOrders = Math.max(1, ...daily.map((point) => point.orders))
-  const full = stats?.full ?? false
-  const statusToday = stats?.status_today ?? { new: 0, preparing: 0, ready: 0, completed: 0 }
-  const statusTotal = statusToday.new + statusToday.preparing + statusToday.ready + statusToday.completed
-  const statusItems: [string, number, string][] = [
-    ['جديد', statusToday.new, ORANGE],
-    ['قيد التحضير', statusToday.preparing, '#ffd166'],
-    ['جاهز', statusToday.ready, LIME],
-    ['مكتمل', statusToday.completed, '#3f8f5a'],
-  ]
-  const allTimeTiles: [string, ReactNode][] = full
-    ? [
-        ['إجمالي الطلبات', <Num key="a" value={stats?.orders_all ?? 0} format={count} />],
-        ['إجمالي الإيراد', <Num key="b" value={stats?.revenue_all ?? 0} format={money} />],
-        ['المحلات', `${count(stats?.shops ?? 0)} · ${count(stats?.shops_active ?? 0)} نشط`],
-        ['حسابات الموظفين', <Num key="c" value={stats?.staff ?? 0} format={count} />],
-        ['صفوف المنيو', <Num key="d" value={stats?.catalog_rows ?? 0} format={count} />],
-        ['الفئات', <Num key="e" value={stats?.categories ?? 0} format={count} />],
-        ['الإضافات', <Num key="f" value={stats?.addons ?? 0} format={count} />],
-        ['آخر طلب', lastOrderFigure(stats?.last_order_at ?? null).text],
-      ]
-    : [
-        ['المحلات', <Num key="a" value={stats?.shops ?? 0} format={count} />],
-        ['حسابات الموظفين', <Num key="b" value={stats?.staff ?? 0} format={count} />],
-        ['صفوف المنيو', <Num key="c" value={stats?.catalog_rows ?? 0} format={count} />],
-        ['آخر طلب', lastOrderFigure(stats?.last_order_at ?? null).text],
-      ]
-
-  const panel = PANEL
-  const chartH = 120
-  const barW = 28
+  const shops = board?.shops ?? []
+  const totals = board?.totals
+  const subsNeedAttention = (totals?.subs_expired ?? 0) + (totals?.subs_suspended ?? 0) + (totals?.subs_pending ?? 0)
+  const shopsNeedingWork = shops.filter((shop) => healthIssues(shop).some((issue) => issue.level === 'high')).length
+  const lowIssues = shops.reduce<{ shop: BoardShop; issue: HealthIssue }[]>(
+    (all, shop) => all.concat(healthIssues(shop).map((issue) => ({ shop, issue }))),
+    [],
+  )
+  const healthyShops = shops.filter((shop) => healthIssues(shop).length === 0)
 
   return (
-    <div dir="rtl" className={CONSOLE_PAGE}>
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
 
-      <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl">
-        <header className="pf-rise mb-5 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <img src="/platform-logo.webp" alt="Juice Menu" className="pf-float h-14 w-14 shrink-0 drop-shadow-[0_6px_18px_rgba(142,224,53,.35)]" />
+      <div className="relative mx-auto w-full max-w-3xl">
+        <header className="pf-rise mb-4 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src="/platform-logo.webp" alt="Juice Menu" className="h-12 w-12 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[11px] font-bold tracking-wide text-[#8ee035]">منصة المنيو الرقمي</p>
-              <h1 className="font-display text-2xl font-extrabold leading-tight">لوحة المنصة</h1>
+              <p className="text-[10.5px] font-bold tracking-wide text-[#8ee035]">منصة المنيو الرقمي</p>
+              <h1 className="font-display text-[21px] font-extrabold leading-tight text-white">لوحة المنصة</h1>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <ThemeToggle className="h-10 w-10 bg-white/5" />
-            <button type="button" onClick={() => void load()} aria-label="تحديث" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ThemeToggle className="h-9 w-9" />
+            <button
+              type="button"
+              onClick={() => void load()}
+              aria-label="تحديث"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
+            >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => void signOutBarista().then(() => navigate('/login', { replace: true }))}
               aria-label="تسجيل الخروج"
-              title="تسجيل الخروج"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </header>
 
-        {error && <p className="mb-4 rounded-2xl bg-[#3b1616] px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
+        {error && <p className="mb-3 rounded-2xl bg-[#3b1616] px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
-        <section className="pf-rise relative mb-4 overflow-hidden rounded-[32px] border border-[#8ee035]/25 bg-gradient-to-br from-[#12391f] via-[#0d2b18] to-[#0a2013] p-5" style={{ animationDelay: '60ms' }}>
-          <div aria-hidden="true" className="absolute -left-10 -top-10 h-40 w-40 rounded-full border-[14px] border-[#ff9f1c]/20" />
-          <div className="relative flex items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-bold text-[#cfe3d3]">النهارده</h2>
-            <span className="flex items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-1 text-[10px] text-[#cfe3d3]">
+        {/* 1. The shops, and what they are doing with the platform. */}
+        <section
+          className="pf-rise relative mb-3 overflow-hidden rounded-[26px] border border-[#8ee035]/25 bg-gradient-to-br from-[#12391f] via-[#0d2b18] to-[#0a2013] p-4"
+          style={{ animationDelay: '40ms' }}
+        >
+          <div aria-hidden="true" className="absolute -left-8 -top-10 h-36 w-36 rounded-full border-[12px] border-[#ff9f1c]/20" />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11.5px] text-[#9fb8a8]">محلات على المنصة</p>
+              <p className="mt-1 font-display text-[46px] font-extrabold leading-none text-white">
+                <Num value={totals?.shops ?? shops.length} format={count} />
+              </p>
+            </div>
+            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-1 text-[10px] text-[#cfe3d3]">
               <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-[#6b7d70]'}`} aria-hidden="true" />
-              {live ? 'بيتحدّث لوحده مع كل طلب جديد' : 'التحديث التلقائي مش شغال'}
+              {live ? 'بيتحدّث لوحده' : 'التحديث التلقائي مش شغال'}
             </span>
           </div>
-          <div className="relative mt-4 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-[11px] text-[#9fb8a8]">طلبات النهارده</p>
-              <p className="font-display text-6xl font-extrabold leading-none text-white"><Num value={stats?.orders_today ?? 0} format={count} /></p>
-            </div>
-            <div className="shrink-0 rounded-2xl border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-left">
-              <p className="text-[11px] text-[#e9c79a]">إيراد النهارده</p>
-              <p className="font-display text-2xl font-extrabold leading-tight" style={{ color: ORANGE }}><Num value={stats?.revenue_today ?? 0} format={money} /></p>
-            </div>
-          </div>
-          <div className="relative mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] text-[#9fb8a8]">
-            <span>{count(rows.length)} محل · من 6 الصبح بتوقيت القاهرة</span>
-            {full && (
-              <span className="rounded-full bg-black/25 px-2 py-0.5">
-                متوسط الطلب (30 يوم) <span className="font-bold text-[#cfe3d3]">{money(stats?.avg_order_30d ?? 0)}</span>
-              </span>
-            )}
-          </div>
-          {full && (
-            <div className="relative mt-4">
-              <div
-                className={`relative flex w-full items-center overflow-hidden rounded-full ${statusTotal === 0 ? 'h-5 bg-white/[0.16]' : 'h-3 bg-white/10'}`}
-                role="img"
-                aria-label="حالة طلبات النهارده"
-              >
-                {statusTotal > 0
-                  ? statusItems.map(([label, value, color]) => value > 0 && (
-                      <div key={label} className="pf-fill h-full" style={{ width: `${(value / statusTotal) * 100}%`, background: color }} />
-                    ))
-                  : null}
-                {statusTotal === 0 && (
-                  <span className="absolute inset-x-0 text-center text-[10px] font-bold leading-none text-[#eef6ea]">لسه مفيش طلبات النهارده</span>
-                )}
-              </div>
-              <div className="mt-3 grid grid-cols-4 gap-2 text-center">
-                {statusItems.map(([label, value, color]) => (
-                  <div key={label}>
-                    <p className="font-display text-lg font-extrabold" style={{ color: value > 0 ? color : '#6b7d70' }}><Num value={value} format={count} /></p>
-                    <p className="text-[10px] text-[#9fb8a8]">{label}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {full && (
-          <section className={`${panel} pf-rise mb-4`} style={{ animationDelay: '120ms' }}>
-            <div className="mb-4 flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-base font-bold">آخر 7 أيام</h2>
-              <span className="text-[11px] text-[#9fb8a8]">
-                {count(stats?.orders_7d ?? 0)} طلب · {money(stats?.revenue_7d ?? 0)}
-              </span>
-            </div>
-            <div className="relative" style={{ height: chartH + 44 }}>
-              {[0.25, 0.5, 0.75, 1].map((g) => (
-                <div key={g} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-white/10" style={{ top: 14 + chartH - chartH * g }} />
-              ))}
-              <div className="absolute inset-x-0 top-0 flex items-end justify-between gap-1.5" style={{ height: chartH + 44 }}>
-                {daily.map((point, index) => {
-                  const isToday = index === daily.length - 1
-                  const h = point.orders > 0 ? Math.max(8, Math.round((point.orders / maxOrders) * chartH)) : 4
-                  return (
-                    <div key={point.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" style={{ height: chartH + 44 }} title={`${point.day}: ${point.orders}`}>
-                      <span className="text-[10px] font-bold text-[#cfe3d3]">{point.orders > 0 ? count(point.orders) : ''}</span>
-                      <div
-                        className="pf-grow w-full rounded-t-xl"
-                        style={{
-                          maxWidth: barW,
-                          height: h,
-                          animationDelay: `${index * 70}ms`,
-                          background: point.orders === 0 ? 'rgba(255,255,255,.12)' : isToday ? `linear-gradient(${ORANGE},#ffcf7a)` : `linear-gradient(${LIME},#3f8f2a)`,
-                        }}
-                      />
-                      <span className={`truncate text-[11px] ${isToday ? 'font-extrabold text-[#ffb347]' : 'font-bold text-[#dceadf]'}`}>{dayLabel(point.day)}</span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          </section>
-        )}
-
-        <SecurityPanel />
-
-        <section className="pf-rise mb-4" style={{ animationDelay: '180ms' }}>
-          <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
-            <h2 className="font-display text-base font-bold">المنصة كلها</h2>
-            <span className="text-[11px] text-[#9fb8a8]">من أول يوم</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
-            {allTimeTiles.map(([label, value], index) => (
-              <div key={label} className={`relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-3 ${index === 1 ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10' : ''} ${index === 0 ? 'border-[#8ee035]/35 bg-[#8ee035]/10' : ''}`}>
-                <p className="text-[10px] text-[#9fb8a8]">{label}</p>
-                <p className="mt-1 font-display text-lg font-extrabold leading-tight">{value}</p>
+          <div className="relative mt-3.5 grid grid-cols-3 gap-2 text-center">
+            {[
+              { label: 'بيشتغلوا النهارده', value: totals?.shops_using_today ?? 0 },
+              { label: 'اشتغلوا آخر ٧ أيام', value: totals?.shops_using_7d ?? 0 },
+              { label: 'جداد آخر ٣٠ يوم', value: totals?.shops_new_30d ?? 0 },
+            ].map((item) => (
+              <div key={item.label} className="rounded-xl bg-black/25 px-1 py-2">
+                <p className="font-display text-[16px] font-extrabold leading-none text-white">{count(item.value)}</p>
+                <p className="mt-1 text-[9.5px] leading-3 text-[#9fb8a8]">{item.label}</p>
               </div>
             ))}
           </div>
-          {full && (
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-[#9fb8a8]">
-              <span>طلبات 30 يوم: {count(stats?.orders_30d ?? 0)} · {money(stats?.revenue_30d ?? 0)}</span>
-              <span>محلات جديدة في 30 يوم: {count(stats?.shops_new_30d ?? 0)}</span>
-              {stats?.top_shop_30d && (
-                <span>أكتر محل طلبات في 30 يوم: {stats.top_shop_30d.name_ar} ({count(stats.top_shop_30d.orders)})</span>
-              )}
-            </div>
-          )}
         </section>
 
+        {/* 2. Four things he may have to act on today. */}
+        <div className="mb-4 grid grid-cols-2 gap-2.5">
+          <Tile
+            label="اشتراكات محتاجة متابعة"
+            value={count(subsNeedAttention)}
+            hint={
+              subsNeedAttention === 0
+                ? `كل الاشتراكات سليمة · ${count(totals?.subs_active ?? 0)} نشط`
+                : `${count(totals?.subs_expired ?? 0)} منتهي · ${count(totals?.subs_suspended ?? 0)} موقوف · ${count(totals?.subs_pending ?? 0)} دفعة مستنية`
+            }
+            tone={subsNeedAttention > 0 ? 'orange' : 'quiet'}
+            delay={80}
+          />
+          <Tile
+            label="الطاولات"
+            value={count(totals?.tables ?? 0)}
+            hint={`${count(totals?.open_tables ?? 0)} مفتوحة دلوقتي · سعة ${count(totals?.table_capacity ?? 0)}`}
+            delay={110}
+          />
+          <Tile
+            label="تنبيهات أمان"
+            value={count(totals?.alerts_unseen ?? 0)}
+            hint={`${count(totals?.alerts_7d ?? 0)} في آخر ٧ أيام`}
+            tone={(totals?.alerts_unseen ?? 0) > 0 ? 'orange' : 'quiet'}
+            delay={140}
+          />
+          <Tile
+            label="محلات محتاجة تظبيط"
+            value={count(shopsNeedingWork)}
+            hint={shopsNeedingWork === 0 ? 'مفيش حاجة مقلقلة' : 'فيها حاجة بتمنع الشغل'}
+            tone={shopsNeedingWork > 0 ? 'orange' : 'quiet'}
+            delay={170}
+          />
+        </div>
+
+        {/* 3. Each shop and how much it uses the platform. */}
+        <Section
+          icon={<Activity className="h-4 w-4" aria-hidden="true" />}
+          title="نشاط المحلات"
+          meta={shops.length > 0 ? `${count(shops.length)} محل` : undefined}
+          delay={200}
+        >
+          <div className="space-y-2.5">
+            {shops.map((shop, index) => (
+              <ShopCard key={shop.id} shop={shop} delay={220 + index * 50} />
+            ))}
+            {shops.length === 0 && (
+              <p className={`${PANEL} text-center text-[13px] text-white/50`}>لسه مفيش محلات على المنصة</p>
+            )}
+          </div>
+        </Section>
+
+        {/* 4. Subscriptions, one line per shop. */}
+        <Section
+          icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
+          title="الاشتراكات"
+          meta={<Link to="/platform/billing" className="text-[#8ee035]">الباقات والدفع</Link>}
+          delay={260}
+        >
+          <div className={`${PANEL} !p-0 overflow-hidden`}>
+            {shops.map((shop) => {
+              const sub = subscriptionLine(shop)
+              return (
+                <div key={shop.id} className="flex items-center gap-2.5 border-b border-white/10 px-3.5 py-3 last:border-b-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-bold text-white">{shop.name_ar}</p>
+                    <p className="truncate text-[11px] text-white/45">
+                      {shop.plan_name_ar ?? 'من غير باقة متسجلة'}
+                      {sub.note ? ` · ${sub.note}` : ''}
+                    </p>
+                  </div>
+                  {shop.pending_payment_id !== null && <Chip tone="orange">دفعة مستنية</Chip>}
+                  <Chip tone={sub.tone}>{sub.text}</Chip>
+                </div>
+              )
+            })}
+            {shops.length === 0 && <p className="px-3.5 py-4 text-center text-[12.5px] text-white/45">مفيش محلات</p>}
+          </div>
+        </Section>
+
+        {/* 5. What needs fixing on each shop, and the security scan. */}
+        <Section
+          icon={<BadgeCheck className="h-4 w-4" aria-hidden="true" />}
+          title="صحة المحلات"
+          meta={lowIssues.length > 0 ? `${count(lowIssues.length)} ملاحظة` : 'كلها مظبوطة'}
+          delay={300}
+        >
+          <div className="space-y-2.5">
+            {shops.map((shop) => {
+              const issues = healthIssues(shop)
+              if (issues.length === 0) return null
+              return (
+                <div key={shop.id} className="rounded-[20px] border border-white/10 bg-white/[0.045] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-[13.5px] font-bold text-white">{shop.name_ar}</p>
+                    <Link to={`/platform/shop/${shop.id}`} className="shrink-0 text-[11px] font-bold text-[#8ee035]">
+                      افتح المحل
+                    </Link>
+                  </div>
+                  <ul className="mt-2 space-y-1.5">
+                    {issues.map((issue) => (
+                      <li key={issue.key} className="flex items-start gap-2 text-[12px] leading-5 text-white/70">
+                        <span
+                          className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${issue.level === 'high' ? 'bg-[#ff9f1c]' : 'bg-white/30'}`}
+                          aria-hidden="true"
+                        />
+                        <span>{issue.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
+            {healthyShops.length > 0 && (
+              <p className="flex items-center gap-2 rounded-[20px] border border-[#8ee035]/25 bg-[#8ee035]/10 px-3.5 py-3 text-[12.5px] text-[#b9ef7a]">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {count(healthyShops.length)} محل مفيش عليه أي ملاحظة: منيو وبيانات وطاولات وإشعارات تمام.
+              </p>
+            )}
+          </div>
+        </Section>
+
+        {/* 6. Tables. */}
+        <Section
+          icon={<Table2 className="h-4 w-4" aria-hidden="true" />}
+          title="الطاولات"
+          meta={`${count(totals?.open_tables ?? 0)} مفتوحة الآن`}
+          delay={340}
+        >
+          <div className={`${PANEL} !p-0 overflow-hidden`}>
+            {shops.map((shop) => {
+              const full = shop.tables >= shop.table_limit
+              return (
+                <div key={shop.id} className="flex items-center gap-2.5 border-b border-white/10 px-3.5 py-3 last:border-b-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-bold text-white">{shop.name_ar}</p>
+                    <p className="text-[11px] text-white/45">
+                      {count(shop.tables)} من {count(shop.table_limit)} طاولة
+                      {shop.open_tables > 0 ? ` · ${count(shop.open_tables)} مفتوحة دلوقتي` : ' · مفيش طاولة مفتوحة'}
+                    </p>
+                  </div>
+                  <Chip tone={full ? 'orange' : 'quiet'}>{full ? 'وصل للحد' : `${count(shop.table_limit - shop.tables)} فاضلة`}</Chip>
+                </div>
+              )
+            })}
+            {shops.length === 0 && <p className="px-3.5 py-4 text-center text-[12.5px] text-white/45">مفيش محلات</p>}
+          </div>
+        </Section>
+
+        {/* 7. Security: what the scan found, then the switches. */}
+        <Section
+          icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+          title="الأمان"
+          meta={undefined}
+          delay={380}
+        >
+          <SecurityPanel />
+        </Section>
+
+        {/* 8. His own account. */}
         {me && (
-          <div className={`${panel} mb-4 flex flex-wrap items-center justify-between gap-2 !rounded-2xl !p-3.5`}>
+          <section className={`${PANEL} mb-4 flex flex-wrap items-center justify-between gap-2 !rounded-2xl !p-3.5`}>
             <div className="min-w-0">
-              <p className="text-[11px] text-[#9fb8a8]">حسابك انت</p>
-              <p dir="ltr" className="truncate text-sm">{me}</p>
+              <p className="text-[11px] text-white/45">حسابك انت</p>
+              <p dir="ltr" className="truncate text-[13px] text-white/90">{me}</p>
             </div>
             <button
               type="button"
@@ -366,21 +548,26 @@ export default function PlatformPage() {
             >
               كلمة مرور جديدة
             </button>
-          </div>
+          </section>
         )}
 
         {reset && (
           <div className="mb-4 rounded-2xl border border-[#8ee035]/30 bg-[#12391f] px-4 py-3">
-            <p className="mb-1 text-xs font-bold">كلمة المرور الجديدة لـ {reset.email}</p>
+            <p className="mb-1 text-xs font-bold text-white">كلمة المرور الجديدة لـ {reset.email}</p>
             <div className="flex items-center gap-2">
-              <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-xs">
+              <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-xs text-white/90">
                 {reset.password}
               </code>
-              <button type="button" onClick={() => void copy(reset.password, 'new-pass')} className="rounded-lg border border-[#8ee035]/40 px-2 py-1.5 text-[11px] font-bold text-[#8ee035]">
+              <button
+                type="button"
+                onClick={() => void copy(reset.password, 'new-pass')}
+                className="flex items-center gap-1 rounded-lg border border-[#8ee035]/40 px-2 py-1.5 text-[11px] font-bold text-[#8ee035]"
+              >
+                <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
                 {copied === 'new-pass' ? 'اتنسخ' : 'انسخ'}
               </button>
             </div>
-            <p className="mt-2 text-[11px] text-[#9fb8a8]">{reset.password_notice}</p>
+            <p className="mt-2 text-[11px] text-white/50">{reset.password_notice}</p>
             {reset.sessions_warning && <p className="mt-1 text-[11px] text-[#ffb4b4]">{reset.sessions_warning}</p>}
             <button type="button" onClick={() => setReset(null)} className="mt-2 text-[11px] font-bold text-[#8ee035]">
               تمام، قفلتها
@@ -388,50 +575,12 @@ export default function PlatformPage() {
           </div>
         )}
 
-        <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
-          <h2 className="font-display text-lg font-bold">المحلات</h2>
-          <span className="text-[11px] text-[#9fb8a8]">{count(rows.length)} محل</span>
-        </div>
-
-        <div className="space-y-2.5">
-          {rows.map((row, index) => {
-            const state = subs[row.shop_id]
-            const suspended = (state?.status ?? 'active') === 'suspended'
-            const expired = (state?.status ?? 'active') === 'expired'
-            const logo = themes[row.shop_id]?.logo_url ?? null
-            return (
-              <Link
-                key={row.shop_id}
-                to={`/platform/shop/${row.shop_id}`}
-                className="pf-rise flex min-h-[68px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 py-3 transition active:scale-[.99] active:bg-white/10"
-                style={{ animationDelay: `${240 + index * 60}ms` }}
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
-                  {logo
-                    ? <img src={logo} alt="" className="h-full w-full object-contain" />
-                    : <span className="font-display text-sm text-[#5c6b60]">{row.name_ar.slice(0, 1)}</span>}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-[15px] font-bold">{row.name_ar}</p>
-                  <p dir="ltr" className="truncate text-right text-[11px] text-[#7f9a88]">{row.name_en}</p>
-                </div>
-                {state?.pending_payment_id ? (
-                  <span className="shrink-0 rounded-full border border-[#ff9f1c]/45 bg-[#ff9f1c]/15 px-2 py-0.5 text-[10px] font-bold text-[#ffd7a1]">
-                    دفعة مستنية
-                  </span>
-                ) : null}
-                {subsReady && (
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${suspended ? 'bg-[#ff6b6b]' : expired ? 'bg-[#ff9f1c]' : 'bg-[#8ee035]'}`} aria-hidden="true" />
-                )}
-                <ArrowUpLeft className="h-4 w-4 shrink-0 text-[#7f9a88]" aria-hidden="true" />
-              </Link>
-            )
-          })}
-          {rows.length === 0 && <p className="px-4 py-6 text-center text-sm text-[#9fb8a8]">لسه مفيش محلات</p>}
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Link to="/shops/new" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-extrabold text-[#07170f] active:scale-95" style={{ background: `linear-gradient(135deg,${LIME},${ORANGE})` }}>
+        <div className="mt-5 flex flex-wrap gap-2 pb-2">
+          <Link
+            to="/shops/new"
+            className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-extrabold text-[#07170f] active:scale-95"
+            style={{ background: 'linear-gradient(135deg,#8ee035,#ff9f1c)' }}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
             إضافة محل جديد
           </Link>
