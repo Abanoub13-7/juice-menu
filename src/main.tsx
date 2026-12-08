@@ -21,6 +21,22 @@ window.addEventListener('beforeinstallprompt', (event) => {
 //    browser's HTTP cache, and update() asks for the newest one now rather than on
 //    the browser's own schedule. There is still no manifest, so this stays a website
 //    and never becomes an installed app.
+// 3) A deploy replaces the files a lazily loaded page asks for, and an import that
+//    fails leaves the page blank with nothing to click. One reload fetches the
+//    current build; the flag stops a loop when the failure is something else.
+window.addEventListener('vite:preloadError', () => {
+  try {
+    if (sessionStorage.getItem('jm-chunk-reload') === '1') return
+    sessionStorage.setItem('jm-chunk-reload', '1')
+  } catch {
+    /* storage is optional */
+  }
+  window.location.reload()
+})
+window.setTimeout(() => {
+  try { sessionStorage.removeItem('jm-chunk-reload') } catch { /* storage is optional */ }
+}, 15000)
+
 const PUSH_WORKER_PATH = '/sw.js'
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {

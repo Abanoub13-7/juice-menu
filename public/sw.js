@@ -38,22 +38,22 @@ const SHELL_PATHS = [
   /^\/s\/[^/]+\/order(\/|$)/,
 ]
 
-/** The network, or nothing after a few seconds. A phone on dead Wi-Fi can hang a
- *  request for minutes, and the board has to open before that. */
-function fetchWithin(request, ms) {
-  return Promise.race([
-    fetch(request),
-    new Promise((resolve) => setTimeout(() => resolve(null), ms)),
-  ]).catch(() => null)
-}
-
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     try {
       const cache = await caches.open(SHELL_CACHE)
-      // The whole shell: the page, and the scripts and styles it names, which are
-      // fetched from it on first use.
-      await cache.add(new Request('/index.html', { cache: 'reload' }))
+      // The whole shell, not just the page: the page plus every script and style it
+      // names. A saved page whose own files are missing is a blank screen, which is
+      // worse than no offline copy at all.
+      const page = await fetch(new Request('/index.html', { cache: 'reload' }))
+      if (page.ok) {
+        await cache.put('/index.html', page.clone())
+        const html = await page.text()
+        const assets = Array.from(html.matchAll(/\/assets\/[A-Za-z0-9_.\-]+\.(?:js|css)/g)).map((hit) => hit[0])
+        await Promise.all(assets.map(async (url) => {
+          try { await cache.add(new Request(url, { cache: 'reload' })) } catch { /* one missing file must not block the worker */ }
+        }))
+      }
     } catch {
       /* no copy means a board that needs a connection, not a broken worker */
     }
@@ -107,31 +107,46 @@ self.addEventListener('fetch', (event) => {
  *
  * That is the whole guarantee that a cached copy never outlives a deploy. The copy
  * is read only when the network does not answer at all, so a phone that is online
- * always gets the current deploy on its very next load, with no cache lifetime to
- * wait out. The scripts a page names carry the build's own hash in their file name,
- * so even the copy's own assets are replaced rather than reused.
+ * always gets the current deploy on its very next load.
+ *
+ * A slow connection is not a failure. This used to give up after six seconds and
+ * answer from the copy, and on a phone that was still fetching the page that showed
+ * as a blank dark screen, or as the browser's own error page when there was no copy
+ * yet. The request is left to finish now; the copy is only for one that failed.
  */
 async function shellNavigation(request) {
-  const response = await fetchWithin(request, 6000)
-  if (response) {
-    if (response.ok) {
-      const cache = await caches.open(SHELL_CACHE)
+  const cache = await caches.open(SHELL_CACHE)
+  try {
+    const response = await fetch(request)
+    if (response && response.ok) {
       cache.put('/index.html', response.clone()).catch(() => {})
     }
+    // A real answer from the server, even a bad one, is the server's to give.
     return response
+  } catch {
+    const stored = await cache.match('/index.html')
+    if (stored) return stored
+    return Response.error()
   }
-  const cache = await caches.open(SHELL_CACHE)
-  const stored = await cache.match('/index.html')
-  if (stored) return stored
-  return Response.error()
 }
 
 /** Scripts, styles, fonts and pictures: from the copy when there is one, otherwise
- *  from the network and kept for next time. */
+ *  from the network and kept for next time.
+ *
+ * A file served from the copy is fetched again in the background and replaced, so a
+ * stale body cannot outlive a deploy; a file the server no longer has is dropped from
+ * the copy instead of being served as a broken script. */
 async function keepAsset(request) {
   const cache = await caches.open(SHELL_CACHE)
   const stored = await cache.match(request)
-  if (stored) return stored
+  if (stored) {
+    fetch(request).then((fresh) => {
+      if (fresh.ok) return cache.put(request, fresh.clone())
+      if (fresh.status === 404 || fresh.status === 410) return cache.delete(request)
+      return undefined
+    }).catch(() => undefined)
+    return stored
+  }
   const response = await fetch(request)
   if (response.ok && response.type === 'basic') {
     cache.put(request, response.clone()).catch(() => {})
