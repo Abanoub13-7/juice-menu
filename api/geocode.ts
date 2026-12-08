@@ -60,7 +60,7 @@ function one(value: string | string[] | undefined): string {
 }
 
 function key(): string {
-  return (process.env.LOCATIONIQ_KEY || '').trim()
+  return (process.env.LOCATIONIQ_TOKEN || process.env.LOCATIONIQ_KEY || '').trim()
 }
 
 /** One upstream call, serialised against every other call in this instance. */
