@@ -120,6 +120,12 @@ export default function AdminTablesPage() {
       setError(`الحد الأقصى اللي حددته المنصة ${limit} طاولات`)
       return
     }
+    // Offline, the page cannot ask which tables a lower count would delete, so it
+    // does not queue one: lowering waits for a connection.
+    if (navigator.onLine === false && parsed < tables.length) {
+      setError('عشان تقلل عدد الطاولات لازم تكون متصل بالنت')
+      return
+    }
     // Nothing to lose: saving the same or a bigger count only adds tables.
     if (navigator.onLine !== false) {
       try {
