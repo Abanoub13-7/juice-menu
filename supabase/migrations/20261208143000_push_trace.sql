@@ -34,7 +34,7 @@ begin
   if not exists (
     select 1 from public.orders o
      where o.id = p_order_id
-       and o.created_at > now() - interval '2 hours'
+       and o.created_at > now() - interval '24 hours'
   ) then
     return;
   end if;
