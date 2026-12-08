@@ -24,7 +24,26 @@ const CACHE_TTL_MS = 10 * 60 * 1000
 const MIN_GAP_MS = 550
 
 const cache = new Map<string, { at: number; body: unknown }>()
+/** A warm instance is reused for many visitors: without a ceiling, a stranger typing
+ *  thousands of unique addresses would grow this map until the function ran out of
+ *  memory. Old entries go first, then the oldest. */
+const CACHE_MAX = 400
 let lastCallAt = 0
+
+function remember(cacheKey: string, body: unknown): void {
+  if (cache.size >= CACHE_MAX) {
+    const now = Date.now()
+    for (const [key, entry] of cache) {
+      if (now - entry.at > CACHE_TTL_MS) cache.delete(key)
+    }
+    while (cache.size >= CACHE_MAX) {
+      const oldest = cache.keys().next().value
+      if (oldest === undefined) break
+      cache.delete(oldest)
+    }
+  }
+  cache.set(cacheKey, { at: Date.now(), body })
+}
 
 /** Per-visitor ceiling. Generous on purpose: a guest typing an address and tapping
  *  a few results stays well under it, while a stranger cannot spend the upstream
@@ -112,12 +131,12 @@ export default async function handler(req: any, res: any) {
         addressdetails: '1',
       }))) as any
       const body = { display_name: row?.display_name ?? '', address: row?.address ?? {} }
-      cache.set(cacheKey, { at: Date.now(), body })
+      remember(cacheKey, body)
       res.setHeader('Cache-Control', 'public, max-age=600')
       return res.status(200).json(body)
     }
 
-    const q = one(query.q).trim()
+    const q = one(query.q).trim().slice(0, 160)
     if (q.length < 3) return res.status(400).json({ error: 'query too short' })
     const viewbox = one(query.viewbox)
     const cacheKey = `search|${lang}|${q}|${viewbox}`
@@ -148,7 +167,7 @@ export default async function handler(req: any, res: any) {
       lat: String(row?.lat ?? ''),
       lon: String(row?.lon ?? ''),
     }))
-    cache.set(cacheKey, { at: Date.now(), body })
+    remember(cacheKey, body)
     res.setHeader('Cache-Control', 'public, max-age=600')
     return res.status(200).json(body)
   } catch {
