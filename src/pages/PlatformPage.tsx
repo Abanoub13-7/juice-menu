@@ -148,36 +148,34 @@ function ShopCard({ shop, delay }: { shop: BoardShop; delay: number }) {
         <ArrowUpLeft className="h-4 w-4 shrink-0 text-white/30" aria-hidden="true" />
       </div>
 
-      <div className="mt-3.5 flex items-end justify-between gap-3">
-        <div className="flex items-end gap-2">
-          {marks.map((mark) => (
-            <div key={mark.day} className="flex flex-col items-center gap-1">
-              <span
-                className={`h-2.5 w-2.5 rounded-full ${mark.active ? 'bg-[#8ee035]' : 'bg-white/15'} ${mark.today && mark.active ? 'pf-live' : ''}`}
-                aria-hidden="true"
-              />
-              <span className={`text-[9px] leading-none ${mark.today ? 'font-extrabold text-[#8ee035]' : 'text-white/30'}`}>
-                {shortDay(mark.day)}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="text-left">
-          <p className="text-[10px] text-white/40">آخر نشاط</p>
-          <p className="text-[12px] font-bold text-white/90">{lastActivity(shop.last_order_at)}</p>
-        </div>
+      <div className="mt-3 flex items-center justify-between gap-2 text-[10.5px] text-white/40">
+        <span>
+          آخر نشاط: <span className="font-bold text-white/80">{lastActivity(shop.last_order_at)}</span>
+        </span>
+        <span className="font-bold text-white/60">{shop.active_days_7d} من آخر ٧ أيام</span>
+      </div>
+      <div className="mt-1.5 flex items-center justify-between gap-1">
+        {marks.map((mark) => (
+          <div key={mark.day} className="flex flex-1 flex-col items-center gap-1">
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${mark.active ? 'bg-[#8ee035]' : 'bg-white/15'} ${mark.today && mark.active ? 'pf-live' : ''}`}
+              aria-hidden="true"
+            />
+            <span className={`text-[9px] leading-none ${mark.today ? 'font-extrabold text-[#8ee035]' : 'text-white/30'}`}>
+              {shortDay(mark.day)}
+            </span>
+          </div>
+        ))}
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-2.5 text-center">
         <div>
-          <p className="font-display text-[14px] font-extrabold text-white">
-            {shop.active_days_7d} <span className="text-[10px] font-bold text-white/40">من ٧</span>
-          </p>
-          <p className="text-[9.5px] text-white/40">أيام شغل</p>
-        </div>
-        <div>
           <p className="font-display text-[14px] font-extrabold text-white">{shop.tables}</p>
           <p className="text-[9.5px] text-white/40">طاولات</p>
+        </div>
+        <div>
+          <p className="font-display text-[14px] font-extrabold text-white">{shop.open_tables}</p>
+          <p className="text-[9.5px] text-white/40">مفتوحة دلوقتي</p>
         </div>
         <div>
           <p className="font-display text-[14px] font-extrabold text-white">{count(shop.menu_rows)}</p>
@@ -441,8 +439,7 @@ export default function PlatformPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13.5px] font-bold text-white">{shop.name_ar}</p>
                     <p className="truncate text-[11px] text-white/45">
-                      {shop.plan_name_ar ?? 'من غير باقة متسجلة'}
-                      {sub.note ? ` · ${sub.note}` : ''}
+                      {shop.plan_name_ar ? `${shop.plan_name_ar}${sub.note ? ` · ${sub.note}` : ''}` : sub.note ?? sub.text}
                     </p>
                   </div>
                   {shop.pending_payment_id !== null && <Chip tone="orange">دفعة مستنية</Chip>}

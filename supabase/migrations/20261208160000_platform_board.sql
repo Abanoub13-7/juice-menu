@@ -204,11 +204,11 @@ begin
          from public.orders o where o.shop_id = s.id and o.created_at >= v_30d) as active_days_30d,
       -- the last seven Cairo days, oldest first: how often the shop actually used it
       (select jsonb_agg(jsonb_build_object('day', to_char(d, 'YYYY-MM-DD'), 'orders', coalesce(c.n, 0)) order by d)
-         from generate_series(v_today_day - 6, v_today_day, 1) d
+         from generate_series(v_today_day - 6, v_today_day, interval '1 day') d
          left join lateral (
            select count(*)::int as n from public.orders o
             where o.shop_id = s.id
-              and (o.created_at at time zone 'Africa/Cairo')::date = d
+              and (o.created_at at time zone 'Africa/Cairo')::date = d::date
          ) c on true) as daily,
       (select p.plan_code from public.shop_subscription_payments p
         where p.shop_id = s.id and p.status = 'confirmed'
