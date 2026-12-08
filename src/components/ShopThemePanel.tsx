@@ -8,7 +8,6 @@ import {
   type ShopThemeState,
 } from '../lib/platform'
 import { EDITABLE_TOKENS, THEME_PRESETS, isHexColor, themeStyle, themeVarsFor, varsToHex, withOverrides } from '../lib/theme'
-import { COVER_IMAGE_MAX_SIDE, LOGO_IMAGE_MAX_SIDE, resizeToWebp } from '../lib/imageResize'
 import ColorPicker from './ColorPicker'
 
 interface ShopThemePanelProps {
@@ -27,7 +26,9 @@ function overrideKey(map: Record<string, string> | null | undefined): string {
     .join(',')
 }
 
-const MAX_BYTES = 3 * 1024 * 1024
+// A phone photo is routinely 5-8 MB. It is shrunk before it is stored, so the limit here
+// only guards against a file the browser would choke on, not against a big camera picture.
+const MAX_BYTES = 25 * 1024 * 1024
 // The storage bucket takes the three raster types only. An SVG can carry script and a
 // public object is served as its own document, so it is refused on the server too.
 const ACCEPT = 'image/png,image/webp,image/jpeg'
@@ -71,23 +72,14 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
     setError(null)
     setNotice(null)
     if (file.size > MAX_BYTES) {
-      setError('الصورة أكبر من 3 ميجا. صغّرها وجرب تاني.')
+      setError('الصورة أكبر من 25 ميجا. جرّب صورة أصغر.')
       return
     }
     setUploading(kind)
     try {
-      // The picture is shrunk here, in the browser, before it is stored: the menu draws the
-      // cover in a strip a few hundred pixels tall, and an untouched 1.6 MB camera photo
-      // there is most of the page's weight for a guest on a phone. The same is already done
-      // for category images. A file the browser cannot decode goes up as it came.
-      let toUpload = file
-      try {
-        const maxSide = kind === 'logo' ? LOGO_IMAGE_MAX_SIDE : COVER_IMAGE_MAX_SIDE
-        toUpload = (await resizeToWebp(file, maxSide, 0.82)).file
-      } catch {
-        toUpload = file
-      }
-      const url = await uploadShopAsset(shopId, kind, toUpload)
+      // The shrink happens inside uploadShopAsset, so every path that stores a picture
+      // gets the same small file, and the original is kept beside it.
+      const url = await uploadShopAsset(shopId, kind, file)
       if (kind === 'logo') setLogo(url)
       else setCover(url)
     } catch (uploadError) {

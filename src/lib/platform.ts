@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { COVER_IMAGE_MAX_SIDE, LOGO_IMAGE_MAX_SIDE, resizeToWebp } from './imageResize'
 
 /** One row of the platform_overview RPC. */
 export interface PlatformShopRow {
@@ -407,15 +408,44 @@ const PROOF_BUCKET = 'subscription-proofs'
  * Uploads a logo or a cover and returns its public URL. The name carries the time, so a
  * replaced image is never served from a cache, and that is also why the copy itself can
  * be cached for a year: the name changes when the picture does.
+ *
+ * The picture is shrunk and re-encoded here, not in the screen that picked it, so every
+ * caller gets a small file: the menu draws the cover in a strip a few hundred pixels tall
+ * and the logo at 32-56 px, and an untouched camera photo there is most of the page's
+ * weight for a guest on a phone. The file as it came in is uploaded first, next to the
+ * small copy, so the original is never destroyed; only the small one is linked. A file
+ * the browser cannot decode goes up as it came.
  */
 export async function uploadShopAsset(shopId: string, kind: 'logo' | 'cover', file: File): Promise<string> {
   const sb = client()
-  const extension = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+
+  // Keep what he picked: a compressed picture is what the page loads, but the original
+  // stays in the shop's folder and can always be gone back to.
+  try {
+    const rawExtension = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+    await sb.storage.from(ASSET_BUCKET).upload(`${shopId}/${kind}-orig-${Date.now()}.${rawExtension}`, file, {
+      upsert: false,
+      cacheControl: '31536000',
+      contentType: file.type || undefined,
+    })
+  } catch {
+    // A full or slow upload of the original must not stop the small copy from landing.
+  }
+
+  let upload = file
+  try {
+    const maxSide = kind === 'logo' ? LOGO_IMAGE_MAX_SIDE : COVER_IMAGE_MAX_SIDE
+    upload = (await resizeToWebp(file, maxSide, kind === 'logo' ? 0.9 : 0.82)).file
+  } catch {
+    upload = file
+  }
+
+  const extension = (upload.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
   const path = `${shopId}/${kind}-${Date.now()}.${extension}`
-  const { error } = await sb.storage.from(ASSET_BUCKET).upload(path, file, {
+  const { error } = await sb.storage.from(ASSET_BUCKET).upload(path, upload, {
     upsert: false,
     cacheControl: '31536000',
-    contentType: file.type || undefined,
+    contentType: upload.type || undefined,
   })
   if (error) throw error
   const { data } = sb.storage.from(ASSET_BUCKET).getPublicUrl(path)
