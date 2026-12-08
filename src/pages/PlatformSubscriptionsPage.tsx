@@ -122,7 +122,7 @@ function ShopRow({ shop, windowDays }: { shop: SubShop; windowDays: number }) {
   const state = shopState(shop, windowDays)
   return (
     <details className="group border-b border-white/10 last:border-b-0">
-      <summary className="flex cursor-pointer items-center gap-2.5 px-3.5 py-3">
+      <summary className="flex cursor-pointer items-start gap-2.5 px-3.5 py-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10">
           {shop.logo_url ? (
             <img src={shop.logo_url} alt="" className="h-full w-full object-contain" />
@@ -132,13 +132,17 @@ function ShopRow({ shop, windowDays }: { shop: SubShop; windowDays: number }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13.5px] font-bold text-white">{shop.name_ar}</p>
-          <p className="truncate text-[11px] text-white/45">
+          {/* The plan line wraps instead of truncating, and the chips get their own row,
+              so a shop with a payment waiting still shows both in full at phone width. */}
+          <p className="text-[11px] leading-4 text-white/45">
             {shop.plan_name_ar ?? 'من غير باقة متسجلة'} · {state.note}
           </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <Chip tone={state.tone}>{state.text}</Chip>
+            {shop.pending_payment_id !== null && <Chip tone="orange">دفعة مستنية</Chip>}
+          </div>
         </div>
-        {shop.pending_payment_id !== null && <Chip tone="orange">دفعة مستنية</Chip>}
-        <Chip tone={state.tone}>{state.text}</Chip>
-        <ChevronDown className="h-4 w-4 shrink-0 text-white/40 transition group-open:rotate-180" aria-hidden="true" />
+        <ChevronDown className="mt-2.5 h-4 w-4 shrink-0 text-white/40 transition group-open:rotate-180" aria-hidden="true" />
       </summary>
 
       <div className="px-3.5 pb-3.5">
