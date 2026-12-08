@@ -69,6 +69,37 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
+/**
+ * Tell the shop's phone the moment the order lands, instead of leaving it to the
+ * database trigger: the trigger's HTTP request waits in pg_net's queue for about a
+ * second and a half before Vercel even sees it, which is the delay the owner hears.
+ * The route's claim guard makes the two sends mutually exclusive, so whichever gets
+ * there first sends once and the other turns into a no-op. Best effort by design: a
+ * push that cannot be sent must never fail an order the customer already placed.
+ */
+async function alertOwner(orderId: unknown) {
+  if (typeof orderId !== 'string' || !orderId) return
+  try {
+    const { data: cfg } = await service
+      .from('push_config')
+      .select('webhook_secret, site_url')
+      .limit(1)
+      .maybeSingle()
+    const row = cfg as { webhook_secret?: string; site_url?: string } | null
+    const secret = String(row?.webhook_secret ?? '').trim()
+    const base = (String(row?.site_url ?? '').trim() || url).replace(/\/+$/, '')
+    if (!secret) return
+    await fetch(`${base}/api/push-order`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-push-secret': secret },
+      body: JSON.stringify({ order_id: orderId }),
+      signal: AbortSignal.timeout(4000),
+    })
+  } catch {
+    // The trigger still has its own send; the order is already placed either way.
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
@@ -128,6 +159,10 @@ Deno.serve(async (req) => {
       // The customer's page turns these into Arabic; anything else stays generic.
       return json({ error: 'refused', message: error.message }, 400)
     }
+
+    // Started, not awaited: the customer's page gets its confirmation immediately and
+    // the alert goes out alongside the order instead of behind a queue.
+    void alertOwner((data as { id?: unknown } | null)?.id)
     return json(data, 200)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error'
