@@ -270,6 +270,11 @@
       "version": "20261208150000",
       "name": "table_count_confirm_delete",
       "md5": "ea19754dfa975d62f12564d9b123ce97"
+    },
+    {
+      "version": "20261208151000",
+      "name": "table_delete_mismatch_message",
+      "md5": "1918061c266c3c0909ecd95db094d36e"
     }
   ]
 }
