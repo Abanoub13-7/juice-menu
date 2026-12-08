@@ -38,7 +38,7 @@ import {
 } from '../lib/platform'
 import { serializeQrSvg } from '../lib/qrPdf'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { listTables, setTableLimit, tableLimit, TableError } from '../lib/tables'
+import { listTables, platformTableLimit, setTableLimit, TableError } from '../lib/tables'
 import MenuExportProgress from '../components/MenuExportProgress'
 import MenuPdfPreview from '../components/MenuPdfPreview'
 import DeleteShopDialog from '../components/DeleteShopDialog'
@@ -129,6 +129,7 @@ function Accordion({
 function PlatformTablesCard({ shopId }: { shopId: string }) {
   const [current, setCurrent] = useState<number | null>(null)
   const [limit, setLimit] = useState<number | null>(null)
+  const [defaultLimit, setDefaultLimit] = useState(false)
   const [limitInput, setLimitInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -136,12 +137,13 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listTables(shopId), tableLimit(shopId)])
-      .then(([rows, ceiling]) => {
+    Promise.all([listTables(shopId), platformTableLimit(shopId)])
+      .then(([rows, state]) => {
         if (cancelled) return
         setCurrent(rows.length)
-        setLimit(ceiling)
-        setLimitInput(ceiling === null ? '' : String(ceiling))
+        setLimit(state.ceiling)
+        setDefaultLimit(state.isDefault)
+        setLimitInput(String(state.ceiling))
       })
       .catch(() => {
         if (!cancelled) setProblem('تعذر تحميل عدد الطاولات')
@@ -161,6 +163,7 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
     try {
       const result = await setTableLimit(parsed, shopId)
       setLimit(result.limit)
+      setDefaultLimit(false)
       setLimitInput(String(result.limit))
       setCurrent(result.count)
       setNote(`تم حفظ الحد الأقصى: ${count(result.limit)} طاولة`)
@@ -178,7 +181,7 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
           الطاولات الحالية: {current === null ? '...' : count(current)}
         </p>
         <span className="text-[10.5px] text-[#9fb8a8]">
-          الحد الأقصى الحالي: {limit === null ? 'مش محدد' : `${count(limit)} طاولة`}
+          الحد الأقصى الحالي: {limit === null ? 'مش محدد' : `${count(limit)} طاولة${defaultLimit ? ' (افتراضي)' : ''}`}
         </span>
       </div>
       <div className="mt-2 flex items-stretch gap-2">
@@ -203,7 +206,7 @@ function PlatformTablesCard({ shopId }: { shopId: string }) {
         </button>
       </div>
       <p className="mt-2 text-[11px] leading-5 text-[#9fb8a8]">
-        صاحب المحل أو المدير بيحدد عدد الطاولات اللي بيستخدمها، من 0 لـ الحد الأقصى ده. لو طلب أكتر منه بيترفض ومش بيتحفظ. ولو نزّلت الحد تحت العدد المستخدم، الطاولات اللي فيها ناس دلوقتي مش بتتحذف.
+        صاحب المحل أو المدير بيحدد عدد الطاولات اللي بيستخدمها، من 0 لـ الحد الأقصى ده. لو طلب أكتر منه بيترفض ومش بيتحفظ. ولو نزّلت الحد تحت العدد المستخدم، الطاولات اللي فيها ناس دلوقتي مش بتتحذف. لو المحل ما حددش حد، الافتراضي 10 طاولات.
       </p>
       {note && <p className="mt-1.5 text-[11px] font-bold text-[#b9ef7a]">{note}</p>}
       {problem && <p className="mt-1.5 text-[11px] font-bold text-[#ffb4b4]">{problem}</p>}

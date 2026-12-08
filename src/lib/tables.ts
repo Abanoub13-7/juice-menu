@@ -69,11 +69,25 @@ export async function setTableCount(count: number, shopId = getActiveShopId()): 
   return data as { count: number; removed: number }
 }
 
-/** The most tables the platform allows this shop, or null when it has set none. */
+/** The most tables the platform allows this shop. Ten when the platform never set one. */
 export async function tableLimit(shopId = getActiveShopId()): Promise<number | null> {
   const { data, error } = await requireClient().rpc('admin_table_limit', { p_shop_id: shopId })
   if (error) throw new TableError('تعذر تحميل حد الطاولات', error.message)
   return data === null || data === undefined ? null : Number(data)
+}
+
+/** The platform's own view of a shop's tables: what it set (or nothing), the line in
+ *  force, and how many tables the shop actually uses. Platform side only. */
+export async function platformTableLimit(shopId: string): Promise<{ limit: number | null; ceiling: number; isDefault: boolean; count: number }> {
+  const { data, error } = await requireClient().rpc('platform_table_limit', { p_shop_id: shopId })
+  if (error) throw new TableError('تعذر تحميل حد الطاولات', error.message)
+  const row = (data ?? {}) as { limit: number | null; ceiling: number; is_default: boolean; count: number }
+  return {
+    limit: row.limit === null || row.limit === undefined ? null : Number(row.limit),
+    ceiling: Number(row.ceiling ?? 10),
+    isDefault: Boolean(row.is_default),
+    count: Number(row.count ?? 0),
+  }
 }
 
 /** Sets that ceiling. Platform side only: the shop works under it, it does not set it. */
