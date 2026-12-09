@@ -52,8 +52,10 @@ export function deviceLabel(userAgent: string | null | undefined): string {
         ? 'Firefox'
         : ua.includes('safari')
           ? 'Safari'
-          : 'متصفح تاني'
-  return `${device} · ${browser}`
+          : ''
+  // Older alerts kept only the first 90 characters of the browser string, so the part that
+  // names the browser can be missing. Say the device on its own rather than guess wrong.
+  return browser ? `${device} · ${browser}` : device
 }
 
 /** One line in the list: a device that signed in, or any other alert. */
