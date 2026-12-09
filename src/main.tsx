@@ -6,9 +6,11 @@ import { LanguageProvider } from './lib/language'
 import './index.css'
 import './console-theme.css'
 
-// This menu is shown from the shop itself and must stay a plain website:
-// never installable as a PWA or app.
-// 1) Suppress any browser install prompt, even if a manifest is ever added.
+// Customers install this from the shop's own page and open it from the home screen, so
+// it is a web app that has to behave when launched that way. It still never nags: no
+// install banner, no badge, nothing that interrupts a person reading a menu.
+// 1) Suppress the browser's own install prompt: installing is offered in the page, not
+//    pushed at the visitor.
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault()
 })
@@ -21,7 +23,7 @@ window.addEventListener('beforeinstallprompt', (event) => {
 //    updateViaCache: 'none' fetches the worker itself from the network instead of the
 //    browser's HTTP cache, and update() asks for the newest one now rather than on
 //    the browser's own schedule. There is still no manifest, so this stays a website
-//    and never becomes an installed app.
+//    and it is launched as a web app only through the manifest.
 // 3) A deploy replaces the files a lazily loaded page asks for, and an import that
 //    fails leaves the page blank with nothing to click. One reload fetches the
 //    current build; the flag stops a loop when the failure is something else.
