@@ -9,6 +9,7 @@ import {
   QrCode,
   Settings2,
   Users,
+  Volume2,
   Wallet,
 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
@@ -22,6 +23,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { getDeliveryOrderInfo } from '../lib/delivery'
 import { listOrders, listOrderArchive } from '../lib/orders'
 import { listOpenTables } from '../lib/tables'
+import { previewAlertChime } from '../lib/alertSound'
 
 /**
  * /s/<slug>/admin/dashboard: the door to the console's own section.
@@ -239,6 +241,23 @@ export default function ConsoleHubPage() {
           </span>
           <ChevronLeft className="h-4 w-4 shrink-0 text-[#9fb8a8]" aria-hidden="true" />
         </Link>
+
+        <div className="mt-3 flex min-h-[68px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-3.5 py-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">
+            <Volume2 className="h-[18px] w-[18px]" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14.5px] font-extrabold text-[#eef6ea]">صوت التنبيه</span>
+            <span className="mt-0.5 block text-[12px] leading-5 text-[#9fb8a8]">ده نفس الصوت اللي بيشتغل مع كل طلب جديد. دوس جرّبه تسمعه من غير ما تعمل طلب.</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => previewAlertChime()}
+            className="shrink-0 rounded-xl border border-[#8ee035]/50 bg-[#8ee035]/15 px-3 py-2 text-[12.5px] font-extrabold text-[#c8f08a] transition hover:bg-[#8ee035]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
+          >
+            جرّبه
+          </button>
+        </div>
       </div>
     </div>
   )

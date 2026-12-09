@@ -236,8 +236,30 @@ self.addEventListener('push', (event) => {
         // call, and it makes it from the audio state it actually has.
         try { open.postMessage({ type: 'order-alert', orderId }) } catch { /* a closed tab needs nothing */ }
       }
-      await self.registration.showNotification(title, { ...options, silent: !ringHere })
-      shown = true
+      // A silent notification may not carry a vibration pattern or ask to re-alert:
+      // Chrome refuses the whole call with a TypeError, and the phone then draws
+      // nothing at all. That is exactly what happened on the 09:40 order - the board
+      // was open, so the chime was the sound, and the vibration pattern that came with
+      // it made the notification itself impossible. The pattern and the re-alert are
+      // dropped whenever the alert is silent, not the other way round.
+      const payload = { ...options, silent: !ringHere }
+      if (ringHere) {
+        delete payload.vibrate
+        payload.renotify = false
+      }
+      try {
+        await self.registration.showNotification(title, payload)
+        shown = true
+      } catch {
+        // Whatever the phone objected to, the order still has to be announced: the
+        // smallest notification that every browser accepts, instead of none.
+        try {
+          await self.registration.showNotification(title, { body: options.body, icon: options.icon, data: options.data })
+          shown = true
+        } catch {
+          shown = false
+        }
+      }
     } catch {
       // A notification the phone refused to draw: said out loud in the trace instead
       // of vanishing, because the order is already real and nobody was told.

@@ -60,6 +60,9 @@ async function registration(): Promise<ServiceWorkerRegistration> {
   // pushManager.subscribe() needs an active worker, not merely a registered one:
   // called too early it throws InvalidStateError and the first enable silently fails.
   await withTimeout(navigator.serviceWorker.ready, 8000)
+  // Ask for a newer worker on every console load. The browser's own check can be a day
+  // apart, and a fix inside the worker is worthless on a phone nobody reloads by hand.
+  void created.update().catch(() => undefined)
   return created
 }
 

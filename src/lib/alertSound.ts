@@ -60,6 +60,9 @@ export function unlockAlertSound(): void {
   const audio = audioContext()
   if (!audio) return
   if (audio.state === 'suspended') void audio.resume().catch(() => undefined)
+  // The first tap is also the first moment we are allowed to make sound, so it is the
+  // right moment to read the chime file: by the first order it is already in memory.
+  void preloadAlertChime()
   try {
     // A single silent sample: some browsers only leave 'suspended' once something has
     // actually been played through the context.
@@ -74,10 +77,43 @@ export function unlockAlertSound(): void {
 }
 
 /**
- * One chime: two rising pairs, triangle waves through a shared master gain.
- * It is deliberately louder and sharper than a single soft beep, because the phone
- * sits on a counter next to a blender and the person has to hear it over that.
+ * The chime itself is a short recorded figure, not a synth: three rising pings that
+ * still read as an alert over a blender. The file is fetched and decoded once and kept
+ * as an audio buffer, so the moment an order lands there is nothing left to load - the
+ * buffer starts straight on the context that is already running. If the buffer is not
+ * ready yet the synth below still rings, so an alert is never silent.
  */
+const CHIME_URL = '/sounds/alert-chime.mp3'
+let chimeBuffer: AudioBuffer | null = null
+let chimeLoading: Promise<AudioBuffer | null> | null = null
+
+/** Reads and decodes the chime once, into memory. Safe to call as often as we like. */
+export function preloadAlertChime(): Promise<AudioBuffer | null> {
+  const audio = audioContext()
+  if (!audio) return Promise.resolve(null)
+  if (chimeBuffer) return Promise.resolve(chimeBuffer)
+  if (chimeLoading) return chimeLoading
+  chimeLoading = fetch(CHIME_URL)
+    .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status)))))
+    .then((bytes) => audio.decodeAudioData(bytes))
+    .then((buffer) => { chimeBuffer = buffer; return buffer })
+    .catch(() => null)
+  return chimeLoading
+}
+
+/** Plays the chime whether or not the device's sound preference is on, for the small
+ *  preview in the console. It is the same sound an order makes, nothing separate. */
+export function previewAlertChime(): void {
+  const audio = audioContext()
+  if (!audio) return
+  if (audio.state === 'suspended') {
+    void audio.resume().then(() => { void preloadAlertChime().then(() => chime(audio)) }).catch(() => undefined)
+    return
+  }
+  void preloadAlertChime().then(() => chime(audio))
+}
+
+/** One chime, for a real order. */
 export function playAlertChime(): void {
   const audio = audioContext()
   if (!audio) return
@@ -90,6 +126,24 @@ export function playAlertChime(): void {
 }
 
 function chime(audio: AudioContext): void {
+  if (chimeBuffer) {
+    const master = audio.createGain()
+    master.gain.value = 0.95
+    master.connect(audio.destination)
+    const source = audio.createBufferSource()
+    source.buffer = chimeBuffer
+    source.connect(master)
+    source.onended = () => { try { master.disconnect() } catch { /* already gone */ } }
+    source.start(audio.currentTime)
+    return
+  }
+  // Not decoded yet: ring the synth now and have the file ready for the next order.
+  void preloadAlertChime()
+  synthChime(audio)
+}
+
+/** The fallback tone, used only until the recorded chime is in memory. */
+function synthChime(audio: AudioContext): void {
   const now = audio.currentTime
   const master = audio.createGain()
   master.gain.value = 0.95
