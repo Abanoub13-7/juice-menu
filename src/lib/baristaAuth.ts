@@ -86,10 +86,52 @@ export async function signOutBarista(): Promise<void> {
   clearAdminQueue()
 }
 
+/** The stored session as the browser has it, even if its token has just expired.
+ *  Used only when a refresh could not be completed, so that a phone coming back from
+ *  sleep on a bad connection is not signed out for it. */
+function storedSession(): Session | null {
+  try {
+    const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+    if (!url) return null
+    const ref = new URL(url).hostname.split('.')[0]
+    const raw = window.localStorage.getItem(`sb-${ref}-auth-token`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { user?: unknown; access_token?: string; refresh_token?: string }
+    if (!parsed || !parsed.user) return null
+    return parsed as unknown as Session
+  } catch {
+    return null
+  }
+}
+
+const wait = (ms: number) => new Promise((resolve) => { window.setTimeout(resolve, ms) })
+
+/**
+ * The session for this device.
+ *
+ * The person stays signed in until they sign out themselves: closing the app, coming
+ * back after an idle stretch, or a worker update must not end the session. A refresh
+ * that fails because the phone has no network yet is not a signed-out person, so it is
+ * retried, then tried once more explicitly, and only then does it fall back to the
+ * stored session so the page can stay open and try again on the next interaction.
+ */
 export async function getBaristaSession(): Promise<Session | null> {
   if (!supabase) return null
-  const { data } = await supabase.auth.getSession()
-  return data.session
+  let lastError: unknown = null
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const { data, error } = await supabase.auth.getSession()
+    if (data.session) return data.session
+    lastError = error
+    if (attempt === 0) {
+      // getSession() answers from memory. A refresh that failed leaves the stored
+      // tokens in place, so asking for a refresh explicitly is worth one try.
+      const refreshed = await supabase.auth.refreshSession().catch((e: unknown) => { lastError = e; return null })
+      if (refreshed?.data.session) return refreshed.data.session
+    }
+    await wait(400 * (attempt + 1))
+  }
+  if (lastError) console.warn('session refresh failed', lastError)
+  return storedSession()
 }
 
 /** Frontend convenience check only; the database RPC remains the security boundary. */

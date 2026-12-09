@@ -144,10 +144,27 @@ async function shellNavigation(request) {
     return response
   } catch {
     const stored = await cache.match('/index.html')
-    if (stored) return stored
-    return Response.error()
+    // A saved shell is only worth serving if the script it runs is saved with it.
+    // Half a shell is a blank cream page, which is worse than saying what is happening.
+    if (stored && await shellComplete(cache, stored)) return stored
+    return new Response(UPDATING_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } })
   }
 }
+
+/** Whether the saved shell still has the script that mounts the app. */
+async function shellComplete(cache, stored) {
+  try {
+    const html = await stored.clone().text()
+    const entry = html.match(/\/assets\/index-[A-Za-z0-9_-]+\.js/)
+    if (!entry) return true
+    return Boolean(await cache.match(entry[0]))
+  } catch {
+    return true
+  }
+}
+
+/* Shown instead of a half shell: one line and one reload, once. */
+const UPDATING_PAGE = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>بنحدّث الصفحة</title></head><body style="margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;background:#f6f3e9;color:#0a3d33;font-family:system-ui,-apple-system,sans-serif"><div style="text-align:center;padding:24px"><p style="font-weight:800;font-size:17px;margin:0 0 8px">بنحدّث الصفحة…</p><p style="font-size:13px;margin:0 0 16px;opacity:.75">افتح الصفحة تاني لو مااشتغلتش لوحدها.</p><a href="/" style="display:inline-block;padding:10px 18px;border-radius:12px;background:#0a3d33;color:#f6f3e9;font-weight:800;text-decoration:none;font-size:14px">تحديث</a></div><script>try{if(!sessionStorage.getItem('jm-shell-retry')){sessionStorage.setItem('jm-shell-retry','1');location.replace('/')}}catch(e){}</script></body></html>`
 
 /** Scripts, styles, fonts and pictures: from the copy when there is one, otherwise
  *  from the network and kept for next time.
@@ -155,19 +172,25 @@ async function shellNavigation(request) {
  * A file served from the copy is fetched again in the background and replaced, so a
  * stale body cannot outlive a deploy; a file the server no longer has is dropped from
  * the copy instead of being served as a broken script. */
+function isHtml(response) {
+  return (response.headers.get('content-type') || '').indexOf('text/html') === 0
+}
+
 async function keepAsset(request) {
   const cache = await caches.open(SHELL_CACHE)
   const stored = await cache.match(request)
   if (stored) {
     fetch(request).then((fresh) => {
-      if (fresh.ok) return cache.put(request, fresh.clone())
-      if (fresh.status === 404 || fresh.status === 410) return cache.delete(request)
+      // A file this deploy no longer has can answer with the site's HTML fallback
+      // instead of a 404. Storing that would put a page where a script belongs.
+      if (fresh.ok && !isHtml(fresh)) return cache.put(request, fresh.clone())
+      if (!fresh.ok || isHtml(fresh)) return cache.delete(request)
       return undefined
     }).catch(() => undefined)
     return stored
   }
   const response = await fetch(request)
-  if (response.ok && response.type === 'basic') {
+  if (response.ok && response.type === 'basic' && !isHtml(response)) {
     cache.put(request, response.clone()).catch(() => {})
   }
   return response

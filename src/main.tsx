@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import { supabase } from './lib/supabase'
 import { LanguageProvider } from './lib/language'
 import './index.css'
 import './console-theme.css'
@@ -37,6 +38,17 @@ window.setTimeout(() => {
   try { sessionStorage.removeItem('jm-chunk-reload') } catch { /* storage is optional */ }
 }, 15000)
 
+// A phone that slept past the token's hour comes back with an expired token. Asking for
+// the session on the way back in refreshes it there and then, instead of on whichever
+// request happens to be first and fails.
+if (supabase) {
+  const refreshOnReturn = () => {
+    if (document.visibilityState === 'visible') void supabase.auth.getSession().catch(() => undefined)
+  }
+  document.addEventListener('visibilitychange', refreshOnReturn)
+  window.addEventListener('focus', refreshOnReturn)
+}
+
 const PUSH_WORKER_PATH = '/sw.js'
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {
@@ -58,10 +70,51 @@ if ('serviceWorker' in navigator) {
 
 // The page title and meta tags are set per shop by ShopProvider once the shop is loaded.
 
+/**
+ * A page that crashes should say so, not go blank.
+ *
+ * A cream rectangle tells the person nothing: no cause, no button, no way back. This
+ * catches a render that threw and offers the one action that helps, which is a reload
+ * onto the current build.
+ */
+class CrashGuard extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: unknown) {
+    // One line in the console, for whoever is looking. The page itself stays calm.
+    console.error('page crashed', error)
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div dir="rtl" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f6f3e9', color: '#0a3d33', fontFamily: 'system-ui, -apple-system, sans-serif', padding: 24 }}>
+        <div style={{ textAlign: 'center', maxWidth: 320 }}>
+          <p style={{ fontWeight: 800, fontSize: 17, margin: '0 0 8px' }}>حصلت مشكلة في الصفحة</p>
+          <p style={{ fontSize: 13, margin: '0 0 16px', opacity: 0.75 }}>اضغط تحديث وهترجع زي ما كانت.</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{ padding: '10px 18px', borderRadius: 12, background: '#0a3d33', color: '#f6f3e9', fontWeight: 800, fontSize: 14, border: 0 }}
+          >
+            تحديث
+          </button>
+        </div>
+      </div>
+    )
+  }
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <LanguageProvider>
-      <App />
-    </LanguageProvider>
+    <CrashGuard>
+      <LanguageProvider>
+        <App />
+      </LanguageProvider>
+    </CrashGuard>
   </React.StrictMode>,
 )

@@ -27,6 +27,9 @@
   </head>
   <body style="background-color: rgb(var(--frame))">
     <div id="root"></div>
+    <!-- Loaded before the app, unversioned, so a stale or missing bundle cannot leave a
+         blank page with nothing to click. See public/boot.js. -->
+    <script src="/boot.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
