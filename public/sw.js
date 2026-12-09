@@ -177,6 +177,20 @@ const UPDATING_PAGE = `<!doctype html><html dir="rtl" lang="ar"><head><meta char
  * A file served from the copy is fetched again in the background and replaced, so a
  * stale body cannot outlive a deploy; a file the server no longer has is dropped from
  * the copy instead of being served as a broken script. */
+/** A notification call that never settles would leave the worker waiting until Chrome
+ *  kills it, and then no trace row is written at all - which is exactly how an order can
+ *  look like it was never drawn. Every call is bounded, so the trace always ends with a
+ *  shown or a failed. */
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms)
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error) => { clearTimeout(timer); reject(error) },
+    )
+  })
+}
+
 function isHtml(response) {
   return (response.headers.get('content-type') || '').indexOf('text/html') === 0
 }
@@ -339,13 +353,13 @@ self.addEventListener('push', (event) => {
         payload.renotify = false
       }
       try {
-        await self.registration.showNotification(title, payload)
+        await withTimeout(self.registration.showNotification(title, payload), 8000)
         shown = true
       } catch {
         // Whatever the phone objected to, the order still has to be announced: the
         // smallest notification that every browser accepts, instead of none.
         try {
-          await self.registration.showNotification(title, { body: options.body, icon: options.icon, data: options.data })
+          await withTimeout(self.registration.showNotification(title, { body: options.body, icon: options.icon, data: options.data }), 5000)
           shown = true
         } catch {
           shown = false
