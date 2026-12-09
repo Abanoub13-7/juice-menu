@@ -249,6 +249,7 @@ export default function ConsoleHubPage() {
           <span className="min-w-0 flex-1">
             <span className="block text-[14.5px] font-extrabold text-[#eef6ea]">صوت التنبيه</span>
             <span className="mt-0.5 block text-[12px] leading-5 text-[#9fb8a8]">ده نفس الصوت اللي بيشتغل مع كل طلب جديد. دوس جرّبه تسمعه من غير ما تعمل طلب.</span>
+            <span className="mt-0.5 block text-[11.5px] leading-5 text-[#7f9a89]">الصوت نفسه من الموقع، ومستواه من زرار الصوت في الموبايل.</span>
           </span>
           <button
             type="button"
