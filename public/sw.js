@@ -55,6 +55,11 @@ const SHELL_PATHS = [
   // sent. A menu that cannot reach the shop therefore never looks like a live one.
   /^\/s\/[^/]+\/?$/,
   /^\/s\/[^/]+\/order(\/|$)/,
+  // The installed app opens at the manifest's start_url, which is the site root. A launch
+  // with no connection and no address bar must still land on the app, not on the
+  // browser's own error page.
+  /^\/$/,
+  /^\/index\.html$/,
 ]
 
 self.addEventListener('install', (event) => {
