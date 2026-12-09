@@ -178,8 +178,42 @@ async function keepAsset(request) {
    the fallback is always sound. */
 let boardCanRing = false
 
+/* The same note, kept on disk, because the browser stops an idle worker and the note
+   used to live only in its memory. A stopped worker then forgot the board was open,
+   took the loud path, and the phone played its own sound underneath the page's chime -
+   one order, two sounds. The note carries the moment it was written: older than a
+   minute it is not trusted, since the page may be gone and a silent notification with
+   nobody to ring is a lost alert. */
+const ALERT_STATE_CACHE = 'alert-state'
+const ALERT_READY_TTL_MS = 60000
+
+async function readBoardReady() {
+  try {
+    const cache = await caches.open(ALERT_STATE_CACHE)
+    const stored = await cache.match('/__alert-ready')
+    if (!stored) return false
+    const state = await stored.json()
+    return Boolean(state.ready) && Date.now() - Number(state.at) < ALERT_READY_TTL_MS
+  } catch {
+    return false
+  }
+}
+
+async function writeBoardReady(ready) {
+  try {
+    const cache = await caches.open(ALERT_STATE_CACHE)
+    await cache.put('/__alert-ready', new Response(JSON.stringify({ ready: Boolean(ready), at: Date.now() }), {
+      headers: { 'content-type': 'application/json' },
+    }))
+  } catch {
+    /* a note that cannot be kept is the old behaviour, never a lost alert */
+  }
+}
+
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'alert-ready') boardCanRing = Boolean(event.data.ready)
+  if (!event.data || event.data.type !== 'alert-ready') return
+  boardCanRing = Boolean(event.data.ready)
+  void writeBoardReady(boardCanRing)
 })
 
 self.addEventListener('push', (event) => {
@@ -228,7 +262,10 @@ self.addEventListener('push', (event) => {
       } catch {
         open = null
       }
-      const ringHere = Boolean(open) && boardCanRing
+      // The live note first, then the one on disk: a worker that was stopped between
+      // the page's announcement and this push still knows the board can ring.
+      const canRing = boardCanRing || (await readBoardReady())
+      const ringHere = Boolean(open) && canRing
       if (open) {
         // Told even when the board cannot chime: the page refreshes its list from this
         // message, so the alert card is on screen in the same second as the banner

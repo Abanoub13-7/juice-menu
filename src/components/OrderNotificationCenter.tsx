@@ -148,11 +148,18 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     // Resuming is asynchronous: say it again on the next tick, once the context has
     // had its chance to leave 'suspended'.
     const settle = window.setTimeout(announce, 250)
+    // A heartbeat, because the worker keeps this note and the browser stops an idle
+    // worker: a note that is never refreshed goes stale and the next order would take
+    // the phone's own sound on top of the chime.
+    const beat = window.setInterval(() => {
+      if (document.visibilityState === 'visible') announce()
+    }, 20000)
     document.addEventListener('visibilitychange', announce)
     window.addEventListener('focus', announce)
     window.addEventListener('blur', announce)
     return () => {
       window.clearTimeout(settle)
+      window.clearInterval(beat)
       document.removeEventListener('visibilitychange', announce)
       window.removeEventListener('focus', announce)
       window.removeEventListener('blur', announce)
