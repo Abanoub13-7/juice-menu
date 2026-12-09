@@ -88,13 +88,29 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
     ringingFor.current = []
   }, [])
 
+  // A short buzz with the first chime, for the case the silent notification covers: the
+  // board is on screen and the person is looking at it. Android only - iOS Safari has no
+  // navigator.vibrate - and it never throws, because an alert is worth more than a buzz.
+  const buzz = useCallback(() => {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([0, 120, 90, 120])
+      }
+    } catch {
+      /* a device that will not buzz still rings */
+    }
+  }, [])
+
   const ringThrice = useCallback((orderIds: string[]) => {
     stopRinging()
     ringingFor.current = orderIds
     for (let index = 0; index < 3; index += 1) {
-      ringTimers.current.push(window.setTimeout(() => playAlertChime(), index * RING_GAP_MS))
+      ringTimers.current.push(window.setTimeout(() => {
+        if (index === 0) buzz()
+        playAlertChime()
+      }, index * RING_GAP_MS))
     }
-  }, [stopRinging])
+  }, [stopRinging, buzz])
 
   useEffect(() => stopRinging, [stopRinging])
 
