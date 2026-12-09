@@ -322,7 +322,7 @@ export default function AdminDeliveryPage() {
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role={role} />
-      <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pb-24 pt-4">
+      <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pb-10 pt-4">
         {copy.offline && (
           <OfflineBanner
             offline
@@ -490,6 +490,21 @@ export default function AdminDeliveryPage() {
           <p className="mt-2 text-[11px] leading-5 text-white/45">المواعيد بتوقيت القاهرة. لو القفل بعد نص الليل، اكتبه زي 02:00 وهو بيتحسب كامتداد لليوم.</p>
         </Card>
 
+        {/* The save button belongs above the areas, not over them: a bar pinned to the
+            bottom of the screen covered the last row he was editing, and a save he
+            cannot see past is a save he does not trust. It stays on screen while he
+            scrolls the areas, and the list ends with nothing on top of it. */}
+        <div className="sticky top-0 z-30 mb-3 rounded-2xl border border-white/10 bg-[#07170f]/95 px-3 py-2 backdrop-blur">
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={saving || !dirty}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#8ee035] px-4 text-sm font-extrabold text-[#07170f] active:scale-[0.98] disabled:bg-white/10 disabled:text-white/45"
+          >
+            <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'جارِ الحفظ...' : !dirty ? 'كل حاجة محفوظة' : pinMoveConfirm ? 'أيوة، احفظ المكان الجديد' : 'حفظ إعدادات التوصيل'}
+          </button>
+        </div>
+
         <Card title="المناطق وأجرة التوصيل" hint="كل منطقة ليها أجرتها. الأجرة دي اللي بتتضاف على الطلب.">
           <div className="flex flex-col gap-2">
             {areas.length === 0 && <p className="rounded-xl border border-dashed border-[#ded5c7] px-3 py-6 text-center text-[13px] text-white/50">مفيش مناطق لسه. ضيف منطقة عشان التوصيل يشتغل.</p>}
@@ -603,18 +618,6 @@ export default function AdminDeliveryPage() {
         </Card>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-[#07170f]/95 px-3 py-2.5 backdrop-blur sm:px-6">
-        <div className="mx-auto flex max-w-3xl lg:max-w-5xl items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={saving || !dirty}
-            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#8ee035] px-4 text-sm font-extrabold text-[#07170f] active:scale-[0.98] disabled:bg-white/10 disabled:text-white/45"
-          >
-            <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'جارِ الحفظ...' : !dirty ? 'كل حاجة محفوظة' : pinMoveConfirm ? 'أيوة، احفظ المكان الجديد' : 'حفظ إعدادات التوصيل'}
-          </button>
-        </div>
-      </div>
     </div>
   )
 }
