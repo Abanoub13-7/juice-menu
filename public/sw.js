@@ -183,6 +183,29 @@ function isHtml(response) {
 
 async function keepAsset(request) {
   const cache = await caches.open(SHELL_CACHE)
+  const isCode = /\.(js|css)$/.test(new URL(request.url).pathname)
+  // Code goes to the network first, always. The document is already network-first, but
+  // a launch could still pair a current document with a script the phone kept from an
+  // older build - and if that older build's script is what the saved document names, the
+  // page mounts from stale code at best and not at all at worst. The network answer wins
+  // whenever there is one; the saved copy is for a phone with no connection, which is
+  // the case that has to keep working.
+  if (isCode) {
+    try {
+      const fresh = await fetch(request)
+      if (fresh.ok && !isHtml(fresh)) {
+        cache.put(request, fresh.clone()).catch(() => {})
+        return fresh
+      }
+      const saved = await cache.match(request)
+      if (saved) return saved
+      return fresh
+    } catch {
+      const saved = await cache.match(request)
+      if (saved) return saved
+      return Response.error()
+    }
+  }
   const stored = await cache.match(request)
   if (stored) {
     fetch(request).then((fresh) => {
