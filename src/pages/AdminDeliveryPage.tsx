@@ -494,7 +494,7 @@ export default function AdminDeliveryPage() {
             bottom of the screen covered the last row he was editing, and a save he
             cannot see past is a save he does not trust. It stays on screen while he
             scrolls the areas, and the list ends with nothing on top of it. */}
-        <div className="sticky top-0 z-30 mb-3 rounded-2xl border border-white/10 bg-[#07170f]/95 px-3 py-2 backdrop-blur">
+        <div className="mb-3 rounded-2xl border border-white/10 bg-[#07170f]/95 px-3 py-2">
           <button
             type="button"
             onClick={() => void handleSave()}
