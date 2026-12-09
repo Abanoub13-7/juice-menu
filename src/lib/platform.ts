@@ -539,6 +539,46 @@ export async function platformShopStats(shopId: string): Promise<PlatformShopSta
   }
 }
 
+/**
+ * What the shop is doing at this moment: the tables that are open, the orders in flight,
+ * who is at the console, and the facts a fault check needs (menu, delivery, push, captcha).
+ */
+export interface PlatformShopLive {
+  shop_id: string
+  generated_at: string
+  shop: { is_active: boolean; delivery_enabled: boolean; delivery_areas: number; delivery_minimum: number | null }
+  orders: {
+    in_flight: number
+    new: number
+    preparing: number
+    ready: number
+    oldest_new_minutes: number | null
+    oldest_in_flight_minutes: number | null
+    last_order_at: string | null
+    today: number
+    last_24h: number
+    settled_7d: number
+  }
+  tables: { total: number; open: number; oldest_open_hours: number | null; open_numbers: number[] }
+  staff: { email: string; role: string; last_seen: string | null; last_action_at: string | null; actions_7d: number }[]
+  push: { active: number; dead: number; last_seen: string | null }
+  menu: { products: number; categories: number }
+  captcha_configured: boolean
+  payment_channels: number
+  alerts_open: number
+}
+
+/** The live view of one shop. Null when the function is not installed, so the page still opens. */
+export async function platformShopLive(shopId: string): Promise<PlatformShopLive | null> {
+  try {
+    const { data, error } = await client().rpc('platform_shop_live', { p_shop_id: shopId })
+    if (error || !data || typeof data !== 'object') return null
+    return data as PlatformShopLive
+  } catch {
+    return null
+  }
+}
+
 export interface PlatformShopDetails {
   id: string
   name_ar: string

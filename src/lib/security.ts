@@ -21,6 +21,10 @@ export interface SecurityAlert {
   shop_id: string | null
   title: string
   detail: string
+  /** Which account it was about, when the alert is about one (a sign-in). */
+  email: string | null
+  /** The browser string as it arrived, so the panel can name the device and hide the rest. */
+  user_agent: string | null
   created_at: string
   seen: boolean
 }

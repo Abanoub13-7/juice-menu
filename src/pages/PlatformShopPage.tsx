@@ -3,7 +3,23 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { Check, ChevronDown, Copy, ExternalLink, FileDown, KeyRound, LogIn, Printer, Share2, Trash2 } from 'lucide-react'
+import {
+  Activity,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  FileDown,
+  KeyRound,
+  Link2,
+  LogIn,
+  Printer,
+  Share2,
+  Trash2,
+  Wallet,
+} from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import {
@@ -15,6 +31,7 @@ import {
   markShopPaid,
   platformOverview,
   platformSaveShopPosterLayout,
+  platformShopLive,
   platformShopPosterLayout,
   platformShopStats,
   planPrice,
@@ -26,6 +43,7 @@ import {
   shopThemeStates,
   subscriptionPlans,
   subscribeToOrders,
+  type PlatformShopLive,
   type PlatformShopRow,
   type PlatformShopStats,
   type ResetResult,
@@ -66,6 +84,16 @@ function lastOrderFigure(iso: string | null): { text: string; quiet: string | nu
   if (diff <= 0) return { text: `النهارده · ${time}`, quiet: null }
   if (diff === 1) return { text: `امبارح · ${time}`, quiet: null }
   return { text: `${dayMonth(day)} · ${time}`, quiet: diff >= 5 ? `بقاله ${count(diff)} أيام من غير طلب` : null }
+}
+
+/** "من 3 ساعات" for a moment that already happened. */
+function sinceText(iso: string): string {
+  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000))
+  if (minutes < 1) return 'دلوقتي'
+  if (minutes < 60) return `من ${count(minutes)} دقيقة`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `من ${count(hours)} ساعة`
+  return `من ${count(Math.round(hours / 24))} يوم`
 }
 
 function shortDate(iso: string) {
@@ -243,6 +271,7 @@ export default function PlatformShopPage() {
   const [subsReady, setSubsReady] = useState(false)
   const [theme, setTheme] = useState<ShopThemeState | null>(null)
   const [stats, setStats] = useState<PlatformShopStats | null>(null)
+  const [shopLive, setShopLive] = useState<PlatformShopLive | null>(null)
   const [busySub, setBusySub] = useState(false)
   const [payBusy, setPayBusy] = useState(false)
   const [payNotice, setPayNotice] = useState<string | null>(null)
@@ -258,14 +287,16 @@ export default function PlatformShopPage() {
 
   const load = useCallback(async () => {
     try {
-      const [list, states, looks, figures, planRows] = await Promise.all([
+      const [list, states, looks, figures, planRows, liveNow] = await Promise.all([
         platformOverview(),
         shopSubscriptionStates().catch(() => null),
         shopThemeStates().catch(() => [] as ShopThemeState[]),
         platformShopStats(shopId),
         subscriptionPlans().catch(() => [] as SubscriptionPlan[]),
+        platformShopLive(shopId).catch(() => null),
       ])
       setStats(figures)
+      setShopLive(liveNow)
       setPlans(planRows)
       const found = list.find((item) => item.shop_id === shopId) ?? null
       setRow(found)
@@ -611,6 +642,86 @@ export default function PlatformShopPage() {
   ] as [string, number, string][]).filter((item) => item[1] > 0)
   const busiest = (stats?.by_hour ?? []).slice().sort((a, b) => b.orders - a.orders).slice(0, 2)
 
+  // What the shop is doing at this moment. One call holds all of it, so the top of the page
+  // never has to wait on three different reads to say whether anything is wrong.
+  const liveOrders = shopLive?.orders
+  const liveTables = shopLive?.tables
+  const staffRows = shopLive?.staff ?? []
+  const hourAgo = Date.now() - 60 * 60 * 1000
+  const activeStaff = staffRows.filter((person) => person.last_seen && Date.parse(person.last_seen) >= hourAgo)
+  const signupUrl = `${origin}/login`
+  const openTableLine = liveTables && liveTables.open > 0
+    ? `طاولة ${(liveTables.open_numbers ?? []).slice(0, 8).map((number) => count(number)).join(' · ')}`
+    : 'مفيش طاولة مفتوحة'
+  const pushQuietDays = shopLive?.push.last_seen
+    ? Math.floor((Date.now() - Date.parse(shopLive.push.last_seen)) / 86_400_000)
+    : null
+  const quietHours = liveOrders?.last_order_at
+    ? Math.floor((Date.now() - Date.parse(liveOrders.last_order_at)) / 3_600_000)
+    : null
+
+  // The faults worth waking him for, the ones that grow if nobody looks: an order nobody
+  // accepted, a table left open for days, a menu that emptied, a phone that stopped
+  // receiving. Each line says what is wrong and why it matters, in one breath.
+  const faults: { key: string; tone: 'red' | 'orange'; title: string; detail: string }[] = []
+  if (liveOrders && liveOrders.new > 0 && (liveOrders.oldest_new_minutes ?? 0) >= 10) {
+    faults.push({
+      key: 'unaccepted',
+      tone: 'red',
+      title: 'طلبات مستنية القبول',
+      detail: `${count(liveOrders.new)} طلب مستني من ${count(liveOrders.oldest_new_minutes ?? 0)} دقيقة`,
+    })
+  }
+  if (liveTables && (liveTables.oldest_open_hours ?? 0) >= 12) {
+    faults.push({
+      key: 'tables',
+      tone: 'orange',
+      title: 'طاولات مفتوحة من غير ما تتقفل',
+      detail: `${count(liveTables.open)} طاولة · أقدمها مفتوحة من ${count(liveTables.oldest_open_hours ?? 0)} ساعة`,
+    })
+  }
+  if (suspended) faults.push({ key: 'suspended', tone: 'red', title: 'الاشتراك موقوف', detail: dueLine })
+  else if (expired) faults.push({ key: 'expired', tone: 'red', title: 'الاشتراك منتهي', detail: dueLine })
+  else if (late) faults.push({ key: 'late', tone: 'orange', title: 'الاشتراك متأخر', detail: dueLine })
+  if (shopLive && shopLive.menu.products === 0) {
+    faults.push({ key: 'menu', tone: 'red', title: 'مفيش منيو على المحل', detail: 'المنيو فاضي، يعني الزبون مش هيلاقي حاجة يطلبها' })
+  }
+  if (shopLive && !shopLive.shop.delivery_enabled && shopLive.shop.delivery_areas > 0) {
+    faults.push({
+      key: 'delivery',
+      tone: 'orange',
+      title: 'التوصيل مقفول',
+      detail: `فيه ${count(shopLive.shop.delivery_areas)} منطقة توصيل متسجلة، والتوصيل مقفول`, 
+    })
+  }
+  if (shopLive && shopLive.push.active === 0) {
+    faults.push({ key: 'push', tone: 'red', title: 'الإشعارات مش واصلة', detail: 'مفيش جهاز مسجل يستقبل طلبات المحل' })
+  } else if (pushQuietDays !== null && pushQuietDays >= 2) {
+    faults.push({ key: 'push-quiet', tone: 'orange', title: 'أجهزة المحل مش بتسجل', detail: `آخر جهاز سجّل من ${count(pushQuietDays)} يوم` })
+  }
+  if (shopLive && shopLive.push.dead > 0) {
+    faults.push({ key: 'push-dead', tone: 'orange', title: 'أجهزة إشعارات ميتة', detail: `${count(shopLive.push.dead)} جهاز رفضته خدمة الإشعارات` })
+  }
+  if (shopLive && !shopLive.captcha_configured) {
+    faults.push({ key: 'captcha', tone: 'red', title: 'التحقق (كابتشا) مش مظبوط', detail: 'من غير مفاتيح Turnstile الطلبات بتتقفل' })
+  }
+  if (shopLive && shopLive.payment_channels === 0) {
+    faults.push({ key: 'channels', tone: 'orange', title: 'مفيش رقم دفع للمحلات', detail: 'المحل مش هيقدر يحوّل ولا يبعت طلب تجديد' })
+  }
+  if (shopLive && !shopLive.shop.is_active) {
+    faults.push({ key: 'closed', tone: 'red', title: 'المحل مقفول', detail: 'المحل مش ظاهر للزباين دلوقتي' })
+  }
+  if (shopLive && staffRows.length === 0) {
+    faults.push({ key: 'no-staff', tone: 'red', title: 'مفيش حساب لصاحب المحل', detail: 'مفيش حد يقدر يدخل يدير المحل' })
+  }
+  if (shopLive && shopLive.alerts_open > 0) {
+    faults.push({ key: 'alerts', tone: 'orange', title: 'تنبيهات أمنية مفتوحة', detail: `${count(shopLive.alerts_open)} تنبيه على المحل ده` })
+  }
+  if (quietHours !== null && quietHours >= 24 && !suspended && !expired) {
+    faults.push({ key: 'quiet', tone: 'orange', title: 'المحل من غير طلبات', detail: `آخر طلب من ${count(quietHours)} ساعة` })
+  }
+  const redFaults = faults.filter((fault) => fault.tone === 'red').length
+
   return (
     <div dir="rtl" className={CONSOLE_PAGE}>
       <ConsoleStyle />
@@ -659,6 +770,393 @@ export default function PlatformShopPage() {
         )}
         {error && <p className="mb-4 rounded-2xl bg-[#3b1616] px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
+        {/* 1. What the shop is doing right now: the tables, the orders, the last one, who is there. */}
+        <section className="pf-rise mb-3" style={{ animationDelay: '40ms' }}>
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
+              <Activity className="h-4 w-4 text-[#8ee035]" aria-hidden="true" />
+              المحل دلوقتي
+            </h2>
+            <span className="flex items-center gap-1.5 text-[10px] text-[#9fb8a8]">
+              <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-[#6b7d70]'}`} aria-hidden="true" />
+              {live ? 'بيتحدّث مع كل طلب' : 'التحديث التلقائي مش شغال'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className={`rounded-2xl border px-3 py-3 ${(liveTables?.open ?? 0) > 0 ? 'border-[#8ee035]/35 bg-[#8ee035]/10' : 'border-white/10 bg-white/[0.05]'}`}>
+              <p className="text-[10.5px] text-[#9fb8a8]">طاولات مفتوحة</p>
+              <p className="mt-1 font-display text-2xl font-extrabold leading-none text-white">
+                <Num value={liveTables?.open ?? 0} format={count} />
+                <span className="text-[11px] font-bold text-[#7f9a88]"> من {count(liveTables?.total ?? 0)}</span>
+              </p>
+              <p className="mt-1 truncate text-[10px] text-[#7f9a88]">{openTableLine}</p>
+            </div>
+
+            <div className={`rounded-2xl border px-3 py-3 ${(liveOrders?.in_flight ?? 0) > 0 ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10' : 'border-white/10 bg-white/[0.05]'}`}>
+              <p className="text-[10.5px] text-[#9fb8a8]">طلبات شغالة</p>
+              <p className="mt-1 font-display text-2xl font-extrabold leading-none text-white">
+                <Num value={liveOrders?.in_flight ?? 0} format={count} />
+              </p>
+              <p className="mt-1 truncate text-[10px] text-[#7f9a88]">
+                {(liveOrders?.in_flight ?? 0) === 0
+                  ? 'مفيش طلب في النص'
+                  : `${count(liveOrders?.new ?? 0)} مستني · ${count(liveOrders?.preparing ?? 0)} بيتجهّز · ${count(liveOrders?.ready ?? 0)} جاهز`}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-3">
+              <p className="text-[10.5px] text-[#9fb8a8]">آخر طلب</p>
+              <p className="mt-1 font-display text-[15px] font-extrabold leading-tight text-white">{lastOrder.text}</p>
+              <p className="mt-1 truncate text-[10px] text-[#7f9a88]">
+                {lastOrder.quiet ?? `${count(liveOrders?.today ?? row.orders_today)} طلب النهارده · ${count(liveOrders?.settled_7d ?? 0)} في آخر 7 أيام`}
+              </p>
+            </div>
+
+            <div className={`rounded-2xl border px-3 py-3 ${activeStaff.length > 0 ? 'border-[#8ee035]/30 bg-[#8ee035]/10' : 'border-white/10 bg-white/[0.05]'}`}>
+              <p className="text-[10.5px] text-[#9fb8a8]">مين شغال</p>
+              <p className="mt-1 font-display text-2xl font-extrabold leading-none text-white">
+                <Num value={activeStaff.length} format={count} />
+                <span className="text-[11px] font-bold text-[#7f9a88]"> من {count(staffRows.length)}</span>
+              </p>
+              <p className="mt-1 truncate text-[10px] text-[#7f9a88]">
+                {activeStaff.length > 0 ? 'فيه جهاز مفتوح على المحل دلوقتي' : 'مفيش جهاز مفتوح دلوقتي'}
+              </p>
+            </div>
+          </div>
+
+          {staffRows.length > 0 && (
+            <div className={`${PANEL} mt-2.5 !rounded-[20px] !p-0 overflow-hidden`}>
+              <ul>
+                {staffRows.map((person) => {
+                  const onNow = Boolean(person.last_seen && Date.parse(person.last_seen) >= hourAgo)
+                  return (
+                    <li key={person.email} className="flex items-center gap-2 border-b border-white/10 px-3.5 py-2.5 last:border-b-0">
+                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${onNow ? 'bg-[#8ee035]' : 'bg-white/25'}`} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span dir="ltr" className="block truncate text-left text-[11.5px] font-bold text-white/85">{person.email}</span>
+                        <span className="block truncate text-[10px] text-white/40">
+                          {person.role === 'owner' ? 'صاحب المحل' : person.role === 'manager' ? 'مدير' : 'موظف'}
+                          {' · '}
+                          {person.last_seen ? `آخر ظهور ${sinceText(person.last_seen)}` : 'مسجلش دخول من جهاز'}
+                          {person.last_action_at ? ` · حرّك طلب ${sinceText(person.last_action_at)}` : ''}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[10px] text-white/35">{count(person.actions_7d)}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        {/* 2. Where the subscription stands, and the one button that answers it. */}
+        <section className="pf-rise mb-3" style={{ animationDelay: '70ms' }}>
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
+              <Wallet className="h-4 w-4 text-[#8ee035]" aria-hidden="true" />
+              الاشتراك
+            </h2>
+            <Link to="/platform/subscriptions" className="text-[10.5px] font-bold text-[#8ee035]">كل الاشتراكات</Link>
+          </div>
+
+          <div
+            className={`rounded-[20px] border px-3.5 py-3 ${
+              suspended
+                ? 'border-[#ff6b6b]/35 bg-[#ff6b6b]/10'
+                : expired || late
+                  ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10'
+                  : 'border-[#8ee035]/30 bg-[#8ee035]/10'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-display text-[15px] font-extrabold text-white">
+                  {suspended ? 'موقوف' : expired ? 'منتهي' : late ? 'متأخر' : 'نشط'}
+                  {state?.plan_name_ar ? ` · ${state.plan_name_ar}` : ''}
+                  {state?.amount_egp !== null && state?.amount_egp !== undefined ? ` · ${planPrice(state.amount_egp)} ج.م` : ''}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-5 text-[#cfe3d3]">{dueLine}</p>
+                {suspended && state?.changed_at && (
+                  <p className="mt-0.5 text-[10px] leading-5 text-[#ffb4b4]">
+                    {reasonText(state.last_reason ?? null, status)}
+                    {state.last_reason === 'auto_due'
+                      ? ` · الاستحقاق كان ${state.due_on ? dayMonth(state.due_on) : '—'}`
+                      : ` · ${stamp(state.changed_at)}${state.note ? ` · ${state.note}` : ''}`}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={busySub}
+                onClick={() => void toggleSubscription(row)}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold disabled:opacity-50 ${suspended ? 'border-[#8ee035]/50 text-[#8ee035]' : 'border-[#ff6b6b]/50 text-[#ffb4b4]'}`}
+              >
+                {busySub ? 'بيتغيّر...' : suspended ? 'فعّله' : 'إيقاف مؤقت'}
+              </button>
+            </div>
+
+            {state?.pending_payment_id && (
+              <div className="mt-2 rounded-xl border border-[#ff9f1c]/35 bg-black/20 px-2.5 py-2">
+                <p className="text-[11px] font-bold text-[#ffd7a1]">
+                  طلب من المحل · {plans.find((plan) => plan.code === state.pending_plan_code)?.name_ar ?? state.pending_plan_code}
+                  {state.pending_amount_egp !== null ? ` · ${planPrice(state.pending_amount_egp)} ج.م` : ''}
+                </p>
+                <div className="mt-1.5 flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={requestBusy}
+                    onClick={() => void confirmRequest()}
+                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-full bg-[#8ee035] px-2.5 text-[11px] font-extrabold text-[#07170f] disabled:opacity-50"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    تأكيد الدفعة
+                  </button>
+                  <button
+                    type="button"
+                    disabled={requestBusy}
+                    onClick={() => void rejectRequest()}
+                    className="inline-flex min-h-9 items-center justify-center rounded-full border border-[#ff6b6b]/45 px-3 text-[11px] font-bold text-[#ffb4b4] disabled:opacity-50"
+                  >
+                    رفض
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <details className="mt-2 border-t border-white/10 pt-2">
+              <summary className="cursor-pointer text-[11px] font-bold text-[#cfe3d3]">سجّل دفعة بإيدك</summary>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <select
+                  value={payPlan}
+                  onChange={(event) => setPayPlan(event.target.value)}
+                  aria-label="الباقة"
+                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
+                >
+                  <option value="">الباقة (حسب الطلب)</option>
+                  {plans.map((plan) => (
+                    <option key={plan.code} value={plan.code}>
+                      {plan.name_ar} · {planPrice(plan.price_egp)} ج.م
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={payDay}
+                  onChange={(event) => setPayDay(event.target.value)}
+                  aria-label="يوم الدفع"
+                  dir="ltr"
+                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={payBusy}
+                onClick={() => void markPaid(row)}
+                className="mt-1.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-extrabold text-[#07170f] disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                {payBusy ? 'بنسجّل الدفعة...' : 'تم الدفع'}
+              </button>
+              <p className="mt-1 text-[10px] leading-5 text-[#9fb8a8]">الاستحقاق بيتحسب من يوم الدفع: شهر للشهرية، وسنة كاملة للسنوية.</p>
+              {payNotice && <p className="mt-1 text-[10px] font-bold text-[#8ee035]">اتسجّلت · {payNotice}</p>}
+            </details>
+
+            <button type="button" onClick={() => void openHistory(row)} className="mt-1.5 text-[10px] font-bold text-[#9fb8a8] underline">
+              {historyOpen ? 'إخفاء السجل' : 'سجل الاشتراك'}
+            </button>
+            {historyOpen && (
+              <ul className="mt-1 space-y-0.5">
+                {history.length === 0 && <li className="text-[10px] text-[#9fb8a8]">مفيش تغييرات مسجّلة</li>}
+                {history.map((event, index) => (
+                  <li key={`${event.changed_at}-${index}`} className="text-[10px] leading-5 text-[#9fb8a8]">
+                    {reasonText(event.reason, event.status)} · {stamp(event.changed_at)}
+                    {event.plan_name_ar ? ` · ${event.plan_name_ar}` : ''}
+                    {event.amount_egp !== null && event.amount_egp !== undefined ? ` · ${planPrice(event.amount_egp)} ج.م` : ''}
+                    {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
+                    {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
+                    {event.note ? ` · ${event.note}` : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <p className="mt-1.5 px-1 text-[10px] text-[#7f9a88]">{subSummary}</p>
+        </section>
+
+        {/* 3. The link he hands a shop: the code to scan, the link to copy, and the login it goes with. */}
+        <section className="pf-rise mb-3" style={{ animationDelay: '95ms' }}>
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
+              <Link2 className="h-4 w-4 text-[#8ee035]" aria-hidden="true" />
+              لينك التسجيل
+            </h2>
+            <span className="truncate text-[10px] text-[#7f9a88]">{accountSummary}</span>
+          </div>
+
+          <div className={`${PANEL} !rounded-[20px]`}>
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 rounded-xl bg-white p-1.5">
+                <QRCodeSVG value={signupUrl} size={84} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] leading-5 text-[#9fb8a8]">ابعته للمحل مع الإيميل وكلمة المرور، وهو يسجّل ويدخل من هنا</p>
+                <p dir="ltr" className="mt-1 truncate rounded-lg border border-white/15 bg-black/25 px-2 py-1.5 text-[11px] text-[#cfe3d3]">{signupUrl}</p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void copy(signupUrl, 'signup')}
+                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl bg-[#8ee035] px-2 text-[11px] font-extrabold text-[#07170f]"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    {copied === 'signup' ? 'اتنسخ' : 'انسخ اللينك'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void share(signupUrl, row.name_ar)}
+                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[11px] font-bold text-[#cfe3d3]"
+                  >
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    إرسال
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-2.5 border-t border-white/10 pt-2.5">
+              <p className="text-[11px] text-[#9fb8a8]">إيميل صاحب المحل</p>
+              <div className="mt-1 flex items-center gap-2">
+                <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-[11px] text-[#cfe3d3]">
+                  {row.owner_emails ?? 'مفيش صاحب محل مسجّل'}
+                </span>
+                {row.owner_emails && (
+                  <button
+                    type="button"
+                    onClick={() => void copy(row.owner_emails as string, 'mail')}
+                    className="shrink-0 rounded-lg border border-white/15 px-2 py-1.5 text-[11px] font-bold text-[#8ee035]"
+                  >
+                    {copied === 'mail' ? 'اتنسخ' : 'نسخ'}
+                  </button>
+                )}
+              </div>
+              {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).map((email) => (
+                    <button
+                      key={email}
+                      type="button"
+                      disabled={resetting === email}
+                      onClick={() => void newPassword(email)}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[10.5px] font-bold text-[#8ee035] disabled:opacity-50"
+                    >
+                      <KeyRound className="h-3 w-3" aria-hidden="true" />
+                      كلمة مرور جديدة
+                    </button>
+                  ))}
+                </div>
+              )}
+              {reset && (
+                <div className="mt-2 rounded-xl border border-[#8ee035]/30 bg-[#12391f] px-2.5 py-2">
+                  <p className="mb-1 text-[11px] font-bold">كلمة المرور الجديدة لـ {reset.email}</p>
+                  <div className="flex items-center gap-2">
+                    <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-[11px]">
+                      {reset.password}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void copy(reset.password, 'new-pass')}
+                      className="rounded-lg border border-[#8ee035]/40 px-2 py-1.5 text-[10.5px] font-bold text-[#8ee035]"
+                    >
+                      {copied === 'new-pass' ? 'اتنسخ' : 'انسخ'}
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-[10px] leading-5 text-[#9fb8a8]">{reset.password_notice}</p>
+                  {reset.sessions_warning && <p className="mt-1 text-[10px] text-[#ffb4b4]">{reset.sessions_warning}</p>}
+                  <button type="button" onClick={() => setReset(null)} className="mt-1.5 text-[10px] font-bold text-[#8ee035]">
+                    تمام، قفلتها
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-2.5">
+              <button
+                type="button"
+                onClick={() => void copy(menuUrl, 'link')}
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
+              >
+                <Copy className="h-3 w-3" aria-hidden="true" />
+                {copied === 'link' ? 'اتنسخ' : 'نسخ رابط المنيو'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void copy(loginUrl, 'login')}
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
+              >
+                <KeyRound className="h-3 w-3" aria-hidden="true" />
+                {copied === 'login' ? 'اتنسخ' : 'نسخ رابط الموظفين'}
+              </button>
+              <a
+                href={menuUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
+              >
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                افتح المنيو
+              </a>
+              <Link
+                to={`/s/${row.shop_id}/barista`}
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
+              >
+                <LogIn className="h-3 w-3" aria-hidden="true" />
+                افتح المحل
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Anything wrong, early, in the order it hurts. */}
+        <section className="pf-rise mb-3" style={{ animationDelay: '120ms' }}>
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
+              <AlertTriangle
+                className={`h-4 w-4 ${redFaults > 0 ? 'text-[#ff6b6b]' : faults.length > 0 ? 'text-[#ff9f1c]' : 'text-[#8ee035]'}`}
+                aria-hidden="true"
+              />
+              مشاكل ومحتاجة نظرة
+            </h2>
+            {faults.length > 0 && (
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[#cfe3d3]">{count(faults.length)}</span>
+            )}
+          </div>
+
+          {faults.length === 0 ? (
+            <p className={`${PANEL} !rounded-[20px] flex items-start gap-2 text-[11.5px] leading-6 text-[#9fb8a8]`}>
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#8ee035]" aria-hidden="true" />
+              مفيش حاجة بايظة دلوقتي: المنيو موجود، والتوصيل شغال، والإشعارات واصلة.
+            </p>
+          ) : (
+            <ul className={`${PANEL} !rounded-[20px] !p-0 overflow-hidden`}>
+              {faults.map((fault) => (
+                <li key={fault.key} className="flex items-start gap-2 border-b border-white/10 px-3.5 py-2.5 last:border-b-0">
+                  <span
+                    className={`mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full ${fault.tone === 'red' ? 'bg-[#ff6b6b]' : 'bg-[#ff9f1c]'}`}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[12px] font-bold text-white">{fault.title}</span>
+                    <span className="mt-0.5 block text-[10.5px] leading-5 text-white/50">{fault.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* 5. The numbers he did not ask for, folded away: revenue, averages, the best sellers. */}
+        <Accordion title="الأرقام والتحليلات" summary="الإيراد والمتوسط والأكثر طلبًا وآخر 14 يوم">
         <section
           className="pf-rise relative mb-4 overflow-hidden rounded-[32px] border border-[#8ee035]/25 bg-gradient-to-br from-[#12391f] via-[#0d2b18] to-[#0a2013] p-5"
           style={{ animationDelay: '60ms' }}
@@ -806,6 +1304,7 @@ export default function PlatformShopPage() {
             الأرقام التفصيلية (الإجمالي، آخر 30 يوم، الأكثر طلبًا) بتظهر أول ما دالة الإحصائيات تتطبق على قاعدة البيانات.
           </p>
         )}
+        </Accordion>
 
         <Accordion title="بيانات المحل" summary="الاسم والوصف والعنوان والموبايل والعملة">
           <ShopDetailsForm shopId={shopId} onSaved={() => void load()} />
@@ -815,233 +1314,6 @@ export default function PlatformShopPage() {
           <PlatformTablesCard shopId={shopId} />
         </Accordion>
 
-        {subsReady && (
-          <Accordion title="الاشتراك" summary={subSummary}>
-            <div className={`rounded-2xl border px-3 py-2.5 ${suspended ? 'border-[#ff6b6b]/35 bg-[#ff6b6b]/10' : expired ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10' : 'border-[#8ee035]/30 bg-[#8ee035]/10'}`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className={`text-[11px] font-bold ${suspended ? 'text-[#ffb4b4]' : expired ? 'text-[#ffd7a1]' : 'text-[#8ee035]'}`}>
-                  {suspended ? 'الاشتراك موقوف' : expired ? 'الاشتراك منتهي' : 'الاشتراك نشط'}
-                  {state?.plan_name_ar ? ` · ${state.plan_name_ar}` : ''}
-                  {state?.amount_egp !== null && state?.amount_egp !== undefined ? ` · ${planPrice(state.amount_egp)} ج.م` : ''}
-                </span>
-                <button
-                  type="button"
-                  disabled={busySub}
-                  onClick={() => void toggleSubscription(row)}
-                  className={`rounded-full border px-3 py-1.5 text-[11px] font-bold disabled:opacity-50 ${suspended ? 'border-[#8ee035]/50 text-[#8ee035]' : 'border-[#ff6b6b]/50 text-[#ffb4b4]'}`}
-                >
-                  {busySub ? 'بيتغيّر...' : suspended ? 'تفعيل الاشتراك' : 'إيقاف مؤقت'}
-                </button>
-              </div>
-              {suspended && state?.changed_at && (
-                <p className="mt-1 text-[10px] leading-relaxed text-[#ffb4b4]">
-                  {reasonText(state.last_reason ?? null, status)} — {state.last_reason === 'auto_due'
-                    ? `الاستحقاق كان ${state.due_on ? dayMonth(state.due_on) : '—'}`
-                    : `${stamp(state.changed_at)}${state.changed_by_email ? ` · ${state.changed_by_email}` : ''}${state.note ? ` · ${state.note}` : ''}`}
-                </p>
-              )}
-              {!suspended && (
-                <p className={`mt-1 text-[10px] leading-relaxed ${late || expired ? 'text-[#ffd7a1]' : 'text-[#9fb8a8]'}`}>{dueLine}</p>
-              )}
-
-              {/* what the shop owner asked for, and the two buttons that answer it */}
-              {state?.pending_payment_id && (
-                <div className="mt-2 rounded-xl border border-[#ff9f1c]/35 bg-[#ff9f1c]/10 px-2.5 py-2">
-                  <p className="text-[11px] font-bold text-[#ffd7a1]">
-                    طلب تجديد من المحل · {plans.find((plan) => plan.code === state.pending_plan_code)?.name_ar ?? state.pending_plan_code}
-                    {state.pending_amount_egp !== null ? ` · ${planPrice(state.pending_amount_egp)} ج.م` : ''}
-                  </p>
-                  <div className="mt-1.5 flex gap-1.5">
-                    <button
-                      type="button"
-                      disabled={requestBusy}
-                      onClick={() => void confirmRequest()}
-                      className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-full bg-[#8ee035] px-2.5 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
-                    >
-                      <Check className="h-3 w-3" aria-hidden="true" />
-                      تأكيد الدفع
-                    </button>
-                    <button
-                      type="button"
-                      disabled={requestBusy}
-                      onClick={() => void rejectRequest()}
-                      className="inline-flex min-h-8 items-center justify-center rounded-full border border-[#ff6b6b]/45 px-2.5 text-[11px] font-bold text-[#ffb4b4] disabled:opacity-50"
-                    >
-                      رفض
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* recording a payment himself: which plan, and the day the money arrived */}
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                <select
-                  value={payPlan}
-                  onChange={(event) => setPayPlan(event.target.value)}
-                  aria-label="الباقة"
-                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
-                >
-                  <option value="">الباقة (حسب الطلب)</option>
-                  {plans.map((plan) => (
-                    <option key={plan.code} value={plan.code}>
-                      {plan.name_ar} · {planPrice(plan.price_egp)} ج.م
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="date"
-                  value={payDay}
-                  onChange={(event) => setPayDay(event.target.value)}
-                  aria-label="يوم الدفع"
-                  dir="ltr"
-                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
-                />
-              </div>
-              <button
-                type="button"
-                disabled={payBusy}
-                onClick={() => void markPaid(row)}
-                className="mt-1.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
-              >
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                {payBusy ? 'بنسجّل الدفعة...' : 'تم الدفع'}
-              </button>
-              <p className="mt-1 text-[10px] leading-relaxed text-[#7f9a88]">
-                الاستحقاق بيتحسب من يوم الدفع: شهر للباقة الشهرية، وسنة كاملة على نفس اليوم للسنوية.
-              </p>
-              {payNotice && <p className="mt-1 text-[10px] font-bold text-[#8ee035]">اتسجّلت · {payNotice}</p>}
-              <button
-                type="button"
-                onClick={() => void openHistory(row)}
-                className="mt-1 text-[10px] font-bold text-[#9fb8a8] underline"
-              >
-                {historyOpen ? 'إخفاء السجل' : 'سجل الاشتراك'}
-              </button>
-              {historyOpen && (
-                <ul className="mt-1 space-y-0.5">
-                  {history.length === 0 && <li className="text-[10px] text-[#9fb8a8]">مفيش تغييرات مسجّلة</li>}
-                  {history.map((event, index) => (
-                    <li key={`${event.changed_at}-${index}`} className="text-[10px] text-[#9fb8a8]">
-                      {reasonText(event.reason, event.status)} · {stamp(event.changed_at)}
-                      {event.plan_name_ar ? ` · ${event.plan_name_ar}` : ''}
-                      {event.amount_egp !== null && event.amount_egp !== undefined ? ` · ${planPrice(event.amount_egp)} ج.م` : ''}
-                      {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
-                      {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
-                      {event.note ? ` · ${event.note}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Accordion>
-        )}
-
-        <Accordion title="الحساب والروابط" summary={accountSummary}>
-          <div className="flex items-start gap-3">
-            <div ref={qrRef} className="shrink-0 rounded-2xl bg-white p-1.5">
-              <QRCodeSVG value={menuUrl} size={64} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="mb-1 text-[11px] text-[#9fb8a8]">إيميل صاحب المحل</p>
-              <div className="flex items-center gap-2">
-                <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-xs">
-                  {row.owner_emails ?? 'مفيش صاحب محل مسجّل'}
-                </span>
-                {row.owner_emails && (
-                  <button
-                    type="button"
-                    onClick={() => void copy(row.owner_emails as string, 'mail')}
-                    className="rounded-lg border border-white/15 px-2 py-1.5 text-[11px] font-bold text-[#8ee035]"
-                  >
-                    {copied === 'mail' ? 'اتنسخ' : 'نسخ'}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link
-              to={`/s/${row.shop_id}/barista`}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#8ee035] px-3 text-xs font-bold text-[#07170f]"
-            >
-              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-              فتح المحل
-            </Link>
-            <a
-              href={menuUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-[11px] font-bold text-[#cfe3d3]"
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              فتح المنيو
-            </a>
-            <button
-              type="button"
-              onClick={() => void copy(menuUrl, 'link')}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-[11px] font-bold text-[#cfe3d3]"
-            >
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              {copied === 'link' ? 'اتنسخ' : 'نسخ رابط المنيو'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void share(menuUrl, row.name_ar)}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-[11px] font-bold text-[#cfe3d3]"
-            >
-              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-              إرسال المنيو
-            </button>
-            <button
-              type="button"
-              onClick={() => void copy(loginUrl, 'login')}
-              className="col-span-2 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-[11px] font-bold text-[#cfe3d3]"
-            >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              {copied === 'login' ? 'اتنسخ' : 'نسخ رابط دخول صاحب المحل'}
-            </button>
-          </div>
-
-          {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
-              {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).map((email) => (
-                <button
-                  key={email}
-                  type="button"
-                  disabled={resetting === email}
-                  onClick={() => void newPassword(email)}
-                  className="rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-bold text-[#8ee035] disabled:opacity-50"
-                >
-                  كلمة مرور جديدة
-                </button>
-              ))}
-            </div>
-          )}
-
-          {reset && (
-            <div className="mt-3 rounded-2xl border border-[#8ee035]/30 bg-[#12391f] px-3 py-2.5">
-              <p className="mb-1 text-xs font-bold">كلمة المرور الجديدة لـ {reset.email}</p>
-              <div className="flex items-center gap-2">
-                <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-xs">
-                  {reset.password}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => void copy(reset.password, 'new-pass')}
-                  className="rounded-lg border border-[#8ee035]/40 px-2 py-1.5 text-[11px] font-bold text-[#8ee035]"
-                >
-                  {copied === 'new-pass' ? 'اتنسخ' : 'انسخ'}
-                </button>
-              </div>
-              <p className="mt-2 text-[11px] text-[#9fb8a8]">{reset.password_notice}</p>
-              {reset.sessions_warning && <p className="mt-1 text-[11px] text-[#ffb4b4]">{reset.sessions_warning}</p>}
-              <button type="button" onClick={() => setReset(null)} className="mt-2 text-[11px] font-bold text-[#8ee035]">
-                تمام، قفلتها
-              </button>
-            </div>
-          )}
-        </Accordion>
 
         <Accordion title="الشكل والتصميم" summary="الشعار والغلاف والألوان وبوستر الـ QR ومنيو المطبوع">
           <button
