@@ -14,11 +14,61 @@ function requireClient() {
   return supabase
 }
 
+/**
+ * Sign in with the password through our own sign-in function, which counts wrong
+ * passwords against that one account and locks it for a while after five. The
+ * browser could talk to the auth service directly, but then the limit would be a
+ * suggestion: a script would skip it. The function does the grant itself, so the
+ * count cannot be bypassed, and it answers with the wait when the account is locked.
+ */
 export async function signInBarista(email: string, password: string): Promise<Session> {
   const client = requireClient()
-  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  const base = import.meta.env.VITE_SUPABASE_URL as string | undefined
+  const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+  if (!base || !anon) throw new OrderError('لوحة الباريستا غير مفعّلة حاليًا', 'Supabase is not configured')
+
+  let response: Response
+  try {
+    response = await fetch(`${base}/functions/v1/sign-in`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: anon },
+      body: JSON.stringify({ email, password }),
+    })
+  } catch (error) {
+    throw new OrderError('تعذر الوصول للسيرفر، جرّب تاني', String(error))
+  }
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    access_token?: string
+    refresh_token?: string
+    error?: string
+    retry_after?: number
+    attempts_left?: number
+  }
+
+  if (response.status === 429) {
+    const wait = Math.max(1, Number(payload.retry_after ?? 60))
+    const said = wait >= 120 ? `${Math.ceil(wait / 60)} دقايق` : wait > 60 ? 'دقيقتين' : `${wait} ثانية`
+    throw new OrderError(`محاولات دخول كتير على الحساب ده. استنى ${said} وجرّب تاني.`, 'locked')
+  }
+  if (!response.ok || !payload.access_token || !payload.refresh_token) {
+    const left = Number(payload.attempts_left)
+    const tail = !Number.isFinite(left) || left <= 0
+      ? ''
+      : left === 1
+        ? ' — فاضل محاولة واحدة'
+        : left === 2
+          ? ' — فاضل محاولتين'
+          : ` — فاضل ${left} محاولات`
+    throw new OrderError(`بيانات الدخول غير صحيحة${tail}`, payload.error ?? 'bad_credentials')
+  }
+
+  const { data, error } = await client.auth.setSession({
+    access_token: payload.access_token,
+    refresh_token: payload.refresh_token,
+  })
   if (error || !data.session) {
-    throw new OrderError('بيانات الدخول غير صحيحة', error?.message)
+    throw new OrderError('تعذر تسجيل الدخول', error?.message)
   }
   return data.session
 }
