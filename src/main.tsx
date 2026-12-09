@@ -41,9 +41,10 @@ window.setTimeout(() => {
 // A phone that slept past the token's hour comes back with an expired token. Asking for
 // the session on the way back in refreshes it there and then, instead of on whichever
 // request happens to be first and fails.
-if (supabase) {
+const authClient = supabase
+if (authClient) {
   const refreshOnReturn = () => {
-    if (document.visibilityState === 'visible') void supabase.auth.getSession().catch(() => undefined)
+    if (document.visibilityState === 'visible') void authClient.auth.getSession().catch(() => undefined)
   }
   document.addEventListener('visibilitychange', refreshOnReturn)
   window.addEventListener('focus', refreshOnReturn)
