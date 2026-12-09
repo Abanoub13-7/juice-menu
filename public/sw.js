@@ -266,6 +266,9 @@ self.addEventListener('push', (event) => {
       // the page's announcement and this push still knows the board can ring.
       const canRing = boardCanRing || (await readBoardReady())
       const ringHere = Boolean(open) && canRing
+      // Which sound path this order took, so the double-sound question is answered by
+      // the next real order instead of by opinion: silent means the page rang it.
+      const path = trace(ringHere ? 'worker_silent' : 'worker_loud', orderId)
       if (open) {
         // Told even when the board cannot chime: the page refreshes its list from this
         // message, so the alert card is on screen in the same second as the banner
@@ -302,7 +305,7 @@ self.addEventListener('push', (event) => {
       // of vanishing, because the order is already real and nobody was told.
       shown = false
     }
-    await Promise.allSettled([received, trace(shown ? 'worker_shown' : 'worker_failed', orderId)])
+    await Promise.allSettled([received, path, trace(shown ? 'worker_shown' : 'worker_failed', orderId)])
   })())
 })
 
