@@ -68,6 +68,8 @@ export default function TurnstileWidget({
   // second clock, and a button that draws the box again, are the difference between a
   // lost order and one more try.
   const [stuck, setStuck] = useState(false)
+  // false until Cloudflare answers, so the guest is told what the dead button is waiting for
+  const [ready, setReady] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const token = useRef(onToken)
   token.current = onToken
@@ -79,8 +81,9 @@ export default function TurnstileWidget({
     let answered = false
     setFailed(false)
     setStuck(false)
+    setReady(false)
     token.current(null)
-    const patience = window.setTimeout(() => { if (!gone && !answered) setStuck(true) }, 9000)
+    const patience = window.setTimeout(() => { if (!gone && !answered) setStuck(true) }, 6000)
 
     loadScript()
       .then(() => {
@@ -91,8 +94,8 @@ export default function TurnstileWidget({
           sitekey: siteKey,
           language: 'ar',
           theme: 'light',
-          callback: (value: string) => { answered = true; setStuck(false); token.current(value) },
-          'expired-callback': () => token.current(null),
+          callback: (value: string) => { answered = true; setStuck(false); setReady(true); token.current(value) },
+          'expired-callback': () => { setReady(false); token.current(null) },
           'error-callback': () => {
             answered = true
             token.current(null)
@@ -126,6 +129,11 @@ export default function TurnstileWidget({
   return (
     <div className="mt-3">
       <div ref={box} className="min-h-[65px]" />
+      {!ready && !failed && !stuck && (
+        <p className="mt-1 text-[11px] leading-5 text-muted-50">
+          مستنيين التحقق الأمني يخلص، وبعدها زرار الإرسال يفتح.
+        </p>
+      )}
       {(failed || stuck) && (
         <div className="mt-1 rounded-lg bg-[#9b2c2c]/8 px-2.5 py-2">
           <p className="text-[11.5px] leading-5 text-[#9b2c2c]">

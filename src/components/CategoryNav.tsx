@@ -13,6 +13,27 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
   const containerRef = useRef<HTMLDivElement>(null)
   const activeButtonRef = useRef<HTMLButtonElement>(null)
   const [headerH, setHeaderH] = useState(86)
+  // A phone shows three chips and cuts the next one. The fade alone did not say "there is
+  // more"; a line under the strip does, and it goes away as soon as the strip is swiped.
+  const [overflowing, setOverflowing] = useState(false)
+  const [swiped, setSwiped] = useState(false)
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const check = () => {
+      setOverflowing(el.scrollWidth > el.clientWidth + 8)
+      setSwiped(Math.abs(el.scrollLeft) > 24)
+    }
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    el.addEventListener('scroll', check, { passive: true })
+    return () => {
+      ro.disconnect()
+      el.removeEventListener('scroll', check)
+    }
+  }, [categories.length])
 
   useEffect(() => {
     activeButtonRef.current?.scrollIntoView({
@@ -63,6 +84,11 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
           )
         })}
       </div>
+      {overflowing && !swiped && (
+        <p className="pointer-events-none -mt-1 px-4 pb-1.5 text-[10.5px] font-bold text-muted-55 sm:hidden">
+          اسحب لليسار تشوف باقي الأقسام ←
+        </p>
+      )}
     </nav>
   )
 }

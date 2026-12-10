@@ -270,7 +270,10 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-bold text-[14px] leading-snug text-ink">{name}</p>
                   <p className="text-[12px] text-accent-ink">
-                    {sizeText} · {t('basePrice')} {money(line.unitPrice)}
+                    {sizeText}
+                    {/* the line total already sits at the end of the row; repeating the base
+                        price here printed the same number twice on every plain item */}
+                    {line.addons.length > 0 && <> · {t('basePrice')} {money(line.unitPrice)}</>}
                     {line.addons.length > 0 && ' + ' + t('extras') + ' ' + money(line.addons.reduce((sum, addon) => sum + addon.price, 0))}
                   </p>
                   {line.addons.length > 0 && (

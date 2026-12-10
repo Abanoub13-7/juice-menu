@@ -1,6 +1,7 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
-import { useShopPath } from '../context/ShopContext'
+import { useShop, useShopPath } from '../context/ShopContext'
 
 /**
  * The strip under a console page's header: the pages that make up «لوحة التحكم»,
@@ -24,6 +25,13 @@ const PAGES: { key: ConsoleSectionKey; path: string; label: string }[] = [
 
 export default function ConsoleSectionNav({ current, back = true }: { current: ConsoleSectionKey; back?: boolean }) {
   const p = useShopPath()
+  const shop = useShop()
+  // Every console page carried the customer menu's title, so a tab full of consoles was
+  // indistinguishable and a bookmark named the menu. The page names itself instead.
+  useEffect(() => {
+    const page = PAGES.find((entry) => entry.key === current)
+    if (page) document.title = `${page.label} · ${shop.name_ar}`
+  }, [current, shop.name_ar])
   return (
     <nav aria-label="أقسام لوحة التحكم" className="mb-4">
       {back && (

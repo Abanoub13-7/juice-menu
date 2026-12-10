@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
-import ShopCoverageMap from '../components/ShopCoverageMap'
+// Leaflet and its tiles are ~150 kB plus a hundred requests. The page does not need them
+// until the owner asks to see the map, so the whole thing is fetched on the tap.
+const ShopCoverageMap = lazy(() => import('../components/ShopCoverageMap'))
 import { useShop, useShopPath } from '../context/ShopContext'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
@@ -55,6 +57,7 @@ export default function AdminDeliveryPage() {
   const [manager, setManager] = useState(false)
   const [checking, setChecking] = useState(true)
   const [settings, setSettings] = useState<DeliverySettings | null>(null)
+  const [showMap, setShowMap] = useState(false)
   const [hours, setHours] = useState<DeliveryHours>({})
   const [areas, setAreas] = useState<DeliveryArea[]>([])
   const [loading, setLoading] = useState(true)
@@ -580,7 +583,23 @@ export default function AdminDeliveryPage() {
         </Card>
 
         <Card title="التغطية" hint="دواير بمقياس واحد من مكان المحل: كل دايرة أجرتها، واللي بره آخر دايرة مفيش توصيل ليه.">
-          <ShopCoverageMap lat={settings.latitude} lng={settings.longitude} areas={areas} />
+          {showMap ? (
+            <Suspense
+              fallback={<div className="h-[300px] w-full animate-pulse rounded-xl bg-white/[0.06]" />}
+            >
+              <ShopCoverageMap lat={settings.latitude} lng={settings.longitude} areas={areas} />
+            </Suspense>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowMap(true)}
+              className="flex h-[300px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-white/[0.03] text-[13px] font-extrabold text-[#8ee035] active:scale-[0.99]"
+            >
+              <MapPin className="h-6 w-6" aria-hidden="true" />
+              اعرض خريطة التغطية
+              <span className="text-[11px] font-bold text-white/45">الخريطة وصورها بتنزل وقت ما تفتحها بس</span>
+            </button>
+          )}
           <p className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[11.5px] font-bold leading-5 text-white/60">
             الخريطة دي للعرض بس. مكان المحل بيتغيّر من «مكان المحل» فوق، والدوس على الخريطة مش بيحرّك الدبوس.
           </p>
