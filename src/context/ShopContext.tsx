@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useLocation, useMatch } from 'react-router-dom'
 import { DEFAULT_SHOP_ID, setActiveShopId } from '../lib/shop'
 import { isValidSlug, shopPath } from '../lib/shopPath'
+import { getPageTitle } from '../lib/pageTitle'
 import { loadShop, shopToConfig, type Shop } from '../lib/shopRecord'
 import { shopSubscriptionBySlug, type ShopSubscriptionSnapshot } from '../lib/platform'
 import type { StoreConfig } from '../config/store'
@@ -86,7 +87,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const { shop, config } = state
     // A shop without its own English name carries the Arabic one here, so do not repeat it.
     const nameEn = shop.name_en && shop.name_en !== shop.name_ar ? shop.name_en : ''
-    const title = nameEn ? `${shop.name_ar} | ${nameEn} - المنيو` : `${shop.name_ar} - المنيو`
+    const base = nameEn ? `${shop.name_ar} | ${nameEn} - المنيو` : `${shop.name_ar} - المنيو`
+    // A console page names itself; the shop keeps its own name behind it.
+    const page = getPageTitle()
+    const title = page ? `${page} · ${shop.name_ar}` : base
     document.title = title
     // The description follows the language, so an English page carries no Arabic paragraph.
     const description = pick(config.descriptionEn, config.description)
