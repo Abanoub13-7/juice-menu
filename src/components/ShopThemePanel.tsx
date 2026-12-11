@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ChangeEvent } from 'react'
 import { Check, ChevronDown, Palette, Trash2, Upload } from 'lucide-react'
 import {
@@ -65,6 +65,18 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
     cover !== (theme?.cover_url ?? null) ||
     overrideKey(overrides) !== overrideKey(theme?.theme_overrides)
 
+  // A change that is only on this screen is not a change to the shop. If he closes the tab
+  // or walks to another page with the save bar still showing, the browser asks once first.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
   async function pick(kind: 'logo' | 'cover', event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -124,7 +136,7 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
   }
 
   return (
-    <div>
+    <div className={dirty ? 'pb-28' : undefined}>
       {/* the colour */}
       <div className="flex items-center gap-2">
         <button
@@ -357,32 +369,58 @@ export default function ShopThemePanel({ shopId, nameAr, theme, onSaved }: ShopT
         <input ref={coverInput} type="file" accept={ACCEPT} className="hidden" onChange={(event) => void pick('cover', event)} />
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
-        {dirty ? (
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={saving || uploading !== null}
-            className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
-          >
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            {saving ? 'بيحفظ...' : 'احفظ المظهر'}
-          </button>
-        ) : (
-          <p className="flex-1 text-[11px] text-[#7f9a88]">{uploading !== null ? 'بيرفع الصورة...' : 'مفيش تغييرات لسه'}</p>
-        )}
-        <button
-          type="button"
-          onClick={resetAll}
-          disabled={saving}
-          className="rounded-full border border-white/15 px-3 py-2 text-[10px] font-bold text-[#9fb8a8] disabled:opacity-50"
-        >
-          رجّع الأصلي
-        </button>
-      </div>
+      {dirty ? (
+        <p className="mt-3 text-[10px] font-bold leading-4 text-[#ffb4b4]">
+          فيه تغييرات لسه ما اتحفظتش — زرار الحفظ في الشريط اللي تحت.
+        </p>
+      ) : (
+        <p className="mt-3 text-[11px] text-[#7f9a88]">{uploading !== null ? 'بيرفع الصورة...' : 'المظهر المحفوظ هو اللي على المنيو دلوقتي.'}</p>
+      )}
 
-      {notice && <p className="mt-1 text-[10px] font-bold text-[#8ee035]">{notice}</p>}
+      {notice && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[#8ee035]/40 bg-[#8ee035]/10 px-2.5 py-2">
+          <p className="text-[10px] font-bold text-[#8ee035]">{notice}</p>
+          <a
+            href={`/s/${shopId}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[10px] font-bold text-[#eef6ea] underline decoration-[#8ee035]/60"
+          >
+            افتح المنيو وشوفه
+          </a>
+        </div>
+      )}
       {error && <p className="mt-1 text-[10px] font-bold text-[#ffb4b4]">{error}</p>}
+
+      {/* The save sits on the screen, not at the bottom of a long panel: the moment anything
+          here changes it is one tap away, and it goes away by itself once the shop is saved. */}
+      {dirty && (
+        <div
+          dir="rtl"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#07170f]/95 px-3 pb-[calc(0.7rem+env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] backdrop-blur"
+        >
+          <div className="mx-auto flex max-w-3xl items-center gap-2">
+            <span className="min-w-0 flex-1 text-[10px] font-bold leading-4 text-[#ffb4b4]">تغييرات مش متحفظة</span>
+            <button
+              type="button"
+              onClick={resetAll}
+              disabled={saving}
+              className="shrink-0 rounded-full border border-white/15 px-3 py-2 text-[10px] font-bold text-[#9fb8a8] disabled:opacity-50"
+            >
+              رجّع الأصلي
+            </button>
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={saving || uploading !== null}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-4 text-[11px] font-bold text-[#07170f] disabled:opacity-50"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              {saving ? 'بيحفظ...' : 'احفظ المظهر'}
+            </button>
+          </div>
+        </div>
+      )}
 
       <ColorPicker
         open={picker !== null}
