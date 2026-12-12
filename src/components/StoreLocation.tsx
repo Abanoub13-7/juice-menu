@@ -10,7 +10,7 @@ const StoreMap = lazy(() => import('./StoreMap'))
 
 export default function StoreLocation() {
   const storeConfig = useStoreConfig()
-  const { t, tf, pick } = useLanguage()
+  const { lang, t, tf, pick } = useLanguage()
   const shopName = pick(storeConfig.nameEn, storeConfig.nameAr)
   /* The map used to be a third-party embed: its own scripts, tiles and fonts, and by
      itself it was the heaviest thing on the menu after the shop's cover. `loading="lazy"`
@@ -53,6 +53,7 @@ export default function StoreLocation() {
         {showMap && (
           <Suspense fallback={null}>
             <StoreMap
+              lang={lang}
               lat={storeConfig.location.latitude}
               lng={storeConfig.location.longitude}
               label={tf('mapOf', { name: shopName })}

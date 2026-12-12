@@ -12,10 +12,12 @@
     "check:migrations": "node scripts/check-migrations.mjs"
   },
   "dependencies": {
+    "@mapbox/mapbox-gl-rtl-text": "0.2.3",
     "@sparticuz/chromium-min": "^131.0.1",
     "@supabase/supabase-js": "^2.45.4",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.383.0",
+    "maplibre-gl": "5.24.1",
     "puppeteer-core": "^23.11.1",
     "qrcode": "^1.5.4",
     "qrcode.react": "^3.2.0",

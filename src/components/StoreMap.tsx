@@ -1,55 +1,87 @@
-import { useEffect, useRef } from 'react'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
-import { addSatelliteLayers, MAP_CREDIT_IMAGERY, SHOP_ICON } from '../lib/mapTiles'
+import { useEffect, useRef, useState } from 'react'
+// Use the same-origin CSP worker rather than asking the site to allow blob scripts.
+// @ts-expect-error The CSP entry has the same API; MapLibre only types its default entry.
+import maplibreBuild from 'maplibre-gl/dist/maplibre-gl-csp.js'
+import type maplibreAPI from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
+import rtlUrl from '@mapbox/mapbox-gl-rtl-text/mapbox-gl-rtl-text.min.js?url'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { MAP_CREDIT_IMAGERY } from '../lib/mapCredits'
+import { imageryStyle, labelledImageryStyle } from '../lib/storeMapStyle'
 
-/** Where the map sits before a shop has ever dropped its pin. */
-const CAIRO: [number, number] = [30.0444, 31.2357]
+const maplibre = maplibreBuild as typeof maplibreAPI
+maplibre.setWorkerUrl(workerUrl)
 
-/**
- * The shop on the map, as a photo of the place rather than a drawing of the streets.
- *
- * It uses the same imagery and the same labels the console already draws - Esri World
- * Imagery with the street and area names over it - so a guest sees the building, the
- * corner and the names they navigate by, and the pin sits on the shop.
- *
- * A guest scrolls this page with a thumb: the wheel does not zoom the map under the
- * cursor, but dragging, pinching and double tapping still do, which is how the embed
- * that was here before behaved.
- */
-export default function StoreMap({ lat, lng, label }: { lat?: number; lng?: number; label: string }) {
-  const holder = useRef<HTMLDivElement | null>(null)
+/** Leaflet's 256px world starts one zoom ahead of MapLibre's 512px world. */
+const CAIRO: [number, number] = [31.2357, 30.0444]
+
+export default function StoreMap({ lat, lng, label, lang }: {
+  lat?: number; lng?: number; label: string; lang: 'en' | 'ar'
+}) {
+  const holder = useRef<HTMLDivElement>(null)
+  const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
     const element = holder.current
     if (!element) return
     const hasPin = typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)
-    const center: [number, number] = hasPin ? [lat as number, lng as number] : CAIRO
-    const map = L.map(element, {
-      center,
-      zoom: hasPin ? 16 : 12,
-      zoomControl: true,
-      attributionControl: true,
-      scrollWheelZoom: false,
-      doubleClickZoom: true,
-      touchZoom: true,
-      dragging: true,
-    })
-    // A phone on a weak connection: the tiles wait for the finger to stop, and one screen
-    // of tiles beyond the edge is kept so a small drag does not refetch.
-    addSatelliteLayers(map, { updateWhenIdle: true, keepBuffer: 1, attribution: MAP_CREDIT_IMAGERY })
-    // No "Leaflet" prefix: the credit belongs to the data, and one line is enough.
-    map.attributionControl.setPrefix(false)
-    if (hasPin) L.marker(center, { icon: SHOP_ICON, title: label, interactive: false }).addTo(map)
-    // The card is a fixed box that changes with the phone's width and rotation; without
-    // this the map keeps drawing at the size it was born with.
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => map.invalidateSize()) : null
+    const center: [number, number] = hasPin ? [lng, lat] : CAIRO
+    let map: maplibreAPI.Map
+    try {
+      if (maplibre.getRTLTextPluginStatus() === 'unavailable' || maplibre.getRTLTextPluginStatus() === 'error') {
+        void maplibre.setRTLTextPlugin(rtlUrl, true).catch(() => {})
+      }
+      map = new maplibre.Map({
+        container: element, center, zoom: hasPin ? 15 : 11, minZoom: 9, maxZoom: 17,
+        style: imageryStyle(), attributionControl: false,
+        scrollZoom: false, dragRotate: false, maxPitch: 0,
+        boxZoom: false, renderWorldCopies: false,
+        locale: lang === 'ar' ? { 'NavigationControl.ZoomIn': 'تكبير', 'NavigationControl.ZoomOut': 'تصغير' } : undefined,
+      })
+      setUnavailable(false)
+    } catch {
+      setUnavailable(true)
+      return
+    }
+
+    map.touchZoomRotate.disableRotation()
+    map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-left')
+    if (hasPin) {
+      const pin = document.createElement('span')
+      pin.className = 'store-map-pin'
+      pin.setAttribute('aria-hidden', 'true')
+      new maplibre.Marker({ element: pin, draggable: false }).setLngLat(center).addTo(map)
+    }
+
+    const abort = new AbortController()
+    let requested = false
+    const loadLabels = () => {
+      if (requested || map.getZoom() < 14) return
+      requested = true
+      // A style failure should never take the photo, pin or controls down with it.
+      void labelledImageryStyle(lang, abort.signal)
+        .then((style) => { if (!abort.signal.aborted) map.setStyle(style) })
+        .catch(() => { requested = false })
+    }
+    map.once('load', loadLabels)
+    map.on('zoomend', loadLabels)
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => map.resize()) : null
     observer?.observe(element)
     return () => {
+      abort.abort()
       observer?.disconnect()
       map.remove()
     }
-  }, [lat, lng, label])
+  }, [lat, lng, lang])
 
-  return <div ref={holder} className="store-map h-full w-full" role="img" aria-label={label} />
+  return (
+    <div className="store-map relative h-full w-full" role="region" aria-label={label}>
+      <div ref={holder} className="h-full w-full" />
+      {unavailable ? (
+        <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-muted">
+          {lang === 'ar' ? 'الخريطة غير متاحة هنا. افتح العنوان من الرابط بالأسفل.' : 'The map is unavailable here. Open the address using the link below.'}
+        </p>
+      ) : <span dir="ltr" className="store-map-credit">{MAP_CREDIT_IMAGERY}</span>}
+    </div>
+  )
 }
