@@ -4,7 +4,7 @@ import { AlertTriangle, Check, CheckCircle2, Clock3, Copy, ReceiptText, Sparkles
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL, count } from '../components/console'
-import { useShop } from '../context/ShopContext'
+import { useShop, useShopSubscription } from '../context/ShopContext'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess } from '../lib/staff'
 import {
@@ -17,6 +17,7 @@ import {
   shopBillingOverview,
   subscriptionProofUrl,
   uploadSubscriptionProof,
+  trialDaysLeft,
   type BillingOverview,
   type PaymentChannel,
   type SubscriptionPlan,
@@ -62,6 +63,8 @@ function yearlySaving(plans: SubscriptionPlan[], plan: SubscriptionPlan): number
  */
 export default function ShopSubscriptionPage() {
   const shop = useShop()
+  const subscription = useShopSubscription()
+  const trialDays = trialDaysLeft(subscription)
   const [ready, setReady] = useState(false)
   const [allowed, setAllowed] = useState(false)
   const [adminOnly, setAdminOnly] = useState(false)
@@ -256,8 +259,20 @@ export default function ShopSubscriptionPage() {
   // A shop with no plan on record is not "active": saying both at once is how the page
   // ended up reading «نشط» over «مفيش باقة مسجّلة». One true sentence wins.
   const hasPlan = Boolean(plan)
-  const statusText = !hasPlan ? 'من غير باقة' : status === 'active' ? 'نشط' : status === 'expired' ? 'منتهي' : 'موقوف'
+  // A shop on a trial is not "without a plan": it has a date it is running to, and that is
+  // what the badge says, so the header and the banner never disagree.
+  const statusText =
+    trialDays !== null
+      ? `تجريبي · ${count(trialDays)} يوم`
+      : !hasPlan
+        ? 'من غير باقة'
+        : status === 'active'
+          ? 'نشط'
+          : status === 'expired'
+            ? 'منتهي'
+            : 'موقوف'
   const dueLine = (() => {
+    if (trialDays !== null && subscription?.trial_until) return `تجريبي لحد ${dayMonthLong(subscription.trial_until)}`
     if (!overview?.due_on) return 'مفيش استحقاق مسجّل لسه'
     if (status === 'suspended') return `آخر استحقاق ${dayMonth(overview.due_on)}`
     if (status === 'expired') return `كان مستحق ${dayMonth(overview.due_on)}`
@@ -286,6 +301,17 @@ export default function ShopSubscriptionPage() {
         )}
         {notice && (
           <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f08a]">{notice}</p>
+        )}
+
+        {/* a shop on a trial is told so, and how long is left, right above its plan */}
+        {trialDays !== null && (
+          <section className="mb-3 flex items-center gap-2 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/[0.10] px-3 py-2.5">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#c8f08a]" aria-hidden="true" />
+            <p className="min-w-0 flex-1 text-[12px] font-bold text-[#eef6ea]">
+              تجريبي — باقي {count(trialDays)} يوم
+              {subscription?.trial_until ? ` · لحد ${dayMonthLong(subscription.trial_until)}` : ''}
+            </p>
+          </section>
         )}
 
         {/* the plan the shop is on, and when it ends */}
@@ -344,118 +370,121 @@ export default function ShopSubscriptionPage() {
           </section>
         )}
 
-        {/* the two plans, side by side, priced and itemised */}
-        <div className="mb-3 grid gap-2 sm:grid-cols-2">
-          {plans.map((item) => {
-            const saving = yearlySaving(plans, item)
-            const best = item.months > 1
-            const open = chosen === item.code
-            const action = item.action ?? 'new'
-            const isCurrent = Boolean(item.current)
-            const shortName = item.name_ar.replace(/^الباقة\s+/, '')
-            const actionLabel =
-              action === 'renewal'
-                ? 'طلب تجديد'
-                : action === 'upgrade'
-                  ? `ترقية إلى ${shortName}`
-                  : action === 'downgrade'
-                    ? `تغيير إلى ${shortName}`
-                    : 'اطلب الباقة دي'
-            const blocked = action === 'renewal' && !overview?.renewal_open
-            return (
-              <section
-                key={item.code}
-                className={`relative flex flex-col rounded-[26px] border p-4 ${best || isCurrent ? 'pt-7 ' : ''}${
-                  open
-                    ? 'border-[#8ee035]/70 bg-[#8ee035]/[0.1]'
-                    : isCurrent
-                      ? 'border-[#8ee035]/45 bg-[#8ee035]/[0.07]'
-                      : best
-                        ? 'border-[#ff9f1c]/40 bg-white/[0.05]'
-                        : 'border-white/10 bg-white/[0.045]'
-                }`}
-              >
-                {isCurrent ? (
-                  <span className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-[#8ee035] px-2 py-0.5 text-[10.5px] font-extrabold text-[#07170f]">
-                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                    باقتك الحالية
-                  </span>
-                ) : best ? (
-                  <span className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-[#ff9f1c] px-2 py-0.5 text-[10.5px] font-extrabold text-[#07170f]">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
-                    الأكثر توفيرًا
-                  </span>
-                ) : null}
-                <p className="text-[13.5px] font-extrabold text-[#eef6ea]">{item.name_ar}</p>
-                <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
-                  <span className="font-display text-[30px] font-extrabold leading-none text-[#c8f08a]">
-                    {planPrice(item.price_egp)}
-                  </span>
-                  <span className="text-[12px] font-bold text-[#9fb8a8]">ج.م</span>
-                  {item.list_price_egp ? (
-                    <span className="text-[12px] font-bold text-[#7f9a88] line-through">{planPrice(item.list_price_egp)}</span>
-                  ) : null}
-                </div>
-                <p className="mt-0.5 text-[11px] font-bold text-[#7f9a88]">
-                  {item.months === 1 ? 'لكل شهر' : `لكل ${count(item.months)} شهر`}
-                </p>
-                {isCurrent && item.period_start && item.period_end && (
-                  <p className="mt-1 text-[11.5px] font-bold text-[#c8f08a]">
-                    من {dayMonthLong(item.period_start)} لحد {dayMonthLong(item.period_end)}
-                  </p>
-                )}
-
-                {item.offer_note_ar && (
-                  <p className="mt-2 inline-flex w-fit rounded-full bg-[#ff9f1c]/15 px-2 py-0.5 text-[11px] font-bold text-[#ffd7a1]">
-                    {item.offer_note_ar}
-                  </p>
-                )}
-                {saving !== null && (
-                  <p className="mt-1 text-[11.5px] font-bold text-[#c8f08a]">
-                    بتوفّر {planPrice(saving)} ج.م عن الدفع الشهري
-                  </p>
-                )}
-
-                {(item.features_ar ?? []).length > 0 && (
-                  <ul className="mt-2.5 space-y-1">
-                    {(item.features_ar ?? []).map((feature) => (
-                      <li key={feature} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-[#cfe3d3]">
-                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8ee035]" aria-hidden="true" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <button
-                  type="button"
-                  disabled={busy || blocked}
-                  onClick={() => setChosen(open ? null : item.code)}
-                  className={`mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-[12.5px] font-extrabold disabled:opacity-60 ${
-                    open
-                      ? 'border border-[#8ee035]/60 text-[#c8f08a]'
-                      : blocked
-                        ? 'border border-white/15 text-[#9fb8a8]'
-                        : 'bg-[#8ee035] text-[#07170f]'
-                  }`}
+        {/* the plans, on their own light sheet: two cards that sell themselves */}
+        <section className="mb-3 rounded-[26px] bg-[#fbfaf6] p-3.5 text-[#20352a]">
+          <p className="font-display text-[17px] font-extrabold">اختار باقتك</p>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-[#687268]">
+            الأسعار بالجنيه المصري، وكل باقة مكتوب فيها اللي بتشمله بالظبط.
+          </p>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            {plans.map((item) => {
+              const saving = yearlySaving(plans, item)
+              const best = item.months > 1
+              const open = chosen === item.code
+              const action = item.action ?? 'new'
+              const isCurrent = Boolean(item.current)
+              const shortName = item.name_ar.replace(/^الباقة\s+/, '')
+              const actionLabel =
+                action === 'renewal'
+                  ? 'طلب تجديد'
+                  : action === 'upgrade'
+                    ? `ترقية إلى ${shortName}`
+                    : action === 'downgrade'
+                      ? `تغيير إلى ${shortName}`
+                      : 'اطلب الباقة دي'
+              const blocked = action === 'renewal' && !overview?.renewal_open
+              return (
+                <section
+                  key={item.code}
+                  className={`relative flex flex-col rounded-[22px] bg-white p-4 ${
+                    best ? 'border-2 border-[#2f805e]' : 'border border-[#e7e3d8]'
+                  }${best || isCurrent ? ' pt-6' : ''}${open ? ' ring-2 ring-[#2f805e]/35' : ''}`}
                 >
-                  {blocked ? 'التجديد لسه مقفول' : actionLabel}
-                </button>
-                {open && (
-                  <p className="mt-1.5 text-center text-[11px] font-bold text-[#c8f08a]">
-                    الطلب مفتوح تحت — كمّل بيانات التحويل وابعته.
-                  </p>
-                )}
-                {blocked && overview?.renewal_opens_on && (
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#9fb8a8]">
-                    التجديد بيفتح قبل ما الباقة تخلص بـ {count(overview.renewal_window_days)} يوم، يعني من{' '}
-                    {dayMonthLong(overview.renewal_opens_on)}
-                  </p>
-                )}
-              </section>
-            )
-          })}
-        </div>
+                  {isCurrent ? (
+                    <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#2f805e] px-2 py-0.5 text-[10.5px] font-extrabold text-white">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      باقتك الحالية
+                    </span>
+                  ) : best ? (
+                    <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#2f805e] px-2 py-0.5 text-[10.5px] font-extrabold text-white">
+                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      الأوفر
+                    </span>
+                  ) : null}
+                  <p className="text-[13.5px] font-extrabold text-[#20352a]">{item.name_ar}</p>
+                  <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+                    <span className="font-display text-[32px] font-extrabold leading-none text-[#2f805e]">
+                      {planPrice(item.price_egp)}
+                    </span>
+                    {item.list_price_egp ? (
+                      <span className="text-[12px] font-bold text-[#9a9a92] line-through">{planPrice(item.list_price_egp)}</span>
+                    ) : null}
+                    <span className="text-[12px] font-bold text-[#687268]">
+                      ج.م {item.months === 1 ? '/ شهر' : `/ ${count(item.months)} شهر`}
+                    </span>
+                  </div>
+                  {item.months > 1 && (
+                    <p className="mt-1 text-[11.5px] font-extrabold text-[#2f805e]">
+                      يعني {planPrice(Math.ceil(Number(item.price_egp) / item.months))} ج.م في الشهر
+                    </p>
+                  )}
+                  {isCurrent && item.period_start && item.period_end && (
+                    <p className="mt-1 text-[11.5px] font-bold text-[#2f6b4c]">
+                      من {dayMonthLong(item.period_start)} لحد {dayMonthLong(item.period_end)}
+                    </p>
+                  )}
+                  {item.offer_note_ar && (
+                    <p className="mt-2 inline-flex w-fit rounded-full bg-[#fff3e0] px-2 py-0.5 text-[11px] font-bold text-[#a35b00]">
+                      {item.offer_note_ar}
+                    </p>
+                  )}
+                  {saving !== null && !item.offer_note_ar && (
+                    <p className="mt-1.5 inline-flex w-fit rounded-full bg-[#eef5ea] px-2 py-0.5 text-[11px] font-extrabold text-[#2f6b4c]">
+                      بتوفّر {planPrice(saving)} ج.م عن الدفع الشهري
+                    </p>
+                  )}
+                  {(item.features_ar ?? []).length > 0 && (
+                    <ul className="mt-2.5 space-y-1.5">
+                      {(item.features_ar ?? []).map((feature) => (
+                        <li key={feature} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-[#3d5747]">
+                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2f805e]" aria-hidden="true" />
+                          {feature}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy || blocked}
+                    onClick={() => setChosen(open ? null : item.code)}
+                    className={`mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-[12.5px] font-extrabold disabled:opacity-60 ${
+                      open
+                        ? 'border border-[#2f805e]/50 text-[#2f6b4c]'
+                        : blocked
+                          ? 'border border-[#e7e3d8] text-[#9a9a92]'
+                          : best
+                            ? 'bg-[#2f805e] text-white'
+                            : 'bg-[#f1efe6] text-[#20352a]'
+                    }`}
+                  >
+                    {blocked ? 'التجديد لسه مقفول' : actionLabel}
+                  </button>
+                  {open && (
+                    <p className="mt-1.5 text-center text-[11px] font-bold text-[#2f6b4c]">
+                      الطلب مفتوح تحت — كمّل بيانات التحويل وابعته.
+                    </p>
+                  )}
+                  {blocked && overview?.renewal_opens_on && (
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[#687268]">
+                      التجديد بيفتح قبل ما الباقة تخلص بـ {count(overview.renewal_window_days)} يوم، يعني من{' '}
+                      {dayMonthLong(overview.renewal_opens_on)}
+                    </p>
+                  )}
+                </section>
+              )
+            })}
+          </div>
+        </section>
 
         {/* how to pay, and the request that follows */}
         <section className={`${PANEL} mb-3`}>

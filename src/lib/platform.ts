@@ -365,6 +365,22 @@ export interface ShopSubscriptionSnapshot {
   has_plan?: boolean
   /** The one answer to "may a customer see this shop". Absent until the database sends it. */
   serving?: boolean
+  /** serving, trial, no_plan, expired, suspended or missing. Absent until the database sends it. */
+  serving_state?: string | null
+  /** The day this shop's trial ends. Null when it is not on a trial. */
+  trial_until?: string | null
+}
+
+/**
+ * Days left in a shop's trial, counted in Cairo days, or null when it is not on a trial.
+ * 0 means today is the last day.
+ */
+export function trialDaysLeft(snapshot: ShopSubscriptionSnapshot | null): number | null {
+  const until = snapshot?.trial_until
+  if (!until) return null
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
+  const days = Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
+  return days > 0 ? days : 0
 }
 
 /**
