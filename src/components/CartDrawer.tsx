@@ -161,8 +161,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const cashOk = delivery?.payment_cash !== false
   // Guest transfers stay paused until there is a verified refund process for rejected orders.
   const walletConfigured = delivery?.payment_vodafone === true
-  const walletReady = cashOk && canCallShop && delivery?.wallet_reservations === true
-  const usingWallet = walletReady && payment === 'wallet'
   const savedWallet = savedWalletToken(getActiveShopId())
   const deliveryOrder = mode === 'delivery' && !collect
   const feePending = deliveryOrder && (location
@@ -178,6 +176,28 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           ? L('أكّد نقطة جوه نطاق التوصيل', 'Confirm a pin within the delivery area')
           : L('اختار منطقة التوصيل', 'Choose your delivery area')
         : null
+
+  // What the shop offers, before anything about this particular order is known.
+  const walletOffered = cashOk && canCallShop && delivery?.wallet_reservations === true
+  // What this order may use. A wallet transfer is offered only when the order can
+  // actually go through: below the minimum, outside coverage, a missing fee, a shut
+  // line or no connection all mean the platform already knows it would refuse. Offering
+  // a payment method that ends in a refusal is the thing this flow exists to prevent.
+  const orderBlocked =
+    !online ||
+    !isSupabaseConfigured ||
+    outsideRange ||
+    belowMinimum ||
+    Boolean(totalPendingReason) ||
+    feePending ||
+    !cashOk ||
+    (mode === 'delivery' && !(openNow || (when === 'later' && Boolean(chosenSlot)))) ||
+    (mode === 'table' && !tableSession)
+  const walletReady =
+    walletOffered &&
+    !orderBlocked &&
+    (collect || Boolean(location && placeConfirmed && pinBand))
+  const usingWallet = walletReady && payment === 'wallet'
 
   function shareLocation() {
     setLocError(null)
@@ -299,6 +319,10 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       submitLock.current = false
     }
   }
+
+  useEffect(() => {
+    if (payment === 'wallet' && !walletReady) setPayment('cash')
+  }, [payment, walletReady])
 
   const canSubmit =
     !submitting &&
@@ -614,7 +638,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                   {!collect && !pinBand && ` ${L('الدفع بالمحفظة محتاج نقطة مؤكدة جوه النطاق.', 'Wallet payment needs a confirmed pin in the delivery area.')}`}
                 </p>}
               </>}
-              {walletConfigured && !walletReady && <p className="text-xs text-muted">
+              {walletConfigured && !walletOffered && <p className="text-xs text-muted">
                 {L('فودافون كاش مش متاح للطلبات دلوقتي. ما تحوّلش فلوس.', 'Vodafone Cash is unavailable right now. Do not send a transfer.')}
                 {' '}{canCallShop && <a href={`tel:${shopPhone}`} className="underline">{L('لو حوّلت بالفعل، اتصل بالمحل.', 'Already sent a transfer? Call the shop.')}</a>}
               </p>}
