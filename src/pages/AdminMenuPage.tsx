@@ -33,6 +33,7 @@ import { translateMenuName } from '../lib/menuTranslate'
 import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { applyQueuedOps, looksOffline, useAdminQueue, type AdminOp } from '../lib/adminQueue'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
@@ -156,6 +157,10 @@ export default function AdminMenuPage() {
 
   const refreshCatalogRef = useRef(refreshCatalog)
   refreshCatalogRef.current = refreshCatalog
+
+  // A dropped connection refreshes itself the moment it is back, so a page left open
+  // across a lost connection stops showing its saved copy without a manual reload.
+  useOnlineRefresh(() => { void refreshCatalog() })
 
   useEffect(() => {
     let mounted = true

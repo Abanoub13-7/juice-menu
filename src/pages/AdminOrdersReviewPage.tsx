@@ -109,11 +109,20 @@ export default function AdminOrdersReviewPage() {
 
   // A read that lands is a live read: the not-live marker goes the moment one does,
   // whether the connection came back on its own or the person tapped the banner.
+  // A read that fails on a phone that had a copy is the other half: the queue on
+  // screen stops being live the moment a refresh cannot reach the database, instead
+  // of only when the page happens to be opened with no connection.
   const refreshLive = useCallback(() => {
     void load()
       .then(() => { setOffline(false); setSavedAt(null) })
-      .catch(() => undefined)
-  }, [load])
+      .catch((err: unknown) => {
+        if (!looksOffline(err) || !userId) return
+        const saved = loadAdminSnapshot<ReviewCache>('review', shop.id, userId)
+        if (!saved) return
+        setOffline(true)
+        setSavedAt(saved.at)
+      })
+  }, [load, shop.id, userId])
 
   // A dropped connection refreshes itself the moment it is back.
   useOnlineRefresh(refreshLive)
