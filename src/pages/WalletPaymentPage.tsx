@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { proofFileProblem } from '../lib/orderProof'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { readWallet, sendWalletReceipt, type WalletReservation } from '../lib/wallet'
 
@@ -48,8 +47,7 @@ export default function WalletPaymentPage() {
 
   async function submit(file: File | undefined) {
     if (busy || !file) return
-    const invalid = proofFileProblem(file)
-    if (invalid) return setErr(invalid)
+
     setBusy(true)
     setErr('')
     try {
@@ -87,7 +85,9 @@ export default function WalletPaymentPage() {
         <p className="text-sm font-bold">فاضل <bdi>{Math.floor(expiry / 60)}:{String(expiry % 60).padStart(2, '0')}</bdi></p>
       </section> : !row.receipt_received ? <p className="rounded-xl bg-amber-100 p-3 text-sm text-amber-900">مهلة التحويل خلصت. ما تحوّلش دلوقتي. لو حوّلت قبل كده، ارفع نفس الإيصال هنا.</p> : null}
       {row.receipt_received ? <>
-        <p role="status" className="rounded-xl bg-brand-94 p-3 font-bold text-brand-strong">الإيصال وصل للمحل للمراجعة. ما تحوّلش تاني.</p>
+        {row.conversion_failed
+          ? <p role="status" className="rounded-xl bg-amber-100 p-3 font-bold text-amber-900">الإيصال وصل واتحفظ، بس الطلب ماتسجلش عند المحل. كلّم المحل برقم الحجز ده ومعاك صورة التحويل. ما تحوّلش تاني.</p>
+          : <p role="status" className="rounded-xl bg-brand-94 p-3 font-bold text-brand-strong">الإيصال وصل للمحل للمراجعة. ما تحوّلش تاني.</p>}
         {row.order_token && <Link className="font-bold text-brand-strong underline" to={path(`order/${row.order_token}`)}>تابع الطلب</Link>}
       </> : <>
         <p className="text-sm">لو المحل رفض الطلب أو التحويل، اتصل بالمحل واحتفظ بالإيصال.</p>

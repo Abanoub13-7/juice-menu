@@ -328,6 +328,7 @@ export default function AdminOrdersReviewPage() {
             {unfulfilledReceipts.map(receipt => (
               <article key={receipt.reference} className="space-y-2 rounded-lg border border-white/15 p-2 text-sm">
                 <p>{receipt.late ? 'الإيصال وصل بعد انتهاء مهلة التحويل' : 'الإيصال وصل، والطلب ماتسجلش'}</p>
+                {receipt.needs_attention && <p className="text-[#ffcf8a]">محتاج مراجعة: تحويل الطلب لطلب ماشي فشل. الإيصال محفوظ والطلب مش موجود.</p>}
                 <p>رقم الحجز: <bdi className="font-mono font-bold">{receipt.code}</bdi></p>
                 <p dir="ltr" className="break-all text-xs">{receipt.reference}</p>
                 <p>{Number(receipt.total).toFixed(2)} ج.م · <a className="underline" href={`tel:${receipt.phone}`}><bdi>{receipt.phone}</bdi></a></p>
