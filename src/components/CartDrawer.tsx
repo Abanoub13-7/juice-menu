@@ -4,7 +4,7 @@ import { useShopPath } from '../context/ShopContext'
 import { MapPin, Minus, Plus, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { createOrder, OrderError } from '../lib/orders'
-import { distanceKm, DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, placeDeliveryOrder, type DeliveryLocation, type PublicDelivery } from '../lib/delivery'
+import { distanceKm, DeliveryError, isEgyptianMobile, normalizeEgyptianMobile, placeDeliveryOrder, placePickupOrder, type DeliveryLocation, type PublicDelivery } from '../lib/delivery'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { clearDeliveryDraft, readDeliveryDraft, writeDeliveryDraft } from '../lib/deliveryDraft'
@@ -75,6 +75,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   // was confirmed on a previous visit is still his confirmed point.
   const [placeConfirmed, setPlaceConfirmed] = useState(Boolean(savedDraft.current?.location))
   const [locError, setLocError] = useState<string | null>(null)
+  // Delivery or collect: the same cart, the same items, one decision by the guest.
+  // A pickup order has no address, no fee and no delivery minimum.
+  const [collect, setCollect] = useState(false)
   const [when, setWhen] = useState<'asap' | 'later'>('asap')
   const [slot, setSlot] = useState('')
 
@@ -121,16 +124,16 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     .filter((item) => Number(item.radius_km ?? 0) > 0)
     .sort((a, b) => Number(a.radius_km) - Number(b.radius_km))
     .find((item) => pinKm <= Number(item.radius_km)) ?? null
-  const outsideRange = mode === 'delivery' && pinKm != null && !pinBand
+  const outsideRange = mode === 'delivery' && !collect && pinKm != null && !pinBand
   // A pin is priced from the distance it proves. With no pin nothing proves where
   // the guest is, so the order carries the highest band the shop has: the same rule
   // the database applies, and the shop sets the right band on the confirm call.
   const highestFee = areas.reduce((top, item) => Math.max(top, Number(item.fee ?? 0)), 0)
-  const fee = mode === 'delivery' ? (location ? Number(pinBand?.fee ?? 0) : highestFee) : 0
+  const fee = mode === 'delivery' && !collect ? (location ? Number(pinBand?.fee ?? 0) : highestFee) : 0
   const minimum = Number(delivery?.minimum ?? 0)
   const total = subtotal + fee
   // The database weighs the items alone against the minimum, so the page does too.
-  const belowMinimum = mode === 'delivery' && subtotal < minimum
+  const belowMinimum = mode === 'delivery' && !collect && subtotal < minimum
   const phoneOk = isEgyptianMobile(phone)
   const openNow = delivery?.today?.open_now !== false
   // A shut line says when it opens, the same reading the menu button uses.
@@ -163,7 +166,16 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     if (submitLock.current) return
     setError(null)
 
-    if (mode === 'delivery') {
+    if (mode === 'delivery' && collect) {
+      if (name.trim().length < 2) return setError(L('اكتب اسمك', 'Enter your name'))
+      if (!phoneOk) {
+        setPhoneTouched(true)
+        return setError(L('راجع رقم الموبايل', 'Check the phone number'))
+      }
+      if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
+      if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
+      if (when === 'later' && !chosenSlot) return setError(L('اختار وقت للطلب', 'Pick a time for the order'))
+    } else if (mode === 'delivery') {
       if (name.trim().length < 2) return setError(L('اكتب اسمك', 'Enter your name'))
       if (!phoneOk) {
         setPhoneTouched(true)
@@ -183,6 +195,20 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     submitLock.current = true
     setSubmitting(true)
     try {
+      if (mode === 'delivery' && collect) {
+        const order = await placePickupOrder({
+          lines,
+          name,
+          phone: normalizeEgyptianMobile(phone),
+          payment,
+          requestedFor: when === 'later' ? chosenSlot : null,
+        })
+        rememberCustomerOrder(order)
+        clearCart()
+        onClose()
+        navigate(p('order'), { state: { token: order.public_token } })
+        return
+      }
       if (mode === 'delivery') {
         const order = await placeDeliveryOrder({
           lines,
@@ -228,7 +254,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     isSupabaseConfigured &&
     // A time the guest picked inside the shop's own hours is bookable even while the
     // shop is still closed: that is what scheduling is for.
-    (mode === 'delivery' ? (openNow || (when === 'later' && Boolean(chosenSlot))) && (!location || placeConfirmed) : Boolean(tableSession)) &&
+    (mode === 'delivery'
+      ? (openNow || (when === 'later' && Boolean(chosenSlot))) && (collect || !location || placeConfirmed)
+      : Boolean(tableSession)) &&
     (!captchaSiteKey || Boolean(captchaToken))
 
   return (
@@ -333,7 +361,30 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             fee and the total update as they pick an area. */}
         {lines.length > 0 && delivering && mode === 'delivery' && (
           <div className="mt-3 flex flex-col gap-2 rounded-[18px] border border-line bg-white p-3">
-            {hasSavedDetails && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setCollect(false)}
+                aria-pressed={!collect}
+                className={'min-h-11 rounded-xl border px-2 text-[12.5px] font-bold ' + (!collect ? 'border-brand bg-brand text-on-brand' : 'border-line bg-white text-muted')}
+              >
+                {L('توصيل', 'Delivery')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCollect(true)}
+                aria-pressed={collect}
+                className={'min-h-11 rounded-xl border px-2 text-[12.5px] font-bold ' + (collect ? 'border-brand bg-brand text-on-brand' : 'border-line bg-white text-muted')}
+              >
+                {L('استلام من المحل', 'Collect from the shop')}
+              </button>
+            </div>
+            {collect && (
+              <p className="rounded-xl bg-brand-94 px-3 py-2 text-[11.5px] font-bold leading-relaxed text-brand-strong">
+                {L('طلبك هيتحضر وتستلمه من المحل — من غير رسوم توصيل.', 'We prepare it and you collect it — no delivery fee.')}
+              </p>
+            )}
+            {hasSavedDetails && !collect && (
               <div className="flex items-center justify-between gap-2 rounded-xl bg-paper-97 px-2.5 py-1.5">
                 <span className="text-[11px] font-bold text-muted-55">
                   {L('بياناتك محفوظة على الجهاز ده', 'Your details are saved on this device')}
@@ -385,14 +436,17 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 </span>
               )}
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-muted-55">{L('العنوان بالتفصيل', 'Full address')}</span>
-              <textarea value={address} onChange={(event) => setAddress(event.target.value)} rows={2} className="rounded-xl border border-line bg-white px-3 py-2 text-base font-bold text-ink outline-none focus:border-brand" />
-            </label>
+            {!collect && (
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-muted-55">{L('العنوان بالتفصيل', 'Full address')}</span>
+                <textarea value={address} onChange={(event) => setAddress(event.target.value)} rows={2} className="rounded-xl border border-line bg-white px-3 py-2 text-base font-bold text-ink outline-none focus:border-brand" />
+              </label>
+            )}
 
             {/* The map is how a guest says where the order goes: tap it, drag the
                 pin, and the fee follows. The device location only centres the map on
                 them, and the written address stays required beside it. */}
+            {!collect && (
             <div className="flex flex-col gap-1.5 rounded-xl bg-paper-97 p-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 text-[11.5px] font-bold leading-5 text-muted">
@@ -465,7 +519,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               {locError && <p className="text-[11px] font-bold text-clay-500">{locError}</p>}
             </div>
 
-            {!location && (
+            )}
+            {!collect && !location && (
               <label className="flex flex-col gap-1">
                 <span className="text-[11px] font-bold text-muted-55">{L('المنطقة', 'Area')}</span>
                 <select
@@ -615,8 +670,11 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           </div>
           {mode === 'delivery' && (
             <div className="mb-1 flex items-center justify-between text-[13px] text-muted-50">
-              <span>{L('التوصيل', 'Delivery')}{location && pinBand ? ' · ' + pinBand.name : ''}</span>
-              <span>{location && outsideRange ? L('بره النطاق', 'out of range') : money(fee)}</span>
+              <span>
+                {collect ? L('استلام من المحل', 'Collect from the shop') : L('التوصيل', 'Delivery')}
+                {!collect && location && pinBand ? ' · ' + pinBand.name : ''}
+              </span>
+              <span>{!collect && location && outsideRange ? L('بره النطاق', 'out of range') : money(fee)}</span>
             </div>
           )}
           <div className="mb-2 flex items-center justify-between">

@@ -414,6 +414,12 @@ function OrderCard({ order, delivery, readOnly, onConfirm, onAdvance, onPrint }:
           {delivery ? (
             <span className="rounded-md bg-[#8ee035]/20 px-1.5 py-0.5 text-[11px] font-extrabold text-[#c8f08a]">دليفري</span>
           ) : null}
+          {/* A pickup order carries no delivery details at all, so without this chip the
+              board would show it as an ordinary order and nobody would know the guest is
+              coming to collect it. */}
+          {channel === 'pickup' ? (
+            <span className="rounded-md bg-[#ff9f1c]/20 px-1.5 py-0.5 text-[11px] font-extrabold text-[#ffd7a1]">استلام</span>
+          ) : null}
           {order.status === 'on_the_way' ? (
             <span className="rounded-md bg-[#ff9f1c] px-1.5 py-0.5 text-[11px] font-extrabold text-[#07170f]">في الطريق</span>
           ) : null}

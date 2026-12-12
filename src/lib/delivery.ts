@@ -320,6 +320,44 @@ export async function placeDeliveryOrder(input: DeliveryOrderInput, shopId = get
   return data as PlacedDeliveryOrder
 }
 
+/**
+ * A pickup order: the guest collects from the shop. Same items, same pricing, same
+ * answer as a delivery order - the database writes both through one function - but no
+ * address, no area, no location, no fee and no delivery minimum. The captcha and the
+ * per-hour ceiling are the delivery path's; a pickup order goes straight in.
+ */
+export async function placePickupOrder(input: {
+  lines: DeliveryOrderInput['lines']
+  name: string
+  phone: string
+  payment: 'cash' | 'vodafone_cash'
+  requestedFor?: string | null
+}, shopId = getActiveShopId()): Promise<PlacedDeliveryOrder> {
+  const client = requireClient()
+  if (input.lines.length === 0) throw new DeliveryError('السلة فاضية، ضيف حاجة الأول')
+
+  const items = input.lines.map((line) => ({
+    product_id: line.productId,
+    size: line.sizeLabel,
+    quantity: line.quantity,
+    notes: line.notes,
+    addon_ids: line.addons.map((addon) => addon.id),
+  }))
+
+  const { data, error } = await client.rpc('place_pickup_order', {
+    p_shop_id: shopId,
+    p_items: items,
+    p_customer_name: input.name.trim(),
+    p_customer_phone: input.phone.trim(),
+    p_payment_method: input.payment,
+    p_requested_for: input.requestedFor ?? null,
+  })
+  if (error || !data) {
+    throw new DeliveryError(refusalText(error?.message) ?? 'تعذر إرسال الطلب، برجاء المحاولة تاني', error?.message)
+  }
+  return data as PlacedDeliveryOrder
+}
+
 export interface DeliveryOrderInfo {
   id: string
   channel: string | null
