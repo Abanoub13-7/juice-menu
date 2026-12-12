@@ -151,16 +151,22 @@ export default function StaffPage() {
     if (!approve && !window.confirm(`تلغي دعوة ${row.name}؟`)) return
     setBusy(true)
     setError(null)
+    setNotice(null)
+    let failure: string | null = null
+    let success: string | null = null
     try {
       await decideStaffInvite(shop.id, row.id, approve)
       if (!approve && draft?.phone === row.phone) setDraft(null)
-      setNotice(approve ? `الدعوة اتأكدت و${row.name} يقدر يدخل المحل دلوقتي.` : `دعوة ${row.name} اتلغت.`)
+      success = approve ? `الدعوة اتأكدت و${row.name} يقدر يدخل المحل دلوقتي.` : `دعوة ${row.name} اتلغت.`
     } catch (err) {
       // A silent card reads as a dead button: every refusal says what it was.
-      setError(decisionMessage((err as { message?: string })?.message, 'مقدرناش نغيّر حالة الدعوة. جرّب تاني بعد تحديث الصفحة.'))
+      failure = decisionMessage((err as { message?: string })?.message, 'مقدرناش نغيّر حالة الدعوة. جرّب تاني بعد تحديث الصفحة.')
     } finally {
-      // Whatever happened, the list is read again so the card shows the truth.
+      // The list is read first and the sentence is set afterwards: refresh() clears the
+      // error when it succeeds, so setting it before the refresh wiped it in the same tick.
       await refresh().catch(() => undefined)
+      if (failure) setError(failure)
+      else if (success) setNotice(success)
       setBusy(false)
     }
   }
