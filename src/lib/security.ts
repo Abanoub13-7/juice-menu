@@ -123,6 +123,31 @@ export async function logSignInFailed(email: string): Promise<void> {
   }
 }
 
+/**
+ * The database refuses the platform console to a session that has not passed its second
+ * step. The guard raises this exact wording, and the console turns it into one sentence
+ * with the way out, instead of a generic failure.
+ */
+export const TWO_STEP_REQUIRED = 'two_step_required'
+
+export const TWO_STEP_NEEDED_AR =
+  'لوحة المنصة بقت محتاجة التحقق بخطوتين. فعّل الخطوة التانية من صفحة الأمان، وبعدها ادخل تاني.'
+
+export class TwoStepError extends Error {
+  constructor() {
+    super(TWO_STEP_NEEDED_AR)
+    this.name = 'TwoStepError'
+  }
+}
+
+/** Whether a failed call failed because the session has not passed its second step. */
+export function isTwoStepRequired(error: unknown): boolean {
+  if (error instanceof TwoStepError) return true
+  if (!error || typeof error !== 'object') return false
+  const message = (error as { message?: unknown }).message
+  return typeof message === 'string' && message.includes(TWO_STEP_REQUIRED)
+}
+
 export interface MfaStatus {
   /** 'aal1' until the second step is done, 'aal2' after. */
   currentLevel: string | null

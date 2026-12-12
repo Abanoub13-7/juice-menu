@@ -25,6 +25,7 @@ import {
 } from '../lib/platform'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, PANEL } from '../components/console'
+import TwoStepNotice from '../components/TwoStepNotice'
 
 type PlanDraft = {
   code: string
@@ -262,6 +263,7 @@ export default function PlatformBillingPage() {
     <div dir="rtl" className={CONSOLE_PAGE}>
       <ConsoleStyle />
       <ConsoleGlow />
+      <TwoStepNotice />
       <div className="relative mx-auto w-full max-w-3xl lg:max-w-4xl">
         <div className="mb-3 flex items-center justify-between gap-3">
           <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#8ee035]">

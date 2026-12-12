@@ -36,6 +36,7 @@ import {
 } from '../lib/platformSubscriptions'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, Num, PANEL, count } from '../components/console'
+import TwoStepNotice from '../components/TwoStepNotice'
 import { dayMonth, type Tone } from '../lib/platformBoard'
 
 /**
@@ -388,6 +389,7 @@ export default function PlatformSubscriptionsPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
+      <TwoStepNotice />
 
       <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
         <div className="pf-rise mb-3 flex items-center justify-between gap-3">

@@ -34,6 +34,8 @@ import {
 } from '../lib/platformBoard'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, Num, PANEL, count } from '../components/console'
+import TwoStepNotice from '../components/TwoStepNotice'
+import { TwoStepError } from '../lib/security'
 
 /**
  * /platform: the platform owner's home page, about the shops rather than about orders.
@@ -211,8 +213,8 @@ export default function PlatformPage() {
     try {
       setBoard(await platformBoard())
       setError(null)
-    } catch {
-      setError('تعذر تحميل بيانات المحلات')
+    } catch (err) {
+      setError(err instanceof TwoStepError ? err.message : 'تعذر تحميل بيانات المحلات')
     }
   }, [])
 
@@ -309,6 +311,7 @@ export default function PlatformPage() {
       <ConsoleGlow />
 
       <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
+        <TwoStepNotice />
         <header className="pf-rise mb-4 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/platform-logo.webp" alt="Juice Menu" className="h-12 w-12 shrink-0" />

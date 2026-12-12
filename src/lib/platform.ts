@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { COVER_IMAGE_MAX_SIDE, LOGO_IMAGE_MAX_SIDE, resizeToWebp } from './imageResize'
+import { TwoStepError, isTwoStepRequired } from './security'
 
 /** One row of the platform_overview RPC. */
 export interface PlatformShopRow {
@@ -19,9 +20,15 @@ function client() {
   return supabase
 }
 
+/** One place that turns the guard's refusal into the sentence the console shows. */
+function fail(error: unknown): never {
+  if (isTwoStepRequired(error)) throw new TwoStepError()
+  throw error
+}
+
 export async function platformOverview(): Promise<PlatformShopRow[]> {
   const { data, error } = await client().rpc('platform_overview')
-  if (error) throw error
+  if (error) fail(error)
   return (data ?? []) as PlatformShopRow[]
 }
 
@@ -52,7 +59,7 @@ export interface ResetResult {
 /** Sets a new password for one account and ends its sessions. The old one is never shown. */
 export async function resetAccountPassword(email: string): Promise<ResetResult> {
   const { data, error } = await client().functions.invoke('platform-reset-password', { body: { email } })
-  if (error) throw error
+  if (error) fail(error)
   if (!data || typeof data.password !== 'string') throw new Error('reset_failed')
   return data as ResetResult
 }
@@ -70,7 +77,7 @@ export interface ShopImpact {
 /** What would disappear with this shop. Read-only, shown before the delete. */
 export async function shopImpact(shopId: string): Promise<ShopImpact> {
   const { data, error } = await client().rpc('platform_shop_impact', { p_shop_id: shopId })
-  if (error) throw error
+  if (error) fail(error)
   const row = (data ?? [])[0]
   if (!row) throw new Error('shop_not_found')
   return row as ShopImpact
@@ -93,7 +100,7 @@ export interface ShopDeleteResult {
  */
 export async function deleteShop(shopId: string, confirm: string): Promise<ShopDeleteResult> {
   const { data, error } = await client().rpc('platform_delete_shop', { p_shop_id: shopId, p_confirm: confirm })
-  if (error) throw error
+  if (error) fail(error)
   const row = (data ?? [])[0]
   if (!row) throw new Error('delete_failed')
   return row as ShopDeleteResult
@@ -230,7 +237,7 @@ export interface MarkPaidResult {
 /** The subscription state of every shop, for the dashboard. */
 export async function shopSubscriptionStates(): Promise<ShopSubscriptionState[]> {
   const { data, error } = await client().rpc('platform_shop_subscription_state')
-  if (error) throw error
+  if (error) fail(error)
   return (data ?? []) as ShopSubscriptionState[]
 }
 
@@ -245,7 +252,7 @@ export async function setShopSubscription(
     p_status: status,
     p_note: note ?? null,
   })
-  if (error) throw error
+  if (error) fail(error)
   return data as { shop_id: string; status: SubscriptionStatus; previous_status: SubscriptionStatus | null; changed_at: string }
 }
 
@@ -259,7 +266,7 @@ export async function markShopPaid(shopId: string, planCode?: string | null): Pr
     p_shop_id: shopId,
     p_plan_code: planCode ?? null,
   })
-  if (error) throw error
+  if (error) fail(error)
   forgetBillingAnswer(shopId)
   return data as MarkPaidResult
 }
@@ -267,7 +274,7 @@ export async function markShopPaid(shopId: string, planCode?: string | null): Pr
 /** Every change of one shop's state, newest first. */
 export async function shopSubscriptionHistory(shopId: string): Promise<SubscriptionEvent[]> {
   const { data, error } = await client().rpc('platform_shop_subscription_history', { p_shop_id: shopId })
-  if (error) throw error
+  if (error) fail(error)
   return (data ?? []) as SubscriptionEvent[]
 }
 
@@ -412,7 +419,7 @@ export interface ShopThemeState {
 /** Every shop's look, for the dashboard. Platform admin only, enforced in the database. */
 export async function shopThemeStates(): Promise<ShopThemeState[]> {
   const { data, error } = await client().rpc('platform_shop_theme_state')
-  if (error) throw error
+  if (error) fail(error)
   return (data ?? []) as ShopThemeState[]
 }
 
@@ -431,7 +438,7 @@ export async function setShopTheme(
     p_cover_url: coverUrl,
     p_theme_overrides: themeOverrides,
   })
-  if (error) throw error
+  if (error) fail(error)
   return data as ShopThemeState
 }
 
@@ -482,7 +489,7 @@ export async function uploadShopAsset(shopId: string, kind: 'logo' | 'cover', fi
     cacheControl: '31536000',
     contentType: upload.type || undefined,
   })
-  if (error) throw error
+  if (error) fail(error)
   const { data } = sb.storage.from(ASSET_BUCKET).getPublicUrl(path)
   return data.publicUrl
 }
@@ -500,7 +507,7 @@ export async function uploadCategoryImage(shopId: string, file: File, suffix = '
     cacheControl: '31536000',
     contentType: file.type || undefined,
   })
-  if (error) throw error
+  if (error) fail(error)
   const { data } = await sb.storage.from(ASSET_BUCKET).getPublicUrl(path)
   return data.publicUrl
 }
@@ -532,7 +539,7 @@ export async function uploadSubscriptionProof(shopId: string, file: File): Promi
     upsert: false,
     contentType: file.type || undefined,
   })
-  if (error) throw error
+  if (error) fail(error)
   return path
 }
 
