@@ -58,17 +58,23 @@ function ConsoleGate({ slug }: { slug: string }) {
   const open = /\/barista\/login$/.test(location.pathname) || /\/admin\/subscription$/.test(location.pathname)
   const locked = console_ && !open && subscription?.serving === false
   if (!locked) return <Outlet />
+  // The renewal route belongs to the owner. A barista on a locked shop is told to go to them
+  // instead of being sent to a page that will refuse the account.
+  const barista = /\/barista(\/|$)/.test(location.pathname)
   const renew = `/s/${slug}/admin/subscription`
   return (
     <Centered>
       <p className="font-display text-xl font-bold">المحل مش شغال من غير باقة</p>
       <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#687268]">
-        اشتراك المحل مش مفعّل، فكل حاجة في لوحة التحكم مقفولة. جدّد الباقة أو اختار باقة، وأول ما الدفعة تتأكد
-        هتفتح تاني.
+        {barista
+          ? 'اشتراك المحل مش مفعّل، فلوحة الباريستا مقفولة. كلّم صاحب المحل يجدد الباقة.'
+          : 'اشتراك المحل مش مفعّل، فكل حاجة في لوحة التحكم مقفولة. اختار باقة أو جدّد الباقة، وأول ما تتسجل الباقة هتفتح تاني.'}
       </p>
-      <Link to={renew} className="mt-4 rounded-full bg-[#2f805e] px-4 py-2 text-sm font-bold text-white">
-        جدّد الباقة
-      </Link>
+      {barista ? null : (
+        <Link to={renew} className="mt-4 rounded-full bg-[#2f805e] px-4 py-2 text-sm font-bold text-white">
+          جدّد الباقة
+        </Link>
+      )}
     </Centered>
   )
 }
