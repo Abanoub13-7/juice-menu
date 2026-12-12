@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
  * dashboard and a shop's dashboard read as the same product.
  */
 import { useEffect, useRef, useState } from 'react'
+import ConsoleBell from './ConsoleBell'
 
 /** The logo's lime and orange, and the deep forest the console sits on. */
 export const LIME = '#8ee035'
@@ -135,12 +136,16 @@ export function PageHeader({
   badge,
   action,
   icon,
+  bell = true,
 }: {
   title: string
   subtitle?: string
   badge?: ReactNode
   action?: ReactNode
   icon?: ReactNode
+  /** The notifications bell, on every console page. Platform pages turn it off: it
+   *  belongs to a shop, and a platform page is not inside one. */
+  bell?: boolean
 }) {
   return (
     <div className="mb-4">
@@ -148,6 +153,7 @@ export function PageHeader({
         {icon && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">{icon}</span>}
         <h1 className="font-display text-[21px] font-bold leading-tight text-white">{title}</h1>
         {badge}
+        {bell && <span className="ms-auto"><ConsoleBell /></span>}
       </div>
       {subtitle && <p className="mt-1.5 max-w-[46ch] text-[13px] leading-6 text-white/50">{subtitle}</p>}
       {action && <div className="mt-3">{action}</div>}

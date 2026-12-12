@@ -281,6 +281,7 @@ export default function PlatformBillingPage() {
         </div>
 
         <PageHeader
+          bell={false}
           title="الاشتراكات والدفع"
           subtitle="الباقات وأسعارها، والرقم اللي المحلات بتحوّل عليه، والدفعات المستنية منك."
         />

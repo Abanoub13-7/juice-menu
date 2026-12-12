@@ -12,7 +12,7 @@ import { setPageTitle } from '../lib/pageTitle'
  * It wraps instead of scrolling, so every page of the section is visible on a phone
  * without a sideways swipe and without pushing the page itself sideways.
  */
-export type ConsoleSectionKey = 'overview' | 'day' | 'online' | 'all' | 'tables' | 'delivery' | 'staff'
+export type ConsoleSectionKey = 'overview' | 'day' | 'online' | 'all' | 'tables' | 'delivery' | 'staff' | 'notifications'
 
 const PAGES: { key: ConsoleSectionKey; path: string; label: string }[] = [
   { key: 'overview', path: 'admin/overview', label: 'نظرة عامة' },
@@ -22,6 +22,7 @@ const PAGES: { key: ConsoleSectionKey; path: string; label: string }[] = [
   { key: 'tables', path: 'admin/tables', label: 'الطاولات' },
   { key: 'delivery', path: 'admin/delivery', label: 'التوصيل' },
   { key: 'staff', path: 'admin/staff', label: 'الموظفين' },
+  { key: 'notifications', path: 'admin/notifications', label: 'الإشعارات' },
 ]
 
 export default function ConsoleSectionNav({ current, back = true }: { current: ConsoleSectionKey; back?: boolean }) {

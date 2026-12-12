@@ -22,6 +22,7 @@ const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'))
 const ConsoleHubPage = lazy(() => import('./pages/ConsoleHubPage'))
 const AdminDayPage = lazy(() => import('./pages/AdminDayPage'))
 const AdminAllOrdersPage = lazy(() => import('./pages/AdminAllOrdersPage'))
+const AdminNotificationsPage = lazy(() => import('./pages/AdminNotificationsPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const ShopsPage = lazy(() => import('./pages/ShopsPage'))
 const CreateShopPage = lazy(() => import('./pages/CreateShopPage'))
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="admin/overview" element={<AdminDashboardPage />} />
             <Route path="admin/day" element={<AdminDayPage />} />
             <Route path="admin/all-orders" element={<AdminAllOrdersPage />} />
+            <Route path="admin/notifications" element={<AdminNotificationsPage />} />
             <Route path="*" element={<ShopRedirect />} />
           </Route>
 
