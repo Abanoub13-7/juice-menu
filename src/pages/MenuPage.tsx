@@ -1,3 +1,4 @@
+import { savedWallets } from '../lib/wallet'
 import { useEffect, useRef, useState } from 'react'
 import Header from '../components/Header'
 import CategoryNav from '../components/CategoryNav'
@@ -273,6 +274,15 @@ export default function MenuPage() {
         onOrdersOpen={() => setOrdersOpen(true)}
         ordersButtonRef={ordersTriggerRef}
       />
+
+      {shop && !tableMenu && savedWallets(shop.id).length > 0 && (
+        <details className="mx-auto max-w-6xl px-4 py-2 text-sm">
+          <summary className="cursor-pointer font-bold text-brand-strong">{pick('Wallet reservations', 'حجوزات فودافون كاش')}</summary>
+          {savedWallets(shop.id).map(row => <a key={row.token} href={`/s/${encodeURIComponent(shop.id)}/wallet-payment#${row.token}`} className="block py-2 underline">
+            {pick('Open reservation', 'افتح الحجز')} {row.reference && <bdi>{row.reference.slice(0, 8)}</bdi>}
+          </a>)}
+        </details>
+      )}
 
       {/* A closed table says its piece in one small line: it is a note about this table,
           not a banner, and it must not push the menu down or reach under the sticky bars. */}

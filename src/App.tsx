@@ -10,6 +10,8 @@ import MenuPage from './pages/MenuPage'
 // A walk-in customer only ever opens the menu, so the menu ships in the main bundle.
 // The shop board, the platform dashboard and the account pages are fetched when their
 // address is actually opened, which keeps the visitor's download to the menu alone.
+const SuspendedReceiptsPage = lazy(() => import('./pages/SuspendedReceiptsPage'))
+const WalletPaymentPage = lazy(() => import('./pages/WalletPaymentPage'))
 const OrderPage = lazy(() => import('./pages/OrderPage'))
 const BaristaLoginPage = lazy(() => import('./pages/BaristaLoginPage'))
 const BaristaDashboardPage = lazy(() => import('./pages/BaristaDashboardPage'))
@@ -61,6 +63,7 @@ export default function App() {
           {/* One shop per address: /s/<slug>/... */}
           <Route path="/s/:slug" element={<ShopLayout />}>
             <Route index element={<MenuPage />} />
+            <Route path="wallet-payment" element={<WalletPaymentPage />} />
             <Route path="order" element={<OrderPage />} />
             <Route path="order/:token" element={<OrderPage />} />
             <Route path="barista/login" element={<BaristaLoginPage />} />
@@ -73,6 +76,7 @@ export default function App() {
             <Route path="admin/delivery" element={<AdminDeliveryPage />} />
             <Route path="admin/orders" element={<AdminOrdersReviewPage />} />
             <Route path="admin/dashboard" element={<ConsoleHubPage />} />
+            <Route path="admin/suspended-receipts" element={<SuspendedReceiptsPage />} />
             <Route path="admin/subscription" element={<ShopSubscriptionPage />} />
             <Route path="admin/overview" element={<AdminDashboardPage />} />
             <Route path="admin/day" element={<AdminDayPage />} />

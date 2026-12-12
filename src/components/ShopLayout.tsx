@@ -96,8 +96,11 @@ function ConsoleGate({ slug }: { slug: string }) {
   if (console_ && !open && !ready) {
     return <Centered><p className="text-sm text-[#687268]">{t('loadingShort')}</p></Centered>
   }
+  const receiptRoute = location.pathname.replace(/\/$/, '') === `/s/${slug}/admin/suspended-receipts`
+  const suspendedReceipts = receiptRoute && subscription?.serving_state === 'suspended'
+  if (receiptRoute && !suspendedReceipts) return <Centered><p className="text-sm">الصفحة دي مخصصة لإيصالات المحل الموقوف.</p></Centered>
   const locked = console_ && !open && subscription?.serving === false
-  if (!locked) return <Outlet />
+  if (!locked || suspendedReceipts) return <Outlet />
   // The renewal route belongs to the owner. A barista on a locked shop is told to go to them
   // instead of being sent to a page that will refuse the account.
   const barista = /\/barista(\/|$)/.test(location.pathname)
@@ -110,6 +113,9 @@ function ConsoleGate({ slug }: { slug: string }) {
           ? 'اشتراك المحل مش مفعّل، فلوحة الباريستا مقفولة. كلّم صاحب المحل يجدد الباقة.'
           : 'اشتراك المحل مش مفعّل، فكل حاجة في لوحة التحكم مقفولة. اختار باقة أو جدّد الباقة، وأول ما تتسجل الباقة هتفتح تاني.'}
       </p>
+      {!barista && subscription?.serving_state === 'suspended' && (
+        <Link to={`/s/${slug}/admin/suspended-receipts`} className="mt-3 text-sm font-bold underline">إيصالات التحويل لصاحب المحل</Link>
+      )}
       {barista ? null : (
         <Link to={renew} className="mt-4 rounded-full bg-[#2f805e] px-4 py-2 text-sm font-bold text-white">
           جدّد الباقة

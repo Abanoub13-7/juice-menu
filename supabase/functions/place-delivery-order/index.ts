@@ -48,7 +48,8 @@ function json(body: unknown, status = 200) {
 
 /** Empty means the captcha is off: no keys, no check, no pass. */
 async function captchaSecret(): Promise<string> {
-  const { data } = await service.from('captcha_config').select('turnstile_secret').maybeSingle()
+  const { data, error } = await service.from('captcha_config').select('turnstile_secret').maybeSingle()
+  if (error) throw new Error('Could not read captcha settings')
   return String((data as { turnstile_secret?: string } | null)?.turnstile_secret ?? '').trim()
 }
 
@@ -203,6 +204,32 @@ Deno.serve(async (req) => {
   }
 
   try {
+    if (body.action === 'reserve_wallet') {
+      const token = str(body.reservation_token)
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)) {
+        return json({ error: 'invalid' }, 400)
+      }
+      // Recover a committed reservation after a lost response without spending a second challenge.
+      const existing = await service.rpc('wallet_reservation_view', { p_shop: shopId, p_token: token })
+      if (existing.error) return json({ error: 'server_error' }, 500)
+      if (existing.data) return json(existing.data)
+      const secret = await captchaSecret()
+      if (secret && !(str(body.captcha_token) && await turnstileSaysHuman(secret, str(body.captcha_token)))) {
+        return json({ error: 'captcha_failed', message: 'Please finish the quick check and try again' }, 400)
+      }
+      const { data, error } = await service.rpc('reserve_wallet_order', {
+        p_shop: shopId, p_token: token, p_items: items, p_name: str(body.name), p_phone: str(body.phone),
+        p_address: str(body.address), p_area: str(body.area_id), p_location: body.location ?? null,
+        p_requested: body.requested_for ?? null, p_channel: str(body.channel),
+      })
+      if (error?.code === 'P0001') return json({ error: 'refused', message: error.message }, 400)
+      if (error) {
+        console.error('wallet reservation failed', error.code)
+        return json({ error: 'server_error' }, 500)
+      }
+      return json(data)
+    }
+
     const secret = await captchaSecret()
     let passId: string | null = null
 

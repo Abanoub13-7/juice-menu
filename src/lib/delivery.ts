@@ -116,7 +116,7 @@ export interface PublicDelivery {
   hours?: DeliveryHours
   payment_cash?: boolean
   payment_vodafone?: boolean
-  vodafone_number?: string
+  wallet_reservations?: boolean
   estimate?: string
   latitude?: number | null
   longitude?: number | null
@@ -231,7 +231,7 @@ export interface PlacedDeliveryOrder {
 }
 
 /** The server's refusal, said in words a customer reads on their phone. */
-function refusalText(technical?: string): string | null {
+export function refusalText(technical?: string): string | null {
   if (!technical) return null
   if (technical.includes('Delivery is closed for this shop')) return 'التوصيل متوقف في المحل ده دلوقتي'
   if (technical.includes('Delivery is closed right now')) return 'التوصيل مقفول دلوقتي، جرّب في مواعيد العمل'

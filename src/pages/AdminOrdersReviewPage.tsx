@@ -13,6 +13,7 @@ import { shopAccess, type ShopRole } from '../lib/staff'
 import { listOrders, reviewOrder, OrderError } from '../lib/orders'
 import { getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
 import { getOrderProofs, type OrderProof } from '../lib/orderProof'
+import { resolveWalletReceipt, shopWalletImage, shopWalletReceipts, type ShopReceipt } from '../lib/wallet'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
@@ -57,6 +58,10 @@ export default function AdminOrdersReviewPage() {
   // board the order lands on afterwards.
   const [proofs, setProofs] = useState<Record<string, OrderProof>>({})
   const [proof, setProof] = useState<ProofToShow | null>(null)
+  const [walletReceipts, setWalletReceipts] = useState<ShopReceipt[]>([])
+  const [walletCode, setWalletCode] = useState('')
+  const [walletSearch, setWalletSearch] = useState<ShopReceipt[] | null>(null)
+  const [walletReadFailed, setWalletReadFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   // True while the queue on screen is the copy this phone saved, not a live read.
@@ -91,7 +96,16 @@ export default function AdminOrdersReviewPage() {
     for (const order of waiting) if (allInfo[order.id]) kept[order.id] = allInfo[order.id]
     setInfo(kept)
     // A wallet transfer's picture, with a signed link that lasts this visit.
-    setProofs(await getOrderProofs([...waiting, ...inFlight].map((order) => order.id)))
+    const proofIds = [...waiting, ...inFlight, ...fresh.filter(order => order.status === 'cancelled' && online(order))].map(order => order.id)
+    setProofs(await getOrderProofs(proofIds))
+    // This read is shop-staff-only; the platform view continues to load existing orders.
+    try {
+      setWalletReceipts(await shopWalletReceipts(shop.id, proofIds))
+      setWalletReadFailed(false)
+    } catch {
+      setWalletReceipts([])
+      setWalletReadFailed(true)
+    }
 
     if (!focusParam) setFocus(null)
     else {
@@ -103,7 +117,7 @@ export default function AdminOrdersReviewPage() {
         status: target?.status,
       })
     }
-  }, [focusParam])
+  }, [focusParam, shop.id])
 
   useEffect(() => {
     let cancelled = false
@@ -237,6 +251,15 @@ export default function AdminOrdersReviewPage() {
     }
   }
 
+  async function viewWalletReceipt(receipt: ShopReceipt) {
+    setError(null)
+    try {
+      setProof({ url: await shopWalletImage(shop.id, receipt.reference), pdf: false, label: 'إيصال فودافون كاش' })
+    } catch { setError('مقدرناش نفتح الإيصال. جرّب تاني قبل ما تأكد الطلب.') }
+  }
+
+  const unfulfilledReceipts = walletReceipts.filter(receipt => !receipt.order_id)
+
   if (!isSupabaseConfigured) return <Message>المراجعة غير متاحة — لم يتم ربط قاعدة البيانات بعد</Message>
   if (checking) return <Message>جارِ التحقق من الدخول...</Message>
   if (!allowed) {
@@ -275,6 +298,53 @@ export default function AdminOrdersReviewPage() {
         </div>
         <ConsoleSectionNav current="online" back={false} />
         <ProofViewer open={proof} onClose={() => setProof(null)} />
+
+        {role === 'owner' && walletReadFailed && (
+          <p role="status" className="mb-3 rounded-lg bg-[#ff9f1c]/10 p-2 text-xs text-[#ffcf8a]">إيصالات فودافون كاش مش ظاهرة دلوقتي. اعمل تحديث قبل ما تأكد طلب محفظة.</p>
+        )}
+        {(role === 'owner' || role === 'admin') && !walletReadFailed && (
+          <details className="my-2 rounded-lg border border-white/15 p-2 text-sm text-white">
+            <summary className="cursor-pointer font-bold">دوّر على إيصال برقم الحجز</summary>
+            <form className="my-2 flex gap-2" onSubmit={async event => {
+              event.preventDefault()
+              try { setWalletSearch(await shopWalletReceipts(shop.id, [], walletCode.trim().toUpperCase())) }
+              catch { setWalletSearch(null); setError('مقدرناش ندوّر على الإيصال دلوقتي') }
+            }}>
+              <input aria-label="رقم الحجز" dir="ltr" className="w-28 rounded-lg border border-white/25 bg-transparent p-2 uppercase" value={walletCode} onChange={e => setWalletCode(e.target.value)} required minLength={6} maxLength={6} pattern="[A-Za-z2-9]{6}" />
+              <button className="underline" type="submit">دوّر</button>
+            </form>
+            {walletSearch?.length === 0 && <p>مفيش إيصال بالرقم ده في المحل.</p>}
+            {walletSearch?.map(row => <div key={row.reference} className="space-y-1">
+              <p>رقم الحجز: <bdi className="font-mono">{row.code}</bdi></p>
+              <p dir="ltr" className="break-all text-xs">{row.reference}</p>
+              <button className="underline" onClick={() => void viewWalletReceipt(row)}>افتح الإيصال</button>
+            </div>)}
+          </details>
+        )}
+        {unfulfilledReceipts.length > 0 && (
+          <section className="my-3 space-y-2 rounded-xl border border-[#ff9f1c]/40 p-3 text-white">
+            <h2 className="font-bold">إيصالات وصلت من غير طلب قابل للتنفيذ</h2>
+            <p className="text-xs text-white/70">الحجوزات دي مش طلبات. راجع الإيصال واتواصل مع العميل قبل ما تعتبر الحالة خلصت.</p>
+            {unfulfilledReceipts.map(receipt => (
+              <article key={receipt.reference} className="space-y-2 rounded-lg border border-white/15 p-2 text-sm">
+                <p>{receipt.late ? 'الإيصال وصل بعد انتهاء مهلة التحويل' : 'الإيصال وصل، والطلب ماتسجلش'}</p>
+                <p>رقم الحجز: <bdi className="font-mono font-bold">{receipt.code}</bdi></p>
+                <p dir="ltr" className="break-all text-xs">{receipt.reference}</p>
+                <p>{Number(receipt.total).toFixed(2)} ج.م · <a className="underline" href={`tel:${receipt.phone}`}><bdi>{receipt.phone}</bdi></a></p>
+                <div className="flex flex-wrap gap-3 font-bold">
+                  <button className="underline" onClick={() => void viewWalletReceipt(receipt)}>افتح الإيصال</button>
+                  <button className="underline" disabled={busy === receipt.reference} onClick={async () => {
+                    if (!window.confirm('علّم الحالة إنها اتعالجت بعد ما تراجع الإيصال وتتواصل مع العميل؟')) return
+                    setBusy(receipt.reference)
+                    try { await resolveWalletReceipt(shop.id, receipt.reference); await load() }
+                    catch { setError('مقدرناش نسجل إن الحالة اتعالجت') }
+                    finally { setBusy(null) }
+                  }}>اتعالجت</button>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
 
         {offline && (
           <OfflineBanner
@@ -362,6 +432,7 @@ export default function AdminOrdersReviewPage() {
           {orders.map((order) => {
             const details = info[order.id] ?? null
             const orderProof = proofs[order.id] ?? null
+            const walletReceipt = walletReceipts.find(receipt => receipt.order_id === order.id)
             const isDelivery = (details?.channel ?? order.channel) === 'delivery'
             const pin = details?.customer_location
             const when = new Date(order.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
@@ -430,6 +501,13 @@ export default function AdminOrdersReviewPage() {
                     </p>
                   ))}
                 </div>
+
+                {walletReceipt && <button type="button" onClick={() => void viewWalletReceipt(walletReceipt)}
+                  className="mb-2 block w-full rounded-xl border border-[#8ee035]/40 bg-[#8ee035]/10 p-2 text-start text-sm font-bold text-[#b9ef7a]">
+                  فودافون كاش · افتح الإيصال · <bdi>{walletReceipt.code}</bdi>
+                  <span dir="ltr" className="block break-all text-xs font-normal">{walletReceipt.reference}</span>
+                  {walletReceipt.late && <span className="mt-1 block text-xs text-[#ffcf8a]">الإيصال وصل بعد انتهاء مهلة التحويل. راجعه قبل التأكيد.</span>}
+                </button>}
 
                 {orderProof && (
                   <button
