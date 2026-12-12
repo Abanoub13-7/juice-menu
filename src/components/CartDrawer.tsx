@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useShopIfReady, useShopPath } from '../context/ShopContext'
 import { MapPin, Minus, Plus, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext'
@@ -473,6 +473,16 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 )}
               </p>
             )}
+            <p className="text-[11px] leading-5 text-muted-55">
+              {L(
+                'بنطلب الاسم والموبايل والعنوان عشان المحل ينفذ الطلب. تفاصيل الخصوصية في ',
+                'We ask for your name, phone and address so the shop can fulfil the order. Privacy details in ',
+              )}
+              <Link to="/privacy" className="font-bold text-brand-strong underline underline-offset-2">
+                {L('سياسة الخصوصية', 'the privacy policy')}
+              </Link>
+            </p>
+
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('الاسم', 'Name')}</span>
               <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" className="h-11 rounded-xl border border-line bg-white px-3 text-base font-bold text-ink outline-none focus:border-brand" />

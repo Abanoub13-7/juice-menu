@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useStoreConfig } from '../context/ShopContext'
 import { useLanguage } from '../lib/language'
 import StoreBranches from './StoreBranches'
@@ -22,6 +23,20 @@ export default function StoreInfo() {
         </div>
         <StoreContact />
         <StoreBranches />
+        {/* The guest can read what happens to their data before any order asks for it. */}
+        <p className="border-t border-line pt-4 text-[12px] leading-6 text-muted">
+          {pick(
+            'We only use your details to take and deliver your order. ',
+            'بنستخدم بياناتك لتنفيذ طلبك بس. ',
+          )}
+          <Link to="/privacy" className="font-bold text-brand-strong underline underline-offset-2">
+            {pick('Privacy policy', 'سياسة الخصوصية')}
+          </Link>
+          <span aria-hidden="true"> · </span>
+          <Link to="/terms" className="font-bold text-brand-strong underline underline-offset-2">
+            {pick('Terms', 'الشروط')}
+          </Link>
+        </p>
       </div>
     </section>
   )

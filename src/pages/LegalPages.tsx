@@ -242,12 +242,8 @@ export function PrivacyPage() {
             <p className="mt-1">البحث عن عنوان أو تحويل موقع على الخريطة لعنوان. بيتبعت نص العنوان اللي بيكتبه العميل أو الإحداثيات اللي بيختارها بنفسه على الخريطة، وبيرجع العنوان. اختيار المكان بالدبوس على الخريطة بديل شغّال لو رفض البحث.</p>
           </div>
           <div className="rounded-2xl border border-line bg-white p-3.5">
-            <p className="text-[13px] font-bold text-ink">Google Maps</p>
-            <p className="mt-1">خريطة موقع المحل في صفحة المنيو، وبتتحمل من جوجل مباشرة، وجوجل بتشوف اتصال الزائر زي أي خريطة مدمجة.</p>
-          </div>
-          <div className="rounded-2xl border border-line bg-white p-3.5">
             <p className="text-[13px] font-bold text-ink">Esri (ArcGIS)</p>
-            <p className="mt-1">بلاطات الخريطة اللي بيختار منها العميل عنوان التوصيل.</p>
+            <p className="mt-1">صور الخريطة (بلاطات Esri) في خريطة موقع المحل في صفحة المنيو، وفي الخريطة اللي بيختار منها العميل عنوان التوصيل. الخريطة نفسها بتترسم في متصفح الزائر، وEsri بتشوف طلب الصور واتصال الزائر زي أي خريطة، من غير ما تعرف اسمه أو رقمه.</p>
           </div>
           <div className="rounded-2xl border border-line bg-white p-3.5">
             <p className="text-[13px] font-bold text-ink">إشعارات المتصفح</p>
