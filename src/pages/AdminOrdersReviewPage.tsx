@@ -516,7 +516,7 @@ export default function AdminOrdersReviewPage() {
                   <button
                     type="button"
                     onClick={() => void cancelAccepted(order)}
-                    disabled={busy === order.id}
+                    disabled={busy === order.id || offline}
                     className="col-span-2 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#ff9f1c]/40 text-[12.5px] font-bold text-[#ffcf8a] disabled:opacity-50"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
@@ -525,7 +525,7 @@ export default function AdminOrdersReviewPage() {
                   <button
                     type="button"
                     onClick={() => void decide(order, true)}
-                    disabled={busy === order.id}
+                    disabled={busy === order.id || offline}
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#8ee035] text-[13px] font-bold text-[#07170f] disabled:opacity-50"
                   >
                     <Check className="h-4 w-4" aria-hidden="true" />
@@ -534,7 +534,7 @@ export default function AdminOrdersReviewPage() {
                   <button
                     type="button"
                     onClick={() => void decide(order, false)}
-                    disabled={busy === order.id}
+                    disabled={busy === order.id || offline}
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#ff9f1c]/40 text-[13px] font-bold text-[#ffcf8a] disabled:opacity-50"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
