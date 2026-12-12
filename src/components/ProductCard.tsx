@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Minus, Plus, ShoppingBag } from 'lucide-react'
 import type { Product } from '../types/menu'
 import { useCart } from '../context/CartContext'
@@ -19,6 +19,41 @@ function ProductCard({ product }: ProductCardProps) {
   const [notes, setNotes] = useState('')
   const [expanded, setExpanded] = useState(false)
   const [justAdded, setJustAdded] = useState(false)
+  // The open panel's contents are only in the page while the row is open, plus the 200ms it
+  // takes to close. A full menu is 180+ cards, and keeping every one of their panels mounted
+  // meant every card carried a size picker, a notes input and three buttons that the browser
+  // still laid out and painted on every frame of a scroll or an expand - which is what made
+  // opening a row feel heavy. The panel looks and animates exactly as before; it just is not
+  // there while it is shut.
+  const [panelMounted, setPanelMounted] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const closeTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    // Mounted shut first, then opened on the next frame, so the row still grows with its
+    // transition instead of appearing at full height.
+    if (!expanded || !panelMounted) return
+    const frame = window.requestAnimationFrame(() => setPanelOpen(true))
+    return () => window.cancelAnimationFrame(frame)
+  }, [expanded, panelMounted])
+
+  useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current) }, [])
+
+  function toggleExpanded() {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+    if (expanded) {
+      setExpanded(false)
+      setPanelOpen(false)
+      // Kept for the closing transition, then dropped.
+      closeTimer.current = window.setTimeout(() => { setPanelMounted(false); closeTimer.current = null }, 220)
+      return
+    }
+    setPanelMounted(true)
+    setExpanded(true)
+  }
 
   const activeSize = product.sizes.find((s) => s.label === selectedSize) ?? product.sizes[0]
   // The owner decides per product, and per size, which add-ons are offered.
@@ -53,7 +88,7 @@ function ProductCard({ product }: ProductCardProps) {
           the name truncates there, which is what keeps every row the same height. */}
       <button
         type="button"
-        onClick={() => setExpanded((value) => !value)}
+        onClick={toggleExpanded}
         aria-expanded={expanded}
         className={'w-full px-3 py-3 text-start ' + (expanded ? 'flex flex-col items-stretch gap-2' : 'flex items-center justify-between gap-3')}
       >
@@ -75,8 +110,8 @@ function ProductCard({ product }: ProductCardProps) {
           </span>
         </span>
       </button>
-      <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-        <div className="overflow-hidden"><div className={"flex flex-col gap-2.5 border-t border-paper-90 px-3 pb-3 pt-2.5 transition-transform duration-200 ease-out motion-reduce:transition-none " + (expanded ? 'translate-y-0' : '-translate-y-1')}>
+      {panelMounted && <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${panelOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+        <div className="overflow-hidden"><div className={"flex flex-col gap-2.5 border-t border-paper-90 px-3 pb-3 pt-2.5 transition-transform duration-200 ease-out motion-reduce:transition-none " + (panelOpen ? 'translate-y-0' : '-translate-y-1')}>
         <div className="min-w-0">
             {product.ingredients && (
               <p className="sr-only">{pick(product.ingredientsEn, product.ingredients)}</p>
@@ -173,7 +208,7 @@ function ProductCard({ product }: ProductCardProps) {
             {!justAdded && <span className="text-[11px] opacity-80">{money(unitTotal)}</span>}
           </button>
         </div>
-      </div></div></div></div>
+      </div></div></div></div>}
     </article>
   )
 }
