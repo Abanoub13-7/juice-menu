@@ -192,13 +192,27 @@ export async function createShop(input: CreateShopInput): Promise<CreateShopResu
  * changed. The provider has no "confirm current password" of its own, so the page
  * signs in again with it: a wrong password fails here and changes nothing.
  */
-export async function confirmCurrentPassword(current: string): Promise<void> {
+export async function confirmCurrentPassword(current: string, captchaToken?: string | null): Promise<void> {
   const c = client()
   const { data } = await c.auth.getUser()
   const email = data.user?.email
   if (!email) throw new OrderError('مش قادرين نتأكد من الحساب، اعمل دخول تاني')
-  const { error } = await c.auth.signInWithPassword({ email, password: current })
-  if (error) throw new OrderError('كلمة المرور الحالية غلط', error.message)
+  // The provider's captcha protection covers this password sign-in too, so the page
+  // sends the token with it. A refused check is not a wrong password and must not be
+  // reported as one: the person would go hunting for a password that is right.
+  const { error } = await c.auth.signInWithPassword({
+    email,
+    password: current,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
+  })
+  if (error) {
+    const code = (error as { code?: string }).code ?? ''
+    const message = error.message.toLowerCase()
+    if (code === 'captcha_failed' || message.includes('captcha')) {
+      throw new OrderError('التحقق الأمني محتاج يتعمل تاني — علّم على المربع وجرّب من جديد.', error.message, 'captcha_failed')
+    }
+    throw new OrderError('كلمة المرور الحالية غلط', error.message)
+  }
 }
 
 /** Sets the new password and ends every other session; this device stays signed in. */

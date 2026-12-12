@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getBaristaSession, signInBarista } from '../lib/baristaAuth'
+import { loginCaptchaSiteKey } from '../lib/security'
+import TurnstileWidget from '../components/TurnstileWidget'
 import { OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShopPath } from '../context/ShopContext'
@@ -11,8 +13,19 @@ export default function BaristaLoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // The same robot check the platform login carries, because the provider enforces it
+  // on the password grant itself and would otherwise refuse every staff sign-in.
+  const [siteKey, setSiteKey] = useState('')
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaNonce, setCaptchaNonce] = useState(0)
   const navigate = useNavigate()
   const location = useLocation()
+
+  useEffect(() => {
+    let cancelled = false
+    void loginCaptchaSiteKey().then((key) => { if (!cancelled) setSiteKey(key) })
+    return () => { cancelled = true }
+  }, [])
 
   // The sign-in link the platform owner hands out: someone who is already signed
   // in should land on the shop, not on a login form.
@@ -31,11 +44,16 @@ export default function BaristaLoginPage() {
     setError(null)
     setLoading(true)
     try {
-      await signInBarista(email, password)
+      await signInBarista(email, password, captchaToken)
       const destination = (location.state as { from?: string } | null)?.from ?? p('barista')
       navigate(destination, { replace: true })
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تسجيل الدخول')
+      // A spent or refused token is useless for the next try: ask for a fresh one.
+      if (err instanceof OrderError && err.code === 'captcha_failed') {
+        setCaptchaToken(null)
+        setCaptchaNonce((value) => value + 1)
+      }
     } finally {
       setLoading(false)
     }
@@ -76,6 +94,15 @@ export default function BaristaLoginPage() {
             className="w-full rounded-lg bg-teal-800/60 border border-white/10 px-3 py-2.5 text-cream outline-none focus:border-gold-400/50"
           />
         </label>
+
+        {siteKey && (
+          <div className="mb-4">
+            <TurnstileWidget size="flexible" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
+            <p className="mt-1 text-[11px] leading-5 text-cream/50">
+              تحقق سريع إنك مش روبوت. لو المربع مش ظاهر، اكتب بياناتك واضغط دخول عادي.
+            </p>
+          </div>
+        )}
 
         {error && <p className="mb-3 text-[12.5px] text-clay-500 text-center">{error}</p>}
 

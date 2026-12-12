@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { confirmCurrentPassword, friendlyStaffError, setMyPassword } from '../lib/staff'
-import { needsSecondStep, verifySecondStep } from '../lib/security'
+import { OrderError } from '../lib/orders'
+import { loginCaptchaSiteKey, needsSecondStep, verifySecondStep } from '../lib/security'
+import TurnstileWidget from '../components/TurnstileWidget'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 /**
@@ -21,6 +23,17 @@ export default function ChangePasswordPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+  // The current password is proved by signing in again, and the provider's captcha
+  // covers that sign-in: without a token the page would say the password is wrong.
+  const [siteKey, setSiteKey] = useState('')
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaNonce, setCaptchaNonce] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    void loginCaptchaSiteKey().then((key) => { if (!cancelled) setSiteKey(key) })
+    return () => { cancelled = true }
+  }, [])
 
   async function finish() {
     await setMyPassword(password)
@@ -53,7 +66,7 @@ export default function ChangePasswordPage() {
     }
     setBusy(true)
     try {
-      await confirmCurrentPassword(current)
+      await confirmCurrentPassword(current, captchaToken)
       if (await needsSecondStep()) {
         setStage('code')
         setCode('')
@@ -62,6 +75,11 @@ export default function ChangePasswordPage() {
       await finish()
     } catch (err) {
       setError(friendlyStaffError(err, 'تعذر تغيير كلمة المرور'))
+      // A spent token cannot be reused; a fresh check is what makes the next try work.
+      if (err instanceof OrderError && err.code === 'captcha_failed') {
+        setCaptchaToken(null)
+        setCaptchaNonce((value) => value + 1)
+      }
     } finally {
       setBusy(false)
     }
@@ -116,6 +134,14 @@ export default function ChangePasswordPage() {
               <span className="mb-1 block text-xs text-[#687268]">كلمة المرور الحالية</span>
               <input type="password" required dir="ltr" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={field} />
             </label>
+            {siteKey && (
+              <div className="mt-3">
+                <TurnstileWidget size="flexible" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
+                <p className="mt-1 text-[11px] leading-5 text-[#687268]">
+                  تحقق سريع إنك مش روبوت. لو المربع مش ظاهر، اكتب بياناتك واضغط تغيير كلمة المرور عادي.
+                </p>
+              </div>
+            )}
             <label className="mt-3 block">
               <span className="mb-1 block text-xs text-[#687268]">كلمة المرور الجديدة (10 حروف على الأقل)</span>
               <input type="password" required dir="ltr" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
