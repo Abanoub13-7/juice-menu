@@ -300,7 +300,7 @@ export default function AdminMenuPage() {
         <PageHeader
           title="إعدادات المنيو"
           subtitle="إدارة الفئات والمنتجات والإضافات من مكان واحد."
-          action={activeSection === 'products' ? <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:flex sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 text-[12px] font-bold text-white/80 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div> : undefined}
+          action={activeSection === 'products' ? <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 text-[12px] font-bold text-white/80 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async (productId) => { await refreshCatalog(); setNotice(`تمت إضافة المنتج بنجاح — المعرف ${productId}`) }} /></div> : undefined}
         />
         <OrderNotificationCenter />
         {(offline || queue.entries.length > 0) && (
@@ -852,7 +852,7 @@ function NewProductForm({ categories, onCreated }: { categories: CategoryChoice[
     catch (createError) { setError(friendlyCatalogError(createError, 'تعذر إضافة المنتج')) }
     finally { setSaving(false) }
   }
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#ff9f1c] px-3 text-[12.5px] font-bold text-[#07170f]"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> منتج جديد</button>
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#8ee035] px-3.5 text-[12.5px] font-bold text-[#07170f]"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> منتج جديد</button>
   return (
     <div className="w-full basis-full rounded-2xl border border-white/15 bg-white/[0.045] p-4 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">

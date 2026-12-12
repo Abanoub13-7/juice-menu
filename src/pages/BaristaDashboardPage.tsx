@@ -83,6 +83,9 @@ export default function BaristaDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const focusId = searchParams.get('focus')
   const [focusNote, setFocusNote] = useState<string | null>(null)
+  /** On a phone the finished lane starts folded, so it never sits between the barista and
+   *  the work. From sm up the lane is always open and this is ignored. */
+  const [closedOpen, setClosedOpen] = useState(false)
   const focusHandled = useRef<string | null>(null)
 
   useEffect(() => {
@@ -336,11 +339,37 @@ export default function BaristaDashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Phone: the lanes are a swipe strip, one lane per screen, so «مكتمل» never sits
+          below the work; the chips above it jump straight to a lane. From sm up this is
+          the same grid it always was, with the finished lane open as before. */}
+      <div className="no-scrollbar -mx-3 mb-2 flex gap-2 overflow-x-auto px-3 pb-1 sm:hidden">
+        {columns.map((status) => {
+          const count = orders.filter((order) => order.status === status).length
+          const closedLane = status === 'completed' || status === 'delivered'
+          return (
+            <button
+              key={status}
+              type="button"
+              onClick={() => {
+                if (closedLane) setClosedOpen(true)
+                document.getElementById(`board-lane-${status}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[12px] font-bold text-[#eef6ea]/80"
+            >
+              {closedLane ? 'مكتمل' : ORDER_STATUS_LABELS_AR[status]}
+              <span className={count > 0 ? 'text-[#c8f08a]' : 'text-[#eef6ea]/40'}>{count}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="no-scrollbar -mx-3 flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
         {columns.map((status) => {
           const inColumn = orders.filter((o) => o.status === status)
+          const closedLane = status === 'completed' || status === 'delivered'
+          const laneOpen = closedLane ? closedOpen : true
           return (
-            <div key={status} className="rounded-xl bg-white/[0.045] border border-white/5 p-3">
+            <div key={status} id={`board-lane-${status}`} className="w-[87%] shrink-0 snap-start rounded-xl bg-white/[0.045] border border-white/5 p-3 sm:w-auto sm:shrink">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-bold text-sm">
                   {/* The last column holds what is finished, whether it was handed over or
@@ -351,10 +380,19 @@ export default function BaristaDashboardPage() {
                     <span className="ms-1 text-[10px] font-normal text-[#eef6ea]/40">النهارده</span>
                   )}
                 </h2>
-                <span className="text-[11px] text-[#eef6ea]/40">{inColumn.length}</span>
+                <button
+                  type="button"
+                  onClick={() => closedLane && setClosedOpen((open) => !open)}
+                  aria-expanded={closedLane ? closedOpen : undefined}
+                  aria-controls={`board-lane-body-${status}`}
+                  className="flex items-center gap-1 text-[11px] text-[#eef6ea]/40"
+                >
+                  {inColumn.length}
+                  {closedLane && <span className="sm:hidden">{closedOpen ? '▲' : '▼'}</span>}
+                </button>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div id={`board-lane-body-${status}`} className={`flex-col gap-2 ${laneOpen ? 'flex' : 'hidden'} sm:flex`}>
                 {inColumn.map((order) => (
                   <div
                     key={order.id}
@@ -379,6 +417,11 @@ export default function BaristaDashboardPage() {
                   <p className="text-[12px] text-[#eef6ea]/30 text-center py-6">لا توجد طلبات</p>
                 )}
               </div>
+              {closedLane && !laneOpen && (
+                <button type="button" onClick={() => setClosedOpen(true)} className="w-full rounded-lg py-2 text-center text-[12px] font-bold text-[#eef6ea]/50 sm:hidden">
+                  اعرض {inColumn.length} طلب مكتمل
+                </button>
+              )}
             </div>
           )
         })}

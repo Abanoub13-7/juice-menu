@@ -13,27 +13,6 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
   const containerRef = useRef<HTMLDivElement>(null)
   const activeButtonRef = useRef<HTMLButtonElement>(null)
   const [headerH, setHeaderH] = useState(86)
-  // A phone shows three chips and cuts the next one. The fade alone did not say "there is
-  // more"; a line under the strip does, and it goes away as soon as the strip is swiped.
-  const [overflowing, setOverflowing] = useState(false)
-  const [swiped, setSwiped] = useState(false)
-
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    const check = () => {
-      setOverflowing(el.scrollWidth > el.clientWidth + 8)
-      setSwiped(Math.abs(el.scrollLeft) > 24)
-    }
-    check()
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    el.addEventListener('scroll', check, { passive: true })
-    return () => {
-      ro.disconnect()
-      el.removeEventListener('scroll', check)
-    }
-  }, [categories.length])
 
   useEffect(() => {
     activeButtonRef.current?.scrollIntoView({
@@ -59,9 +38,12 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
       style={{ top: headerH }}
       className="sticky z-20 border-b border-line bg-paper/95 backdrop-blur"
     >
+      {/* On a phone the strip stops on a chip, never mid-word: the chips snap and the
+          edge the strip continues past fades out, which says "there is more" without a
+          line of text under it. */}
       <div
         ref={containerRef}
-        className="no-scrollbar mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 py-3 [mask-image:linear-gradient(to_right,transparent,black_38px,black_calc(100%-38px),transparent)] sm:px-6 sm:[mask-image:none] md:flex-wrap md:overflow-visible"
+        className="no-scrollbar mx-auto flex max-w-6xl snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 py-3 [-webkit-mask-image:linear-gradient(to_right,transparent,black_64px,black_calc(100%-4px),transparent)] [mask-image:linear-gradient(to_right,transparent,black_64px,black_calc(100%-4px),transparent)] sm:scroll-px-6 sm:px-6 sm:[-webkit-mask-image:none] sm:[mask-image:none] md:flex-wrap md:overflow-visible"
       >
         {categories.map((cat) => {
           const isActive = cat.id === activeId
@@ -73,7 +55,7 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
               onClick={() => onSelect(cat.id)}
               aria-current={isActive ? 'true' : undefined}
               className={
-                'shrink-0 rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap transition-colors ' +
+                'shrink-0 snap-start rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap transition-colors ' +
                 (isActive
                   ? 'bg-brand text-on-brand shadow-sm'
                   : 'border border-line-86 bg-white text-muted-43 hover:border-brand/40')
@@ -84,11 +66,6 @@ export default function CategoryNav({ categories, activeId, onSelect }: Category
           )
         })}
       </div>
-      {overflowing && !swiped && (
-        <p className="pointer-events-none -mt-1 px-4 pb-1.5 text-[10.5px] font-bold text-muted-55 sm:hidden">
-          اسحب لليسار تشوف باقي الأقسام ←
-        </p>
-      )}
     </nav>
   )
 }
