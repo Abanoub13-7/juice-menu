@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useShopPath } from '../context/ShopContext'
+import { useShopIfReady, useShopPath } from '../context/ShopContext'
 import { MapPin, Minus, Plus, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { createOrder, OrderError } from '../lib/orders'
@@ -12,8 +12,6 @@ import TurnstileWidget from './TurnstileWidget'
 import { useLanguage } from '../lib/language'
 import { sizeLabelAr } from '../lib/sizes'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
-import { proofFileProblem, uploadOrderProof } from '../lib/orderProof'
-import { getActiveShopId } from '../lib/shop'
 import { useOnline } from '../hooks/useOnline'
 
 // The map is the heaviest thing a customer page can carry, and most guests never open
@@ -46,6 +44,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const submitLock = useRef(false)
   const navigate = useNavigate()
   const p = useShopPath()
+  const shopPhone = useShopIfReady()?.phone?.replace(/[^\d+]/g, '') ?? ''
+  const canCallShop = /^\+?\d{7,15}$/.test(shopPhone)
   const { t, tf, money, lang, pick } = useLanguage()
   // A phone with no connection can still pick and change the cart; it cannot send it.
   const online = useOnline()
@@ -69,7 +69,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     const areas = delivery?.areas ?? []
     return saved && areas.some((item) => item.id === saved) ? saved : areas[0]?.id ?? ''
   })
-  const [payment, setPayment] = useState<'cash' | 'vodafone_cash'>(delivery?.payment_cash === false ? 'vodafone_cash' : 'cash')
   const [location, setLocation] = useState<DeliveryLocation | null>(savedDraft.current?.location ?? null)
   const [locating, setLocating] = useState(false)
   // A point counts only after the guest confirms it: a thumb scrolling the sheet
@@ -82,15 +81,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const [collect, setCollect] = useState(false)
   const [when, setWhen] = useState<'asap' | 'later'>('asap')
   const [slot, setSlot] = useState('')
-  // The picture of a wallet transfer. A Vodafone Cash order is money already sent, so
-  // the order carries the proof of it; the file is uploaded the moment it is picked, so
-  // sending the order never waits on an upload, and the database refuses the order
-  // without the path this leaves behind.
-  const [proofPath, setProofPath] = useState<string | null>(null)
-  const [proofPreview, setProofPreview] = useState<string | null>(null)
-  const [proofBusy, setProofBusy] = useState(false)
-  const [proofError, setProofError] = useState<string | null>(null)
-
   // Written on every keystroke, not on submit: leaving the form half done has to keep it.
   useEffect(() => {
     if (mode !== 'delivery') return
@@ -149,7 +139,22 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   // A shut line says when it opens, the same reading the menu button uses.
   const nextOpening = openNow || !delivery ? null : nextDeliveryOpening(delivery.hours)
   const cashOk = delivery?.payment_cash !== false
-  const vodafoneOk = delivery?.payment_vodafone === true
+  // Guest transfers stay paused until there is a verified refund process for rejected orders.
+  const walletConfigured = delivery?.payment_vodafone === true
+  const deliveryOrder = mode === 'delivery' && !collect
+  const feePending = deliveryOrder && (location
+    ? !shopPoint || !placeConfirmed || !pinBand
+    : !areas.some((item) => item.id === areaId))
+  const feeEstimated = deliveryOrder && !location && !feePending
+  const totalPendingReason = outsideRange
+    ? L('العنوان بره نطاق التوصيل', 'Address is outside the delivery range')
+    : belowMinimum
+      ? L('الطلب أقل من الحد الأدنى', 'Order is below the minimum')
+      : feePending
+        ? location
+          ? L('أكّد نقطة جوه نطاق التوصيل', 'Confirm a pin within the delivery area')
+          : L('اختار منطقة التوصيل', 'Choose your delivery area')
+        : null
 
   function shareLocation() {
     setLocError(null)
@@ -172,23 +177,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     )
   }
 
-  async function pickProof(file: File | null) {
-    if (!file) return
-    setProofError(null)
-    const problem = proofFileProblem(file)
-    if (problem) return setProofError(problem)
-    setProofBusy(true)
-    setProofPreview(URL.createObjectURL(file))
-    try {
-      setProofPath(await uploadOrderProof(getActiveShopId(), file))
-    } catch {
-      setProofPath(null)
-      setProofError(L('الصورة مرفعتش، جرّب تاني', 'The picture did not upload. Try again.'))
-    } finally {
-      setProofBusy(false)
-    }
-  }
-
   async function handleConfirm() {
     if (submitLock.current) return
     setError(null)
@@ -199,9 +187,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
         setPhoneTouched(true)
         return setError(L('راجع رقم الموبايل', 'Check the phone number'))
       }
-      if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
-      if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
-      if (payment === 'vodafone_cash' && !proofPath) return setError(L('صوّر تحويل فودافون كاش وابعته الأول', 'Send a picture of the Vodafone Cash transfer first'))
+      if (!cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
       if (when === 'later' && !chosenSlot) return setError(L('اختار وقت للطلب', 'Pick a time for the order'))
     } else if (mode === 'delivery') {
       if (name.trim().length < 2) return setError(L('اكتب اسمك', 'Enter your name'))
@@ -213,10 +199,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       if (!areaId && !location) return setError(L('اختار المنطقة أو ابعت مكانك', 'Choose your area or share your pin'))
       if (location && !placeConfirmed) return setError(L('أكّد المكان على الخريطة الأول', 'Confirm your point on the map first'))
       if (outsideRange) return setError(L('العنوان ده بره نطاق التوصيل', 'This address is outside the delivery range'))
+      if (feePending) return setError(L('أكّد مكان التوصيل الأول', 'Confirm the delivery location first'))
       if (belowMinimum) return setError(L('الطلب أقل من الحد الأدنى للتوصيل', 'Order is below the delivery minimum'))
-      if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
-      if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
-      if (payment === 'vodafone_cash' && !proofPath) return setError(L('صوّر تحويل فودافون كاش وابعته الأول', 'Send a picture of the Vodafone Cash transfer first'))
+      if (!cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
       if (when === 'later' && !chosenSlot) return setError(L('اختار وقت للطلب', 'Pick a time for the order'))
       if (captchaSiteKey && !captchaToken) return setError(L('التحقق لسه ما خلصش. لو المربع مش ظاهر، دوس «جرّب التحقق تاني» اللي تحت المربع.', 'The check has not finished. If the box is not showing, tap "Try the check again" under it.'))
     }
@@ -229,9 +214,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           lines,
           name,
           phone: normalizeEgyptianMobile(phone),
-          payment,
+          payment: 'cash',
           requestedFor: when === 'later' ? chosenSlot : null,
-          paymentProof: payment === 'vodafone_cash' ? proofPath : null,
         })
         rememberCustomerOrder(order)
         clearCart()
@@ -246,10 +230,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           phone: normalizeEgyptianMobile(phone),
           address,
           areaId,
-          payment,
+          payment: 'cash',
           location,
           requestedFor: when === 'later' ? chosenSlot : null,
-          paymentProof: payment === 'vodafone_cash' ? proofPath : null,
           captchaToken: captchaSiteKey ? captchaToken : null,
         })
         rememberCustomerOrder(order)
@@ -287,8 +270,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     // shop is still closed: that is what scheduling is for.
     (mode === 'delivery'
       ? (openNow || (when === 'later' && Boolean(chosenSlot)))
-        && (collect || !location || placeConfirmed)
-        && (payment !== 'vodafone_cash' || Boolean(proofPath))
+        && !feePending
+        && cashOk
       : Boolean(tableSession)) &&
     (!captchaSiteKey || Boolean(captchaToken))
 
@@ -579,53 +562,32 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
 
             <div className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('طريقة الدفع', 'Payment')}</span>
-              <div className="grid grid-cols-2 gap-2">
-                {cashOk && (
-                  <button type="button" onClick={() => setPayment('cash')} aria-pressed={payment === 'cash'} className={'min-h-11 rounded-xl border px-2 text-[12.5px] font-bold ' + (payment === 'cash' ? 'border-brand bg-brand text-on-brand' : 'border-line bg-white text-muted')}>
-                    {L('كاش عند الاستلام', 'Cash on delivery')}
-                  </button>
-                )}
-                {vodafoneOk && (
-                  <button type="button" onClick={() => setPayment('vodafone_cash')} aria-pressed={payment === 'vodafone_cash'} className={'min-h-11 rounded-xl border px-2 text-[12.5px] font-bold ' + (payment === 'vodafone_cash' ? 'border-brand bg-brand text-on-brand' : 'border-line bg-white text-muted')}>
-                    {L('فودافون كاش', 'Vodafone Cash')}
-                  </button>
-                )}
-              </div>
-              {payment === 'vodafone_cash' && delivery?.vodafone_number && (
-                <p dir="ltr" className="rounded-lg bg-brand-94 px-2 py-1.5 text-center text-[12px] font-extrabold text-brand-strong">{delivery.vodafone_number}</p>
+              {cashOk && (
+                <p className="rounded-xl border border-brand bg-brand-94 px-3 py-2 text-[12.5px] font-bold text-brand-strong">
+                  {L('كاش عند الاستلام', 'Cash on receipt')}
+                </p>
               )}
-              {payment === 'vodafone_cash' && (
-                <div className="mt-1 rounded-xl border border-dashed border-line bg-paper-97 p-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 text-[11.5px] font-bold leading-5 text-muted">
-                      {proofPath
-                        ? L('صورة التحويل اتسجلت مع الطلب', 'The transfer picture is attached')
-                        : L('صوّر تحويل فودافون كاش وابعته', 'Photograph the transfer and send it')}
-                    </span>
-                    <label className={'shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-bold ' + (proofPath ? 'border border-line bg-white text-muted' : 'bg-brand text-on-brand')}>
-                      {proofBusy ? L('بيرفع...', 'Uploading...') : proofPath ? L('تغيير الصورة', 'Change') : L('اختار صورة', 'Choose')}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(event) => void pickProof(event.target.files?.[0] ?? null)}
-                      />
-                    </label>
-                  </div>
-                  {proofPreview && (
-                    <img
-                      src={proofPreview}
-                      alt={L('صورة التحويل', 'Transfer picture')}
-                      className="mt-2 h-24 w-24 rounded-lg border border-line object-cover"
-                    />
+              {walletConfigured && (
+                <p className="text-[12px] font-bold leading-5 text-muted">
+                  {L('فودافون كاش مش متاح للطلبات دلوقتي. ما تحوّلش فلوس.', 'Vodafone Cash is unavailable for orders right now. Do not send a transfer.')}
+                  {' '}
+                  {cashOk && canCallShop && (
+                    <a href={`tel:${shopPhone}`} className="underline underline-offset-2">
+                      {L('لو حوّلت بالفعل، اتصل بالمحل.', 'Already sent a transfer? Call the shop.')}
+                    </a>
                   )}
-                  {!proofPath && !proofBusy && (
-                    <p className="mt-1 text-[11px] font-bold text-clay-500">
-                      {L('من غير الصورة دي الطلب مش هينفع يتبعت', 'The order cannot be sent without this picture')}
-                    </p>
+                </p>
+              )}
+              {!cashOk && (
+                <p role="status" className="rounded-lg bg-gold-300/25 px-3 py-2 text-[12px] font-bold text-ink">
+                  {L('المحل مش بياخد طلبات أونلاين دلوقتي.', 'The shop is not taking online orders right now.')}
+                  {' '}
+                  {canCallShop && (
+                    <a href={`tel:${shopPhone}`} className="underline underline-offset-2">
+                      {L('اتصل بالمحل', 'Call the shop')}
+                    </a>
                   )}
-                  {proofError && <p className="mt-1 text-[11px] font-bold text-clay-500">{proofError}</p>}
-                </div>
+                </p>
               )}
             </div>
 
@@ -742,13 +704,21 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 {collect ? L('استلام من المحل', 'Collect from the shop') : L('التوصيل', 'Delivery')}
                 {!collect && location && pinBand ? ' · ' + pinBand.name : ''}
               </span>
-              <span>{!collect && location && outsideRange ? L('بره النطاق', 'out of range') : money(fee)}</span>
+              <span>{outsideRange ? L('بره النطاق', 'Out of range') : feePending ? L('لسه متحددش', 'Not set yet') : money(fee)}</span>
             </div>
           )}
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm text-muted-50">{t('total')}</span>
-            <span className="font-display text-xl text-brand-strong">{money(total)}</span>
+            <span className="text-sm text-muted-50">{feeEstimated && !totalPendingReason ? L('الإجمالي التقديري', 'Estimated total') : t('total')}</span>
+            {totalPendingReason
+              ? <span role="status" className="text-end text-[12px] font-bold text-muted">{totalPendingReason}</span>
+              : <span className="font-display text-xl text-brand-strong">{money(total)}</span>}
+
           </div>
+          {feeEstimated && !belowMinimum && (
+            <p className="mb-2 text-[11px] leading-5 text-muted">
+              {L('من غير نقطة مؤكدة، حسبنا أعلى أجرة. المحل هيأكد الأجرة معاك.', 'Without a confirmed pin, this uses the highest fee. The shop will confirm the fee with you.')}
+            </p>
+          )}
           {belowMinimum && (
             <p className="mb-2 rounded-lg bg-gold-300/25 px-3 py-2 text-center text-[12px] font-bold text-ink">
               {L('أقل حد للطلب', 'Minimum order')} {money(minimum)}{' '}
