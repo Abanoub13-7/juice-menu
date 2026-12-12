@@ -6,6 +6,7 @@ import LegacyRedirect from './components/LegacyRedirect'
 import ShopRedirect from './components/ShopRedirect'
 import LoadingScreen, { ShopMark } from './components/LoadingScreen'
 import ConsoleThemeSync from './components/ConsoleThemeSync'
+import ConsoleLanguageLock from './components/ConsoleLanguageLock'
 import MenuPage from './pages/MenuPage'
 // A walk-in customer only ever opens the menu, so the menu ships in the main bundle.
 // The shop board, the platform dashboard and the account pages are fetched when their
@@ -60,6 +61,7 @@ export default function App() {
     <BrowserRouter>
       <ShopProvider>
         <ConsoleThemeSync />
+        <ConsoleLanguageLock />
         <Suspense fallback={<PageFallback />}>
         <Routes>
           {/* One shop per address: /s/<slug>/... */}

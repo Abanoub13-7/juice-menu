@@ -7,6 +7,8 @@ const STORAGE_KEY = 'juice-menu-language'
 interface LanguageValue {
   lang: Lang
   setLang: (next: Lang) => void
+  /** Holds the screen in one language without changing the person's own choice. */
+  lockLanguage: (next: Lang | null) => void
   toggle: () => void
   t: (key: StringKey) => string
   /** Same as t, with {name}-style placeholders filled in. */
@@ -37,9 +39,15 @@ function deviceLanguage(): Lang {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(() => storedLanguage() ?? deviceLanguage())
+  const [chosen, setLangState] = useState<Lang>(() => storedLanguage() ?? deviceLanguage())
+  // The staff screens are written in Arabic only, so they hold the page in Arabic while
+  // they are open. It is a hold, not a choice: the person's own language comes back the
+  // moment they leave the console, and nothing about it is written to the phone.
+  const [locked, setLocked] = useState<Lang | null>(null)
+  const lang = locked ?? chosen
 
   const setLang = useCallback((next: Lang) => {
+    setLocked(null)
     setLangState(next)
     try {
       window.localStorage.setItem(STORAGE_KEY, next)
@@ -55,16 +63,19 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'
   }, [lang])
 
+  const lockLanguage = useCallback((next: Lang | null) => setLocked(next), [])
+
   const value = useMemo<LanguageValue>(() => ({
     lang,
     setLang,
+    lockLanguage,
     toggle: () => setLang(lang === 'ar' ? 'en' : 'ar'),
     t: (key: StringKey) => STRINGS[key][lang],
     tf: (key: StringKey, values: Record<string, string>) =>
       Object.entries(values).reduce((text, [name, value]) => text.split(`{${name}}`).join(value), STRINGS[key][lang]),
     pick: (en, ar) => (lang === 'en' && en && en.trim() ? en : ar),
     money: (amount: number) => (lang === 'en' ? `${amount} EGP` : `${amount} ج.م`),
-  }), [lang, setLang])
+  }), [lang, setLang, lockLanguage])
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }
