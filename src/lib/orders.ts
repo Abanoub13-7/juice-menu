@@ -199,7 +199,18 @@ export async function reviewOrder(orderId: string, approve: boolean, reason?: st
     p_approve: approve,
     p_reason: approve ? null : (reason ?? null),
   })
-  if (error) throw new OrderError(approve ? 'تعذر تأكيد الطلب' : 'تعذر إلغاء الطلب', error.message)
+  if (error) {
+    // The two refusals the database can hand back in words the person can act on. Any
+    // other failure keeps the friendly label: the server's own text is for the console,
+    // not for the shop owner's screen.
+    const technical = error.message ?? ''
+    const known = /not waiting for review/i.test(technical)
+      ? 'الطلب مش مستني مراجعة دلوقتي — يمكن اتأكد أو اتلغى من جهاز تاني، واللي على الشاشة بقى قديم'
+      : /not allowed for this shop/i.test(technical)
+        ? 'الطلب ده مش تبع المحل اللي إنت داخل عليه'
+        : null
+    throw new OrderError(known ?? (approve ? 'تعذر تأكيد الطلب' : 'تعذر إلغاء الطلب'), technical)
+  }
 }
 
 /** Delete one order by id. Platform admin only; the database enforces it. */

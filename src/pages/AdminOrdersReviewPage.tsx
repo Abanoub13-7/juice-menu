@@ -228,6 +228,10 @@ export default function AdminOrdersReviewPage() {
       await load()
     } catch (err) {
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تنفيذ الإجراء')
+      // A refusal usually means the queue on screen is behind the database. Read it
+      // again so the card shows what is actually true instead of staying on a decision
+      // that can no longer be taken.
+      void load().catch(() => undefined)
     } finally {
       setBusy(null)
     }
