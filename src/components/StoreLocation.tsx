@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { ExternalLink, MapPin } from 'lucide-react'
 import { useStoreConfig } from '../context/ShopContext'
+import { MAP_CREDIT_IMAGERY_FULL, MAP_CREDIT_LABELS_FULL } from '../lib/mapCredits'
 import { useLanguage } from '../lib/language'
 
 /* The map library is fetched with the map, not with the menu: a guest who never scrolls
@@ -60,13 +61,13 @@ export default function StoreLocation() {
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        {/* The full credit for every layer on the map, in the card's small print. This is
-            the line that carries the attribution the tile services ask for; the picture
-            itself only carries the imagery provider's name. */}
+        {/* The full credit for both layers, in the card's small print. This is the line
+            that carries the attribution the tile services ask for; the picture itself
+            only carries the imagery provider's name. */}
         <p className="text-[10px] leading-[1.75] text-muted-35">
-          صور الأقمار <span dir="ltr">© Esri, Maxar, Earthstar Geographics</span>
-          {' · '}أسماء الشوارع <span dir="ltr">© Esri, HERE, Garmin, © OpenStreetMap contributors</span>
-          {' · '}أسماء المناطق <span dir="ltr">© Esri, HERE, Garmin, FAO, NOAA, USGS, © OpenStreetMap contributors</span>
+          <span dir="ltr">{MAP_CREDIT_IMAGERY_FULL}</span>
+          <br />
+          <span dir="ltr">{MAP_CREDIT_LABELS_FULL}</span>
         </p>
         <a href={storeConfig.location.mapUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-on-accent transition-colors hover:bg-accent-67 sm:w-auto">
           <ExternalLink className="h-4 w-4" aria-hidden="true" /> {t('openLocationInMaps')}

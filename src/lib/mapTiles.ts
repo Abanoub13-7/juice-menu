@@ -1,33 +1,78 @@
 import L from 'leaflet'
 
 /**
- * The base map: Esri World Imagery with two of their reference layers over it, so the
- * photo carries the street and area names a person actually navigates by. No key and no
- * account, the same as the tiles it replaces; the credit line the services ask for is
- * kept on the map.
+ * The base map: Esri World Imagery with their label tiles over it, so the photo carries
+ * the street and area names a person actually navigates by.
  *
- * Order matters and is fixed by zIndex: photo first, then street names, then the area and
- * place names on top of those, and the shop's pin and its circles above all of them
- * (Leaflet draws markers and vectors over every tile layer).
+ * Both come from Esri's ArcGIS Location Platform on the shop's own key. The key lives in a
+ * VITE_ variable because the browser fetches the tiles itself; it is a basemaps-only key,
+ * and the credits the licence asks for are exported below and drawn with every map.
  *
- * If a labels service is ever unavailable the photo still shows, so the map degrades to
- * imagery only rather than to nothing.
+ * Order is fixed by zIndex: photo first, labels over it, and the shop's pin and its circles
+ * above both (Leaflet draws markers and vectors over every tile layer).
+ *
+ * The labels are heavy - one tile is about four times an imagery tile - so they are added
+ * after the photo has painted and only from LABELS_MIN_ZOOM up. A console overview a few
+ * kilometres wide needs no street names, and a guest who never scrolls to the card pays
+ * for neither layer.
+ *
+ * If a labels request fails the photo still shows, so the map degrades to imagery only
+ * rather than to nothing.
  */
-const IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-const STREETS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'
-const PLACES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
-export const MAP_CREDIT =
-  'Tiles © Esri — Esri, Maxar, Earthstar Geographics · Street names © Esri, HERE, Garmin, © OpenStreetMap contributors · Area names © Esri, HERE, Garmin, FAO, NOAA, USGS, © OpenStreetMap contributors'
+const API_KEY = (import.meta.env.VITE_ARCGIS_API_KEY as string | undefined)?.trim() ?? ''
+const IMAGERY = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+const LABELS = 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/labels/static/tile/{z}/{y}/{x}'
 
-/** The one line the picture itself carries: the imagery provider and nothing else, in
- *  small print in a corner. The names on top of it, and the full list every service asks
- *  for, are credited under the card where there is room to read them. */
-export const MAP_CREDIT_IMAGERY = '© Esri, Maxar, Earthstar Geographics'
+export {
+  MAP_CREDIT,
+  MAP_CREDIT_IMAGERY,
+  MAP_CREDIT_IMAGERY_FULL,
+  MAP_CREDIT_LABELS_FULL,
+} from './mapCredits'
+import { MAP_CREDIT } from './mapCredits'
+
+/** Below this zoom the labels cost more than they say: at 11 a whole city of names. */
+export const LABELS_MIN_ZOOM = 15
+
+/** The label tiles are 512px covering a 256px tile's ground, so they are drawn as 512px
+ *  tiles one zoom out: the same detail on screen, a quarter of the tiles to fetch. */
+const LABELS_TILE_SIZE = 512
 
 export function addSatelliteLayers(map: L.Map, options: L.TileLayerOptions = {}) {
-  L.tileLayer(IMAGERY, { maxZoom: 18, minZoom: 10, zIndex: 1, attribution: MAP_CREDIT, ...options }).addTo(map)
-  L.tileLayer(STREETS, { maxZoom: 18, minZoom: 10, zIndex: 2, ...options }).addTo(map)
-  L.tileLayer(PLACES, { maxZoom: 18, minZoom: 10, zIndex: 3, ...options }).addTo(map)
+  const suffix = API_KEY ? `?token=${encodeURIComponent(API_KEY)}` : ''
+  const imagery = L.tileLayer(`${IMAGERY}${suffix}`, {
+    maxZoom: 18,
+    minZoom: 10,
+    zIndex: 1,
+    attribution: MAP_CREDIT,
+    ...options,
+  }).addTo(map)
+
+  const labels = L.tileLayer(`${LABELS}${suffix}${API_KEY ? '&' : '?'}language=ar`, {
+    maxZoom: 18,
+    minZoom: 10,
+    zIndex: 2,
+    // The imagery layer carries the credit for both layers, so the control keeps one line.
+    attribution: '',
+    ...options,
+    // These two are the template's, not the caller's: a caller that overrides them would
+    // break the tile grid.
+    tileSize: LABELS_TILE_SIZE,
+    zoomOffset: -1,
+  })
+
+  const showLabels = () => {
+    if (map.getZoom() >= LABELS_MIN_ZOOM && !map.hasLayer(labels)) labels.addTo(map)
+  }
+  // The photo first, the names once it has painted: the card is readable before the
+  // heavier layer arrives.
+  imagery.once('load', showLabels)
+  map.on('zoomend', () => {
+    if (map.getZoom() >= LABELS_MIN_ZOOM) showLabels()
+    else if (map.hasLayer(labels)) map.removeLayer(labels)
+  })
+
+  return [imagery, labels] as L.Layer[]
 }
 
 /** A ring that reads on a photo: a dark halo under a light line. */
