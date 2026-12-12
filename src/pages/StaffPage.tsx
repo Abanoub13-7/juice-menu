@@ -1,3 +1,4 @@
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { RefreshCw, Trash2, UserPlus } from 'lucide-react'
@@ -85,6 +86,9 @@ export default function StaffPage() {
       setLoading(false)
     }
   }, [copy.restore, copy.save, role, shop.id])
+
+  // A dropped connection refreshes itself the moment it is back.
+  useOnlineRefresh(() => { void refresh() })
 
   useEffect(() => {
     let cancelled = false

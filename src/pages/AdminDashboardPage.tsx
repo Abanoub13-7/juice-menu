@@ -1,3 +1,4 @@
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Banknote, ChevronLeft, ClipboardList, Clock, LayoutDashboard, ReceiptText, TrendingUp, Users } from 'lucide-react'
@@ -118,6 +119,9 @@ export default function AdminDashboardPage() {
       setLoading(false)
     }
   }, [copy.restore, copy.save, role, shop.id])
+
+  // A dropped connection refreshes itself the moment it is back.
+  useOnlineRefresh(() => { void load() })
 
   useEffect(() => {
     let cancelled = false

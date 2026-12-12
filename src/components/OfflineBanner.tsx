@@ -37,9 +37,10 @@ export default function OfflineBanner({ offline, savedAt, pending, failed, synci
           <p className="min-w-0 flex-1">
             {offline ? (
               <>
-                <span className="font-bold text-[#ff9f1c]">مفيش نت دلوقتي.</span>{' '}
-                {savedAt ? `اللي على الشاشة آخر نسخة محفوظة من الساعة ${clockOf(savedAt)}.` : 'دي آخر نسخة محفوظة على التليفون.'}{' '}
-                أي تغيير بتعمله بيتحفظ على التليفون، وهيروح للداتابيز لوحده أول ما الشبكة ترجع.
+                <span className="font-bold text-[#ff9f1c]">مفيش نت — الشاشة دي مش لايف</span>
+                {savedAt ? ` — آخر تحديث ${clockOf(savedAt)}.` : '.'}{' '}
+                اللي على الشاشة آخر حاجة وصلت للتليفون، وممكن يكون فيه جديد مش ظاهر.
+                {(pending > 0 || failed.length > 0) && ' التعديلات اللي عملتها محفوظة على التليفون وهتترفع أول ما الشبكة ترجع.'}
               </>
             ) : (
               <>

@@ -1,3 +1,4 @@
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
@@ -106,6 +107,17 @@ export default function AdminOrdersReviewPage() {
     }
   }, [focusParam, shop.id])
 
+  // A read that lands is a live read: the not-live marker goes the moment one does,
+  // whether the connection came back on its own or the person tapped the banner.
+  const refreshLive = useCallback(() => {
+    void load()
+      .then(() => { setOffline(false); setSavedAt(null) })
+      .catch(() => undefined)
+  }, [load])
+
+  // A dropped connection refreshes itself the moment it is back.
+  useOnlineRefresh(refreshLive)
+
   useEffect(() => {
     let cancelled = false
     async function evaluate() {
@@ -162,7 +174,7 @@ export default function AdminOrdersReviewPage() {
   // phone with no push.
   useEffect(() => {
     if (!allowed) return
-    const refresh = () => { void load().catch(() => undefined) }
+    const refresh = refreshLive
     const listens = typeof navigator !== 'undefined' && 'serviceWorker' in navigator
     const onMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string } | null
@@ -174,7 +186,7 @@ export default function AdminOrdersReviewPage() {
       window.clearInterval(poll)
       if (listens) navigator.serviceWorker.removeEventListener('message', onMessage)
     }
-  }, [allowed, load])
+  }, [allowed, refreshLive])
 
   // Every good read replaces the copy on the phone, so the next visit with no
   // connection opens on the queue as it last stood.
@@ -336,7 +348,7 @@ export default function AdminOrdersReviewPage() {
             failed={[]}
             syncing={false}
             keptLabel="طلبات"
-            onSync={() => { void load().then(() => setOffline(false)).catch(() => undefined) }}
+            onSync={refreshLive}
             onDropFailed={() => undefined}
           />
         )}

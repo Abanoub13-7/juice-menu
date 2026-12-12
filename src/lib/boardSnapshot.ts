@@ -1,4 +1,5 @@
 import type { OrderWithItems } from '../types/order'
+import { clearEverything, getSnapshot, putSnapshot } from './offlineStore'
 import type { ShopTable } from './tables'
 import type { DeliveryOrderInfo } from './delivery'
 import type { ShopRole } from './staff'
@@ -28,47 +29,46 @@ export interface BoardSnapshot {
   canManage: boolean
 }
 
-function keyFor(shopId: string, userId: string): string {
-  return `${PREFIX}${shopId}:${userId}`
-}
 
 export function saveBoardSnapshot(
   shopId: string,
   userId: string,
   snapshot: Omit<BoardSnapshot, 'at'>,
 ): void {
-  try {
-    const key = keyFor(shopId, userId)
-    for (const existing of Object.keys(window.localStorage)) {
-      if (existing.startsWith(PREFIX) && existing !== key) window.localStorage.removeItem(existing)
-    }
-    window.localStorage.setItem(key, JSON.stringify({ ...snapshot, at: Date.now() }))
-  } catch {
-    /* a full phone loses the offline copy, never the board itself */
-  }
+  const record = { ...snapshot, at: Date.now() }
+  held = record
+  void putSnapshot(userId, shopId, 'board', record)
 }
 
-export function loadBoardSnapshot(shopId: string, userId: string): BoardSnapshot | null {
-  try {
-    const raw = window.localStorage.getItem(keyFor(shopId, userId))
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as BoardSnapshot
-    if (!parsed || typeof parsed.at !== 'number' || !Array.isArray(parsed.orders)) return null
-    return {
-      at: parsed.at,
-      orders: parsed.orders,
-      deliveryInfo: parsed.deliveryInfo && typeof parsed.deliveryInfo === 'object' ? parsed.deliveryInfo : {},
-      tables: Array.isArray(parsed.tables) ? parsed.tables : [],
-      role: parsed.role ?? null,
-      canManage: Boolean(parsed.canManage),
-    }
-  } catch {
-    return null
+/** Fills the board's copy from IndexedDB before the board asks for it. */
+export async function preloadBoardSnapshot(shopId: string, userId: string): Promise<BoardSnapshot | null> {
+  const copy = await getSnapshot<BoardSnapshot>(userId, shopId, 'board')
+  if (!copy) return null
+  const parsed = copy.data
+  if (!parsed || !Array.isArray(parsed.orders)) return null
+  held = {
+    at: copy.at,
+    orders: parsed.orders,
+    deliveryInfo: parsed.deliveryInfo && typeof parsed.deliveryInfo === 'object' ? parsed.deliveryInfo : {},
+    tables: Array.isArray(parsed.tables) ? parsed.tables : [],
+    role: parsed.role ?? null,
+    canManage: Boolean(parsed.canManage),
   }
+  return held
+}
+
+let held: BoardSnapshot | null = null
+
+export function loadBoardSnapshot(shopId: string, userId: string): BoardSnapshot | null {
+  void shopId
+  void userId
+  return held
 }
 
 /** Signing out of a phone that someone else may pick up leaves no orders behind. */
 export function clearBoardSnapshots(): void {
+  held = null
+  void clearEverything()
   try {
     for (const key of Object.keys(window.localStorage)) {
       if (key.startsWith(PREFIX)) window.localStorage.removeItem(key)

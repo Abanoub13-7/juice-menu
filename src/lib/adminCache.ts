@@ -10,9 +10,8 @@
  *  - it is always labelled where it is shown, with the time it was read, so a saved
  *    copy can never pass for the live one.
  */
-import { useCallback, useState } from 'react'
-
-const PREFIX = 'jm-admin:'
+import { useCallback, useEffect, useState } from 'react'
+import { clearEverything, getSnapshot, putSnapshot } from './offlineStore'
 
 export type AdminSnapshotKind = 'menu' | 'review' | 'overview' | 'day' | 'archive' | 'tables' | 'delivery' | 'staff' | 'hub'
 
@@ -21,24 +20,43 @@ export interface AdminSnapshot<T> {
   data: T
 }
 
-function keyFor(kind: AdminSnapshotKind, shopId: string, userId: string): string {
-  return `${PREFIX}${kind}:${shopId}:${userId}`
+/** The last record read from IndexedDB this visit, so a page can restore it at once. */
+const mirror = new Map<string, AdminSnapshot<unknown>>()
+
+function mirrorKey(kind: AdminSnapshotKind, shopId: string, userId: string): string {
+  return `${userId}::${shopId}::${kind}`
+}
+
+/** Called once per page: fills the mirror from IndexedDB before the screen asks for it. */
+export async function preloadAdminSnapshot(kind: AdminSnapshotKind, shopId: string, userId: string): Promise<void> {
+  const copy = await getSnapshot<unknown>(userId, shopId, kind)
+  if (copy) mirror.set(mirrorKey(kind, shopId, userId), { at: copy.at, data: copy.data })
 }
 
 export function saveAdminSnapshot<T>(kind: AdminSnapshotKind, shopId: string, userId: string, data: T): void {
+  const at = Date.now()
+  mirror.set(mirrorKey(kind, shopId, userId), { at, data })
+  // IndexedDB is where the copy lives: it holds a whole catalog and a page of orders
+  // without running into localStorage's ceiling. A small synchronous record alongside it
+  // is what lets a page that opens with no connection draw its copy on the first paint
+  // instead of after an await. Both are keyed the same way and both go on sign-out.
+  void putSnapshot(userId, shopId, kind, data)
   try {
-    window.localStorage.setItem(keyFor(kind, shopId, userId), JSON.stringify({ at: Date.now(), data }))
+    window.localStorage.setItem(`jm-admin:${kind}:${shopId}:${userId}`, JSON.stringify({ at, data }))
   } catch {
-    /* a full phone loses the offline copy, never the live screen */
+    /* a full phone loses the fast copy, never the durable one */
   }
 }
 
 export function loadAdminSnapshot<T>(kind: AdminSnapshotKind, shopId: string, userId: string): AdminSnapshot<T> | null {
+  const held = mirror.get(mirrorKey(kind, shopId, userId))
+  if (held && held.data !== undefined && held.data !== null) return held as AdminSnapshot<T>
   try {
-    const raw = window.localStorage.getItem(keyFor(kind, shopId, userId))
+    const raw = window.localStorage.getItem(`jm-admin:${kind}:${shopId}:${userId}`)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AdminSnapshot<T>
     if (!parsed || typeof parsed.at !== 'number' || parsed.data === undefined || parsed.data === null) return null
+    mirror.set(mirrorKey(kind, shopId, userId), parsed as AdminSnapshot<unknown>)
     return parsed
   } catch {
     return null
@@ -47,9 +65,11 @@ export function loadAdminSnapshot<T>(kind: AdminSnapshotKind, shopId: string, us
 
 /** Signing out of a phone someone else may pick up leaves none of the shop's data behind. */
 export function clearAdminSnapshots(): void {
+  mirror.clear()
+  void clearEverything()
   try {
     for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith(PREFIX)) window.localStorage.removeItem(key)
+      if (key.startsWith('jm-admin:')) window.localStorage.removeItem(key)
     }
   } catch {
     /* nothing stored, nothing to clear */
@@ -66,6 +86,11 @@ export function clearAdminSnapshots(): void {
 export function useAdminCopy<T>(kind: AdminSnapshotKind, shopId: string, userId: string | null) {
   const [offline, setOffline] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!userId) return
+    void preloadAdminSnapshot(kind, shopId, userId)
+  }, [kind, shopId, userId])
 
   const save = useCallback((data: T) => {
     if (!userId) return

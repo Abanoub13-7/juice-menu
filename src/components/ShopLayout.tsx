@@ -6,6 +6,7 @@ import { defaultShopPath } from '../lib/shopPath'
 import { useLanguage } from '../lib/language'
 import { drawnImageUrls, ensureShellWorker, precacheShopImages, useOnline } from '../lib/offline'
 import OfflineNotice from './OfflineNotice'
+import { isConsolePath } from '../lib/consoleTheme'
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
@@ -24,6 +25,10 @@ export default function ShopLayout() {
   const { pathname } = useLocation()
   // The menu page itself, with no page after the shop: it carries its own saved-copy card.
   const isMenuRoute = /^\/s\/[^/]+\/?$/.test(pathname)
+  // The console says the same thing in its own banner, in the console's own words: the
+  // guest pill on top of it said the menu still takes orders, which is not the console's
+  // story, and two notices about one connection is noise.
+  const isConsoleRoute = isConsolePath(pathname)
 
   // Keep the app's own files on the phone from the first visit, so the menu opens in a
   // dead spot instead of the browser's error page. This used to be installed only by the
@@ -84,7 +89,7 @@ export default function ShopLayout() {
 
   return (
     <CartProvider key={state.shop.id}>
-      <OfflineNotice showOffline={!isMenuRoute} />
+      <OfflineNotice showOffline={!isMenuRoute && !isConsoleRoute} />
       <ConsoleGate slug={state.shop.id} />
     </CartProvider>
   )

@@ -14,7 +14,7 @@ import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import ConfirmOrderDeleteDialog from '../components/ConfirmOrderDeleteDialog'
 import { useOnlineStatus, useTick } from '../hooks/useOnlineStatus'
-import { loadBoardSnapshot, saveBoardSnapshot } from '../lib/boardSnapshot'
+import { loadBoardSnapshot, preloadBoardSnapshot, saveBoardSnapshot } from '../lib/boardSnapshot'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { listOpenTables, type ShopTable } from '../lib/tables'
@@ -197,6 +197,8 @@ export default function BaristaDashboardPage() {
       let role = access.role
       let canManage = access.canManage
       if (typeof navigator !== 'undefined' && !navigator.onLine && !role) {
+        // The copy lives in IndexedDB, so it is fetched before it is read.
+        await preloadBoardSnapshot(shop.id, session.user.id)
         const copy = loadBoardSnapshot(shop.id, session.user.id)
         if (copy) {
           role = copy.role
