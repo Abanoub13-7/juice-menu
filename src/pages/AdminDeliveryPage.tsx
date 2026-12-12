@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Bike, MapPin, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
@@ -50,6 +50,7 @@ const EGYPT = { latMin: 22, latMax: 32, lngMin: 24, lngMax: 36 }
 type DeliveryCopy = { settings: DeliverySettings; role: ShopRole | null; canManage: boolean }
 
 export default function AdminDeliveryPage() {
+  const location = useLocation()
   const p = useShopPath()
   const shop = useShop()
   const navigate = useNavigate()
@@ -85,7 +86,7 @@ export default function AdminDeliveryPage() {
     async function boot() {
       const session = await getBaristaSession()
       if (!session) {
-        navigate(p('barista/login'))
+        navigate('/login', { replace: true, state: { from: location.pathname } })
         return
       }
       const access = await shopAccess(shop.id).catch(() => null)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Banknote, ChevronLeft, ClipboardList, Clock, LayoutDashboard, ReceiptText, TrendingUp, Users } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, orderPhrase } from '../components/console'
@@ -73,6 +73,7 @@ function dayLabel(date: string): string {
 type OverviewCopy = { days: DaySlice[]; tables: ShopTable[]; role: ShopRole | null; canManage: boolean }
 
 export default function AdminDashboardPage() {
+  const location = useLocation()
   const shop = useShop()
   const p = useShopPath()
   const navigate = useNavigate()
@@ -124,7 +125,7 @@ export default function AdminDashboardPage() {
       const session = await getBaristaSession()
       if (cancelled) return
       if (!session) {
-        navigate(p('barista/login'), { replace: true })
+        navigate('/login', { replace: true, state: { from: location.pathname } })
         return
       }
       // With no connection shopAccess answers «no role» instead of failing, so the

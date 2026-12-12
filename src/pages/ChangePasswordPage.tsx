@@ -136,7 +136,7 @@ export default function ChangePasswordPage() {
             </label>
             {siteKey && (
               <div className="mt-3">
-                <TurnstileWidget size="flexible" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
+                <TurnstileWidget size="flexible" variant="console" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
                 <p className="mt-1 text-[11px] leading-5 text-[#687268]">
                   تحقق سريع إنك مش روبوت. لو المربع مش ظاهر، اكتب بياناتك واضغط تغيير كلمة المرور عادي.
                 </p>

@@ -97,7 +97,7 @@ export default function BaristaLoginPage() {
 
         {siteKey && (
           <div className="mb-4">
-            <TurnstileWidget size="flexible" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
+            <TurnstileWidget size="flexible" variant="console" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
             <p className="mt-1 text-[11px] leading-5 text-cream/50">
               تحقق سريع إنك مش روبوت. لو المربع مش ظاهر، اكتب بياناتك واضغط دخول عادي.
             </p>

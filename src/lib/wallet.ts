@@ -111,7 +111,7 @@ export async function sendWalletReceipt(shop: string, token: string, file: File)
   return data as WalletReservation
 }
 
-export type ShopReceipt = { reference: string; code: string; order_id: string | null; late: boolean; needs_attention?: boolean; total: number; phone: string }
+export type ShopReceipt = { reference: string; code: string; order_id: string | null; late: boolean; converted?: boolean; needs_attention?: boolean; total: number; phone: string }
 export async function shopWalletReceipts(shop: string, ids: string[], code?: string): Promise<ShopReceipt[]> {
   const { data, error } = await client().rpc('shop_wallet_receipts', { p_shop: shop, p_orders: ids.slice(0, 200), p_code: code ?? null })
   if (error) throw error

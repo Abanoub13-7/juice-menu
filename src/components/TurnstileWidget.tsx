@@ -56,10 +56,13 @@ export default function TurnstileWidget({
   siteKey,
   nonce = 0,
   size,
+  variant = 'guest',
   onToken,
 }: {
   siteKey: string
   nonce?: number
+  /** 'console' is a shop owner or staff signing in: the fallback never sends them to the phone. */
+  variant?: 'guest' | 'console'
   /** 'flexible' lets the box widen and grow with a translated label; unset keeps Cloudflare's fixed 300x65 */
   size?: 'normal' | 'compact' | 'flexible'
   onToken: (token: string | null) => void
@@ -141,7 +144,9 @@ export default function TurnstileWidget({
       {(failed || stuck) && (
         <div className="mt-1 rounded-lg bg-[#9b2c2c]/8 px-2.5 py-2">
           <p className="text-[11.5px] leading-5 text-[#9b2c2c]">
-            التحقق مش راضي يظهر. دوس الزرار ده، ولو فضل كده كلّم المحل واطلب على التليفون.
+            {variant === 'console'
+              ? 'التحقق مش راضي يظهر. دوس الزرار ده، ولو فضل كده جرّب تحديث الصفحة أو شبكة تانية. الدخول من غير التحقق مش متاح.'
+              : 'التحقق مش راضي يظهر. دوس الزرار ده، ولو فضل كده كلّم المحل واطلب على التليفون.'}
           </p>
           <button
             type="button"

@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, Search, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
@@ -89,6 +90,8 @@ function rowToCsv(row: ArchiveOrderRow): string {
 type ArchiveCopy = { rows: ArchiveOrderRow[]; total: number; role: ShopRole | null; canManage: boolean }
 
 export default function AdminAllOrdersPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const shop = useShop()
   const [role, setRole] = useState<ShopRole | null>(null)
   const [admin, setAdmin] = useState(false)
@@ -162,7 +165,7 @@ export default function AdminAllOrdersPage() {
       if (!isSupabaseConfigured) return setChecking(false)
       const session = await getBaristaSession()
       if (!session) {
-        if (!cancelled) { setChecking(false); setAllowed(false) }
+        if (!cancelled) { setChecking(false); setAllowed(false); navigate('/login', { replace: true, state: { from: location.pathname } }) }
         return
       }
       const access = await shopAccess(shop.id).catch(() => null)

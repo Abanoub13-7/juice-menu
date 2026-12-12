@@ -187,7 +187,7 @@ export default function StaffNav({ admin, role }: Props) {
             onClick={() => {
               // The local session is already gone when this returns, so the way out is
               // immediate; the server hears about it in the background.
-              void signOutBarista().then(() => navigate(p('barista/login'), { replace: true }))
+              void signOutBarista().then(() => navigate('/login', { replace: true }))
             }}
             aria-label="تسجيل الخروج"
             title="تسجيل الخروج"

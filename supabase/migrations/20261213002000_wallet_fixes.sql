@@ -113,11 +113,20 @@ begin
   if not public.shop_is_serving(p_shop) then raise exception 'Shop is not serving'; end if;
   if not exists(select 1 from public.shop_members m where m.shop_id=p_shop and m.user_id=auth.uid()
     and m.role in ('owner','admin')) then raise exception 'Not allowed'; end if;
+  -- A receipt that arrived after the window still became an order: the guest paid in
+  -- time and uploaded late, which a bad connection makes ordinary. It is listed here
+  -- and marked, so the owner always sees that the money came in late and can decide
+  -- whether to honour it or refund it.
   return coalesce((select jsonb_agg(x) from (select reference,code,order_id,received_at>=pay_by as late,
+      order_id is not null as converted,
       conversion_failed_at is not null as needs_attention,
       (snapshot->>'subtotal')::numeric+(snapshot->>'fee')::numeric as total,phone
     from wallet_private.wallet_reservations where shop_id=p_shop and receipt is not null and
-      ((p_code is not null and code=upper(btrim(p_code))) or (p_code is null and ((order_id is null and resolved_at is null) or order_id=any(p_orders[1:200])))) order by received_at desc limit 250) x),'[]'::jsonb);
+      ((p_code is not null and code=upper(btrim(p_code)))
+       or (p_code is null and (
+            (order_id is null and resolved_at is null)
+            or (order_id is not null and received_at>=pay_by)
+            or order_id=any(p_orders[1:200])))) order by received_at desc limit 250) x),'[]'::jsonb);
 end;
 $$;
 revoke all on function public.shop_wallet_receipts(text,uuid[],text) from public,anon;

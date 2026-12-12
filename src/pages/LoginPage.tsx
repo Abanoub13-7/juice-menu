@@ -11,7 +11,9 @@ import TurnstileWidget from '../components/TurnstileWidget'
 /** /login: one login for every shop. Lands in the shop, or in the list when there are several. */
 export default function LoginPage() {
   const navigate = useNavigate()
-  const returnPath: unknown = (useLocation().state as { staffInvite?: unknown } | null)?.staffInvite
+  const routeState = useLocation().state as { staffInvite?: unknown; from?: unknown } | null
+  const returnPath: unknown = routeState?.staffInvite
+  const useLocationState = routeState
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -36,6 +38,21 @@ export default function LoginPage() {
   async function land() {
     if (typeof returnPath === 'string' && /^\/s\/[a-z0-9][a-z0-9-]{0,62}\/staff-invite#[0-9a-f-]{36}$/i.test(returnPath)) {
       navigate(returnPath, { replace: true })
+      return
+    }
+    // A console deep link the person was sent to: back to that page once the account
+    // has a role in that shop, instead of dropping them somewhere they did not ask for.
+    const wanted = (useLocationState as { from?: unknown } | null)?.from
+    const consolePath = typeof wanted === 'string' && /^\/s\/[a-z0-9][a-z0-9-]{0,62}\/(admin|barista)(\/[a-z0-9/-]*)?$/i.test(wanted) ? wanted : null
+    if (consolePath) {
+      const slug = consolePath.split('/')[2]
+      const shops = await myShops().catch(() => [])
+      const isPlatform = await amIPlatformAdmin().catch(() => false)
+      if (isPlatform || shops.some((row) => row.shop_id === slug)) {
+        navigate(consolePath, { replace: true })
+        return
+      }
+      setError('الحساب ده مش تابع للمحل ده. كلّم صاحب المحل يضيفك.')
       return
     }
     const isPlatform = await amIPlatformAdmin().catch(() => false)
@@ -137,7 +154,7 @@ export default function LoginPage() {
             </label>
             {siteKey && (
               <div className="mb-4">
-                <TurnstileWidget size="flexible" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
+                <TurnstileWidget size="flexible" variant="console" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
                 <p className="mt-1 text-[11px] leading-5 text-[#687268]">
                   تحقق سريع إنك مش روبوت. لو المربع مش ظاهر، اكتب بياناتك واضغط دخول عادي.
                 </p>

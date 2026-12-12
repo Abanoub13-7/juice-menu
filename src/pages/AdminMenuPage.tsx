@@ -170,7 +170,7 @@ export default function AdminMenuPage() {
       if (!mounted) return
       if (!session) {
         setAdmin(false)
-        navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
+        navigate('/login', { replace: true, state: { from: p('admin/menu') } })
         return
       }
       // The role comes from the database, and with no connection from the copy this
@@ -504,7 +504,22 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, queue
         return
       }
       await updateCatalogProduct({ productId: product.product_id, productName: name.trim(), categoryId: product.category_id, categoryName: product.category_name, ingredients: ingredients.trim(), subcategoryId: product.subcategory_id ?? undefined, subcategoryName: product.subcategory_name ?? undefined })
-      for (const row of changed) await updateCatalogPrice(product.product_id, row.size, Number(prices[row.size]))
+      // Each price is written to the size it was typed into, and the row the database
+      // answers with is checked: a value that lands on another size is a money bug, so
+      // it is caught here instead of being shown as a successful save.
+      const wrong: string[] = []
+      for (const row of changed) {
+        const typed = Number(prices[row.size])
+        const saved = await updateCatalogPrice(product.product_id, row.size, typed)
+        if (saved.size !== row.size || Math.round(saved.unit_price * 100) !== Math.round(typed * 100)) {
+          wrong.push(`${row.size} → ${saved.size}`)
+        }
+      }
+      if (wrong.length > 0) {
+        await onRefresh()
+        setError(`الأسعار ما اتسجلتش على المقاسات الصح (${wrong.join('، ')}). راجع الأسعار قبل ما تسيب الصفحة.`)
+        return
+      }
       await saveProductEnglish({ productId: product.product_id, nameEn, ingredientsEn, reviewed: true })
       if (noAddons !== addonsOff) await setProductAddonsOff(product.product_id, noAddons)
       else if (!noAddons && addonsChanged()) await saveProductAddons(product.product_id, addonPayload())

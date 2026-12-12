@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import DriverLinkButton from '../components/DriverLinkButton'
@@ -41,6 +41,8 @@ type ReviewCache = {
 }
 
 export default function AdminOrdersReviewPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const p = useShopPath()
   const shop = useShop()
   const [role, setRole] = useState<ShopRole | null>(null)
@@ -125,7 +127,7 @@ export default function AdminOrdersReviewPage() {
       if (!isSupabaseConfigured) return setChecking(false)
       const session = await getBaristaSession()
       if (!session) {
-        if (!cancelled) { setChecking(false); setAllowed(false) }
+        if (!cancelled) { setChecking(false); setAllowed(false); navigate('/login', { replace: true, state: { from: location.pathname } }) }
         return
       }
       // The role comes from the database, and with no connection from the copy this
@@ -259,6 +261,9 @@ export default function AdminOrdersReviewPage() {
   }
 
   const unfulfilledReceipts = walletReceipts.filter(receipt => !receipt.order_id)
+  // Paid in time, uploaded after the window, converted anyway. Shown on its own so the
+  // owner decides whether to honour or refund it rather than never seeing it.
+  const lateConverted = walletReceipts.filter(receipt => receipt.order_id && receipt.late)
 
   if (!isSupabaseConfigured) return <Message>المراجعة غير متاحة — لم يتم ربط قاعدة البيانات بعد</Message>
   if (checking) return <Message>جارِ التحقق من الدخول...</Message>
@@ -320,6 +325,22 @@ export default function AdminOrdersReviewPage() {
               <button className="underline" onClick={() => void viewWalletReceipt(row)}>افتح الإيصال</button>
             </div>)}
           </details>
+        )}
+        {lateConverted.length > 0 && (
+          <section className="my-3 space-y-2 rounded-xl border border-[#ff9f1c]/40 p-3 text-white">
+            <h2 className="font-bold">إيصالات وصلت بعد المهلة واتعمل لها طلب</h2>
+            <p className="text-xs text-white/70">العميل حوّل قبل ما المهلة تخلص ورفع الإيصال متأخر. راجع الإيصال وقرر تسلّمه أو ترجّعه.</p>
+            {lateConverted.map(receipt => (
+              <article key={receipt.reference} className="space-y-2 rounded-lg border border-white/15 p-2 text-sm">
+                <p>رقم الحجز: <bdi className="font-mono font-bold">{receipt.code}</bdi> · {Number(receipt.total).toFixed(2)} ج.م</p>
+                <p dir="ltr" className="break-all text-xs">{receipt.reference}</p>
+                <div className="flex flex-wrap gap-3 font-bold">
+                  <button className="underline" onClick={() => void viewWalletReceipt(receipt)}>افتح الإيصال</button>
+                  <a className="underline" href={`tel:${receipt.phone}`}>اتصل بالعميل</a>
+                </div>
+              </article>
+            ))}
+          </section>
         )}
         {unfulfilledReceipts.length > 0 && (
           <section className="my-3 space-y-2 rounded-xl border border-[#ff9f1c]/40 p-3 text-white">

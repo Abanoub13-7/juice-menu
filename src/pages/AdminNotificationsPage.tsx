@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { BellOff, BellRing, Check, ChevronLeft, CircleAlert, CreditCard, Receipt, TimerReset } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
@@ -134,6 +134,7 @@ function toneFor(kind: OwnerNotification['kind']): string {
 }
 
 export default function AdminNotificationsPage() {
+  const location = useLocation()
   const p = useShopPath()
   const navigate = useNavigate()
   const shop = useShop()
@@ -153,7 +154,7 @@ export default function AdminNotificationsPage() {
       if (!isSupabaseConfigured) return setChecking(false)
       const session = await getBaristaSession()
       if (!session) {
-        if (!cancelled) { setChecking(false); setAllowed(false) }
+        if (!cancelled) { setChecking(false); setAllowed(false); navigate('/login', { replace: true, state: { from: location.pathname } }) }
         return
       }
       const access = await shopAccess(shop.id).catch(() => null)

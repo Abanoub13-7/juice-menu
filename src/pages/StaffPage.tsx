@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
@@ -20,6 +20,7 @@ const ROLE_AR: Record<ShopRole, string> = { owner: 'صاحب المحل', admin:
 type StaffCopy = { members: StaffMember[]; role: ShopRole | null; canManage: boolean }
 
 export default function StaffPage() {
+  const location = useLocation()
   const shop = useShop()
   const navigate = useNavigate()
   const [checking, setChecking] = useState(true)
@@ -75,7 +76,7 @@ export default function StaffPage() {
       }
       const session = await getBaristaSession()
       if (!session) {
-        navigate(`/s/${shop.id}/barista/login`, { replace: true })
+        navigate('/login', { replace: true, state: { from: location.pathname } })
         return
       }
       const access = await shopAccess(shop.id).catch(() => null)

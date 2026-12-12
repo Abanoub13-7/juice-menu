@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Download, QrCode } from 'lucide-react'
 import TableCountDialog from '../components/TableCountDialog'
 import TableStateDialog from '../components/TableStateDialog'
@@ -27,6 +27,7 @@ import { downloadTableSheet } from '../lib/tableSheet'
 type TablesCopy = { tables: ShopTable[]; tokens: Record<string, string>; role: ShopRole | null; canManage: boolean }
 
 export default function AdminTablesPage() {
+  const location = useLocation()
   const shop = useShop()
   const p = useShopPath()
   const navigate = useNavigate()
@@ -89,7 +90,7 @@ export default function AdminTablesPage() {
       }
       const session = await getBaristaSession()
       if (!session) {
-        navigate(p('barista/login'), { replace: true })
+        navigate('/login', { replace: true, state: { from: location.pathname } })
         return
       }
       const access = await shopAccess(shop.id).catch(() => null)

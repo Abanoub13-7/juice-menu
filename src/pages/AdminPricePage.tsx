@@ -58,7 +58,7 @@ export default function AdminPricePage() {
     const unsubscribe = onBaristaAuthChange((current) => {
       if (!current) {
         setIsAdmin(false)
-        navigate(p('barista/login'), { replace: true, state: { from: p('admin/menu') } })
+        navigate('/login', { replace: true, state: { from: p('admin/menu') } })
         return
       }
       void checkAccess()

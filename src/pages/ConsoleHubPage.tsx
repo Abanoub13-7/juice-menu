@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bike,
   ChevronLeft,
@@ -47,6 +47,8 @@ type HubRow = {
 type HubCopy = { counts: { online?: number; all?: number; tables?: number; staff?: number }; role: ShopRole | null; canManage: boolean }
 
 export default function ConsoleHubPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const p = useShopPath()
   const shop = useShop()
   const [role, setRole] = useState<ShopRole | null>(null)
@@ -64,7 +66,7 @@ export default function ConsoleHubPage() {
       if (!isSupabaseConfigured) return setChecking(false)
       const session = await getBaristaSession()
       if (!session) {
-        if (!cancelled) { setChecking(false); setAllowed(false) }
+        if (!cancelled) { setChecking(false); setAllowed(false); navigate('/login', { replace: true, state: { from: location.pathname } }) }
         return
       }
       const access = await shopAccess(shop.id).catch(() => null)

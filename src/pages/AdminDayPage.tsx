@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarDays, Package } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
@@ -73,6 +73,7 @@ type DayGroup = { date: string; orders: OrderWithItems[] }
 type DayCopy = { groups: DayGroup[]; from: string; to: string; role: ShopRole | null; canManage: boolean }
 
 export default function AdminDayPage() {
+  const location = useLocation()
   const shop = useShop()
   const p = useShopPath()
   const navigate = useNavigate()
@@ -141,7 +142,7 @@ export default function AdminDayPage() {
       const session = await getBaristaSession()
       if (cancelled) return
       if (!session) {
-        navigate(p('barista/login'), { replace: true })
+        navigate('/login', { replace: true, state: { from: location.pathname } })
         return
       }
       const access = await shopAccess(shop.id).catch(() => null)

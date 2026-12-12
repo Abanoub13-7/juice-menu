@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Check, CheckCircle2, Clock3, Copy, ReceiptText, Sparkles, Wallet } from 'lucide-react'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import StaffNav from '../components/StaffNav'
@@ -63,6 +63,8 @@ function yearlySaving(plans: SubscriptionPlan[], plan: SubscriptionPlan): number
  * database, so the platform owner changes them from the platform page with no deploy.
  */
 export default function ShopSubscriptionPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const shop = useShop()
   const subscription = useShopSubscription()
   const trialDays = trialDaysLeft(subscription)
@@ -107,6 +109,7 @@ export default function ShopSubscriptionPage() {
       const session = await getBaristaSession()
       if (!mounted) return
       if (!session) {
+        navigate('/login', { replace: true, state: { from: location.pathname } })
         setAllowed(false)
         setReady(true)
         setLoading(false)
