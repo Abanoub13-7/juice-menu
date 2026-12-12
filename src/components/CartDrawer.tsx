@@ -750,7 +750,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             </p>
           )}
           {captchaSiteKey && (
-            <TurnstileWidget siteKey={captchaSiteKey} nonce={captchaNonce} size="compact" onToken={setCaptchaToken} />
+            <TurnstileWidget siteKey={captchaSiteKey} nonce={captchaNonce} size="normal" onToken={setCaptchaToken} />
           )}
           <div className="flex items-center gap-2">
             <div className="min-w-0 shrink-0 text-end">

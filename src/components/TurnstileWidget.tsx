@@ -63,7 +63,11 @@ export default function TurnstileWidget({
   nonce?: number
   /** 'console' is a shop owner or staff signing in: the fallback never sends them to the phone. */
   variant?: 'guest' | 'console'
-  /** 'flexible' lets the box widen and grow with a translated label; unset keeps Cloudflare's fixed 300x65 */
+  /**
+   * Cloudflare's own sizes: 'normal' is the thin bar (300x65), 'compact' is the small
+   * square, 'flexible' fills the width and can grow into a tall card. The guest checkout
+   * wants the bar: a square there covers the total and the send button on a phone.
+   */
   size?: 'normal' | 'compact' | 'flexible'
   onToken: (token: string | null) => void
 }) {
@@ -134,8 +138,10 @@ export default function TurnstileWidget({
   if (!siteKey) return null
 
   return (
-    <div className="mt-3">
-      <div ref={box} className="min-h-[65px]" />
+    <div className="mt-2">
+      {/* Centred and no wider than the sheet: the bar sits in the flow of the footer,
+          above the total and the button, and never over them. */}
+      <div ref={box} className="mx-auto flex min-h-[65px] w-full max-w-[300px] items-center justify-center" />
       {!ready && !failed && !stuck && (
         <p className="mt-1 text-[11px] leading-5 text-muted-50">
           مستنيين التحقق الأمني يخلص، وبعدها زرار الإرسال يفتح.
