@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { CartProvider } from '../context/CartContext'
-import { useShopState, useShopSubscription } from '../context/ShopContext'
+import { useShopState, useShopSubscription, useSubscriptionReady } from '../context/ShopContext'
 import { defaultShopPath } from '../lib/shopPath'
 import { useLanguage } from '../lib/language'
 
@@ -54,8 +54,16 @@ export default function ShopLayout() {
 function ConsoleGate({ slug }: { slug: string }) {
   const location = useLocation()
   const subscription = useShopSubscription()
+  const ready = useSubscriptionReady()
+  const { t } = useLanguage()
   const console_ = /\/(admin|barista)(\/|$)/.test(location.pathname)
   const open = /\/barista\/login$/.test(location.pathname) || /\/admin\/subscription$/.test(location.pathname)
+  // A console page waits for the answer instead of opening on a guess: with the answer still
+  // in flight the page used to mount, call the database and send the owner to the login screen
+  // instead of showing him the renewal notice.
+  if (console_ && !open && !ready) {
+    return <Centered><p className="text-sm text-[#687268]">{t('loadingShort')}</p></Centered>
+  }
   const locked = console_ && !open && subscription?.serving === false
   if (!locked) return <Outlet />
   // The renewal route belongs to the owner. A barista on a locked shop is told to go to them

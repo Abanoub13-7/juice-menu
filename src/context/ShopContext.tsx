@@ -23,6 +23,8 @@ interface ShopContextValue {
   state: ShopState
   /** The shop's subscription state, or null when the platform has not installed it. */
   subscription: ShopSubscriptionSnapshot | null
+  /** False until the subscription answer has come back, so a console never opens on a guess. */
+  subscriptionReady: boolean
   retry: () => void
 }
 
@@ -49,6 +51,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const slug = urlSlug ?? DEFAULT_SHOP_ID
   const [state, setState] = useState<ShopState>({ status: 'loading', slug })
   const [subscription, setSubscription] = useState<ShopSubscriptionSnapshot | null>(null)
+  const [subscriptionReady, setSubscriptionReady] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -61,6 +64,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     void Promise.all([loadShop(slug), shopSubscriptionBySlug(slug).catch(() => null)]).then(([result, sub]) => {
       if (cancelled) return
       setSubscription(sub)
+      setSubscriptionReady(true)
       if (result.status === 'found') {
         setActiveShopId(result.shop.id)
         setState({ status: 'ready', slug, shop: result.shop, config: shopToConfig(result.shop) })
@@ -105,7 +109,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setMeta('meta[name="theme-color"]', 'content', varsToHex(themeVarsFor(shop.brand_color, shop.theme_overrides).brand))
   }, [state, platformRoute, pick])
 
-  const value = useMemo<ShopContextValue>(() => ({ state, subscription, retry: () => setAttempt((n) => n + 1) }), [state, subscription])
+  const value = useMemo<ShopContextValue>(
+    () => ({ state, subscription, subscriptionReady, retry: () => setAttempt((n) => n + 1) }),
+    [state, subscription, subscriptionReady],
+  )
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>
 }
 
@@ -118,6 +125,11 @@ function useShopContext(): ShopContextValue {
 /** The shop's subscription state: active, suspended, or null when the feature is not installed. */
 export function useShopSubscription(): ShopSubscriptionSnapshot | null {
   return useShopContext().subscription
+}
+
+/** Whether the subscription answer has arrived. A console waits for it before it opens. */
+export function useSubscriptionReady(): boolean {
+  return useShopContext().subscriptionReady
 }
 
 /** Loading / ready / missing / error state of the current shop. */
