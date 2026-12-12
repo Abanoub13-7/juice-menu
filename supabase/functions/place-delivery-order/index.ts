@@ -216,6 +216,7 @@ Deno.serve(async (req) => {
       }
       const { data, error } = await service.from('captcha_passes').insert({}).select('id').single()
       if (error || !data) {
+        console.error('captcha pass insert failed', error)
         return json({ error: 'server_error', message: 'Could not prepare the order' }, 500)
       }
       passId = String((data as { id: string }).id)
@@ -245,8 +246,13 @@ Deno.serve(async (req) => {
     })
 
     if (error) {
-      // The customer's page turns these into Arabic; anything else stays generic.
-      return json({ error: 'refused', message: error.message }, 400)
+      // A business refusal is the database's own raise (SQLSTATE P0001) and the page
+      // turns its text into Arabic. Anything else is an internal fault - a missing
+      // grant, a constraint, a typo in a call - and its text is not the caller's to
+      // read: it goes to the log and the caller gets a generic answer.
+      if (error.code === 'P0001') return json({ error: 'refused', message: error.message }, 400)
+      console.error('place_delivery_order failed unexpectedly', error)
+      return json({ error: 'server_error', message: 'Could not place the order' }, 500)
     }
 
     // Started, not awaited: the customer's page gets its confirmation immediately and
@@ -254,7 +260,9 @@ Deno.serve(async (req) => {
     void alertOwner((data as { id?: unknown } | null)?.id)
     return json(data, 200)
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error'
-    return json({ error: 'server_error', message }, 500)
+    // Checklist 18: the exception's own text can name tables, keys and environment;
+    // it belongs in the function log, not in the answer to whoever called.
+    console.error('place-delivery-order threw', err)
+    return json({ error: 'server_error', message: 'Could not place the order' }, 500)
   }
 })
