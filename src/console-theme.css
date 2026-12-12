@@ -94,3 +94,30 @@ html[data-console-theme="light"] .bg-gradient-to-l.from-\[\#07170f\]{background-
 html[data-console-theme="light"] .bg-gradient-to-r.from-\[\#07170f\]{background-image:linear-gradient(to right,#f3f7ee,transparent)}
 html[data-console-theme="light"] .shadow-black\/25{--tw-shadow-color:rgba(16,40,26,.15)}
 html[data-console-theme="light"] .pf-console select option{background-color:#fff;color:#10281a}
+
+/* A panel with its own paper surface inside the console (the category editor sheet).
+   The console repaints every input for the console's theme, which turns the text of a
+   white field near-white in the dark theme. These rules win on specificity and pin the
+   colours to the paper, in both themes, for every state a field can be in. */
+html[data-console-theme] .pf-paper{color-scheme:light}
+html[data-console-theme] .pf-paper input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html[data-console-theme] .pf-paper select,
+html[data-console-theme] .pf-paper textarea{
+  background-color:#fff;color:#10281a;border-color:rgba(16,40,26,.28);-webkit-text-fill-color:#10281a;
+}
+html[data-console-theme] .pf-paper input:not([type=checkbox]):not([type=radio]):not([type=file])::placeholder,
+html[data-console-theme] .pf-paper textarea::placeholder{color:rgba(16,40,26,.42);-webkit-text-fill-color:rgba(16,40,26,.42)}
+html[data-console-theme] .pf-paper input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,
+html[data-console-theme] .pf-paper select:focus,
+html[data-console-theme] .pf-paper textarea:focus{background-color:#fff;color:#10281a;-webkit-text-fill-color:#10281a}
+html[data-console-theme] .pf-paper input:not([type=checkbox]):not([type=radio]):not([type=file]):disabled,
+html[data-console-theme] .pf-paper select:disabled,
+html[data-console-theme] .pf-paper textarea:disabled{
+  background-color:#f1f4ee;color:rgba(16,40,26,.62);-webkit-text-fill-color:rgba(16,40,26,.62);opacity:1;
+}
+html[data-console-theme] .pf-paper input:-webkit-autofill,
+html[data-console-theme] .pf-paper input:-webkit-autofill:focus,
+html[data-console-theme] .pf-paper textarea:-webkit-autofill{
+  -webkit-text-fill-color:#10281a;box-shadow:0 0 0 1000px #fff inset;caret-color:#10281a;
+}
+html[data-console-theme] .pf-paper select option{background-color:#fff;color:#10281a}

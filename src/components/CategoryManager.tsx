@@ -95,7 +95,7 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
               in a row pinned to its bottom, clear of everything behind it. */}
           <div
             onClick={(event) => event.stopPropagation()}
-            className="flex max-h-[calc(100dvh-0.5rem)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-line bg-paper shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+            className="pf-paper flex max-h-[calc(100dvh-0.5rem)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-line bg-paper shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <h3 className="font-display text-lg font-bold text-ink">{editing ? 'تعديل الفئة' : 'إضافة فئة'}</h3>
