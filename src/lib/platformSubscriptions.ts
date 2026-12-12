@@ -113,6 +113,28 @@ export interface SubscriptionsBoardData {
   plans: SubPlan[]
 }
 
+/** The platform owner's trial length, in days, as the database holds it. */
+export async function trialSettings(): Promise<number> {
+  if (!supabase) throw new Error('no-supabase')
+  const { data, error } = await supabase.rpc('platform_trial_settings')
+  if (error) throw error
+  const days = Number((data as { trial_days?: number } | null)?.trial_days ?? 5)
+  return Number.isFinite(days) && days > 0 ? days : 5
+}
+
+/**
+ * Saves the trial length. The database refuses anything that is not a whole number of
+ * days between one and a year, and moves every shop that is on a trial right now to the
+ * new length counted from today; a paid shop is untouched and an expired trial stays out.
+ */
+export async function saveTrialDays(days: number): Promise<{ trial_days: number; trials_moved: number }> {
+  if (!supabase) throw new Error('no-supabase')
+  const { data, error } = await supabase.rpc('platform_set_trial_days', { p_days: days })
+  if (error) throw new Error(error.message)
+  const row = data as { trial_days?: number; trials_moved?: number } | null
+  return { trial_days: Number(row?.trial_days ?? days), trials_moved: Number(row?.trials_moved ?? 0) }
+}
+
 export async function subscriptionsBoard(): Promise<SubscriptionsBoardData> {
   if (!supabase) throw new Error('no-supabase')
   const { data, error } = await supabase.rpc('platform_subscriptions_board')

@@ -10,12 +10,14 @@ import {
   History,
   Receipt,
   RefreshCw,
+  Sparkles,
   Store,
   Wallet,
 } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import { getBaristaSession } from '../lib/baristaAuth'
+import { saveTrialDays, trialSettings } from '../lib/platformSubscriptions'
 import { amIPlatformAdmin } from '../lib/staff'
 import { confirmPayment, rejectPayment, subscriptionProofUrl, PLAN_ACTION_LABEL } from '../lib/platform'
 import {
@@ -227,6 +229,11 @@ export default function PlatformSubscriptionsPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [filter, setFilter] = useState<ShopStateKey | 'all' | 'needs'>('all')
   const [proof, setProof] = useState<ProofToShow | null>(null)
+  // The trial length he edits here. It is a server setting, so it survives deploys and
+  // every new shop starts on it; saving it also moves the shops that are on a trial now.
+  const [trialDays, setTrialDays] = useState<string>('')
+  const [trialSaving, setTrialSaving] = useState(false)
+  const [trialError, setTrialError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -235,7 +242,37 @@ export default function PlatformSubscriptionsPage() {
     } catch {
       setError('تعذر تحميل بيانات الاشتراكات')
     }
+    try {
+      const days = await trialSettings()
+      setTrialDays(String(days))
+    } catch {
+      // the field keeps whatever it had; the board above already said what failed
+    }
   }, [])
+
+  async function saveTrial() {
+    setTrialError(null)
+    const typed = trialDays.trim()
+    const days = Number(typed)
+    if (!/^\d+$/.test(typed) || !Number.isFinite(days) || days < 1 || days > 365) {
+      return setTrialError('اكتب عدد أيام صحيح من 1 لـ 365')
+    }
+    setTrialSaving(true)
+    try {
+      const saved = await saveTrialDays(days)
+      setTrialDays(String(saved.trial_days))
+      setNotice(
+        saved.trials_moved > 0
+          ? `مدة التجربة بقت ${saved.trial_days} يوم · ${saved.trials_moved} محل كان في التجربة اتحسب له من النهارده`
+          : `مدة التجربة بقت ${saved.trial_days} يوم`,
+      )
+      await load()
+    } catch (err) {
+      setTrialError(err instanceof Error ? err.message : 'تعذر حفظ مدة التجربة')
+    } finally {
+      setTrialSaving(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -412,6 +449,39 @@ export default function PlatformSubscriptionsPage() {
             tone={(totals?.requests_pending ?? 0) > 0 ? 'orange' : 'quiet'}
           />
         </div>
+
+        {/* The trial length: one number he owns, saved on the server. */}
+        <Section
+          icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
+          title="مدة التجربة"
+          meta={trialDays ? `${count(Number(trialDays))} يوم` : '—'}
+        >
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex min-w-[150px] flex-1 flex-col gap-1">
+              <span className="text-[11.5px] font-bold text-white/55">عدد أيام التجربة للمحل الجديد</span>
+              <input
+                value={trialDays}
+                onChange={(event) => setTrialDays(event.target.value)}
+                inputMode="numeric"
+                dir="ltr"
+                className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-base font-bold text-white outline-none focus:border-[#8ee035]"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => void saveTrial()}
+              disabled={trialSaving}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#8ee035] px-4 text-[13px] font-extrabold text-[#07170f] disabled:opacity-50"
+            >
+              {trialSaving ? 'بيحفظ...' : 'احفظ'}
+            </button>
+          </div>
+          <p className="mt-2 text-[11.5px] leading-6 text-white/45">
+            المحل الجديد بيبدأ بالتجربة دي، والمحلات اللي في التجربة دلوقتي بتتحسب لها من النهارده لما تحفظ.
+            المحل اللي دفع مش بيتغير، والتجربة اللي خلصت مش بترجع.
+          </p>
+          {trialError && <p className="mt-2 text-[12px] font-bold text-[#ffb4b4]">{trialError}</p>}
+        </Section>
 
         {/* The shops, filtered by where they stand. */}
         <Section
