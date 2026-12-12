@@ -322,7 +322,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           payment and the time are a long form, and a band of it behind a scroll was too
           tight to move in. The total and the send button stay pinned to the bottom, so
           what is being paid and how to send it are always in view. */}
-      <div className="flex h-[93dvh] w-full flex-col rounded-t-[26px] bg-paper pb-[env(safe-area-inset-bottom)] shadow-2xl sm:h-auto sm:max-h-[88dvh] sm:max-w-md sm:rounded-[26px] sm:pb-0">
+      <div className={`flex w-full flex-col rounded-t-[26px] bg-paper pb-[env(safe-area-inset-bottom)] shadow-2xl sm:h-auto sm:max-h-[88dvh] sm:max-w-md sm:rounded-[26px] sm:pb-0 ${mode === 'delivery' && collect ? 'max-h-[93dvh]' : 'h-[93dvh]'}`}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="font-display text-2xl font-bold text-ink">{t('cart')}</h2>
         <button
@@ -684,7 +684,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               )}
             </div>
 
-            {delivery?.estimate && (() => {
+            {!collect && delivery?.estimate && (() => {
               // The estimate is a sentence the shop wrote in Arabic. English gets the
               // numbers out of it rather than an Arabic sentence in a Latin page.
               if (lang !== 'en') return <p className="text-[11.5px] font-bold text-muted">{L('وقت التوصيل التقريبي', 'Estimated delivery')}: {delivery.estimate}</p>
@@ -698,7 +698,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       </div>
 
       {lines.length > 0 && (
-        <div className="border-t border-line bg-white px-4 py-3">
+        <div className="border-t border-line bg-white px-3 py-2">
           {!isSupabaseConfigured && (
             <p className="mb-2 rounded-lg bg-clay-500/15 px-3 py-2 text-[12.5px] text-clay-500/90 text-center">
               {t('ordersOffline')}
@@ -727,25 +727,25 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             )
           ) : null}
 
-          <div className="mb-1 flex items-center justify-between text-[13px] text-muted-50">
-            <span>{L('الطلبات', 'Items')}</span>
-            <span>{money(subtotal)}</span>
-          </div>
-          {mode === 'delivery' && (
-            <div className="mb-1 flex items-center justify-between text-[13px] text-muted-50">
-              <span>
-                {collect ? L('استلام من المحل', 'Collect from the shop') : L('التوصيل', 'Delivery')}
-                {!collect && location && pinBand ? ' · ' + pinBand.name : ''}
-              </span>
-              <span>{outsideRange ? L('بره النطاق', 'Out of range') : feePending ? L('لسه متحددش', 'Not set yet') : money(fee)}</span>
-            </div>
-          )}
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm text-muted-50">{feeEstimated && !totalPendingReason ? L('الإجمالي التقديري', 'Estimated total') : t('total')}</span>
-            {totalPendingReason
-              ? <span role="status" className="text-end text-[12px] font-bold text-muted">{totalPendingReason}</span>
-              : <span className="font-display text-xl text-brand-strong">{money(total)}</span>}
-
+          {/* One compact block: what is being paid, then the total and the send button on
+              the same line, so the footer does not take the height the form needs. */}
+          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-[12px] leading-5 text-muted-50">
+            <span className="min-w-0">
+              {L('الطلبات', 'Items')} {money(subtotal)}
+              {mode === 'delivery' && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  {collect ? L('استلام من المحل', 'Collect from the shop') : L('التوصيل', 'Delivery')}
+                  {!collect && location && pinBand ? ' · ' + pinBand.name : ''}
+                  {!collect && (
+                    <>
+                      {' '}
+                      {outsideRange ? L('بره النطاق', 'Out of range') : feePending ? L('لسه متحددش', 'Not set yet') : money(fee)}
+                    </>
+                  )}
+                </>
+              )}
+            </span>
           </div>
           {feeEstimated && !belowMinimum && (
             <p className="mb-2 text-[11px] leading-5 text-muted">
@@ -769,16 +769,24 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             </p>
           )}
           {captchaSiteKey && (
-            <TurnstileWidget siteKey={captchaSiteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
+            <TurnstileWidget siteKey={captchaSiteKey} nonce={captchaNonce} size="compact" onToken={setCaptchaToken} />
           )}
-          <button
-            type="button"
-            onClick={handleConfirm}
-            disabled={!canSubmit}
-            className="w-full rounded-[16px] bg-brand py-3.5 text-center font-bold text-on-brand transition-colors hover:bg-brand-29 active:scale-[0.98] disabled:opacity-40"
-          >
-            {submitting ? t('submitting') : usingWallet ? L('احجز الطلب قبل الدفع', 'Reserve before paying') : mode === 'delivery' ? L('أرسل الطلب', 'Send order') : t('submitOrder')}
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 shrink-0 text-end">
+              <span className="block text-[10px] font-bold leading-3 text-muted-50">{feeEstimated && !totalPendingReason ? L('الإجمالي التقديري', 'Estimated total') : t('total')}</span>
+              {totalPendingReason
+                ? <span role="status" className="block max-w-[11rem] text-end text-[11px] font-bold leading-4 text-muted">{totalPendingReason}</span>
+                : <span className="whitespace-nowrap font-display text-lg leading-6 text-brand-strong">{money(total)}</span>}
+            </div>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              disabled={!canSubmit}
+              className="min-w-0 flex-1 rounded-xl bg-brand py-3 text-center text-[13.5px] font-bold text-on-brand transition-colors hover:bg-brand-29 active:scale-[0.98] disabled:opacity-40"
+            >
+              {submitting ? t('submitting') : usingWallet ? L('احجز الطلب قبل الدفع', 'Reserve before paying') : mode === 'delivery' ? L('أرسل الطلب', 'Send order') : t('submitOrder')}
+            </button>
+          </div>
         </div>
       )}
       </div>
