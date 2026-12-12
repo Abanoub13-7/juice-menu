@@ -47,17 +47,32 @@ function ProductCard({ product }: ProductCardProps) {
 
   return (
     <article className="min-w-0 overflow-hidden rounded-[16px] border border-line bg-white shadow-[0_5px_16px_rgba(56,44,24,0.05)] transition-shadow duration-200 hover:shadow-[0_8px_20px_rgba(56,44,24,0.09)] motion-reduce:transition-none">
-      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex w-full items-center justify-between gap-3 px-3 py-3 text-right">
-        <span className="min-w-0">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="block min-w-0 truncate font-bold text-[15px] leading-snug text-ink">{pick(product.nameEn, product.name)}</span>
-            {product.seasonalPrice && <span className="shrink-0 rounded-full border border-accent-84 bg-accent-96 px-2 py-0.5 text-[10px] font-bold text-accent-ink-36">{t('seasonal')}</span>}
-          </span>
-          {product.ingredients && <span className="mt-0.5 block truncate text-[11px] text-muted-50">{pick(product.ingredientsEn, product.ingredients)}</span>}
+      {/* Open, the row gives the name the whole width and moves the price and the
+          seasonal chip onto their own line underneath, so a long name is never
+          squeezed into an ellipsis by the money beside it. Closed, it stays one line:
+          the name truncates there, which is what keeps every row the same height. */}
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+        className={'w-full px-3 py-3 text-start ' + (expanded ? 'flex flex-col items-stretch gap-2' : 'flex items-center justify-between gap-3')}
+      >
+        <span className="min-w-0 flex-1">
+          <span className={'block font-bold text-[15px] leading-snug text-ink ' + (expanded ? 'break-words' : 'truncate')}>{pick(product.nameEn, product.name)}</span>
+          {product.ingredients && (
+            <span className={'mt-0.5 block text-[11px] text-muted-50 ' + (expanded ? 'break-words' : 'truncate')}>
+              {pick(product.ingredientsEn, product.ingredients)}
+            </span>
+          )}
         </span>
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span className="rounded-full bg-paper-93b px-2.5 py-1 text-xs font-extrabold text-brand-strong transition-colors duration-150 motion-reduce:transition-none">{money(activeSize?.price ?? 0)}</span>
-          <ChevronDown className={'h-4 w-4 text-muted-61 transition-transform duration-200 ease-out motion-reduce:transition-none ' + (expanded ? 'rotate-180' : '')} aria-hidden="true" />
+        <span className={'flex min-w-0 items-center gap-1.5 ' + (expanded ? 'justify-between' : 'shrink-0')}>
+          {product.seasonalPrice && (
+            <span className="shrink-0 rounded-full border border-accent-84 bg-accent-96 px-2 py-0.5 text-[10px] font-bold text-accent-ink-36">{t('seasonal')}</span>
+          )}
+          <span className="flex shrink-0 items-center gap-1.5">
+            <span className="rounded-full bg-paper-93b px-2.5 py-1 text-xs font-extrabold text-brand-strong transition-colors duration-150 motion-reduce:transition-none">{money(activeSize?.price ?? 0)}</span>
+            <ChevronDown className={'h-4 w-4 text-muted-61 transition-transform duration-200 ease-out motion-reduce:transition-none ' + (expanded ? 'rotate-180' : '')} aria-hidden="true" />
+          </span>
         </span>
       </button>
       <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
