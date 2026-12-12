@@ -6,7 +6,7 @@ import StoreContact from './StoreContact'
 export default function Footer() {
   const storeConfig = useStoreConfig()
   const logo = useShopLogo()
-  const { tf, pick } = useLanguage()
+  const { tf, pick, lang } = useLanguage()
   return (
     <footer className="border-t border-line bg-paper-93 px-4 py-8">
       <div className="mx-auto max-w-6xl text-center">
@@ -17,8 +17,10 @@ export default function Footer() {
           loading="lazy"
         />
         <p className="font-display text-lg font-bold text-brand-strong">{pick(storeConfig.nameEn, storeConfig.nameAr)}</p>
-        {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
-          <p className="mb-2 text-[11px] tracking-wide text-muted-55">{pick(storeConfig.nameAr, storeConfig.nameEn)}</p>
+        {/* In English the line above is already the English name, so the Arabic one is not
+            repeated: the menu is fully English or fully Arabic, never half of each. */}
+        {lang === 'ar' && storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
+          <p className="mb-2 text-[11px] tracking-wide text-muted-55">{storeConfig.nameEn}</p>
         )}
         <p className="mx-auto mb-4 max-w-md text-xs leading-6 text-muted-50">{pick(storeConfig.descriptionEn, storeConfig.description)}</p>
 
