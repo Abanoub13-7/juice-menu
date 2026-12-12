@@ -1,8 +1,11 @@
+import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { CartProvider } from '../context/CartContext'
 import { useShopState, useShopSubscription, useSubscriptionReady } from '../context/ShopContext'
 import { defaultShopPath } from '../lib/shopPath'
 import { useLanguage } from '../lib/language'
+import { ensureShellWorker, useOnline } from '../lib/offline'
+import OfflineNotice from './OfflineNotice'
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
@@ -16,6 +19,15 @@ function Centered({ children }: { children: React.ReactNode }) {
 export default function ShopLayout() {
   const state = useShopState()
   const { t } = useLanguage()
+  const online = useOnline()
+  const { pathname } = useLocation()
+  // The menu page itself, with no page after the shop: it carries its own saved-copy card.
+  const isMenuRoute = /^\/s\/[^/]+\/?$/.test(pathname)
+
+  // Keep the app's own files on the phone from the first visit, so the menu opens in a
+  // dead spot instead of the browser's error page. This used to be installed only by the
+  // console's alert button, which a guest never presses.
+  useEffect(() => { ensureShellWorker() }, [])
 
   if (state.status === 'loading') return <Centered><p className="text-sm text-[#687268]">{t('loadingShort')}</p></Centered>
 
@@ -30,6 +42,17 @@ export default function ShopLayout() {
   }
 
   if (state.status === 'error') {
+    // With no connection this is not a broken shop: it is a phone that has never opened
+    // this menu before, so there is no copy to show. Say that instead of «failed».
+    if (!online) {
+      return (
+        <Centered>
+          <p className="font-display text-xl font-bold">{t('offlineNoCopyTitle')}</p>
+          <p className="mt-2 text-sm text-[#687268]">{t('offlineNoCopyBody')}</p>
+          <button type="button" onClick={state.retry} className="mt-4 rounded-full bg-[#2f805e] px-4 py-2 text-sm font-bold text-white">{t('tryAgain')}</button>
+        </Centered>
+      )
+    }
     return (
       <Centered>
         <p className="font-display text-xl font-bold">{t('shopLoadFailedTitle')}</p>
@@ -41,6 +64,7 @@ export default function ShopLayout() {
 
   return (
     <CartProvider key={state.shop.id}>
+      <OfflineNotice showOffline={!isMenuRoute} />
       <ConsoleGate slug={state.shop.id} />
     </CartProvider>
   )

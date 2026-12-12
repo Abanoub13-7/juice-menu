@@ -113,6 +113,16 @@ export const STRINGS = {
   orderNotFound: { ar: 'لم يتم العثور على هذا الطلب، أو انتهت مدة متابعة الطلب (24 ساعة)', en: 'We could not find this order, or its 24-hour tracking window has ended' },
   orderLoadFailed: { ar: 'تعذر تحميل الطلب', en: 'We could not load your order' },
   offlineTryAgain: { ar: 'مفيش نت، جرّب تاني', en: 'No connection. Try again.' },
+  offlineMenuOpen: {
+    ar: 'مفيش نت — المنيو شغال عادي، والطلب هيتاح أول ما الشبكة ترجع',
+    en: 'No connection. The menu still works; ordering returns with the connection.',
+  },
+  backOnline: { ar: 'رجعت الشبكة — تقدر تطلب دلوقتي', en: 'Back online. You can order now.' },
+  offlineNoCopyTitle: { ar: 'مفيش نت، والمنيو لسه متحمّلش على الجهاز ده', en: 'No connection, and this menu has not been opened on this phone yet' },
+  offlineNoCopyBody: {
+    ar: 'افتح المنيو مرة والنت شغال، وبعدها هيفتح معاك حتى لو النت قطع.',
+    en: 'Open the menu once while you are online, and it will open for you even with no connection.',
+  },
   orderMissing: { ar: 'لم يتم العثور على هذا الطلب', en: 'We could not find this order' },
 } satisfies Record<string, Entry>
 

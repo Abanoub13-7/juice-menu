@@ -97,6 +97,12 @@ self.addEventListener('activate', (event) => {
   })())
 })
 
+// The shop's own public pictures - its logo, its cover, the menu's photos - live on the
+// storage host, not on this origin. They are the same for every visitor and carry nothing
+// private, so a copy on the phone is what makes an offline menu look like the menu rather
+// than a page of empty green panels. Nothing else from another origin is touched.
+const SHOP_ASSET = /\/storage\/v1\/object\/public\/shop-assets\//
+
 self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
@@ -108,7 +114,20 @@ self.addEventListener('fetch', (event) => {
   }
   // Nothing from another origin is touched: the shop's orders live in the database
   // and belong to whoever is signed in, not to this phone's disk.
-  if (url.origin !== self.location.origin) return
+  if (url.origin !== self.location.origin) {
+    if (SHOP_ASSET.test(url.pathname)) {
+      event.respondWith((async () => {
+        const cache = await caches.open(SHELL_CACHE)
+        const hit = await cache.match(request)
+        const network = fetch(request).then((response) => {
+          if (response.ok) cache.put(request, response.clone()).catch(() => undefined)
+          return response
+        }).catch(() => null)
+        return hit || (await network) || Response.error()
+      })())
+    }
+    return
+  }
   if (url.pathname === '/sw.js') return
 
   if (request.mode === 'navigate') {
