@@ -75,6 +75,34 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true }
   }, [slug, attempt])
 
+  // The serving decision is read once per shop, but a page can outlive that answer: a guest
+  // warms the menu while the shop is serving, loses the connection, and comes back after the
+  // shop has been suspended or its plan has run out. The menu itself already reads again on
+  // a reconnect and when the tab comes back; this is the same moment for the answer that
+  // decides whether there is a menu at all, so a page that is open does not keep showing a
+  // shop that has stopped serving. A read that fails leaves the last answer in place, which
+  // is what keeps a menu browsable while the phone is genuinely offline.
+  useEffect(() => {
+    if (!isValidSlug(slug)) return
+    let cancelled = false
+    const reread = () => {
+      void shopSubscriptionBySlug(slug)
+        .then((sub) => {
+          if (cancelled || !sub) return
+          setSubscription(sub)
+          setSubscriptionReady(true)
+        })
+        .catch(() => undefined)
+    }
+    window.addEventListener('online', reread)
+    window.addEventListener('focus', reread)
+    return () => {
+      cancelled = true
+      window.removeEventListener('online', reread)
+      window.removeEventListener('focus', reread)
+    }
+  }, [slug])
+
   // The shop's palette goes on <html>, so the page background, the modals and the splash
   // inherit it. Leaving a shop - or opening its board - puts the built-in palette back.
   useEffect(() => {
