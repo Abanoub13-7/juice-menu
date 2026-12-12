@@ -178,6 +178,7 @@ export default function AdminTablesPage() {
     }
     setBusy(true)
     setError(null)
+    setNotice(null)
     try {
       await downloadTableSheet({
         slug: shop.id,
@@ -188,6 +189,7 @@ export default function AdminTablesPage() {
         tables: tables.map((table) => table.table_number),
         tokens,
       })
+      setNotice(`ورقة الطاولات نزلت (${tables.length} طاولة). لو مالقيتها، شوف تنزيلات المتصفح.`)
     } catch {
       setError('تعذر تجهيز ورقة الطاولات')
     } finally {
@@ -280,8 +282,8 @@ export default function AdminTablesPage() {
                 disabled={busy || tables.length === 0}
                 className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand/40 bg-[#8ee035]/15 text-sm font-extrabold text-[#b9ef7a] active:scale-[0.99] disabled:opacity-50"
               >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                تحميل ورقة الطاولات PDF
+                {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
+                {busy ? 'بنجهّز الورقة...' : 'تحميل ورقة الطاولات PDF'}
               </button>
               <p className="mt-2 flex items-center gap-1.5 text-[12px] leading-5 text-white/50">
                 <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

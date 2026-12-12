@@ -605,11 +605,13 @@ function ProductManager({ product, addons, rules, addonsOff, blockedSizes, queue
     }
   }
 
+  // The same order the editor lists sizes in, with the size named: a card that sorted
+  // the prices ascending read as if the prices had moved between sizes.
   const priceSummary = product.sizes
     .filter((row) => row.is_active)
-    .sort((a, b) => a.unit_price - b.unit_price)
-    .map((row) => row.unit_price)
-    .join(' / ')
+    .sort((a, b) => a.size_sort_order - b.size_sort_order)
+    .map((row) => `${row.size} ${row.unit_price}`)
+    .join(' · ')
 
   return (
     <article className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.045]">

@@ -498,14 +498,20 @@ export default function AdminDeliveryPage() {
             bottom of the screen covered the last row he was editing, and a save he
             cannot see past is a save he does not trust. It stays on screen while he
             scrolls the areas, and the list ends with nothing on top of it. */}
-        <div className="mb-3 rounded-2xl border border-white/10 bg-[#07170f]/95 px-3 py-2">
+        <div className={`mb-3 rounded-2xl border px-3 py-2 ${dirty ? 'border-[#ff9f1c]/50 bg-[#ff9f1c]/10' : 'border-white/10 bg-[#07170f]/95'}`}>
+          {/* Two states, each said plainly: there is something to save, or there is not.
+              Before, the button looked like a disabled label until a field changed, so an
+              owner could not tell how saving works. */}
+          <p className={`mb-1.5 text-[12px] font-bold ${dirty ? 'text-[#ffcf8a]' : 'text-white/50'}`}>
+            {dirty ? 'فيه تغييرات لسه ما اتحفظتش' : 'كل التغييرات محفوظة'}
+          </p>
           <button
             type="button"
             onClick={() => void handleSave()}
             disabled={saving || !dirty}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#8ee035] px-4 text-sm font-extrabold text-[#07170f] active:scale-[0.98] disabled:bg-white/10 disabled:text-white/45"
+            className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-extrabold active:scale-[0.98] ${dirty ? 'bg-[#8ee035] text-[#07170f]' : 'border border-white/20 bg-transparent text-white/70'}`}
           >
-            <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'جارِ الحفظ...' : !dirty ? 'كل حاجة محفوظة' : pinMoveConfirm ? 'أيوة، احفظ المكان الجديد' : 'حفظ إعدادات التوصيل'}
+            <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'جارِ الحفظ...' : pinMoveConfirm ? 'أيوة، احفظ المكان الجديد' : dirty ? 'حفظ إعدادات التوصيل' : 'مفيش تغييرات عشان تتحفظ'}
           </button>
         </div>
 

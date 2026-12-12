@@ -89,6 +89,23 @@ function rowToCsv(row: ArchiveOrderRow): string {
 /** What the archive saves: the page of rows it read and the access it opened under. */
 type ArchiveCopy = { rows: ArchiveOrderRow[]; total: number; role: ShopRole | null; canManage: boolean }
 
+/** dd/mm/yyyy as the console writes dates, and back to the ISO value the query needs. */
+function toConsoleDate(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : ''
+}
+
+function fromConsoleDate(text: string): string | null {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim())
+  if (!match) return null
+  const day = Number(match[1])
+  const month = Number(match[2])
+  const year = Number(match[3])
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
 export default function AdminAllOrdersPage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -99,6 +116,7 @@ export default function AdminAllOrdersPage() {
   const [allowed, setAllowed] = useState(false)
 
   const [from, setFrom] = useState('')
+  const [dateProblem, setDateProblem] = useState<string | null>(null)
   const [to, setTo] = useState('')
   const [status, setStatus] = useState<'' | OrderStatus>('')
   const [channel, setChannel] = useState<'' | 'table' | 'menu' | 'delivery'>('')
@@ -396,12 +414,39 @@ export default function AdminAllOrdersPage() {
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
               <span className="block text-[11px] font-bold text-[#9fb8a8]">من يوم</span>
-              <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} className={`mt-1 ${field}`} />
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                placeholder="يوم/شهر/سنة"
+                aria-label="من يوم، بالشكل يوم/شهر/سنة"
+                value={toConsoleDate(from)}
+                onChange={(event) => {
+                  const next = fromConsoleDate(event.target.value)
+                  setFrom(next ?? '')
+                  setDateProblem(next === null && event.target.value.trim() !== '' ? 'اكتب التاريخ بالشكل يوم/شهر/سنة' : null)
+                }}
+                className={`mt-1 ${field}`}
+              />
             </label>
             <label className="block">
               <span className="block text-[11px] font-bold text-[#9fb8a8]">لـ يوم</span>
-              <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} className={`mt-1 ${field}`} />
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                placeholder="يوم/شهر/سنة"
+                aria-label="لـ يوم، بالشكل يوم/شهر/سنة"
+                value={toConsoleDate(to)}
+                onChange={(event) => {
+                  const next = fromConsoleDate(event.target.value)
+                  setTo(next ?? '')
+                  setDateProblem(next === null && event.target.value.trim() !== '' ? 'اكتب التاريخ بالشكل يوم/شهر/سنة' : null)
+                }}
+                className={`mt-1 ${field}`}
+              />
             </label>
+            {dateProblem && <p role="alert" className="col-span-2 text-[11.5px] font-bold text-[#ffcf8a]">{dateProblem}</p>}
             <label className="block">
               <span className="block text-[11px] font-bold text-[#9fb8a8]">الحالة</span>
               <select value={status} onChange={(event) => setStatus(event.target.value as '' | OrderStatus)} className={`mt-1 ${field}`}>
