@@ -19,8 +19,7 @@ import { useShop, useShopPath } from '../context/ShopContext'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { listOpenTables, type ShopTable } from '../lib/tables'
 import { confirmDeliveryOrder, getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
-import { getOrderProofs, type OrderProof } from '../lib/orderProof'
-import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
+import { getOrderPaymentMethods, type OrderPaymentMethod } from '../lib/orderProof'
 
 /** The button that moves an order one step, said in the shop's own words. A
  *  delivery order walks two steps further than a table order. */
@@ -54,11 +53,10 @@ export default function BaristaDashboardPage() {
   // The delivery details of the orders on the board, keyed by order id. A shop with
   // delivery switched off never gets an entry here and the board is what it was.
   const [deliveryInfo, setDeliveryInfo] = useState<Record<string, DeliveryOrderInfo>>({})
-  // The picture a wallet payment carries, keyed by order id. A guest who pays by
-  // Vodafone Cash has already sent the money, and the order is not prepared until
-  // someone has looked at the transfer.
-  const [proofs, setProofs] = useState<Record<string, OrderProof>>({})
-  const [proof, setProof] = useState<ProofToShow | null>(null)
+  // Which orders were paid by wallet, keyed by order id. The board is told the method
+  // and nothing else: the transfer picture belongs to the cashier who checks the money,
+  // and the barista has no way to reach it from here.
+  const [payments, setPayments] = useState<Record<string, OrderPaymentMethod>>({})
   const [printJob, setPrintJob] = useState<{ order: OrderWithItems; delivery: DeliveryOrderInfo | null; nonce: number } | null>(null)
   // The order waiting on the delete confirmation, so the dialog owns the code typing
   // instead of a browser prompt that cannot be tapped.
@@ -128,9 +126,9 @@ export default function BaristaDashboardPage() {
       const kept: Record<string, DeliveryOrderInfo> = {}
       for (const order of board) if (allInfo[order.id]) kept[order.id] = allInfo[order.id]
       setDeliveryInfo(kept)
-      // The transfer pictures of the orders on the board, with a signed link that lasts
-      // this visit. A shop that takes no wallet payments never gets an entry here.
-      setProofs(await getOrderProofs(board.map((order) => order.id)))
+      // The payment method of the orders on the board, so a wallet order is labelled.
+      // No picture comes with it: that is the cashier's to see.
+      setPayments(await getOrderPaymentMethods(board.map((order) => order.id)))
       // The open tables ride along with the feed, so the board shows who is
       // sitting down. Opening and closing a table belongs to the tables screen.
       const tables = await listOpenTables()
@@ -366,11 +364,7 @@ export default function BaristaDashboardPage() {
                     <OrderCard
                       order={order}
                       delivery={deliveryInfo[order.id] ?? null}
-                      proof={proofs[order.id] ?? null}
-                      onShowProof={() => {
-                        const shown = proofs[order.id]
-                        if (shown?.url) setProof({ url: shown.url, pdf: false, label: `تحويل ${order.display_code}` })
-                      }}
+                      wallet={payments[order.id]?.method === 'vodafone_cash'}
                       readOnly={!online}
                       onConfirm={() => void handleConfirmDelivery(order)}
                       onAdvance={() => void handleAdvance(order)}
@@ -390,8 +384,6 @@ export default function BaristaDashboardPage() {
         })}
       </div>
 
-      <ProofViewer open={proof} onClose={() => setProof(null)} />
-
       {deleteTarget && (
         <ConfirmOrderDeleteDialog
           displayCode={deleteTarget.display_code}
@@ -405,7 +397,7 @@ export default function BaristaDashboardPage() {
   )
 }
 
-function OrderCard({ order, delivery, proof, onShowProof, readOnly, onConfirm, onAdvance, onPrint }: { order: OrderWithItems; delivery: DeliveryOrderInfo | null; proof: OrderProof | null; onShowProof: () => void; readOnly: boolean; onConfirm: () => void; onAdvance: () => void; onPrint: () => void }) {
+function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, onPrint }: { order: OrderWithItems; delivery: DeliveryOrderInfo | null; wallet: boolean; readOnly: boolean; onConfirm: () => void; onAdvance: () => void; onPrint: () => void }) {
   const channel = delivery?.channel ?? order.channel
   const advanceLabel = advanceLabelFor(order.status, channel)
   const next = nextOrderStatus(order.status, channel)
@@ -436,6 +428,9 @@ function OrderCard({ order, delivery, proof, onShowProof, readOnly, onConfirm, o
               coming to collect it. */}
           {channel === 'pickup' ? (
             <span className="rounded-md bg-[#ff9f1c]/20 px-1.5 py-0.5 text-[11px] font-extrabold text-[#ffd7a1]">استلام</span>
+          ) : null}
+          {wallet ? (
+            <span className="rounded-md bg-[#8ee035]/15 px-1.5 py-0.5 text-[11px] font-extrabold text-[#c8f08a]">فودافون كاش</span>
           ) : null}
           {order.status === 'on_the_way' ? (
             <span className="rounded-md bg-[#ff9f1c] px-1.5 py-0.5 text-[11px] font-extrabold text-[#07170f]">في الطريق</span>
@@ -472,24 +467,6 @@ function OrderCard({ order, delivery, proof, onShowProof, readOnly, onConfirm, o
             </p>
           )}
         </div>
-      )}
-
-      {proof && (
-        <button
-          type="button"
-          onClick={onShowProof}
-          className="mb-2 flex w-full items-center gap-2 rounded-lg border border-[#8ee035]/40 bg-[#8ee035]/10 p-1.5 text-start print:border-black print:bg-white"
-        >
-          {proof.url ? (
-            <img src={proof.url} alt={`صورة تحويل ${order.display_code}`} className="h-16 w-16 shrink-0 rounded-md object-cover" />
-          ) : (
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-black/30 text-[10px] text-[#eef6ea]/60">صورة</span>
-          )}
-          <span className="min-w-0">
-            <span className="block text-[12px] font-extrabold text-[#c8f08a]">فودافون كاش · صورة التحويل</span>
-            <span className="block text-[10.5px] leading-4 text-[#eef6ea]/60">دوس تشوف الصورة قبل ما تبدأ التحضير</span>
-          </span>
-        </button>
       )}
 
       <div className="flex items-center justify-between mb-2">

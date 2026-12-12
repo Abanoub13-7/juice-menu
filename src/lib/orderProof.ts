@@ -74,3 +74,30 @@ export async function getOrderProofs(orderIds: string[]): Promise<Record<string,
     return {}
   }
 }
+
+export interface OrderPaymentMethod {
+  id: string
+  method: string
+}
+
+/**
+ * Which orders were paid by wallet, without the picture. This is what the barista's
+ * board is allowed to know: that the money was sent, never the transfer itself. The
+ * picture belongs to the cashier who checks the money, so the board asks this instead.
+ */
+export async function getOrderPaymentMethods(orderIds: string[]): Promise<Record<string, OrderPaymentMethod>> {
+  if (!supabase || orderIds.length === 0) return {}
+  try {
+    const { data, error } = await supabase.rpc('list_order_payment_methods', { p_order_ids: orderIds.slice(0, 200) })
+    if (error || !data) return {}
+    const rows = data as { id: string; channel: string | null; payment_method: string | null }[]
+    const out: Record<string, OrderPaymentMethod> = {}
+    for (const row of rows) {
+      if (!row.payment_method) continue
+      out[row.id] = { id: row.id, method: row.payment_method }
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
