@@ -55,10 +55,13 @@ interface TurnstileWindow extends Window {
 export default function TurnstileWidget({
   siteKey,
   nonce = 0,
+  size,
   onToken,
 }: {
   siteKey: string
   nonce?: number
+  /** 'flexible' lets the box widen and grow with a translated label; unset keeps Cloudflare's fixed 300x65 */
+  size?: 'normal' | 'compact' | 'flexible'
   onToken: (token: string | null) => void
 }) {
   const box = useRef<HTMLDivElement | null>(null)
@@ -93,6 +96,7 @@ export default function TurnstileWidget({
         widgetId = ts.render(box.current, {
           sitekey: siteKey,
           language: 'ar',
+          ...(size ? { size } : {}),
           theme: 'light',
           callback: (value: string) => { answered = true; setStuck(false); setReady(true); token.current(value) },
           'expired-callback': () => { setReady(false); token.current(null) },
@@ -122,7 +126,7 @@ export default function TurnstileWidget({
         }
       }
     }
-  }, [siteKey, nonce, attempt])
+  }, [siteKey, nonce, attempt, size])
 
   if (!siteKey) return null
 

@@ -21,7 +21,7 @@ function requireClient() {
  * suggestion: a script would skip it. The function does the grant itself, so the
  * count cannot be bypassed, and it answers with the wait when the account is locked.
  */
-export async function signInBarista(email: string, password: string): Promise<Session> {
+export async function signInBarista(email: string, password: string, captchaToken?: string | null): Promise<Session> {
   const client = requireClient()
   const base = import.meta.env.VITE_SUPABASE_URL as string | undefined
   const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -32,7 +32,7 @@ export async function signInBarista(email: string, password: string): Promise<Se
     response = await fetch(`${base}/functions/v1/sign-in`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: anon },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(captchaToken ? { captcha_token: captchaToken } : {}) }),
     })
   } catch (error) {
     throw new OrderError('تعذر الوصول للسيرفر، جرّب تاني', String(error))
@@ -46,6 +46,11 @@ export async function signInBarista(email: string, password: string): Promise<Se
     attempts_left?: number
   }
 
+  // The auth service refused the captcha, not the password: say so, and never count it as
+  // a wrong password.
+  if (payload.error === 'captcha_failed') {
+    throw new OrderError('التحقق الأمني محتاج يتعمل تاني — علّم على المربع وجرّب من جديد.', 'captcha_failed')
+  }
   if (response.status === 429) {
     const wait = Math.max(1, Number(payload.retry_after ?? 60))
     const said = wait >= 120 ? `${Math.ceil(wait / 60)} دقايق` : wait > 60 ? 'دقيقتين' : `${wait} ثانية`

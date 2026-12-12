@@ -9,8 +9,12 @@ export class OrderError extends Error {
   userMessage: string
   /** Set when the refusal has its own line in the interface, so the page shows
    *  it in the reader's language instead of this Arabic fallback. */
-  code?: 'table-closed' | 'table-required'
-  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed' | 'table-required') {
+  code?: 'table-closed' | 'table-required' | 'captcha_failed' | 'locked'
+  constructor(
+    userMessage: string,
+    technicalMessage?: string,
+    code?: 'table-closed' | 'table-required' | 'captcha_failed' | 'locked',
+  ) {
     super(technicalMessage ?? userMessage)
     this.userMessage = userMessage
     this.code = code

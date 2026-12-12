@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signInBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin, myShops } from '../lib/staff'
 import { OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { shopPath } from '../lib/shopPath'
-import { logSignIn, logSignInFailed, needsSecondStep, verifySecondStep } from '../lib/security'
+import { logSignIn, logSignInFailed, loginCaptchaSiteKey, needsSecondStep, verifySecondStep } from '../lib/security'
+import TurnstileWidget from '../components/TurnstileWidget'
 
 /** /login: one login for every shop. Lands in the shop, or in the list when there are several. */
 export default function LoginPage() {
@@ -18,6 +19,17 @@ export default function LoginPage() {
   const [stage, setStage] = useState<'password' | 'code'>('password')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // The robot check, when the platform has one configured. Its token rides with the
+  // password to the auth service, which is the only place it is enforced.
+  const [siteKey, setSiteKey] = useState('')
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaNonce, setCaptchaNonce] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    void loginCaptchaSiteKey().then((key) => { if (!cancelled) setSiteKey(key) })
+    return () => { cancelled = true }
+  }, [])
 
   /** Where the account belongs, once it is fully signed in. */
   async function land() {
@@ -38,7 +50,7 @@ export default function LoginPage() {
     setError(null)
     setLoading(true)
     try {
-      await signInBarista(email.trim(), password)
+      await signInBarista(email.trim(), password, captchaToken)
       if (await needsSecondStep()) {
         setStage('code')
         setCode('')
@@ -47,6 +59,14 @@ export default function LoginPage() {
       await logSignIn()
       await land()
     } catch (err) {
+      // A refused robot check is not a wrong password: it is not logged as a failed
+      // sign-in, and the page asks for a fresh one instead of blaming his password.
+      if (err instanceof OrderError && err.code === 'captcha_failed') {
+        setError(err.userMessage)
+        setCaptchaToken(null)
+        setCaptchaNonce((n) => n + 1)
+        return
+      }
       void logSignInFailed(email.trim())
       setError(err instanceof OrderError ? err.userMessage : 'تعذر تسجيل الدخول')
     } finally {
@@ -110,6 +130,14 @@ export default function LoginPage() {
               <span className="block text-[12px] text-[#687268] mb-1">كلمة المرور</span>
               <input type="password" required dir="ltr" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-lg border border-[#e5ded1] bg-white px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#2f805e]" />
             </label>
+            {siteKey && (
+              <div className="mb-4">
+                <TurnstileWidget size="flexible" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
+                <p className="mt-1 text-[11px] leading-5 text-[#687268]">
+                  تحقق سريع إنك مش روبوت. لو المربع مش ظاهر، اكتب بياناتك واضغط دخول عادي.
+                </p>
+              </div>
+            )}
           </>
         )}
 

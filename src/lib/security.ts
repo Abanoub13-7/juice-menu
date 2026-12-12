@@ -148,6 +148,24 @@ export function isTwoStepRequired(error: unknown): boolean {
   return typeof message === 'string' && message.includes(TWO_STEP_REQUIRED)
 }
 
+/**
+ * The Turnstile site key for the login page, or '' when the platform has not set one.
+ *
+ * A site key is public by design; the secret stays in the table and is only used by the
+ * auth service. An empty answer means the page shows no check and behaves exactly as
+ * before, which is what keeps a project without captcha keys working.
+ */
+export async function loginCaptchaSiteKey(): Promise<string> {
+  if (!supabase) return ''
+  try {
+    const { data, error } = await supabase.rpc('login_captcha_site_key')
+    if (error) return ''
+    return typeof data === 'string' ? data : ''
+  } catch {
+    return ''
+  }
+}
+
 export interface MfaStatus {
   /** 'aal1' until the second step is done, 'aal2' after. */
   currentLevel: string | null

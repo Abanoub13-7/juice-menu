@@ -66,10 +66,12 @@ Deno.serve(async (req) => {
 
   let email = ''
   let password = ''
+  let captchaToken = ''
   try {
-    const body = (await req.json()) as { email?: string; password?: string }
+    const body = (await req.json()) as { email?: string; password?: string; captcha_token?: string }
     email = String(body.email ?? '').trim().toLowerCase()
     password = String(body.password ?? '')
+    captchaToken = String(body.captcha_token ?? '')
   } catch {
     return json({ error: 'bad_request' }, 400, req)
   }
@@ -90,10 +92,17 @@ Deno.serve(async (req) => {
     return json({ error: 'locked', retry_after: Math.ceil((lockedUntil - now) / 1000) }, 429, req)
   }
 
+  // The token from the page goes on to the auth service in the field it expects. Without
+  // this the console's own login would fail the moment the project turns CAPTCHA on, and
+  // with it the password grant is checked by Cloudflare before it is checked here.
   const grant = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: { apikey: anonKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({
+      email,
+      password,
+      ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {}),
+    }),
   })
   const payload = await grant.json().catch(() => ({}))
 
@@ -107,6 +116,12 @@ Deno.serve(async (req) => {
       user: payload.user,
     }, 200, req)
   }
+
+  // A captcha the auth service refused is not a wrong password: it must not count toward
+  // the lockout, and the page has to draw a fresh check rather than tell him his password
+  // is wrong.
+  const captchaRefused = typeof payload?.error_code === 'string' && payload.error_code.includes('captcha')
+  if (captchaRefused) return json({ error: 'captcha_failed' }, 400, req)
 
   const next = failures + 1
   const wait = delayFor(next)
