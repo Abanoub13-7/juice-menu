@@ -31,11 +31,12 @@ export default function StaffPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [inviteName, setInviteName] = useState('')
+  const [inviteEmail, setInviteEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [newRole, setNewRole] = useState<InviteRole>('barista')
   const [invites, setInvites] = useState<Invite[]>([])
   const [inviteError, setInviteError] = useState(false)
-  const [draft, setDraft] = useState<{ url: string; phone: string; expires: string } | null>(null)
+  const [draft, setDraft] = useState<{ invitationUrl: string; activationUrl: string | null; phone: string; existingAccount: boolean; activationFailed: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   // The team this phone last read, so the page opens on it with no connection.
@@ -108,15 +109,18 @@ export default function StaffPage() {
     try {
       if (!isEgyptianMobile(phone)) throw new Error('invalid_phone')
       const number = normalizeEgyptianMobile(phone)
-      const link = await createStaffInvite(shop.id, inviteName, number, newRole)
-      setDraft({ ...link, phone: number })
+      if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(inviteEmail.trim())) throw new Error('invalid_email')
+      const link = await createStaffInvite(shop.id, inviteName, number, newRole, inviteEmail.trim())
+      setDraft({ invitationUrl: link.invitationUrl, activationUrl: link.activationUrl, phone: number, existingAccount: link.existingAccount, activationFailed: link.activationFailed })
       setInviteName('')
       setPhone('')
+      setInviteEmail('')
       setNotice('الدعوة اتعملت. لسه ما اتبعتتش.')
       await refresh()
     } catch (err) {
       const msg = (err as { message?: string })?.message
-      setError(msg === 'invalid_phone' ? 'اكتب رقم موبايل مصري صحيح' : msg === 'An active invitation exists'
+      setError(msg === 'invalid_phone' ? 'اكتب رقم موبايل مصري صحيح' : msg === 'invalid_email'
+        ? 'اكتب إيميل صحيح للموظف' : msg === 'An active invitation exists'
         ? 'فيه دعوة سارية للرقم ده. الغِ القديمة قبل ما تعمل واحدة جديدة.' : 'مقدرناش نعمل الدعوة. اتأكد من صلاحيتك والاتصال وجرّب تاني.')
     } finally {
       setBusy(false)
@@ -247,21 +251,35 @@ export default function StaffPage() {
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="grid gap-1 text-sm">الاسم<input required minLength={2} maxLength={80} value={inviteName} onChange={e => setInviteName(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
             <label className="grid gap-1 text-sm">رقم الموبايل<input required dir="ltr" type="tel" maxLength={22} value={phone} onChange={e => setPhone(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
+            <label className="grid gap-1 text-sm sm:col-span-3">إيميل الموظف (هو اللي هيدخل بيه)<input required dir="ltr" type="email" autoComplete="off" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
             <label className="grid gap-1 text-sm">الدور<select value={newRole} onChange={e => setNewRole(e.target.value as InviteRole)} className="rounded-lg border border-white/20 bg-transparent p-2"><option value="barista">باريستا</option><option value="admin">مدير</option></select></label>
           </div>
           <button type="submit" disabled={busy || copy.offline} className="rounded-full bg-[#8ee035] px-5 py-2.5 text-sm font-bold text-[#07170f] disabled:opacity-40">{busy ? 'لحظة...' : 'اعمل دعوة'}</button>
         </form>
-        {draft && <section className="mt-3 space-y-2 rounded-xl border border-white/20 p-3 text-sm">
-          <p>ابعت الرابط للرقم ده بس: <bdi>{draft.phone}</bdi>. لو الشخص معندوش حساب، اطلب رابط إعداد الحساب من دعم المنصة أولاً.</p>
-          <textarea dir="ltr" readOnly value={draft.url} aria-label="رابط الدعوة" className="w-full rounded-lg border border-white/20 bg-transparent p-2 text-xs" />
-          <div className="flex flex-wrap gap-3 font-bold">
-            <button type="button" className="underline" onClick={() => void copyInviteText(draft.url, 'الرابط اتنسخ')}>انسخ الرابط</button>
-            <button type="button" className="underline" onClick={() => void copyInviteText(`دعوة للانضمام لفريق ${shop.name_ar}. افتح الرابط من حسابك وما تبعتوش لحد تاني: ${draft.url}`, 'الرسالة اتنسخت. افتح واتساب والصقها.')}>انسخ رسالة واتساب</button>
-            {typeof navigator.share === 'function' && <button type="button" className="underline" onClick={() => {
-              void navigator.share({ text: `دعوة للانضمام لفريق ${shop.name_ar}. افتح الرابط من حسابك وما تبعتوش لحد تاني: ${draft.url}` })
-                .catch(() => undefined)
-            }}>شارك الدعوة</button>}
-            <a className="underline" href={`https://wa.me/20${draft.phone.slice(1)}`} target="_blank" rel="noopener noreferrer">افتح واتساب</a>
+        {draft && <section className="mt-3 space-y-3 rounded-xl border border-white/20 p-3 text-sm">
+          <p>ابعت الرابطين للرقم ده بس: <bdi>{draft.phone}</bdi>.</p>
+          <div className="space-y-1">
+            <p className="font-bold">١. رابط إعداد الحساب (كلمة المرور)</p>
+            {draft.activationUrl ? <>
+              <textarea dir="ltr" readOnly value={draft.activationUrl} aria-label="رابط إعداد الحساب" className="w-full rounded-lg border border-white/20 bg-transparent p-2 text-xs" />
+              <button type="button" className="underline" onClick={() => void copyInviteText(draft.activationUrl!, 'رابط إعداد الحساب اتنسخ')}>انسخ رابط إعداد الحساب</button>
+            </> : draft.existingAccount
+              ? <p className="text-xs text-white/70">الإيميل ده عنده حساب بالفعل، فمش محتاج إعداد حساب. ابعته رابط الدعوة بس.</p>
+              : <p className="text-xs text-[#ffcf8a]">رابط إعداد الحساب ماتجهزش. الدعوة اتعملت، بس محتاج رابط من الدعم قبل ما الموظف يقدر يدخل.</p>}
+          </div>
+          <div className="space-y-1">
+            <p className="font-bold">٢. رابط الدعوة للمحل</p>
+            <textarea dir="ltr" readOnly value={draft.invitationUrl} aria-label="رابط الدعوة" className="w-full rounded-lg border border-white/20 bg-transparent p-2 text-xs" />
+            <div className="flex flex-wrap gap-3 font-bold">
+              <button type="button" className="underline" onClick={() => void copyInviteText(draft.invitationUrl, 'رابط الدعوة اتنسخ')}>انسخ رابط الدعوة</button>
+              <button type="button" className="underline" onClick={() => void copyInviteText([
+                `دعوة للانضمام لفريق ${shop.name_ar}.`,
+                draft.activationUrl ? `١) افتح الرابط ده وحدد كلمة المرور: ${draft.activationUrl}` : null,
+                `٢) بعدها افتح رابط الدعوة من نفس الحساب: ${draft.invitationUrl}`,
+                'الروابط دي ليك لوحدك، ما تبعهاش لحد تاني.',
+              ].filter(Boolean).join('\n'), 'الرسالة اتنسخت. افتح واتساب والصقها.')}>انسخ رسالة واتساب</button>
+              <a className="underline" href={`https://wa.me/20${draft.phone.slice(1)}`} target="_blank" rel="noopener noreferrer">افتح واتساب</a>
+            </div>
           </div>
         </section>}
         <section className="mt-5 space-y-2">
@@ -270,6 +288,7 @@ export default function StaffPage() {
           {!inviteError && invites.length === 0 && <p className="text-sm">مفيش دعوات لسه.</p>}
           {invites.map(row => <article key={row.id} className="rounded-xl border border-white/20 p-3 text-sm">
             <p className="font-bold">{row.name} · {ROLE_AR[row.role]} · <a href={`tel:${row.phone}`} className="underline"><bdi>{row.phone}</bdi></a></p>
+            {row.email && <p dir="ltr" className="text-xs">{row.email}</p>}
             <p>{({ invited: 'في انتظار الموظف', waiting: 'في انتظار تأكيدك', activated: 'اتفعّلت', expired: 'انتهت', revoked: 'اتلغت' })[row.status]}</p>
             {row.claimed_email && <p>إيميل الحساب: <bdi>{row.claimed_email}</bdi></p>}
             <div className="mt-2 flex gap-3">

@@ -1,18 +1,40 @@
 import { supabase } from './supabase'
 
 export type InviteRole = 'barista' | 'admin'
-export type Invite = { id: string; name: string; phone: string; role: InviteRole; expires_at: string; claimed_email: string | null; status: 'activated' | 'revoked' | 'expired' | 'waiting' | 'invited' }
+export type Invite = { id: string; name: string; phone: string; email: string | null; role: InviteRole; expires_at: string; claimed_email: string | null; status: 'activated' | 'revoked' | 'expired' | 'waiting' | 'invited' }
+export type CreatedInvite = {
+  invitationUrl: string
+  activationUrl: string | null
+  expires: string
+  existingAccount: boolean
+  activationFailed: boolean
+}
 function client() {
   if (!supabase) throw new Error('Supabase not configured')
   return supabase
 }
-export async function createStaffInvite(shop: string, name: string, phone: string, role: InviteRole) {
-  const token = crypto.randomUUID()
-  const { data, error } = await client().rpc('create_staff_invitation', { p_shop: shop, p_name: name, p_phone: phone, p_role: role, p_token: token })
-  if (error || !data) throw error ?? new Error('Invitation was not saved')
-  const url = new URL(`/s/${encodeURIComponent(shop)}/staff-invite`, window.location.origin)
-  url.hash = token
-  return { url: url.href, expires: String(data) }
+/**
+ * The invitation and the provider's activation link are both made on the server: the
+ * activation needs the secret key, and it is the only thing that lets a person with no
+ * account set a password. Nothing is emailed; the owner sends both links themselves.
+ */
+export async function createStaffInvite(shop: string, name: string, phone: string, role: InviteRole, email: string): Promise<CreatedInvite> {
+  const { data, error } = await client().functions.invoke('staff-invite', {
+    body: { shop, name, phone, role, email },
+  })
+  if (error || !data) {
+    const context = (error as { context?: Response } | null)?.context
+    const body = await context?.json().catch(() => null)
+    throw new Error(body?.message ?? 'Invitation was not saved')
+  }
+  const payload = data as { invitation_url: string; activation_url: string | null; expires: string; existing_account?: boolean; activation_failed?: boolean }
+  return {
+    invitationUrl: payload.invitation_url,
+    activationUrl: payload.activation_url,
+    expires: payload.expires,
+    existingAccount: Boolean(payload.existing_account),
+    activationFailed: Boolean(payload.activation_failed),
+  }
 }
 export async function listStaffInvites(shop: string): Promise<Invite[]> {
   const { data, error } = await client().rpc('list_staff_invitations', { p_shop: shop })

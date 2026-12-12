@@ -36,3 +36,10 @@ verify_jwt = true
 [functions.place-delivery-order]
 enabled = true
 verify_jwt = false
+
+# The owner staff invitation needs the secret key to mint the provider activation
+# link without sending mail. verify_jwt keeps the platform check on: the function also
+# asks the database, with the caller own token, whether this person owns the shop.
+[functions.staff-invite]
+enabled = true
+verify_jwt = true
