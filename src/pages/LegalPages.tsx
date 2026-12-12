@@ -10,8 +10,8 @@ import { ArrowLeft, Mail, ShieldCheck, Wallet } from 'lucide-react'
  * Everything written here is what the app actually does today, read from the code and from
  * the live subscription page: the prices, the renewal window, the carried days, the grace
  * period before a shop stops, the outside services the browser really calls, and the fact
- * that no card number is ever stored because payment is a wallet transfer with a
- * reference number and a private transfer photo. Nothing is a template promise, and there
+ * that no card number is ever stored: a guest's order is cash, and a shop's subscription
+ * is the only thing paid by transfer, with a reference number and a private photo. Nothing is a template promise, and there
  * is no company name, address or registration number here because the app has none: the
  * operator is the ABN Code brand.
  */
@@ -254,8 +254,8 @@ export function PrivacyPage() {
       </Section>
 
       <Section title="٦. الدفع">
-        <p>مفيش أي بيانات كارت على المنصة، لأن الدفع تحويل على محفظة موبايل. اللي بيتسجل هو رقم العملية وصورة التحويل.</p>
-        <p>صورة التحويل بتتخزن في مساحة خاصة مش متاحة برابط عام، وبيشوفها صاحب المحل وصاحب المنصة بس.</p>
+        <p>مفيش أي بيانات كارت على المنصة، ومفيش أي دفع إلكتروني. طلبات العملاء بتتدفع كاش، إما عند الاستلام أو من المحل، ومفيش أي تحويل بيتم من العميل للتطبيق.</p>
+        <p>اشتراك المحل هو الحاجة الوحيدة اللي بتتدفع بتحويل على محفظة موبايل، واللي بيتسجل فيه رقم العملية وصورة التحويل، وبيشوفهم صاحب المنصة بس.</p>
       </Section>
 
       <Section title="٧. مدة الاحتفاظ">

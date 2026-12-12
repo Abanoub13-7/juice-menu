@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useShop, useShopPath } from '../context/ShopContext'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
-import { suspendedReceipts, suspendedReceiptImage, type SuspendedReceipt } from '../lib/wallet'
+import { suspendedReceipts, suspendedReceiptImage, type SuspendedReceipt } from '../lib/subscriptionReceipts'
 
 export default function SuspendedReceiptsPage() {
   const { id } = useShop()

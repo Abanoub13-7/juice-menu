@@ -620,26 +620,10 @@ export default function AdminDeliveryPage() {
             checked={settings.payment_cash}
             onChange={(value) => patch({ payment_cash: value })}
           />
-          <SwitchRow
-            label="فودافون كاش"
-            hint="بيتحوّل على رقم المحل قبل الخروج."
-            checked={settings.payment_vodafone}
-            onChange={(value) => patch({ payment_vodafone: value })}
-          />
-          {settings.payment_vodafone && (
-            <Field label="رقم فودافون كاش">
-              <input
-                dir="ltr"
-                inputMode="tel"
-                value={settings.vodafone_number}
-                onChange={(event) => patch({ vodafone_number: event.target.value })}
-                placeholder="01012345678"
-                className="h-11 w-full rounded-xl border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 text-[16px] md:text-sm font-bold outline-none focus:border-[#8ee035]"
-              />
-            </Field>
-          )}
-          {!settings.payment_cash && !settings.payment_vodafone && (
-            <p className="text-[12px] font-bold text-[#ffb4b4]">لازم طريقة دفع واحدة على الأقل، وإلا الطلب مش هيتقبل.</p>
+          {/* Cash is the only way a guest pays, so turning it off closes online orders
+              instead of leaving a second method to fall back on. */}
+          {!settings.payment_cash && (
+            <p className="text-[12px] font-bold text-[#ffb4b4]">الكاش هو طريقة الدفع الوحيدة. لو قفلته، الطلبات الأونلاين مش هتتقبل.</p>
           )}
         </Card>
       </main>

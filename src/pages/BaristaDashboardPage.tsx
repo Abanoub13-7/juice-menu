@@ -267,7 +267,7 @@ export default function BaristaDashboardPage() {
       const result = await cancelLiveOrder(order.id, reason)
       setError(null)
       setNotice(result.refund_due
-        ? `الطلب ${order.display_code} اتلغى. لازم ترجّع ${result.refund_amount} ج.م للمحفظة — الإيصال والرقم في صفحة الإيصالات.`
+        ? `الطلب ${order.display_code} اتلغى. لازم ترجّع ${result.refund_amount} ج.م للعميل — الطلب ظاهر في «فلوس مستحقة تترد للعميل» في صفحة طلبات أونلاين.`
         : `الطلب ${order.display_code} اتلغى.`)
       await refresh()
     } catch (err) {

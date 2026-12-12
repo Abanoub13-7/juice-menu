@@ -11,7 +11,6 @@ import MenuPage from './pages/MenuPage'
 // The shop board, the platform dashboard and the account pages are fetched when their
 // address is actually opened, which keeps the visitor's download to the menu alone.
 const SuspendedReceiptsPage = lazy(() => import('./pages/SuspendedReceiptsPage'))
-const WalletPaymentPage = lazy(() => import('./pages/WalletPaymentPage'))
 const OrderPage = lazy(() => import('./pages/OrderPage'))
 const BaristaLoginPage = lazy(() => import('./pages/BaristaLoginPage'))
 const BaristaDashboardPage = lazy(() => import('./pages/BaristaDashboardPage'))
@@ -25,7 +24,6 @@ const ConsoleHubPage = lazy(() => import('./pages/ConsoleHubPage'))
 const AdminDayPage = lazy(() => import('./pages/AdminDayPage'))
 const AdminAllOrdersPage = lazy(() => import('./pages/AdminAllOrdersPage'))
 const AdminNotificationsPage = lazy(() => import('./pages/AdminNotificationsPage'))
-const AdminWalletPage = lazy(() => import('./pages/AdminWalletPage'))
 const StaffActivationPage = lazy(() => import('./pages/StaffActivationPage'))
 const StaffInvitePage = lazy(() => import('./pages/StaffInvitePage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
@@ -66,7 +64,6 @@ export default function App() {
           {/* One shop per address: /s/<slug>/... */}
           <Route path="/s/:slug" element={<ShopLayout />}>
             <Route index element={<MenuPage />} />
-            <Route path="wallet-payment" element={<WalletPaymentPage />} />
             <Route path="order" element={<OrderPage />} />
             <Route path="order/:token" element={<OrderPage />} />
             <Route path="staff-invite" element={<StaffInvitePage />} />
@@ -86,7 +83,6 @@ export default function App() {
             <Route path="admin/day" element={<AdminDayPage />} />
             <Route path="admin/all-orders" element={<AdminAllOrdersPage />} />
             <Route path="admin/notifications" element={<AdminNotificationsPage />} />
-            <Route path="admin/wallet" element={<AdminWalletPage />} />
             <Route path="*" element={<ShopRedirect />} />
           </Route>
 

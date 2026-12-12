@@ -338,7 +338,11 @@ export default function OrderPage() {
               <p className="text-muted"><span className="font-bold">{lang === 'en' ? 'Address: ' : 'العنوان: '}</span>{tracking.customer_address}</p>
               <p className="text-muted"><span className="font-bold">{lang === 'en' ? 'Area: ' : 'المنطقة: '}</span>{tracking.delivery_area}{tracking.delivery_fee ? ' — ' + money(Number(tracking.delivery_fee)) : ''}</p>
               <p className="text-muted"><span className="font-bold">{lang === 'en' ? 'Phone: ' : 'الموبايل: '}</span><span dir="ltr">{tracking.customer_phone}</span></p>
-              <p className="text-muted"><span className="font-bold">{lang === 'en' ? 'Payment: ' : 'الدفع: '}</span>{tracking.payment_method === 'vodafone_cash' ? (lang === 'en' ? 'Vodafone Cash' : 'فودافون كاش') : (lang === 'en' ? 'Cash on delivery' : 'كاش عند الاستلام')}</p>
+              {/* An online order is paid in cash. An older order that was paid another way
+                  says nothing here rather than claiming it was cash. */}
+              {tracking.payment_method !== 'vodafone_cash' && (
+                <p className="text-muted"><span className="font-bold">{lang === 'en' ? 'Payment: ' : 'الدفع: '}</span>{lang === 'en' ? 'Cash on delivery' : 'كاش عند الاستلام'}</p>
+              )}
               {tracking.customer_location && (
                 <a href={mapLink(tracking.customer_location)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] font-bold text-brand-strong">
                   <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {lang === 'en' ? 'Your pin' : 'اللوكيشن اللي بعتّه'}

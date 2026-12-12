@@ -12,8 +12,6 @@ import TurnstileWidget from './TurnstileWidget'
 import { useLanguage } from '../lib/language'
 import { sizeLabelAr } from '../lib/sizes'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
-import { reserveWallet, savedWalletToken, saveWalletToken } from '../lib/wallet'
-import { getActiveShopId } from '../lib/shop'
 import { useOnline } from '../hooks/useOnline'
 
 // The map is the heaviest thing a customer page can carry, and most guests never open
@@ -48,8 +46,6 @@ function summaryOf(order: { display_code: string; total_amount: number; created_
 
 export default function CartDrawer({ onClose, tableSession, delivery, tableMenu }: CartDrawerProps) {
   const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames, sizeLabelsEn } = useCart()
-  const [payment, setPayment] = useState<'cash' | 'wallet'>('cash')
-  const holdToken = useRef<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   // The quick check the platform can switch on for delivery orders. Empty site key
   // means it is off and the form looks and behaves exactly as it did.
@@ -171,9 +167,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   // A shut line says when it opens, the same reading the menu button uses.
   const nextOpening = openNow || !delivery ? null : nextDeliveryOpening(delivery.hours)
   const cashOk = delivery?.payment_cash !== false
-  // Guest transfers stay paused until there is a verified refund process for rejected orders.
-  const walletConfigured = delivery?.payment_vodafone === true
-  const savedWallet = savedWalletToken(getActiveShopId())
   const deliveryOrder = mode === 'delivery' && !collect
   const feePending = deliveryOrder && (location
     ? !shopPoint || !placeConfirmed || !pinBand
@@ -189,27 +182,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           : L('اختار منطقة التوصيل', 'Choose your delivery area')
         : null
 
-  // What the shop offers, before anything about this particular order is known.
-  const walletOffered = cashOk && canCallShop && delivery?.wallet_reservations === true
-  // What this order may use. A wallet transfer is offered only when the order can
-  // actually go through: below the minimum, outside coverage, a missing fee, a shut
-  // line or no connection all mean the platform already knows it would refuse. Offering
-  // a payment method that ends in a refusal is the thing this flow exists to prevent.
-  const orderBlocked =
-    !online ||
-    !isSupabaseConfigured ||
-    outsideRange ||
-    belowMinimum ||
-    Boolean(totalPendingReason) ||
-    feePending ||
-    !cashOk ||
-    (mode === 'delivery' && !(openNow || (when === 'later' && Boolean(chosenSlot)))) ||
-    (mode === 'table' && !tableSession)
-  const walletReady =
-    walletOffered &&
-    !orderBlocked &&
-    (collect || Boolean(location && placeConfirmed && pinBand))
-  const usingWallet = walletReady && payment === 'wallet'
 
   function shareLocation() {
     setLocError(null)
@@ -233,7 +205,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   }
 
   async function handleConfirm() {
-    if (submitLock.current || (payment === 'wallet' && !walletReady)) return
+    if (submitLock.current) return
     setError(null)
 
     if (mode === 'delivery' && collect) {
@@ -261,26 +233,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       if (captchaSiteKey && !captchaToken) return setError(L('التحقق لسه ما خلصش. لو المربع مش ظاهر، دوس «جرّب التحقق تاني» اللي تحت المربع.', 'The check has not finished. If the box is not showing, tap "Try the check again" under it.'))
     }
 
-    if (usingWallet && ((!collect && (!location || !placeConfirmed || !pinBand)) || (captchaSiteKey && !captchaToken))) {
-      return setError(L('أكّد مكانك وخلّص التحقق قبل حجز الدفع', 'Confirm your location and finish the check before booking payment'))
-    }
     submitLock.current = true
     setSubmitting(true)
     try {
-      if (mode === 'delivery' && usingWallet) {
-        const shop = getActiveShopId()
-        const token = holdToken.current ?? (holdToken.current = crypto.randomUUID())
-        // Save the recovery token before the request in case the response is lost.
-        saveWalletToken(shop, token, new Date(Date.now() + 30 * 86400000).toISOString())
-        const reservation = await reserveWallet({ shop, token, lines, name, phone, address, area: areaId,
-          location: collect ? null : location, channel: collect ? 'pickup' : 'delivery',
-          requested: when === 'later' ? chosenSlot : null, captcha: captchaToken })
-        saveWalletToken(shop, token, reservation.recover_by, reservation.code)
-        clearCart()
-        onClose()
-        navigate(`${p('wallet-payment')}#${token}`)
-        return
-      }
       if (mode === 'delivery' && collect) {
         const order = await placePickupOrder({
           lines,
@@ -334,10 +289,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     }
   }
 
-  useEffect(() => {
-    if (payment === 'wallet' && !walletReady) setPayment('cash')
-  }, [payment, walletReady])
-
   const canSubmit =
     !submitting &&
     online &&
@@ -350,7 +301,6 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       ? (openNow || (when === 'later' && Boolean(chosenSlot)))
         && !feePending
         && cashOk
-        && (payment !== 'wallet' || (walletReady && (collect || Boolean(location && placeConfirmed && pinBand))))
       : Boolean(tableSession)) &&
     (!captchaSiteKey || Boolean(captchaToken))
 
@@ -635,30 +585,13 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               </label>
             )}
 
+            {/* One way to pay, so there is nothing to choose: the line says how, and the
+                guest never sees a payment method he could pick wrong. */}
             <div className="flex flex-col gap-1">
               <span className="text-[11px] font-bold text-muted-55">{L('طريقة الدفع', 'Payment')}</span>
-              {cashOk && (
-                <button type="button" aria-pressed={payment === 'cash'} onClick={() => setPayment('cash')}
-                  className="rounded-xl border border-brand bg-brand-94 px-3 py-2 text-[12.5px] font-bold text-brand-strong">
-                  {L('كاش عند الاستلام', 'Cash on receipt')}
-                </button>
-              )}
-              {walletReady && <>
-                <button type="button" aria-pressed={payment === 'wallet'} onClick={() => setPayment('wallet')}
-                  className="rounded-xl border border-line bg-white px-3 py-2 text-[12.5px] font-bold text-brand-strong">
-                  {L('فودافون كاش', 'Vodafone Cash')}
-                </button>
-                {usingWallet && <p className="text-xs text-muted">{L('احجز الطلب الأول. ما تحوّلش قبل ما يظهر المبلغ المؤكد ورقم التحويل.', 'Reserve your order first. Do not transfer before you see the confirmed amount and recipient.')}
-                  {!collect && !pinBand && ` ${L('الدفع بالمحفظة محتاج نقطة مؤكدة جوه النطاق.', 'Wallet payment needs a confirmed pin in the delivery area.')}`}
-                </p>}
-              </>}
-              {walletConfigured && !walletOffered && <p className="text-xs text-muted">
-                {L('فودافون كاش مش متاح للطلبات دلوقتي. ما تحوّلش فلوس.', 'Vodafone Cash is unavailable right now. Do not send a transfer.')}
-                {' '}{canCallShop && <a href={`tel:${shopPhone}`} className="underline">{L('لو حوّلت بالفعل، اتصل بالمحل.', 'Already sent a transfer? Call the shop.')}</a>}
-              </p>}
-              {savedWallet && <button type="button" className="text-start text-sm font-bold text-brand-strong underline" onClick={() => { onClose(); navigate(`${p('wallet-payment')}#${savedWallet}`) }}>
-                {L('افتح حجز فودافون كاش السابق', 'Open the previous wallet reservation')}
-              </button>}
+              <p className="rounded-xl border border-brand bg-brand-94 px-3 py-2 text-[12.5px] font-bold text-brand-strong">
+                {collect ? L('كاش لما تستلم من المحل', 'Cash when you collect from the shop') : L('كاش عند الاستلام', 'Cash on receipt')}
+              </p>
               {!cashOk && (
                 <p role="status" className="rounded-lg bg-gold-300/25 px-3 py-2 text-[12px] font-bold text-ink">
                   {L('المحل مش بياخد طلبات أونلاين دلوقتي.', 'The shop is not taking online orders right now.')}
@@ -832,7 +765,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               disabled={!canSubmit}
               className="min-w-0 flex-1 rounded-xl bg-brand py-3 text-center text-[13.5px] font-bold text-on-brand transition-colors hover:bg-brand-29 active:scale-[0.98] disabled:opacity-40"
             >
-              {submitting ? t('submitting') : usingWallet ? L('احجز الطلب قبل الدفع', 'Reserve before paying') : mode === 'delivery' ? L('أرسل الطلب', 'Send order') : t('submitOrder')}
+              {submitting ? t('submitting') : mode === 'delivery' ? L('أرسل الطلب', 'Send order') : t('submitOrder')}
             </button>
           </div>
         </div>
