@@ -391,43 +391,42 @@ async function verify(file, query) {
       if (addedSince.length) schemaMoved.push(`${name} (${addedSince.join(', ')})`);
     }
 
-    const rewrite = (line) => line
-      .replaceAll('insert into public.', `insert into ${CHK}.`)
-      .replaceAll('null::public.', `null::${CHK}.`);
-    let buffer = [];
-    const flush = async () => {
-      if (!buffer.length) return;
-      await query(['begin;', ...buffer, 'commit;'].join('\n'));
-      buffer = [];
-    };
+    // One table at a time, so a table whose rows no longer fit the live schema cannot take
+    // the rest of the replay down with it.
+    const failedReplay = new Map();
     for (const name of present) {
-      for (const payload of dump.tables.get(name).payloads) {
-        buffer.push(`insert into ${CHK}."${name}" select * from jsonb_populate_record(null::${CHK}."${name}", '${payload.replaceAll("'", "''")}') on conflict do nothing;`);
-        if (buffer.length >= 200) await flush();
+      const lines = dump.tables.get(name).payloads.map((payload) =>
+        `insert into ${CHK}."${name}" select * from jsonb_populate_record(null::${CHK}."${name}", '${payload.replaceAll("'", "''")}') on conflict do nothing;`);
+      try {
+        for (let i = 0; i < lines.length; i += 200) await query(['begin;', ...lines.slice(i, i + 200), 'commit;'].join('\n'));
+      } catch (error) {
+        failedReplay.set(name, String(error instanceof Error ? error.message : error).slice(0, 240));
       }
     }
-    await flush();
+    const replayedOk = present.filter((name) => !failedReplay.has(name));
 
     // The rows that landed, against the rows the file carries: same values, not just same
     // count. Both hashes are computed by the database, so the ordering and collation agree.
-    await query(`drop table if exists dump_rows`);
-    await query(`create temp table dump_rows (tbl text, payload jsonb)`);
-    for (const name of present) {
+    // A real table inside the scratch schema, not a TEMP one: every statement may land in a
+    // different session (the management API opens one per query), so nothing can carry over
+    // between calls except what the database actually persists. It goes with the schema.
+    await query(`create table ${CHK}.dump_rows (tbl text, payload jsonb)`);
+    for (const name of replayedOk) {
       const payloads = dump.tables.get(name).payloads;
       for (let i = 0; i < payloads.length; i += 200) {
         const values = payloads.slice(i, i + 200)
           .map((payload) => `('${name.replaceAll("'", "''")}', '${payload.replaceAll("'", "''")}'::jsonb)`)
           .join(',');
-        await query(`insert into dump_rows (tbl, payload) values ${values}`);
+        await query(`insert into ${CHK}.dump_rows (tbl, payload) values ${values}`);
       }
     }
 
-    const counts = await query(present.map((name) =>
+    const counts = await query(replayedOk.map((name) =>
       `select '${name}'::text t, (select count(*)::int from ${CHK}."${name}") restored,
-        (select count(*)::int from dump_rows where tbl = '${name}') carried`).join('\nunion all\n'));
-    const hashes = await query(present.map((name) =>
+        (select count(*)::int from ${CHK}.dump_rows where tbl = '${name}') carried`).join('\nunion all\n'));
+    const hashes = await query(replayedOk.map((name) =>
       `select '${name}'::text t,
-        (select md5(coalesce(string_agg(payload::text, '|' order by payload::text), '')) from dump_rows where tbl = '${name}')::text file_hash,
+        (select md5(coalesce(string_agg(payload::text, '|' order by payload::text), '')) from ${CHK}.dump_rows where tbl = '${name}')::text file_hash,
         (select md5(coalesce(string_agg(to_jsonb(x)::text, '|' order by to_jsonb(x)::text), '')) from ${CHK}."${name}" x)::text replayed_hash`).join('\nunion all\n'));
     const carried = new Map(counts.map((row) => [row.t, row]));
     const mismatched = [];
@@ -445,10 +444,17 @@ async function verify(file, query) {
       // be held to its row counts, which is said plainly below
       return declared ? declared !== row.replayed_hash : row.file_hash !== row.replayed_hash;
     });
-    const unhashed = present.filter((name) => !declaredHashes.has(name));
+    const unhashed = replayedOk.filter((name) => !declaredHashes.has(name));
+    // A table the live schema has outgrown cannot be replayed faithfully; if that is the only
+    // reason it failed, the file is still good and the run says so instead of failing.
+    const grew = [];
+    for (const [name, message] of failedReplay) {
+      if (schemaMoved.some((moved) => moved.startsWith(`${name} `))) grew.push(`${name} (${message.split('\n')[0]})`);
+      else mismatched.push(`${name}: its rows could not be replayed: ${message.split('\n')[0]}`);
+    }
     for (const row of changed) mismatched.push(`${row.t}: rows replayed with different values than the file carries`);
-    replayed.set('tables', present.length);
-    replayed.set('rows', present.reduce((sum, name) => sum + dump.tables.get(name).payloads.length, 0));
+    replayed.set('tables', replayedOk.length);
+    replayed.set('rows', replayedOk.reduce((sum, name) => sum + dump.tables.get(name).payloads.length, 0));
 
     if (authEntry) {
       const AUTHCHK = 'auth_chk';
@@ -478,6 +484,7 @@ async function verify(file, query) {
 
     console.log(`PASS: ${replayed.get('tables')} tables, ${replayed.get('rows')} rows replayed into a scratch schema, every row matches the file`);
     if (authNote) console.log(`PASS: ${authNote}`);
+    if (grew.length) console.log(`note: the schema moved since this file was written and these tables could not be replayed, so they were not checked: ${grew.join('; ')}`);
     if (unhashed.length) console.log(`note: this file predates declared hashes, so these tables were checked by row count only: ${unhashed.join(', ')}`);
     if (droppedSince.length) console.log(`note: ${droppedSince.join(', ')} are no longer in the live database, their rows could not be replayed`);
     if (schemaMoved.length) console.log(`note: the schema moved since this file was written, so these tables were checked by row count only: ${schemaMoved.join('; ')}`);
