@@ -4,7 +4,7 @@ import { ShopProvider } from './context/ShopContext'
 import ShopLayout from './components/ShopLayout'
 import LegacyRedirect from './components/LegacyRedirect'
 import ShopRedirect from './components/ShopRedirect'
-import LoadingScreen from './components/LoadingScreen'
+import LoadingScreen, { ShopMark } from './components/LoadingScreen'
 import ConsoleThemeSync from './components/ConsoleThemeSync'
 import MenuPage from './pages/MenuPage'
 // A walk-in customer only ever opens the menu, so the menu ships in the main bundle.
@@ -41,9 +41,11 @@ const PrivacyPage = lazy(() => import('./pages/LegalPages').then((module) => ({ 
 const RefundsPage = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.RefundsPage })))
 
 function PageFallback() {
+  // The shop's own mark while a page's code arrives, on the splash's own background, so
+  // the first load does not turn into a line of text on a blank page halfway through.
   return (
-    <div dir="rtl" className="flex min-h-[60vh] items-center justify-center text-sm font-bold text-muted">
-      جارِ التحميل...
+    <div dir="rtl" className="brand-splash__fallback" role="status" aria-label="جارٍ تجهيز المنيو">
+      <ShopMark />
     </div>
   )
 }
