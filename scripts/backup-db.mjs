@@ -55,9 +55,15 @@ const opt = (name, fallback) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback;
 };
 
-class BackupError extends Error {}
-function fail(message) {
-  throw new BackupError(message);
+class BackupError extends Error {
+  constructor(message, code = 1) {
+    super(message);
+    this.code = code;
+  }
+}
+/** 1: the file cannot be read. 2: the file does not hold what it declares. 3: a row would not land. */
+function fail(message, code = 1) {
+  throw new BackupError(message, code);
 }
 
 async function q(text) {
@@ -328,8 +334,10 @@ function parseDump(text) {
  * for one informational line about how far it has moved on since the backup; it is never
  * the thing the replay is compared against.
  *
- * Exit code 0 is a good file, 2 is a file that does not hold what it declares, 1 is a file
- * that could not be read at all.
+ * Exit codes: 0 a good file, 1 a file that could not be read at all, 2 a file that does not
+ * hold what it declares, 3 a file whose rows could not be replayed. The daily job only needs
+ * "0 is good, anything else is a report", but the three failures are told apart because they
+ * are fixed in different places.
  */
 async function verify(file, query) {
   const CHK = 'restore_chk';
@@ -347,13 +355,13 @@ async function verify(file, query) {
   // A file that carries rows for a table its structure section never creates is a broken
   // file, and that is knowable from the file alone.
   const notCreated = [...dump.tables.keys()].filter((name) => !name.includes('.') && !dump.created.has(name));
-  if (notCreated.length) fail('the dump carries rows for tables it does not create: ' + notCreated.join(', '));
+  if (notCreated.length) fail('the dump carries rows for tables it does not create: ' + notCreated.join(', '), 2);
 
   // The file against itself: the rows it carries are the rows it declares.
   const shortDeclared = [...dump.tables.entries()].filter(([, entry]) => entry.payloads.length !== entry.declared);
   if (shortDeclared.length) {
     fail('the dump declares more rows than it carries: ' +
-      shortDeclared.map(([name, e]) => `${name} says ${e.declared}, carries ${e.payloads.length}`).join('; '));
+      shortDeclared.map(([name, e]) => `${name} says ${e.declared}, carries ${e.payloads.length}`).join('; '), 2);
   }
 
   const dataTables = [...dump.tables.keys()].filter((name) => !name.includes('.'));
@@ -369,6 +377,24 @@ async function verify(file, query) {
     set.add(row.column_name);
     liveColumns.set(row.table_name, set);
   }
+  // Columns a row may be written into. A generated column cannot be given a value, and
+  // "select *" from a record that carries one is refused outright, so both sides of every
+  // replay name their columns from this list instead.
+  const writable = new Map();
+  for (const row of await query(`select n.nspname as schema, c.relname as table, a.attname as column
+      from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname in ('public', 'auth') and c.relkind = 'r' and a.attnum > 0
+        and not a.attisdropped and a.attgenerated = ''
+      order by n.nspname, c.relname, a.attnum`)) {
+    const key = `${row.schema}.${row.table}`;
+    const list = writable.get(key) ?? [];
+    list.push(row.column);
+    writable.set(key, list);
+  }
+  const columnList = (key, fallbackAll) => {
+    const list = writable.get(key);
+    return list && list.length ? list.map((column) => `"${column}"`).join(', ') : fallbackAll;
+  };
 
   const replayed = new Map();
   const droppedSince = [];
@@ -395,8 +421,9 @@ async function verify(file, query) {
     // the rest of the replay down with it.
     const failedReplay = new Map();
     for (const name of present) {
+      const cols = columnList(`public.${name}`, '*');
       const lines = dump.tables.get(name).payloads.map((payload) =>
-        `insert into ${CHK}."${name}" select * from jsonb_populate_record(null::${CHK}."${name}", '${payload.replaceAll("'", "''")}') on conflict do nothing;`);
+        `insert into ${CHK}."${name}" (${cols}) select ${cols} from jsonb_populate_record(null::${CHK}."${name}", '${payload.replaceAll("'", "''")}') on conflict do nothing;`);
       try {
         for (let i = 0; i < lines.length; i += 200) await query(['begin;', ...lines.slice(i, i + 200), 'commit;'].join('\n'));
       } catch (error) {
@@ -448,9 +475,10 @@ async function verify(file, query) {
     // A table the live schema has outgrown cannot be replayed faithfully; if that is the only
     // reason it failed, the file is still good and the run says so instead of failing.
     const grew = [];
+    const replayFailures = [];
     for (const [name, message] of failedReplay) {
       if (schemaMoved.some((moved) => moved.startsWith(`${name} `))) grew.push(`${name} (${message.split('\n')[0]})`);
-      else mismatched.push(`${name}: its rows could not be replayed: ${message.split('\n')[0]}`);
+      else replayFailures.push(`${name}: ${message.split('\n')[0]}`);
     }
     for (const row of changed) mismatched.push(`${row.t}: rows replayed with different values than the file carries`);
     replayed.set('tables', replayedOk.length);
@@ -465,20 +493,26 @@ async function verify(file, query) {
         await query(`drop schema if exists ${AUTHCHK} cascade`);
         await query(`create schema ${AUTHCHK}`);
         await query(`create table ${AUTHCHK}.users (like auth.users including all)`);
+        const authCols = columnList('auth.users', '*');
         const lines = authEntry.payloads.map((payload) =>
-          `insert into ${AUTHCHK}.users select * from jsonb_populate_record(null::${AUTHCHK}.users, '${payload.replaceAll("'", "''")}') on conflict (id) do nothing;`);
+          `insert into ${AUTHCHK}.users (${authCols}) select ${authCols} from jsonb_populate_record(null::${AUTHCHK}.users, '${payload.replaceAll("'", "''")}') on conflict (id) do nothing;`);
         for (let i = 0; i < lines.length; i += 100) await query(['begin;', ...lines.slice(i, i + 100), 'commit;'].join('\n'));
         const landed = (await query(`select count(*)::int n from ${AUTHCHK}.users`))[0].n;
-        await query(`drop schema ${AUTHCHK} cascade`);
         if (landed !== authEntry.declared) mismatched.push(`auth.users: file says ${authEntry.declared}, replayed ${landed}`);
         authNote = `auth.users: ${landed} of ${authEntry.declared} logins replayed, ${landed === authEntry.declared ? 'all present' : 'MISSING ROWS'}`;
       }
     }
 
-    if (mismatched.length) {
-      console.log('MISMATCH: the file does not hold what it declares');
-      for (const line of mismatched) console.log('  - ' + line);
-      process.exitCode = 2;
+    if (mismatched.length || replayFailures.length) {
+      if (mismatched.length) {
+        console.log('MISMATCH: the file does not hold what it declares');
+        for (const line of mismatched) console.log('  - ' + line);
+      }
+      if (replayFailures.length) {
+        console.log('REPLAY FAILED: rows in the file would not land in the database');
+        for (const line of replayFailures) console.log('  - ' + line);
+      }
+      process.exitCode = mismatched.length ? 2 : 3;
       return;
     }
 
@@ -502,7 +536,10 @@ async function verify(file, query) {
       }
     }
   } finally {
-    await query(`drop schema if exists ${CHK} cascade`);
+    // Whatever happened - a mismatch, a failed replay, a thrown error - the production
+    // database is left as it was found: no scratch schema, no auth clone.
+    await query(`drop schema if exists ${CHK} cascade`).catch(() => undefined);
+    await query(`drop schema if exists auth_chk cascade`).catch(() => undefined);
   }
 }
 
@@ -544,7 +581,7 @@ async function main() {
   } catch (error) {
     if (!(error instanceof BackupError)) throw error;
     console.error('BACKUP FAILED: ' + error.message);
-    process.exit(1);
+    process.exit(error.code ?? 1);
   }
 }
 
