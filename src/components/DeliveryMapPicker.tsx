@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { DeliveryLocation } from '../lib/delivery'
+import { distanceKm, type DeliveryLocation } from '../lib/delivery'
 import { useLanguage } from '../lib/language'
 import { addSatelliteLayers, GUEST_ICON, MAP_CREDIT, SHOP_ICON } from '../lib/mapTiles'
 
@@ -65,6 +65,10 @@ function shortLabel(displayName: unknown): string {
   return displayName.split(',').slice(0, 2).map((part) => part.trim()).filter(Boolean).join(', ')
 }
 
+function streetKey(text: string): string {
+  return text.split(',')[0].trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/[\u064B-\u065F\u0640]/g, '').replace(/\s+/g, ' ')
+}
+
 function reverseLabel(payload: unknown): string {
   const row = payload as { address?: Record<string, string>; display_name?: string } | null
   const address = row?.address ?? {}
@@ -123,6 +127,7 @@ export default function DeliveryMapPicker({
   onPick,
   onConfirm,
   onUnlock,
+  onReset,
 }: {
   shop: DeliveryLocation
   bands: MapBand[]
@@ -134,6 +139,7 @@ export default function DeliveryMapPicker({
   onPick: (point: DeliveryLocation) => void
   onConfirm: () => void
   onUnlock: () => void
+  onReset: () => void
 }) {
   const { money, lang } = useLanguage()
   const say = (ar: string, en: string) => (lang === 'en' ? en : ar)
@@ -153,12 +159,18 @@ export default function DeliveryMapPicker({
   const bandsRef = useRef(bands)
   bandsRef.current = bands
 
+  const priceForRef = useRef(priceFor)
+  priceForRef.current = priceFor
+  const pointPrice = value ? priceFor(value) : null
+  const inRange = pointPrice !== null
+
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<Found[]>([])
   const [searching, setSearching] = useState(false)
   const [nothingFound, setNothingFound] = useState(false)
   const [remembered, setRemembered] = useState<Remembered[]>([])
   const [confirmClear, setConfirmClear] = useState(false)
+  const shownRecents = remembered.filter((row) => priceFor(row) !== null)
 
   // Points from this device, read once when the map opens.
   useEffect(() => {
@@ -176,6 +188,8 @@ export default function DeliveryMapPicker({
       return
     }
     const controller = new AbortController()
+    setFound([])
+    setNothingFound(false)
     setSearching(true)
     // The box the search is answered from is the ground this shop can actually
     // reach, a little wider: «شارع الملك فيصل» is the street the shop sits on, and it
@@ -185,19 +199,15 @@ export default function DeliveryMapPicker({
     const dLat = spanKm / 111.32
     const dLng = spanKm / (111.32 * Math.max(0.2, Math.cos((shop.lat * Math.PI) / 180)))
     const viewbox = [shop.lng - dLng, shop.lat + dLat, shop.lng + dLng, shop.lat - dLat].join(',')
+    const wantedStreet = streetKey(text)
     const timer = window.setTimeout(async () => {
       try {
         const payload = await nominatim(
           'search',
           {
-            format: 'jsonv2',
             q: text,
-            limit: '5',
-            'accept-language': langRef.current === 'en' ? 'en' : 'ar',
-            countrycodes: 'eg',
+            lang,
             viewbox,
-            bounded: '1',
-            addressdetails: '1',
           },
           controller.signal,
         )
@@ -209,7 +219,11 @@ export default function DeliveryMapPicker({
             lat: Number(row.lat),
             lng: Number(row.lon),
           }))
-          .filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lng))
+          .filter((row) => row.label && Number.isFinite(row.lat) && Number.isFinite(row.lng)
+            && Math.abs(row.lat - shop.lat) <= dLat && Math.abs(row.lng - shop.lng) <= dLng)
+          .map((row) => ({ ...row, distance: distanceKm(shop, row), covered: priceForRef.current(row) !== null, exact: streetKey(row.label) === wantedStreet }))
+          .sort((a, b) => Number(b.covered) - Number(a.covered) || Number(b.exact) - Number(a.exact) || a.distance - b.distance)
+          .slice(0, 5)
         setFound(places)
         setNothingFound(places.length === 0)
       } catch {
@@ -225,13 +239,13 @@ export default function DeliveryMapPicker({
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [query, shop.lat, shop.lng])
+  }, [query, lang, shop.lat, shop.lng])
 
   // A point the guest settles on is kept on this device, named by the street the
   // geocoder knows it by. Nothing is ever named «البيت» unless the map itself says
   // so: the guest never typed a name, so none is invented for them.
   useEffect(() => {
-    if (!value) return
+    if (!value || !locked || !inRange) return
     const point = { lat: value.lat, lng: value.lng }
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
@@ -256,8 +270,8 @@ export default function DeliveryMapPicker({
           label = ''
         }
       }
-      if (controller.signal.aborted) return
-      const rows = readRemembered(rememberKey).filter((row) => !samePlace(row, point))
+      if (controller.signal.aborted || !lockedRef.current || !priceForRef.current(point)) return
+      const rows = readRemembered(rememberKey).filter((row) => !samePlace(row, point) && priceForRef.current(row) !== null)
       const next = [
         { ...point, label: label || (langRef.current === 'en' ? 'A point on the map' : 'نقطة على الخريطة'), ts: Date.now() },
         ...rows,
@@ -269,7 +283,7 @@ export default function DeliveryMapPicker({
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [value?.lat, value?.lng, rememberKey])
+  }, [value?.lat, value?.lng, locked, inRange, rememberKey])
 
   useEffect(() => {
     if (!confirmClear) return
@@ -469,16 +483,26 @@ export default function DeliveryMapPicker({
       <div ref={holder} className="relative z-0 h-[190px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
       {/* Esri's credit, one small line under the map instead of a band over it. */}
       <span className="text-[10px] leading-4 text-muted-55">{MAP_CREDIT}</span>
-      {value && !locked && (
+      {pointPrice && (
+        <p className="rounded-lg bg-brand-94 px-2 py-1.5 text-[11.5px] font-bold text-brand-strong">
+          {pointPrice.km.toFixed(1)} {say('كم', 'km')} · {money(pointPrice.fee)}
+        </p>
+      )}
+      {value && !inRange && (
+        <p role="status" className="rounded-lg bg-clay-500/15 px-2 py-1.5 text-[11.5px] font-bold text-clay-500">
+          {say('النقطة دي بره نطاق التوصيل. حرّك الدبوس أو اختار المنطقة من غير خريطة.', 'This pin is outside the delivery area. Move it or choose an area without the map.')}
+        </p>
+      )}
+      {value && inRange && !locked && (
         <button
           type="button"
-          onClick={onConfirm}
+          onClick={() => { if (value && priceFor(value)) onConfirm() }}
           className="mt-0.5 w-full rounded-lg bg-brand py-2 text-[12.5px] font-bold text-on-brand active:scale-[0.99]"
         >
           {say('تأكيد المكان', 'Confirm this place')}
         </button>
       )}
-      {value && locked && (
+      {value && inRange && locked && (
         <div className="mt-0.5 flex items-center justify-between gap-2 rounded-lg border border-brand-strong/25 bg-brand-94 px-2 py-1.5">
           <span className="text-[11.5px] font-bold text-brand-strong">
             {say('المكان متأكد · الخريطة مقفولة', 'Place confirmed · map locked')}
@@ -492,13 +516,23 @@ export default function DeliveryMapPicker({
           </button>
         </div>
       )}
-      {remembered.length > 0 && (
+      <button type="button" onClick={() => {
+        setQuery('')
+        setFound([])
+        setNothingFound(false)
+        if (value) mapRef.current?.setView([shop.lat, shop.lng], 15)
+        onReset()
+      }} className="self-start rounded-lg border border-line bg-white px-3 py-1.5 text-[11.5px] font-bold text-brand-strong">
+        {say(value ? 'امسح الدبوس واختار المنطقة' : 'اختار المنطقة من غير خريطة', value ? 'Clear the pin and choose an area' : 'Choose an area without the map')}
+      </button>
+      {shownRecents.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 pt-0.5">
           <span className="w-full text-[10px] font-bold text-muted-55">
             {say('نقاط استخدمتها قبل كده على الجهاز ده', 'Points this device used before')}
           </span>
-          {remembered.map((row) => {
+          {shownRecents.map((row) => {
             const price = priceFor(row)
+            if (!price) return null
             return (
               <button
                 key={`${row.lat},${row.lng}`}
@@ -510,9 +544,7 @@ export default function DeliveryMapPicker({
                   {row.label || say('نقطة على الخريطة', 'A point on the map')}
                 </span>
                 <span className="text-[10px] leading-4 text-brand-strong">
-                  {price
-                    ? `${price.km.toFixed(1)} ${say('كم', 'km')} · ${money(price.fee)}`
-                    : say('بره النطاق', 'Out of range')}
+                  {`${price.km.toFixed(1)} ${say('كم', 'km')} · ${money(price.fee)}`}
                 </span>
               </button>
             )

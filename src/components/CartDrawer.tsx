@@ -64,6 +64,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const [phone, setPhone] = useState(savedDraft.current?.phone ?? '')
   const [phoneTouched, setPhoneTouched] = useState(false)
   const [address, setAddress] = useState(savedDraft.current?.address ?? '')
+  const areaSelect = useRef<HTMLSelectElement>(null)
+  const [focusArea, setFocusArea] = useState(false)
   const [areaId, setAreaId] = useState(() => {
     const saved = savedDraft.current?.areaId
     const areas = delivery?.areas ?? []
@@ -81,11 +83,19 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const [collect, setCollect] = useState(false)
   const [when, setWhen] = useState<'asap' | 'later'>('asap')
   const [slot, setSlot] = useState('')
-  // Written on every keystroke, not on submit: leaving the form half done has to keep it.
   useEffect(() => {
-    if (mode !== 'delivery') return
-    writeDeliveryDraft({ name, phone, address, areaId, location })
-  }, [mode, name, phone, address, areaId, location])
+    if (focusArea && !location && !collect && areaSelect.current) {
+      areaSelect.current.focus()
+      setFocusArea(false)
+    }
+  }, [focusArea, location, collect])
+
+  function chooseAreaInstead() {
+    setLocation(null)
+    setPlaceConfirmed(false)
+    setLocError(null)
+    setFocusArea(true)
+  }
 
   const hasSavedDetails = Boolean(name || phone || address || location)
   function clearSavedDetails() {
@@ -125,6 +135,12 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     .sort((a, b) => Number(a.radius_km) - Number(b.radius_km))
     .find((item) => pinKm <= Number(item.radius_km)) ?? null
   const outsideRange = mode === 'delivery' && !collect && pinKm != null && !pinBand
+  // Keep typed details, but never persist a draft pin that has not been confirmed in range.
+  useEffect(() => {
+    if (mode !== 'delivery') return
+    writeDeliveryDraft({ name, phone, address, areaId, location: placeConfirmed && pinBand ? location : null })
+  }, [mode, name, phone, address, areaId, location, placeConfirmed, pinBand])
+
   // A pin is priced from the distance it proves. With no pin nothing proves where
   // the guest is, so the order carries the highest band the shop has: the same rule
   // the database applies, and the shop sets the right band on the confirm call.
@@ -498,8 +514,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                       .find((item) => km <= Number(item.radius_km))
                     return band ? { km, fee: Number(band.fee ?? 0) } : null
                   }}
-                  locked={placeConfirmed}
-                  onConfirm={() => setPlaceConfirmed(true)}
+                  locked={placeConfirmed && Boolean(pinBand)}
+                  onConfirm={() => { if (pinBand) setPlaceConfirmed(true) }}
+                  onReset={chooseAreaInstead}
                   onUnlock={() => setPlaceConfirmed(false)}
                   onPick={(point) => {
                     setLocation(point)
@@ -513,27 +530,11 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                   {L('المحل مش حاطط مكانه، اختار المنطقة تحت', 'The shop has no map point yet. Pick your area below.')}
                 </p>
               )}
-              {location && (outsideRange ? (
-                <p className="rounded-lg bg-clay-500/15 px-2 py-1.5 text-[11.5px] font-bold text-clay-500">
-                  {L('النقطة دي بره نطاق التوصيل، حرّك الدبوس أو كلّم المحل', 'This point is outside the delivery range. Move the pin or call the shop.')}
-                </p>
-              ) : (
-                <div className="flex items-center justify-between gap-2 rounded-lg bg-brand-94 px-2 py-1.5">
-                  <span className="text-[11.5px] font-bold text-brand-strong">
-                    {pinKm != null ? `${pinKm.toFixed(1)} ${L('كم', 'km')} · ${money(fee)}` : L('الأجرة بتتحدد من النقطة', 'The fee comes from the point')}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLocation(null)
-                      setPlaceConfirmed(false)
-                    }}
-                    className="shrink-0 rounded-full border border-brand-strong/30 px-2 py-1 text-[10.5px] font-bold text-brand-strong"
-                  >
-                    {L('إزالة', 'Remove')}
-                  </button>
-                </div>
-              ))}
+              {location && !shopPoint && (
+                <button type="button" onClick={chooseAreaInstead} className="self-start rounded-lg border border-line px-3 py-1.5 text-xs font-bold text-brand-strong">
+                  {L('امسح الدبوس واختار المنطقة', 'Clear the pin and choose an area')}
+                </button>
+              )}
               {locError && <p className="text-[11px] font-bold text-clay-500">{locError}</p>}
             </div>
 
@@ -542,6 +543,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               <label className="flex flex-col gap-1">
                 <span className="text-[11px] font-bold text-muted-55">{L('المنطقة', 'Area')}</span>
                 <select
+                  ref={areaSelect}
                   value={areaId}
                   onChange={(event) => setAreaId(event.target.value)}
                   className="h-11 rounded-xl border border-line bg-white px-2 text-base font-bold text-ink outline-none focus:border-brand"

@@ -139,7 +139,7 @@ export default async function handler(req: any, res: any) {
     const q = one(query.q).trim().slice(0, 160)
     if (q.length < 3) return res.status(400).json({ error: 'query too short' })
     const viewbox = one(query.viewbox)
-    const cacheKey = `search|${lang}|${q}|${viewbox}`
+    const cacheKey = `search-local-v1|${lang}|${q}|${viewbox}`
     const hit = cache.get(cacheKey)
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
       res.setHeader('Cache-Control', 'public, max-age=600')
@@ -149,20 +149,20 @@ export default async function handler(req: any, res: any) {
     // ranks by proximity when a viewbox is given.
     const params = new URLSearchParams({
       q,
-      limit: '5',
+      limit: '12',
       'accept-language': lang,
       countrycodes: 'eg',
       dedupe: '1',
       addressdetails: '1',
     })
     if (viewbox) {
-      // A bias, not a fence. The page sends the box around the shop so nearby streets
-      // rank first, but a guest typing the name of a district ten minutes away still
-      // has to find it: bounding the search to the map hid those entirely.
+      // This autocomplete is for delivery, not a country-wide place search.
       params.set('viewbox', viewbox)
+      params.set('bounded', '1')
+      params.set('importancesort', '0')
     }
     const rows = (await upstream('autocomplete', params)) as any[]
-    const body = (Array.isArray(rows) ? rows : []).slice(0, 5).map((row) => ({
+    const body = (Array.isArray(rows) ? rows : []).slice(0, 12).map((row) => ({
       display_name: String(row?.display_name ?? ''),
       lat: String(row?.lat ?? ''),
       lon: String(row?.lon ?? ''),
