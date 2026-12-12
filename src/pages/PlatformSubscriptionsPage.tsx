@@ -458,29 +458,29 @@ export default function PlatformSubscriptionsPage() {
         >
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[150px] flex-1 flex-col gap-1">
-              <span className="text-[11.5px] font-bold text-white/55">عدد أيام التجربة للمحل الجديد</span>
+              <span className="text-[11.5px] font-bold text-muted-55">عدد أيام التجربة للمحل الجديد</span>
               <input
                 value={trialDays}
                 onChange={(event) => setTrialDays(event.target.value)}
                 inputMode="numeric"
                 dir="ltr"
-                className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-base font-bold text-white outline-none focus:border-[#8ee035]"
+                className="h-11 rounded-xl border border-line bg-white px-3 text-base font-bold text-ink outline-none focus:border-brand"
               />
             </label>
             <button
               type="button"
               onClick={() => void saveTrial()}
               disabled={trialSaving}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#8ee035] px-4 text-[13px] font-extrabold text-[#07170f] disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-[13px] font-extrabold text-on-brand disabled:opacity-50"
             >
               {trialSaving ? 'بيحفظ...' : 'احفظ'}
             </button>
           </div>
-          <p className="mt-2 text-[11.5px] leading-6 text-white/45">
+          <p className="mt-2 text-[11.5px] leading-6 text-muted-45">
             المحل الجديد بيبدأ بالتجربة دي، والمحلات اللي في التجربة دلوقتي بتتحسب لها من النهارده لما تحفظ.
             المحل اللي دفع مش بيتغير، والتجربة اللي خلصت مش بترجع.
           </p>
-          {trialError && <p className="mt-2 text-[12px] font-bold text-[#ffb4b4]">{trialError}</p>}
+          {trialError && <p className="mt-2 text-[12px] font-bold text-clay-500">{trialError}</p>}
         </Section>
 
         {/* The shops, filtered by where they stand. */}
