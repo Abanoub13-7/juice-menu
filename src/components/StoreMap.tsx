@@ -36,6 +36,10 @@ export default function StoreMap({ lat, lng, label, lang }: {
         style: imageryStyle(), attributionControl: false,
         scrollZoom: false, dragRotate: false, maxPitch: 0,
         boxZoom: false, renderWorldCopies: false,
+        // A thumb scrolling the menu must scroll the menu. With cooperative gestures one
+        // finger belongs to the page, two fingers move and zoom the map, and the zoom
+        // buttons stay for anyone who does not know the two-finger trick.
+        cooperativeGestures: true,
         locale: lang === 'ar' ? { 'NavigationControl.ZoomIn': 'تكبير', 'NavigationControl.ZoomOut': 'تصغير' } : undefined,
       })
       setUnavailable(false)
