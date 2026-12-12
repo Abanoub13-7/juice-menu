@@ -296,14 +296,6 @@
   box-shadow: 0 18px 40px rgb(var(--brand) / .16), inset 0 0 0 1px rgb(var(--brand) / .12);
   animation: brand-mark-in 620ms cubic-bezier(.22,.8,.24,1) both;
 }
-.brand-splash__halo {
-  position: absolute;
-  inset: -28%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(var(--brand) / .22) 0%, transparent 70%);
-  animation: brand-halo 2.4s ease-in-out infinite;
-  pointer-events: none;
-}
 .brand-splash__ring {
   position: absolute;
   inset: -1px;
@@ -326,8 +318,8 @@
   display: block;
   width: auto;
   height: auto;
-  max-width: min(84vw, 340px);
-  max-height: 250px;
+  max-width: min(92vw, 380px);
+  max-height: 320px;
   object-fit: contain;
   animation: brand-logo-in 700ms cubic-bezier(.22,.8,.24,1) both;
 }
@@ -353,6 +345,18 @@
   border-radius: 999px;
   background: rgb(var(--brand));
   animation: brand-bead 1.4s ease-in-out infinite;
+}
+/* The logo breathes: a slow, small scale, so the screen reads as alive rather than
+   as a spinner. It sits on its own wrapper so the entrance animation on the image
+   keeps its own transform and the two never fight. */
+.brand-splash__breathe {
+  display: inline-grid;
+  place-items: center;
+  animation: brand-breathe 4.2s ease-in-out infinite;
+}
+@keyframes brand-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
 }
 .brand-splash__title {
   margin: 0 0 14px;
@@ -397,10 +401,6 @@
   40% { opacity: 1; }
   100% { opacity: .35; transform: scale(1.02); }
 }
-@keyframes brand-halo {
-  0%, 100% { opacity: .5; transform: scale(.96); }
-  50% { opacity: 1; transform: scale(1.04); }
-}
 @keyframes brand-bead {
   0%, 100% { transform: scale(.85); opacity: .6; }
   50% { transform: scale(1.1); opacity: 1; }
@@ -411,7 +411,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .brand-splash__mark, .brand-splash__logo, .brand-splash__monogram,
-  .brand-splash__title, .brand-splash__halo, .brand-splash__ring,
+  .brand-splash__title, .brand-splash__breathe, .brand-splash__ring,
   .brand-splash__progress > span, .brand-splash__bead { animation: none; }
 }
 /* The customer's order page: while an order is in flight, the step it is on

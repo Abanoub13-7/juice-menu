@@ -49,11 +49,13 @@ export function ShopMark() {
   const logo = cached?.logo_url || BUILT_IN_LOGO
   return (
     <div className="brand-splash__content" style={vars}>
-      {/* The logo is drawn as it is: nothing behind it, no border, no fill, no box. A shop
-          without one shows the platform's mark on that shop's colour. */}
+      {/* The logo is drawn as it is: nothing behind it, no border, no fill, no glow, no
+          box - the transparency in the file is the background. A shop without one shows
+          the platform's mark on that shop's colour. */}
       <div className="brand-splash__mark brand-splash__mark--bare">
-        <span className="brand-splash__halo" aria-hidden="true" />
-        <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
+        <span className="brand-splash__breathe">
+          <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
+        </span>
       </div>
       {name && <p className="brand-splash__title">{name}</p>}
       <span className="brand-splash__progress" aria-hidden="true"><span /></span>
@@ -110,11 +112,13 @@ export default function LoadingScreen() {
       aria-live="polite"
     >
       <div className="brand-splash__content">
-        {/* The logo is drawn as it is: nothing behind it, no border, no fill, no box. A
-            shop without one shows the platform's mark on that shop's colour. */}
+        {/* The logo is drawn as it is: nothing behind it, no border, no fill, no glow, no
+            box - the transparency in the file is the background. A shop without one shows
+            the platform's mark on that shop's colour. */}
         <div className="brand-splash__mark brand-splash__mark--bare">
-          <span className="brand-splash__halo" aria-hidden="true" />
-          <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
+          <span className="brand-splash__breathe">
+            <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
+          </span>
         </div>
         {name && <p className="brand-splash__title">{name}</p>}
         <span className="brand-splash__progress" aria-hidden="true"><span /></span>
