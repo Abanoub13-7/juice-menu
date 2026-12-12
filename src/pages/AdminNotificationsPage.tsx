@@ -8,7 +8,6 @@ import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { subscribeToOrderFeed } from '../lib/orders'
 import {
   NotificationError,
   listOwnerNotifications,
@@ -179,9 +178,21 @@ export default function AdminNotificationsPage() {
   useEffect(() => {
     if (!allowed) return
     void load()
-    // A new order lands here without a reload, and the list keeps itself current.
-    const unsubscribe = subscribeToOrderFeed(() => { void load() })
-    return unsubscribe
+    // A new order lands here without a reload: the push worker says so the moment it
+    // happens, and a slow poll covers a phone with no push. The board's two-and-a-half
+    // second feed is deliberately not used - this page does not need to be that eager.
+    const refresh = () => { void load().catch(() => undefined) }
+    const listens = typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string } | null
+      if (data?.type === 'order-alert') refresh()
+    }
+    if (listens) navigator.serviceWorker.addEventListener('message', onMessage)
+    const poll = window.setInterval(refresh, 60000)
+    return () => {
+      window.clearInterval(poll)
+      if (listens) navigator.serviceWorker.removeEventListener('message', onMessage)
+    }
   }, [allowed, load])
 
   async function open(item: OwnerNotification) {

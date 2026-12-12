@@ -27,7 +27,9 @@ export type OwnerNotification = {
   /** A console path without the shop prefix, e.g. 'admin/orders'. */
   href: string
   payload: Record<string, unknown>
+  /** The database sends `is_read`; `read` is the shape the page uses. */
   read: boolean
+  is_read?: boolean
 }
 
 export type OwnerNotificationFeed = { items: OwnerNotification[]; unread: number }
@@ -53,7 +55,11 @@ export async function listOwnerNotifications(): Promise<OwnerNotificationFeed> {
   const { data, error } = await client.rpc('owner_notifications', { p_shop_id: getActiveShopId() })
   if (error) throw new NotificationError('تعذر تحميل الإشعارات', error.message)
   const feed = (data ?? { items: [], unread: 0 }) as OwnerNotificationFeed
-  return { items: Array.isArray(feed.items) ? feed.items : [], unread: Number(feed.unread) || 0 }
+  const items = (Array.isArray(feed.items) ? feed.items : []).map((item) => ({
+    ...item,
+    read: Boolean(item.is_read ?? item.read),
+  }))
+  return { items, unread: Number(feed.unread) || 0 }
 }
 
 /** The bell's number. Small and cheap, so the header can ask for it on every page. */

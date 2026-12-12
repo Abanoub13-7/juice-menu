@@ -73,15 +73,19 @@ export default function AdminOrdersReviewPage() {
 
   const load = useCallback(async () => {
     const fresh = await listOrders()
-    // The feed carries no channel, so the delivery details say which orders came from
-    // outside. Newest first, and only the ones still waiting for a decision.
+    // An order from outside the shop is one the customer placed: delivery, or pickup
+    // from the counter. Both wait for the same decision, and both are in this queue.
+    // The details map is preferred because it is the fresher of the two, and the feed's
+    // own channel covers an order whose details have not arrived.
     const allInfo = fresh.length ? await getDeliveryOrderInfo(fresh.map((order) => order.id)) : {}
-    const waiting = fresh.filter((order) => order.status === 'new' && allInfo[order.id]?.channel === 'delivery')
-    const inFlight = fresh.filter((order) => allInfo[order.id]?.channel === 'delivery'
+    const channelOf = (order: OrderWithItems) => allInfo[order.id]?.channel ?? order.channel ?? null
+    const online = (order: OrderWithItems) => channelOf(order) === 'delivery' || channelOf(order) === 'pickup'
+    const waiting = fresh.filter((order) => order.status === 'new' && online(order))
+    const inFlight = fresh.filter((order) => online(order)
       && (order.status === 'preparing' || order.status === 'ready' || order.status === 'on_the_way'))
     setConfirmed(inFlight)
     // What was turned away, newest first, with the reason it was turned away for.
-    setCancelled(fresh.filter((order) => order.status === 'cancelled' && allInfo[order.id]?.channel === 'delivery'))
+    setCancelled(fresh.filter((order) => order.status === 'cancelled' && online(order)))
     setOrders(waiting)
     const kept: Record<string, DeliveryOrderInfo> = {}
     for (const order of waiting) if (allInfo[order.id]) kept[order.id] = allInfo[order.id]
@@ -150,6 +154,26 @@ export default function AdminOrdersReviewPage() {
     void evaluate()
     return () => { cancelled = true }
   }, [shop.id, load])
+
+  // The queue keeps itself current. A customer's order lands while the page is open,
+  // and a page that only read once on mount showed «0 بانتظار» a minute after an order
+  // arrived. The push worker says so the moment it happens; the slow poll covers a
+  // phone with no push.
+  useEffect(() => {
+    if (!allowed) return
+    const refresh = () => { void load().catch(() => undefined) }
+    const listens = typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string } | null
+      if (data?.type === 'order-alert') refresh()
+    }
+    if (listens) navigator.serviceWorker.addEventListener('message', onMessage)
+    const poll = window.setInterval(refresh, 15000)
+    return () => {
+      window.clearInterval(poll)
+      if (listens) navigator.serviceWorker.removeEventListener('message', onMessage)
+    }
+  }, [allowed, load])
 
   // Every good read replaces the copy on the phone, so the next visit with no
   // connection opens on the queue as it last stood.
@@ -334,6 +358,7 @@ export default function AdminOrdersReviewPage() {
           {orders.map((order) => {
             const details = info[order.id] ?? null
             const orderProof = proofs[order.id] ?? null
+            const isDelivery = (details?.channel ?? order.channel) === 'delivery'
             const pin = details?.customer_location
             const when = new Date(order.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
             const wanted = details?.requested_for ? new Date(details.requested_for) : null
@@ -364,21 +389,32 @@ export default function AdminOrdersReviewPage() {
                   )}
                   {details?.customer_address && <p className="text-[12.5px] text-white/70">{details.customer_address}</p>}
                   <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-white/50">
-                    {details?.delivery_area && <span>{details.delivery_area}</span>}
-                    {details?.delivery_fee != null && <span>التوصيل {details.delivery_fee} ج.م</span>}
-                    {wantedText && <span className="text-[#ffcf8a]">مطلوب {wantedText}</span>}
-                    {pin ? (
-                      <a
-                        href={`https://www.google.com/maps?q=${pin.lat},${pin.lng}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-bold text-[#b9ef7a]"
-                      >
-                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                        اللوكيشن
-                      </a>
+                    {/* A pickup order has no address, no fee and no pin: it says so
+                        instead of asking where to deliver it. */}
+                    {isDelivery ? (
+                      <>
+                        {details?.delivery_area && <span>{details.delivery_area}</span>}
+                        {details?.delivery_fee != null && <span>التوصيل {details.delivery_fee} ج.م</span>}
+                        {wantedText && <span className="text-[#ffcf8a]">مطلوب {wantedText}</span>}
+                        {pin ? (
+                          <a
+                            href={`https://www.google.com/maps?q=${pin.lat},${pin.lng}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-[#b9ef7a]"
+                          >
+                            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                            اللوكيشن
+                          </a>
+                        ) : (
+                          <span className="text-[#ffcf8a]">من غير لوكيشن</span>
+                        )}
+                      </>
                     ) : (
-                      <span className="text-[#ffcf8a]">من غير لوكيشن</span>
+                      <>
+                        <span className="font-bold text-[#b9ef7a]">استلام من المحل</span>
+                        {wantedText && <span className="text-[#ffcf8a]">مطلوب {wantedText}</span>}
+                      </>
                     )}
                   </div>
                 </div>

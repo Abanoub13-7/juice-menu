@@ -398,10 +398,11 @@ export async function getDeliveryOrderInfo(orderIds: string[]): Promise<Record<s
   try {
     const { data, error } = await supabase.rpc('list_order_delivery_info', { p_order_ids: orderIds.slice(0, 200) })
     if (error || !data) return {}
+    // Every row is kept, whatever its channel. Dropping the pickup ones here is what
+    // made a pickup order invisible on the review queue: the page asked this map which
+    // orders came from outside the shop, and a pickup order had been removed from it.
     const map: Record<string, DeliveryOrderInfo> = {}
-    for (const row of data as DeliveryOrderInfo[]) {
-      if (row.channel === 'delivery') map[row.id] = row
-    }
+    for (const row of data as DeliveryOrderInfo[]) map[row.id] = row
     return map
   } catch {
     return {}
