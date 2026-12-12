@@ -164,7 +164,9 @@ export default function LoginPage() {
             </label>
             {siteKey && (
               <div className="mb-4">
-                <TurnstileWidget size="flexible" variant="console" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
+                {/* The same thin bar the guest checkout uses, so the check never covers
+                    the sign-in button on a phone. */}
+                <TurnstileWidget size="normal" variant="console" siteKey={siteKey} nonce={captchaNonce} onToken={setCaptchaToken} />
                 <p className="mt-1 text-[11px] leading-5 text-[#687268]">
                   تحقق سريع إنك مش روبوت. لو المربع مش ظاهر، اكتب بياناتك واضغط دخول عادي.
                 </p>
