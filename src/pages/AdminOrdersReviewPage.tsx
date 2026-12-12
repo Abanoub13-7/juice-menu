@@ -12,6 +12,8 @@ import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
 import { listOrders, reviewOrder, OrderError } from '../lib/orders'
 import { getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
+import { getOrderProofs, type OrderProof } from '../lib/orderProof'
+import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { ORDER_STATUS_LABELS_AR } from '../types/order'
@@ -50,6 +52,11 @@ export default function AdminOrdersReviewPage() {
   // and has not landed yet instead of watching the page go empty.
   const [confirmed, setConfirmed] = useState<OrderWithItems[]>([])
   const [info, setInfo] = useState<Record<string, DeliveryOrderInfo>>({})
+  // The picture a wallet payment carries. The cashier confirms the money before the
+  // order reaches the kitchen, so the picture belongs on this card and not only on the
+  // board the order lands on afterwards.
+  const [proofs, setProofs] = useState<Record<string, OrderProof>>({})
+  const [proof, setProof] = useState<ProofToShow | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   // True while the queue on screen is the copy this phone saved, not a live read.
@@ -79,6 +86,8 @@ export default function AdminOrdersReviewPage() {
     const kept: Record<string, DeliveryOrderInfo> = {}
     for (const order of waiting) if (allInfo[order.id]) kept[order.id] = allInfo[order.id]
     setInfo(kept)
+    // A wallet transfer's picture, with a signed link that lasts this visit.
+    setProofs(await getOrderProofs([...waiting, ...inFlight].map((order) => order.id)))
 
     if (!focusParam) setFocus(null)
     else {
@@ -237,6 +246,7 @@ export default function AdminOrdersReviewPage() {
           </Link>
         </div>
         <ConsoleSectionNav current="online" back={false} />
+        <ProofViewer open={proof} onClose={() => setProof(null)} />
 
         {offline && (
           <OfflineBanner
@@ -323,6 +333,7 @@ export default function AdminOrdersReviewPage() {
         <div className="flex flex-col gap-3">
           {orders.map((order) => {
             const details = info[order.id] ?? null
+            const orderProof = proofs[order.id] ?? null
             const pin = details?.customer_location
             const when = new Date(order.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
             const wanted = details?.requested_for ? new Date(details.requested_for) : null
@@ -379,6 +390,26 @@ export default function AdminOrdersReviewPage() {
                     </p>
                   ))}
                 </div>
+
+                {orderProof && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (orderProof.url) setProof({ url: orderProof.url, pdf: false, label: `تحويل ${order.display_code}` })
+                    }}
+                    className="mb-2 flex w-full items-center gap-2 rounded-xl border border-[#8ee035]/40 bg-[#8ee035]/10 p-1.5 text-start"
+                  >
+                    {orderProof.url ? (
+                      <img src={orderProof.url} alt={`صورة تحويل ${order.display_code}`} className="h-16 w-16 shrink-0 rounded-md object-cover" />
+                    ) : (
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-black/30 text-[10px] text-white/60">صورة</span>
+                    )}
+                    <span className="min-w-0">
+                      <span className="block text-[12.5px] font-extrabold text-[#b9ef7a]">فودافون كاش · صورة التحويل</span>
+                      <span className="block text-[11px] leading-4 text-white/60">دوس تشوف الصورة قبل ما تأكد الطلب</span>
+                    </span>
+                  </button>
+                )}
 
                 <div className="mb-3 flex items-center justify-between border-t border-white/10 pt-2">
                   <span className="text-[12px] text-white/50">الإجمالي</span>
