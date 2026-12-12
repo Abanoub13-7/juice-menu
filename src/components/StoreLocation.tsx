@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { ExternalLink, MapPin } from 'lucide-react'
 import { useStoreConfig } from '../context/ShopContext'
 import { useLanguage } from '../lib/language'
+
+/* The map library is fetched with the map, not with the menu: a guest who never scrolls
+   to this card never downloads it. */
+const StoreMap = lazy(() => import('./StoreMap'))
 
 export default function StoreLocation() {
   const storeConfig = useStoreConfig()
   const { t, tf, pick } = useLanguage()
   const shopName = pick(storeConfig.nameEn, storeConfig.nameAr)
-  /* The map is a Google embed: its own scripts, tiles and fonts, and by itself it was
-     the heaviest thing on the menu after the shop's cover. `loading="lazy"` on the
-     iframe did not keep it out of the first load, because the browser starts a lazy
-     frame long before it is on screen. So the frame is not created at all until this
-     card is about to be seen; a guest who never scrolls this far never pays for it,
-     and a guest who does gets the same map a moment later. */
+  /* The map used to be a third-party embed: its own scripts, tiles and fonts, and by
+     itself it was the heaviest thing on the menu after the shop's cover. `loading="lazy"`
+     on the iframe did not keep it out of the first load, because the browser starts a
+     lazy frame long before it is on screen. So the map is not created at all until this
+     card is about to be seen; a guest who never scrolls this far never pays for it, and a
+     guest who does gets the same map a moment later. */
   const boxRef = useRef<HTMLDivElement | null>(null)
   const [showMap, setShowMap] = useState(false)
   useEffect(() => {
@@ -46,17 +50,24 @@ export default function StoreLocation() {
       </div>
       <div ref={boxRef} className="aspect-[4/3] min-h-[220px] w-full bg-brand-92b sm:aspect-[16/9]">
         {showMap && (
-          <iframe
-            title={tf('mapOf', { name: shopName })}
-            src={storeConfig.location.embedUrl}
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-            className="h-full w-full border-0"
-          />
+          <Suspense fallback={null}>
+            <StoreMap
+              lat={storeConfig.location.latitude}
+              lng={storeConfig.location.longitude}
+              label={tf('mapOf', { name: shopName })}
+            />
+          </Suspense>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <p className="text-[11px] text-muted-35">© OpenStreetMap</p>
+        {/* The full credit for every layer on the map, in the card's small print. This is
+            the line that carries the attribution the tile services ask for; the picture
+            itself only carries the imagery provider's name. */}
+        <p className="text-[10px] leading-[1.75] text-muted-35">
+          صور الأقمار <span dir="ltr">© Esri, Maxar, Earthstar Geographics</span>
+          {' · '}أسماء الشوارع <span dir="ltr">© Esri, HERE, Garmin, © OpenStreetMap contributors</span>
+          {' · '}أسماء المناطق <span dir="ltr">© Esri, HERE, Garmin, FAO, NOAA, USGS, © OpenStreetMap contributors</span>
+        </p>
         <a href={storeConfig.location.mapUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-on-accent transition-colors hover:bg-accent-67 sm:w-auto">
           <ExternalLink className="h-4 w-4" aria-hidden="true" /> {t('openLocationInMaps')}
         </a>

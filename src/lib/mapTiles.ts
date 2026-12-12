@@ -19,10 +19,15 @@ const PLACES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/W
 export const MAP_CREDIT =
   'Tiles © Esri — Esri, Maxar, Earthstar Geographics · Street names © Esri, HERE, Garmin, © OpenStreetMap contributors · Area names © Esri, HERE, Garmin, FAO, NOAA, USGS, © OpenStreetMap contributors'
 
-export function addSatelliteLayers(map: L.Map) {
-  L.tileLayer(IMAGERY, { maxZoom: 18, minZoom: 10, zIndex: 1, attribution: MAP_CREDIT }).addTo(map)
-  L.tileLayer(STREETS, { maxZoom: 18, minZoom: 10, zIndex: 2 }).addTo(map)
-  L.tileLayer(PLACES, { maxZoom: 18, minZoom: 10, zIndex: 3 }).addTo(map)
+/** The one line the picture itself carries: the imagery provider and nothing else, in
+ *  small print in a corner. The names on top of it, and the full list every service asks
+ *  for, are credited under the card where there is room to read them. */
+export const MAP_CREDIT_IMAGERY = '© Esri, Maxar, Earthstar Geographics'
+
+export function addSatelliteLayers(map: L.Map, options: L.TileLayerOptions = {}) {
+  L.tileLayer(IMAGERY, { maxZoom: 18, minZoom: 10, zIndex: 1, attribution: MAP_CREDIT, ...options }).addTo(map)
+  L.tileLayer(STREETS, { maxZoom: 18, minZoom: 10, zIndex: 2, ...options }).addTo(map)
+  L.tileLayer(PLACES, { maxZoom: 18, minZoom: 10, zIndex: 3, ...options }).addTo(map)
 }
 
 /** A ring that reads on a photo: a dark halo under a light line. */
