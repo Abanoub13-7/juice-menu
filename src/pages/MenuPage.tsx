@@ -253,7 +253,7 @@ export default function MenuPage() {
   // only a suspension closes the shop, exactly as before.
   const notServing = subscription?.serving === false || subscription?.subscription_status === 'suspended'
   if (notServing) {
-    return <ShopUnavailable nameAr={shop?.name_ar ?? ''} nameEn={shop?.name_en ?? null} phone={shop?.phone ?? null} />
+    return <ShopUnavailable />
   }
 
   if (error) {
