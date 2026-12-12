@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, LayoutDashboard, LogOut, ReceiptText, Settings2, Store } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import DeviceAlertsButton from './DeviceAlertsButton'
@@ -72,6 +72,7 @@ export default function StaffNav({ admin, role }: Props) {
   })()
   const warningTitle = expired ? 'اشتراك المحل منتهي' : 'اشتراك المحل مستحق'
   const p = useShopPath()
+  const navigate = useNavigate()
   const location = useLocation()
   const [platformAdmin, setPlatformAdmin] = useState(false)
   // A platform admin opens every shop as if it were its manager; a shop login sees
@@ -183,7 +184,11 @@ export default function StaffNav({ admin, role }: Props) {
           <ThemeToggle className="h-8 w-8 sm:h-9 sm:w-9" />
           <button
             type="button"
-            onClick={() => void signOutBarista()}
+            onClick={() => {
+              // The local session is already gone when this returns, so the way out is
+              // immediate; the server hears about it in the background.
+              void signOutBarista().then(() => navigate(p('barista/login'), { replace: true }))
+            }}
             aria-label="تسجيل الخروج"
             title="تسجيل الخروج"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3] sm:h-9 sm:w-9"

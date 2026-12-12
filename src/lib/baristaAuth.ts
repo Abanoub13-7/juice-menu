@@ -73,9 +73,24 @@ export async function signInBarista(email: string, password: string): Promise<Se
   return data.session
 }
 
+/**
+ * Signing out is a local act. The session is removed from this browser first, the
+ * copies the console kept go with it, and only then is the server told - and nothing
+ * waits for that answer. It used to `await client.auth.signOut()`, which is a network
+ * call to revoke the token: on a bad connection the button simply hung and the person
+ * was still signed in, which is exactly what he hit.
+ */
 export async function signOutBarista(): Promise<void> {
-  const client = requireClient()
-  await client.auth.signOut()
+  // 1. the session leaves this browser now, even if the SDK is stuck
+  try {
+    const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+    if (url) {
+      const ref = new URL(url).hostname.split('.')[0]
+      window.localStorage.removeItem(`sb-${ref}-auth-token`)
+    }
+  } catch {
+    // a browser that refuses storage still gets the rest of this
+  }
   forgetSessionAnswers()
   forgetBillingAnswer()
   // The board's offline copy is this login's own orders: it goes with the session.
@@ -84,6 +99,14 @@ export async function signOutBarista(): Promise<void> {
   // waiting to be sent: they belong to the login that made them, not to the phone.
   clearAdminSnapshots()
   clearAdminQueue()
+
+  // 2. tell the server afterwards, without holding the way out for it
+  try {
+    const client = supabase
+    if (client) void client.auth.signOut({ scope: 'local' }).catch(() => undefined)
+  } catch {
+    // nothing to do: the session is already gone from this browser
+  }
 }
 
 /** The stored session as the browser has it, even if its token has just expired.
