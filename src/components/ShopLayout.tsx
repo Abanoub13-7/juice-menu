@@ -1,6 +1,6 @@
-import { Outlet } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { CartProvider } from '../context/CartContext'
-import { useShopState } from '../context/ShopContext'
+import { useShopState, useShopSubscription } from '../context/ShopContext'
 import { defaultShopPath } from '../lib/shopPath'
 import { useLanguage } from '../lib/language'
 
@@ -39,10 +39,36 @@ export default function ShopLayout() {
     )
   }
 
-  // key: switching shops remounts the cart, so a cart never crosses shops.
   return (
     <CartProvider key={state.shop.id}>
-      <Outlet />
+      <ConsoleGate slug={state.shop.id} />
     </CartProvider>
+  )
+}
+
+/**
+ * A shop without a plan has no console: the owner gets the renewal page and the way back
+ * in, and nothing else inside the console opens until a plan is recorded. The answer comes
+ * from the same `serving` flag the customer page reads, so there is one place that decides.
+ */
+function ConsoleGate({ slug }: { slug: string }) {
+  const location = useLocation()
+  const subscription = useShopSubscription()
+  const console_ = /\/(admin|barista)(\/|$)/.test(location.pathname)
+  const open = /\/barista\/login$/.test(location.pathname) || /\/admin\/subscription$/.test(location.pathname)
+  const locked = console_ && !open && subscription?.serving === false
+  if (!locked) return <Outlet />
+  const renew = `/s/${slug}/admin/subscription`
+  return (
+    <Centered>
+      <p className="font-display text-xl font-bold">المحل مش شغال من غير باقة</p>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#687268]">
+        اشتراك المحل مش مفعّل، فكل حاجة في لوحة التحكم مقفولة. جدّد الباقة أو اختار باقة، وأول ما الدفعة تتأكد
+        هتفتح تاني.
+      </p>
+      <Link to={renew} className="mt-4 rounded-full bg-[#2f805e] px-4 py-2 text-sm font-bold text-white">
+        جدّد الباقة
+      </Link>
+    </Centered>
   )
 }

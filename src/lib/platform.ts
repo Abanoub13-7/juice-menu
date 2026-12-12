@@ -283,6 +283,19 @@ export function dayMonth(day: string): string {
   return `${Number(date)}/${Number(month)}/${year}`
 }
 
+const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
+
+/**
+ * A date column (YYYY-MM-DD) with the month named: 2027-01-12 reads «12 يناير 2027».
+ * day/month/year is read the American way by anyone who did not grow up with it, and a
+ * monthly plan that ends 12/1/2027 looks like a plan that runs to December.
+ */
+export function dayMonthLong(day: string): string {
+  const [year, month, date] = day.split('-').map(Number)
+  const name = MONTHS_AR[(month || 1) - 1] ?? ''
+  return `${date} ${name} ${year}`.replace(/\s+/g, ' ').trim()
+}
+
 /** Today in Cairo, so the app agrees with the nightly run about what is late. */
 export function cairoToday(): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -348,6 +361,10 @@ export interface ShopSubscriptionSnapshot {
   shop_id: string
   subscription_status: SubscriptionStatus
   is_active: boolean
+  /** Whether the shop has a confirmed plan at all. Absent until the database sends it. */
+  has_plan?: boolean
+  /** The one answer to "may a customer see this shop". Absent until the database sends it. */
+  serving?: boolean
 }
 
 /**

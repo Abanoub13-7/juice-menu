@@ -246,9 +246,13 @@ export default function MenuPage() {
     )
   }
 
-  // A suspended shop shows a message instead of the menu and the order form. The order
-  // itself is refused by the database, so hiding the UI is not what stops it.
-  if (subscription?.subscription_status === 'suspended') {
+  // A shop the database says is not serving shows a message instead of the menu and the
+  // order form: suspended, past due, or with no plan at all. `serving` is the single
+  // answer, and the order itself is refused in the database too, so hiding the UI is not
+  // what stops it. A database that has not been updated yet sends no `serving`, and then
+  // only a suspension closes the shop, exactly as before.
+  const notServing = subscription?.serving === false || subscription?.subscription_status === 'suspended'
+  if (notServing) {
     return <ShopUnavailable nameAr={shop?.name_ar ?? ''} nameEn={shop?.name_en ?? null} phone={shop?.phone ?? null} />
   }
 

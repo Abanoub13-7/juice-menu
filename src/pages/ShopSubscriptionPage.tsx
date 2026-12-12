@@ -10,6 +10,7 @@ import { shopAccess } from '../lib/staff'
 import {
   cancelSubscriptionRequest,
   dayMonth,
+  dayMonthLong,
   planPrice,
   PLAN_ACTION_LABEL,
   requestSubscription,
@@ -63,6 +64,7 @@ export default function ShopSubscriptionPage() {
   const shop = useShop()
   const [ready, setReady] = useState(false)
   const [allowed, setAllowed] = useState(false)
+  const [adminOnly, setAdminOnly] = useState(false)
   const [overview, setOverview] = useState<BillingOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -109,6 +111,11 @@ export default function ShopSubscriptionPage() {
       const access = await shopAccess(shop.id).catch(() => null)
       if (!mounted) return
       setAllowed(Boolean(access?.canManage))
+      // The platform owner opens a shop as if it were its manager, but is not one of its
+      // members, and a proof may only be uploaded into a shop you belong to. So the send
+      // form is not offered here: it would fail at the upload. The request comes from the
+      // shop's own account, and the platform owner is the one who confirms it.
+      setAdminOnly(Boolean(access?.platformAdmin) && !access?.role)
       setReady(true)
       if (access?.canManage) await load()
       else setLoading(false)
@@ -193,17 +200,28 @@ export default function ShopSubscriptionPage() {
       await load()
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : ''
-      setError(
-        /not allowed/i.test(message)
-          ? 'الطلب ده لصاحب المحل أو المدير بس.'
-          : /proof_required|proof_missing|bad_proof_path/.test(message)
-            ? 'صورة التحويل ماوصلتش. ارفعها تاني وابعت الطلب.'
-            : /renewal_not_open/.test(message)
-            ? 'التجديد لسه مقفول. بيفتح قبل ما الباقة تخلص بأيام قليلة.'
-            : /plan_not_found/.test(message)
-              ? 'الباقة دي مش متاحة دلوقتي.'
-            : 'تعذر إرسال الطلب، جرّب تاني.',
-      )
+      // Every unknown failure used to end in one sentence, so a refused upload, a full
+      // bucket and a dead connection all looked the same. Each refusal the server can
+      // send now says what it is; anything still unknown keeps the sentence and carries
+      // the reason under it instead of swallowing it.
+      const known = /not allowed/i.test(message)
+        ? 'الطلب ده لصاحب المحل أو المدير بس.'
+        : /row-level security|unauthorized|not authorized|permission denied/i.test(message)
+          ? 'الحساب اللي داخل بيه مش مسموح له يرفع صورة على المحل ده. الطلب بيتبعت من حساب صاحب المحل أو المدير.'
+          : /bucket not found/i.test(message)
+            ? 'مكان تخزين صور التحويل مش متظبط على السيرفر.'
+            : /invalid_mime_type|mime type/i.test(message)
+              ? 'الملف لازم يكون صورة JPG أو PNG، أو PDF.'
+              : /payload too large|too large|exceeded the maximum/i.test(message)
+                ? 'الملف كبير. خلّيه أقل من 8 ميجا.'
+                : /proof_required|proof_missing|bad_proof_path/.test(message)
+                  ? 'صورة التحويل ماوصلتش. ارفعها تاني وابعت الطلب.'
+                  : /renewal_not_open/.test(message)
+                    ? 'التجديد لسه مقفول. بيفتح قبل ما الباقة تخلص بأيام قليلة.'
+                    : /plan_not_found/.test(message)
+                      ? 'الباقة دي مش متاحة دلوقتي.'
+                      : null
+      setError(known ?? `تعذر إرسال الطلب، جرّب تاني.${message ? ` (${message})` : ''}`)
     } finally {
       setBusy(false)
     }
@@ -383,7 +401,7 @@ export default function ShopSubscriptionPage() {
                 </p>
                 {isCurrent && item.period_start && item.period_end && (
                   <p className="mt-1 text-[11.5px] font-bold text-[#c8f08a]">
-                    من {dayMonth(item.period_start)} لحد {dayMonth(item.period_end)}
+                    من {dayMonthLong(item.period_start)} لحد {dayMonthLong(item.period_end)}
                   </p>
                 )}
 
@@ -421,12 +439,17 @@ export default function ShopSubscriptionPage() {
                         : 'bg-[#8ee035] text-[#07170f]'
                   }`}
                 >
-                  {open ? 'اقفل' : blocked ? 'التجديد لسه مقفول' : actionLabel}
+                  {blocked ? 'التجديد لسه مقفول' : actionLabel}
                 </button>
+                {open && (
+                  <p className="mt-1.5 text-center text-[11px] font-bold text-[#c8f08a]">
+                    الطلب مفتوح تحت — كمّل بيانات التحويل وابعته.
+                  </p>
+                )}
                 {blocked && overview?.renewal_opens_on && (
                   <p className="mt-1.5 text-[11px] leading-relaxed text-[#9fb8a8]">
                     التجديد بيفتح قبل ما الباقة تخلص بـ {count(overview.renewal_window_days)} يوم، يعني من{' '}
-                    {dayMonth(overview.renewal_opens_on)}
+                    {dayMonthLong(overview.renewal_opens_on)}
                   </p>
                 )}
               </section>
@@ -461,7 +484,12 @@ export default function ShopSubscriptionPage() {
                   {copied === channel.account ? 'اتنسخ' : 'نسخ الرقم'}
                 </button>
               </div>
-              {channel.holder && <p className="mt-1 text-[11px] text-[#9fb8a8]">باسم {channel.holder}</p>}
+              {channel.holder && (
+                <p className="mt-1 flex flex-wrap items-baseline gap-1 text-[11px] text-[#9fb8a8]">
+                  <span>باسم</span>
+                  <bdi dir="auto" className="font-bold text-[#cfe3d3]">{channel.holder}</bdi>
+                </p>
+              )}
               {channel.note_ar && <p className="mt-1 text-[11.5px] leading-relaxed text-[#9fb8a8]">{channel.note_ar}</p>}
             </div>
           ))}
@@ -477,7 +505,11 @@ export default function ShopSubscriptionPage() {
             <Link to="/refunds" className="underline decoration-white/20 underline-offset-4">سياسة الاسترجاع</Link>
           </p>
 
-          {chosenPlan ? (
+          {adminOnly ? (
+            <p className="mt-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-[11.5px] leading-relaxed text-[#9fb8a8]">
+              انت داخل كصاحب المنصة، والطلب بيتبعت من حساب صاحب المحل أو المدير. من هنا بتأكّد الدفعة أول ما توصلك.
+            </p>
+          ) : chosenPlan ? (
             <div className="mt-2 rounded-2xl border border-[#8ee035]/30 bg-[#8ee035]/[0.06] px-3 py-3">
               <p className="text-[12px] font-bold text-[#eef6ea]">
                 حوّل {planPrice(chosenPlan.price_egp)} ج.م على الرقم، وبعدها ابعت الطلب
@@ -507,14 +539,16 @@ export default function ShopSubscriptionPage() {
                     className="mt-1 min-h-10 w-full rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-[12.5px] font-bold text-[#eef6ea]"
                   />
                 </label>
-                <div className="block text-[11.5px] font-bold text-[#9fb8a8]">
-                  حوّل المبلغ الأول، وبعدين ارفع صورة تأكيد التحويل من المحفظة. الطلب مش بيتبعت من غيرها.
+                <div className="block min-w-0 text-[11.5px] font-bold text-[#9fb8a8]">
+                  <span className="block leading-relaxed">
+                    حوّل المبلغ الأول، وبعدين ارفع صورة تأكيد التحويل من المحفظة. الطلب مش بيتبعت من غيرها.
+                  </span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,application/pdf"
                     disabled={busy}
                     onChange={(event) => chooseProof(event.target.files?.[0] ?? null)}
-                    className="mt-1 block w-full cursor-pointer rounded-xl border border-white/15 bg-white/[0.04] px-2.5 py-2 text-[11.5px] font-bold text-[#cfe3d3] file:mr-2 file:rounded-full file:border-0 file:bg-[#8ee035] file:px-3 file:py-1.5 file:text-[11.5px] file:font-extrabold file:text-[#07170f]"
+                    className="mt-1 block w-full min-w-0 max-w-full cursor-pointer overflow-hidden rounded-xl border border-white/15 bg-white/[0.04] px-2.5 py-2 text-[11.5px] font-bold text-[#cfe3d3] file:mr-2 file:max-w-[55%] file:truncate file:rounded-full file:border-0 file:bg-[#8ee035] file:px-3 file:py-1.5 file:text-[11.5px] file:font-extrabold file:text-[#07170f]"
                   />
                   {proofFile && (
                     <span className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#8ee035]/40 bg-[#8ee035]/[0.06] p-2">
@@ -549,13 +583,13 @@ export default function ShopSubscriptionPage() {
               </div>
               <p className="mt-2 rounded-xl bg-[#07170f]/40 px-2.5 py-2 text-[11.5px] leading-relaxed text-[#cfe3d3]">
                 {chosenAction === 'renewal'
-                  ? `التجديد بيبدأ من ${chosenPlan.period_start ? dayMonth(chosenPlan.period_start) : ''} لحد ${
-                      chosenPlan.period_end ? dayMonth(chosenPlan.period_end) : ''
+                  ? `التجديد بيبدأ من ${chosenPlan.period_start ? dayMonthLong(chosenPlan.period_start) : ''} لحد ${
+                      chosenPlan.period_end ? dayMonthLong(chosenPlan.period_end) : ''
                     }، من غير ما تتقطع ولا يوم.`
                   : chosenAction === 'new'
-                    ? `الباقة بتبدأ من النهارده لحد ${chosenPlan.period_end ? dayMonth(chosenPlan.period_end) : ''}.`
+                    ? `الباقة بتبدأ من النهارده لحد ${chosenPlan.period_end ? dayMonthLong(chosenPlan.period_end) : ''}.`
                     : `${count(chosenPlan.carried_days ?? 0)} يوم فاضلين من باقتك الحالية هيتضافوا على آخر المدة، فالباقة الجديدة بتوصل لحد ${
-                        chosenPlan.period_end ? dayMonth(chosenPlan.period_end) : ''
+                        chosenPlan.period_end ? dayMonthLong(chosenPlan.period_end) : ''
                       }.`}
               </p>
               <button
