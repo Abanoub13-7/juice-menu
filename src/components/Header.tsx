@@ -32,7 +32,7 @@ export default function Header({
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <img
             src={logo}
-            alt={storeConfig.nameAr}
+            alt={pick(storeConfig.nameEn, storeConfig.nameAr)}
             className="h-10 w-auto max-w-[92px] shrink-0 object-contain object-right sm:h-14 sm:max-w-[152px]"
             fetchPriority="high"
           />

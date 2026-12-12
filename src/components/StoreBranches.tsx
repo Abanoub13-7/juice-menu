@@ -9,7 +9,7 @@ export default function StoreBranches() {
     <section aria-labelledby="branches-heading">
       <div className="mb-4">
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-accent-ink">{t('ourBranches')}</p>
-        <h2 id="branches-heading" className="font-display text-2xl font-bold text-ink">{pick('العنوان والتليفون', 'Address and phone')}</h2>
+        <h2 id="branches-heading" className="font-display text-2xl font-bold text-ink">{pick('Address and phone', 'العنوان والتليفون')}</h2>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {storeConfig.branches.map((branch) => (

@@ -354,7 +354,7 @@ export default function BaristaDashboardPage() {
                 if (closedLane) setClosedOpen(true)
                 document.getElementById(`board-lane-${status}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })
               }}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[12px] font-bold text-[#eef6ea]/80"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[12px] font-bold text-white/80"
             >
               {closedLane ? 'مكتمل' : ORDER_STATUS_LABELS_AR[status]}
               <span className={count > 0 ? 'text-[#c8f08a]' : 'text-[#eef6ea]/40'}>{count}</span>
