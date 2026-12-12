@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bike,
@@ -23,6 +23,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { getDeliveryOrderInfo } from '../lib/delivery'
 import { listOrders, listOrderArchive } from '../lib/orders'
 import { listOpenTables } from '../lib/tables'
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { previewAlertChime } from '../lib/alertSound'
 import InstallApp from '../components/InstallApp'
 
@@ -60,6 +61,10 @@ export default function ConsoleHubPage() {
   const [userId, setUserId] = useState<string | null>(null)
   // The counts this phone last read, so the hub opens on them with no connection.
   const copy = useAdminCopy<HubCopy>('hub', shop.id, userId)
+  // The hub is the first screen the owner opens, so it is the one that most needs to read
+  // again the moment the connection comes back: the read it already does, asked for once
+  // more, with the same not-live line clearing and the same «رجع النت» line as the rest.
+  const refreshRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     let cancelled = false
@@ -116,9 +121,15 @@ export default function ConsoleHubPage() {
         copy.save({ counts: next, role, canManage: true })
       }
     }
+    refreshRef.current = () => { void load() }
     void load()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      refreshRef.current = () => {}
+    }
   }, [allowed, copy.restore, copy.save, role, shop.id])
+
+  useOnlineRefresh(() => refreshRef.current())
 
   if (!isSupabaseConfigured) {
     return <Centered>لوحة التحكم غير متاحة — لم يتم ربط قاعدة البيانات بعد</Centered>

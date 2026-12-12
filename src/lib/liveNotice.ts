@@ -18,8 +18,15 @@ const liveAgainListeners = new Set<Listener>()
 const orderAlertListeners = new Set<Listener>()
 let orderAlertsOnScreen = 0
 
+/** The moment of the last announcement, so a screen that notices the same recovery twice
+ *  (its own read finishing, and the banner leaving the page) still says it once. */
+let announcedAt = 0
+
 /** A screen that was showing its saved copy has just read the live one. */
 export function announceLiveAgain(): void {
+  const now = Date.now()
+  if (now - announcedAt < 1500) return
+  announcedAt = now
   for (const listener of Array.from(liveAgainListeners)) {
     try { listener() } catch { /* one listener must not stop the others */ }
   }

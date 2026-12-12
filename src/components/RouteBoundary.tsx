@@ -88,17 +88,31 @@ function clockOf(value: number): string {
   }
 }
 
-/** The figures the phone kept, as the copy stored them: a count for every list, the value
- *  for every number. No label is invented for a field this screen did not draw. */
+/** The figures the phone kept: a count for every list, the value for every number.
+ *
+ *  Only what a person can read as a figure. The copy also carries the seat this account
+ *  holds («owner», true), which is not something to show an owner about his own shop, so
+ *  text and flags are dropped rather than printed as raw fields. One level down is read
+ *  too, because a screen's numbers usually sit under one name (the hub keeps its four
+ *  counts under `counts`). A screen whose shape has no numbers simply shows none. */
 function figures(data: unknown): { label: string; value: string }[] {
-  if (!data || typeof data !== 'object') return []
   const rows: { label: string; value: string }[] = []
-  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-    if (Array.isArray(value)) rows.push({ label: key, value: `${value.length}` })
-    else if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
-      rows.push({ label: key, value: String(value) })
+  const read = (prefix: string, value: unknown, depth: number) => {
+    if (rows.length >= 8) return
+    if (Array.isArray(value)) { rows.push({ label: prefix, value: `${value.length}` }); return }
+    if (typeof value === 'number' && Number.isFinite(value)) { rows.push({ label: prefix, value: String(value) }); return }
+    if (depth > 0 && value && typeof value === 'object') {
+      for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+        read(prefix ? `${prefix}.${key}` : key, nested, depth - 1)
+        if (rows.length >= 8) return
+      }
     }
-    if (rows.length >= 10) break
+  }
+  if (data && typeof data === 'object') {
+    for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+      read(key, value, 1)
+      if (rows.length >= 8) break
+    }
   }
   return rows
 }
@@ -155,7 +169,7 @@ function SavedCopyScreen({ screen }: { screen: Screen }) {
         </header>
 
         <div className={PANEL}>
-          <p className="text-[13px] leading-6 text-[#eef6ea]/80">
+          <p className="text-[13px] leading-6 text-white/85">
             {saved
               ? `شاشة ${screen.title} نفسها مش محمّلة على التليفون، فمش قادرين نفتحها دلوقتي. الأرقام اللي كانت عليها آخر مرة محفوظة، وآخر قراءة كانت ${clockOf(saved.at)}.`
               : 'شاشة ' + screen.title + ' مش محمّلة على التليفون، ومفيش نسخة محفوظة منها على الجهاز ده لسه.'}
@@ -163,10 +177,10 @@ function SavedCopyScreen({ screen }: { screen: Screen }) {
           {saved && rows.length > 0 && (
             <>
               <p className="mt-3 text-[11px] font-bold text-[#8ee035]">آخر الأرقام المحفوظة</p>
-              <ul className="mt-1.5 divide-y divide-white/5">
+              <ul className="mt-1.5 divide-y divide-white/10">
                 {rows.map((row) => (
                   <li key={row.label} className="flex items-baseline justify-between gap-3 py-1.5">
-                    <span dir="ltr" className="min-w-0 truncate font-mono text-[11px] text-[#eef6ea]/55">{row.label}</span>
+                    <span dir="ltr" className="min-w-0 truncate font-mono text-[11px] text-white/80">{row.label}</span>
                     <span dir="ltr" className="shrink-0 text-[13px] font-extrabold text-white">{row.value}</span>
                   </li>
                 ))}
@@ -174,7 +188,7 @@ function SavedCopyScreen({ screen }: { screen: Screen }) {
             </>
           )}
           {looked && !saved && (
-            <p className="mt-3 text-[12px] leading-6 text-[#eef6ea]/60">
+            <p className="mt-3 text-[12px] leading-6 text-white/80">
               افتح الشاشة دي مرة والشبكة شغالة، وهتلاقيها بعد كده بتفتح من غير نت.
             </p>
           )}
@@ -189,7 +203,7 @@ function SavedCopyScreen({ screen }: { screen: Screen }) {
             تحديث
           </button>
           {isOffline() && (
-            <p className="mt-2 text-[11px] text-[#eef6ea]/45">هيتحدّث لوحده أول ما الشبكة ترجع.</p>
+            <p className="mt-2 text-[11px] text-white/80">هيتحدّث لوحده أول ما الشبكة ترجع.</p>
           )}
         </div>
       </div>

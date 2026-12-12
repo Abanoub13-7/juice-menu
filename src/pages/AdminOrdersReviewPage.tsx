@@ -200,8 +200,11 @@ export default function AdminOrdersReviewPage() {
   // Every good read replaces the copy on the phone, so the next visit with no
   // connection opens on the queue as it last stood.
   useEffect(() => {
-    if (!userId || offline) return
-    if (orders.length === 0 && confirmed.length === 0 && cancelled.length === 0) return
+    if (!userId || offline || !allowed) return
+    // Saved even when the queue is empty, because the copy also carries the seat this
+    // account holds. Without it a phone with no connection could not tell that this
+    // account may review at all, and the owner would meet «للكاشير بس» on his own queue.
+    // Nothing is saved while the seat is refused, so a refusal is never remembered.
     saveAdminSnapshot<ReviewCache>('review', shop.id, userId, {
       role,
       canReview: allowed,

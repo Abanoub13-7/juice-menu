@@ -10,8 +10,9 @@
  *  - it is always labelled where it is shown, with the time it was read, so a saved
  *    copy can never pass for the live one.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearEverything, getSnapshot, putSnapshot } from './offlineStore'
+import { announceLiveAgain } from './liveNotice'
 
 export type AdminSnapshotKind = 'menu' | 'review' | 'overview' | 'day' | 'archive' | 'tables' | 'delivery' | 'staff' | 'hub' | 'platform' | 'platform-shop' | 'platform-billing' | 'platform-subscriptions'
 
@@ -92,17 +93,28 @@ export function useAdminCopy<T>(kind: AdminSnapshotKind, shopId: string, userId:
     void preloadAdminSnapshot(kind, shopId, userId)
   }, [kind, shopId, userId])
 
+  // True between the copy being put on screen and the next good read. That is the exact
+  // stretch the screen is not live, so the moment it ends is the moment to say so - said
+  // from here rather than only from the banner leaving, because a page that swaps its
+  // banner out on a re-render is a different path from one that flips a flag.
+  const showingCopy = useRef(false)
+
   const save = useCallback((data: T) => {
     if (!userId) return
     saveAdminSnapshot(kind, shopId, userId, data)
     setOffline(false)
     setSavedAt(Date.now())
+    if (showingCopy.current) {
+      showingCopy.current = false
+      announceLiveAgain()
+    }
   }, [kind, shopId, userId])
 
   const restore = useCallback((): T | null => {
     if (!userId) return null
     const copy = loadAdminSnapshot<T>(kind, shopId, userId)
     if (!copy) return null
+    showingCopy.current = true
     setOffline(true)
     setSavedAt(copy.at)
     return copy.data
