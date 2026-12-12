@@ -34,9 +34,10 @@ import { MAP_CREDIT } from './mapCredits'
 /** Below this zoom the labels cost more than they say: at 11 a whole city of names. */
 export const LABELS_MIN_ZOOM = 15
 
-/** The label tiles are 512px covering a 256px tile's ground, so they are drawn as 512px
- *  tiles one zoom out: the same detail on screen, a quarter of the tiles to fetch. */
-const LABELS_TILE_SIZE = 512
+/** The label tiles come back 512px for a 256px tile's ground. They are drawn at 256 so the
+ *  browser halves them: names at the size the map draws them, and sharp. Drawing them as
+ *  512px tiles one zoom out fetches a quarter of the tiles but doubles every name. */
+const LABELS_TILE_SIZE = 256
 
 export function addSatelliteLayers(map: L.Map, options: L.TileLayerOptions = {}) {
   const suffix = API_KEY ? `?token=${encodeURIComponent(API_KEY)}` : ''
@@ -55,10 +56,8 @@ export function addSatelliteLayers(map: L.Map, options: L.TileLayerOptions = {})
     // The imagery layer carries the credit for both layers, so the control keeps one line.
     attribution: '',
     ...options,
-    // These two are the template's, not the caller's: a caller that overrides them would
-    // break the tile grid.
+    // The template's, not the caller's: a caller that overrides it would break the grid.
     tileSize: LABELS_TILE_SIZE,
-    zoomOffset: -1,
   })
 
   const showLabels = () => {
