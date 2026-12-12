@@ -19,8 +19,11 @@
 //       dumps older than the retention window, then pushes that too.
 //
 //   node scripts/backup-db.mjs --verify <file.sql.gz>
-//       replay every row into a throwaway schema, compare full-row hashes against the live
-//       tables, drop the schema. Prints MATCH or the tables that differ.
+//       replay every row into a throwaway schema and hold the result to what the file
+//       itself declares: the row counts it states, the values it carries, and the tables
+//       its structure section creates. The live database is never the yardstick, because
+//       a file taken at 03:00 cannot equal a database that has taken orders since. Prints
+//       PASS with the counts, or MISMATCH and the tables that failed.
 //
 // Exit code 0 means everything asked for happened. Anything else is a failure and the
 // caller must report it: a backup that silently skips a day is worse than no backup,
@@ -35,11 +38,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const VAULT = '/home/sandbox/.vault/supabase-access-token-c30c6f/password';
 const REF = process.env.SUPABASE_PROJECT_REF || 'bkzpmislllnjuxlgtbod';
-const TOKEN = process.env.SUPABASE_ACCESS_TOKEN || (fs.existsSync(VAULT) ? fs.readFileSync(VAULT, 'utf8').trim() : '');
-if (!TOKEN) fail('no Supabase access token: set SUPABASE_ACCESS_TOKEN or place one at ' + VAULT);
+function token() {
+  const value = process.env.SUPABASE_ACCESS_TOKEN || (fs.existsSync(VAULT) ? fs.readFileSync(VAULT, 'utf8').trim() : '');
+  if (!value) fail('no Supabase access token: set SUPABASE_ACCESS_TOKEN or place one at ' + VAULT);
+  return value;
+}
 
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes('--' + name);
@@ -48,15 +55,15 @@ const opt = (name, fallback) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback;
 };
 
+class BackupError extends Error {}
 function fail(message) {
-  console.error('BACKUP FAILED: ' + message);
-  process.exit(1);
+  throw new BackupError(message);
 }
 
 async function q(text) {
   const response = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: text }),
   });
   const raw = await response.text();
@@ -248,6 +255,11 @@ async function fullDump() {
   for (const table of tables) {
     counts[table.relname] = (await q(`select count(*)::int as n from public."${table.relname}"`))[0].n;
     lines.push(`-- ${table.relname}: ${counts[table.relname]} rows`);
+    // The hash of the rows as they are written, so a later verify can tell a file that was
+    // damaged from one that is simply older than the database. Same expression the verify
+    // side uses on the replayed rows.
+    const hash = (await q(`select md5(coalesce(string_agg(to_jsonb(x)::text, '|' order by to_jsonb(x)::text), ''))::text as h from public."${table.relname}" x`))[0].h;
+    lines.push(`-- hash ${table.relname} ${hash}`);
     lines.push(...(await tableRows(table.relname)));
   }
   const auth = await authRows();
@@ -263,50 +275,227 @@ async function fullDump() {
 
 // ---------------------------------------------------------------- verify
 
-async function verify(file) {
-  const CHK = 'restore_chk';
-  const full = zlib.gunzipSync(fs.readFileSync(file)).toString('utf8');
-  const marker = full.indexOf('\n-- data\n');
-  if (marker < 0) fail('no data section in ' + file);
-  const lines = full.slice(marker).split('\n');
-  const dataLines = lines.filter((l) => l.startsWith('insert into public.'));
-  const authLines = lines.filter((l) => l.startsWith('insert into auth.'));
-  const names = (await q(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by c.relname`)).map((t) => t.relname);
-  try {
-    await q(`drop schema if exists ${CHK} cascade`);
-    await q(`create schema ${CHK}`);
-    for (const t of names) await q(`create table ${CHK}."${t}" (like public."${t}" including all)`);
-    const rewritten = dataLines.map((l) => l.replaceAll('insert into public.', `insert into ${CHK}.`).replaceAll('null::public.', `null::${CHK}.`));
-    let buf = [], bytes = 0;
-    const flush = async () => { if (!buf.length) return; await q(['begin;', ...buf, 'commit;'].join('\n')); buf = []; bytes = 0; };
-    for (const line of rewritten) { buf.push(line); bytes += line.length; if (bytes > 150000) await flush(); }
-    await flush();
-    const hashes = await q(names.map((t) => `select '${t}'::text t,
-        (select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from public."${t}" x)::text live_hash,
-        (select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from ${CHK}."${t}" x)::text restored_hash`).join('\nunion all\n'));
-    let authNote = '';
-    if (authLines.length) {
-      // prove the login rows are replayable, into a clone rather than the real auth schema
-      const AUTHCHK = 'auth_chk';
-      await q(`drop schema if exists ${AUTHCHK} cascade`);
-      await q(`create schema ${AUTHCHK}`);
-      await q(`create table ${AUTHCHK}.users (like auth.users including all)`);
-      const rewrittenAuth = authLines.map((l) => l.replaceAll('insert into auth.users', `insert into ${AUTHCHK}.users`).replaceAll('null::auth.users', `null::${AUTHCHK}.users`));
-      for (let i = 0; i < rewrittenAuth.length; i += 100) await q(['begin;', ...rewrittenAuth.slice(i, i + 100), 'commit;'].join('\n'));
-      const authCount = (await q(`select count(*)::int n from ${AUTHCHK}.users`))[0].n;
-      const liveAuth = (await q(`select count(*)::int n from auth.users`))[0].n;
-      await q(`drop schema ${AUTHCHK} cascade`);
-      authNote = `auth.users: ${authCount} of ${liveAuth} logins replayed into a clone, ${authCount === liveAuth ? 'all present' : 'MISSING ROWS'}`;
-      if (authCount !== liveAuth) process.exitCode = 2;
+/**
+ * What the file says about itself: the rows it carries, the tables it says it carries
+ * them for, and the columns its own structure section declares for each one.
+ *
+ * Everything the verifier compares comes from here, because a backup can only be held
+ * to its own contents. The live database keeps changing - orders arrive, tables get
+ * added - and a file taken at 03:00 will never equal the database at 19:00.
+ */
+function parseDump(text) {
+  const marker = text.indexOf('\n-- data\n');
+  if (marker < 0) return null;
+  const structure = text.slice(0, marker);
+  const tables = new Map();
+  const hashes = new Map();
+  for (const line of text.slice(marker).split('\n')) {
+    const declaredHash = /^-- hash (\S+) ([0-9a-f]{32})$/.exec(line);
+    if (declaredHash) { hashes.set(declaredHash[1], declaredHash[2]); continue; }
+    const declared = /^-- (.+?): (\d+) rows/.exec(line);
+    if (declared) {
+      const name = declared[1].trim();
+      const entry = tables.get(name) ?? { declared: 0, payloads: [] };
+      entry.declared = Number(declared[2]);
+      tables.set(name, entry);
+      continue;
     }
-    const bad = hashes.filter((h) => h.live_hash !== h.restored_hash);
-    console.log(bad.length === 0
-      ? `MATCH: ${names.length} tables, ${dataLines.length} rows replayed, every row identical to the live table`
-      : 'MISMATCH: ' + JSON.stringify(bad));
-    if (authNote) console.log(authNote);
-    if (bad.length) process.exitCode = 2;
+    const insert = /^insert into ([a-z_]+\."?[^" ]+"?) .*null::[a-z_]+\."?([^",]+)"?, '((?:[^']|'')*)'\) on conflict/.exec(line);
+    if (!insert) continue;
+    const name = insert[1].replaceAll('"', '').replace(/^public\./, '');
+    const entry = tables.get(name) ?? { declared: 0, payloads: [] };
+    entry.payloads.push(insert[3].replaceAll("''", "'"));
+    tables.set(name, entry);
+  }
+  // the columns each table is created with, read from the dump's own structure section
+  const created = new Map();
+  for (const match of structure.matchAll(/create table if not exists public\."([^"]+)" \(\n?/g)) {
+    const from = match.index + match[0].length;
+    const to = structure.indexOf('\n);', from);
+    const block = structure.slice(from, to < 0 ? structure.length : to);
+    const columns = block
+      .split('\n')
+      .map((line) => /^\s{2}"([^"]+)"/.exec(line)?.[1])
+      .filter(Boolean);
+    created.set(match[1], new Set(columns));
+  }
+  return { structure, tables, created, hashes };
+}
+
+/**
+ * Replays the file into a throwaway schema and holds the result to what the file says it
+ * holds. The live database is read for structure (the scratch tables are clones of it) and
+ * for one informational line about how far it has moved on since the backup; it is never
+ * the thing the replay is compared against.
+ *
+ * Exit code 0 is a good file, 2 is a file that does not hold what it declares, 1 is a file
+ * that could not be read at all.
+ */
+async function verify(file, query) {
+  const CHK = 'restore_chk';
+  if (!fs.existsSync(file)) fail('no such backup file: ' + file);
+  let full;
+  try {
+    full = zlib.gunzipSync(fs.readFileSync(file)).toString('utf8');
+  } catch {
+    fail('the file is not a readable gzip: ' + file);
+  }
+  const dump = parseDump(full);
+  if (!dump) fail('no data section in ' + file);
+  if (dump.tables.size === 0) fail('the dump carries no rows at all: ' + file);
+
+  // A file that carries rows for a table its structure section never creates is a broken
+  // file, and that is knowable from the file alone.
+  const notCreated = [...dump.tables.keys()].filter((name) => !name.includes('.') && !dump.created.has(name));
+  if (notCreated.length) fail('the dump carries rows for tables it does not create: ' + notCreated.join(', '));
+
+  // The file against itself: the rows it carries are the rows it declares.
+  const shortDeclared = [...dump.tables.entries()].filter(([, entry]) => entry.payloads.length !== entry.declared);
+  if (shortDeclared.length) {
+    fail('the dump declares more rows than it carries: ' +
+      shortDeclared.map(([name, e]) => `${name} says ${e.declared}, carries ${e.payloads.length}`).join('; '));
+  }
+
+  const dataTables = [...dump.tables.keys()].filter((name) => !name.includes('.'));
+  const authEntry = dump.tables.get('auth.users');
+  const liveTables = new Set(
+    (await query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r'`)).map((row) => row.relname),
+  );
+  const liveColumns = new Map();
+  for (const row of await query(`select table_name, column_name from information_schema.columns
+      where table_schema = 'public' order by table_name, ordinal_position`)) {
+    const set = liveColumns.get(row.table_name) ?? new Set();
+    set.add(row.column_name);
+    liveColumns.set(row.table_name, set);
+  }
+
+  const replayed = new Map();
+  const droppedSince = [];
+  const schemaMoved = [];
+  let authNote = '';
+  try {
+    await query(`drop schema if exists ${CHK} cascade`);
+    await query(`create schema ${CHK}`);
+    const present = dataTables.filter((name) => liveTables.has(name));
+    droppedSince.push(...dataTables.filter((name) => !liveTables.has(name)));
+    for (const name of present) await query(`create table ${CHK}."${name}" (like public."${name}" including all)`);
+
+    // A column added after the file was written would make every row look different while
+    // the file itself is perfectly good: those tables are held to their row counts only.
+    for (const name of present) {
+      const declared = dump.created.get(name);
+      const live = liveColumns.get(name) ?? new Set();
+      if (!declared) continue;
+      const addedSince = [...live].filter((column) => !declared.has(column));
+      if (addedSince.length) schemaMoved.push(`${name} (${addedSince.join(', ')})`);
+    }
+
+    const rewrite = (line) => line
+      .replaceAll('insert into public.', `insert into ${CHK}.`)
+      .replaceAll('null::public.', `null::${CHK}.`);
+    let buffer = [];
+    const flush = async () => {
+      if (!buffer.length) return;
+      await query(['begin;', ...buffer, 'commit;'].join('\n'));
+      buffer = [];
+    };
+    for (const name of present) {
+      for (const payload of dump.tables.get(name).payloads) {
+        buffer.push(`insert into ${CHK}."${name}" select * from jsonb_populate_record(null::${CHK}."${name}", '${payload.replaceAll("'", "''")}') on conflict do nothing;`);
+        if (buffer.length >= 200) await flush();
+      }
+    }
+    await flush();
+
+    // The rows that landed, against the rows the file carries: same values, not just same
+    // count. Both hashes are computed by the database, so the ordering and collation agree.
+    await query(`drop table if exists dump_rows`);
+    await query(`create temp table dump_rows (tbl text, payload jsonb)`);
+    for (const name of present) {
+      const payloads = dump.tables.get(name).payloads;
+      for (let i = 0; i < payloads.length; i += 200) {
+        const values = payloads.slice(i, i + 200)
+          .map((payload) => `('${name.replaceAll("'", "''")}', '${payload.replaceAll("'", "''")}'::jsonb)`)
+          .join(',');
+        await query(`insert into dump_rows (tbl, payload) values ${values}`);
+      }
+    }
+
+    const counts = await query(present.map((name) =>
+      `select '${name}'::text t, (select count(*)::int from ${CHK}."${name}") restored,
+        (select count(*)::int from dump_rows where tbl = '${name}') carried`).join('\nunion all\n'));
+    const hashes = await query(present.map((name) =>
+      `select '${name}'::text t,
+        (select md5(coalesce(string_agg(payload::text, '|' order by payload::text), '')) from dump_rows where tbl = '${name}')::text file_hash,
+        (select md5(coalesce(string_agg(to_jsonb(x)::text, '|' order by to_jsonb(x)::text), '')) from ${CHK}."${name}" x)::text replayed_hash`).join('\nunion all\n'));
+    const carried = new Map(counts.map((row) => [row.t, row]));
+    const mismatched = [];
+    for (const row of counts) {
+      const declared = dump.tables.get(row.t).declared;
+      if (row.restored !== declared || row.carried !== declared) {
+        mismatched.push(`${row.t}: file says ${declared}, carries ${row.carried}, replayed ${row.restored}`);
+      }
+    }
+    const declaredHashes = dump.hashes;
+    const changed = hashes.filter((row) => {
+      if (schemaMoved.some((moved) => moved.startsWith(`${row.t} `))) return false;
+      const declared = declaredHashes.get(row.t);
+      // a file that declares its own hash is held to it; an older file without one can only
+      // be held to its row counts, which is said plainly below
+      return declared ? declared !== row.replayed_hash : row.file_hash !== row.replayed_hash;
+    });
+    const unhashed = present.filter((name) => !declaredHashes.has(name));
+    for (const row of changed) mismatched.push(`${row.t}: rows replayed with different values than the file carries`);
+    replayed.set('tables', present.length);
+    replayed.set('rows', present.reduce((sum, name) => sum + dump.tables.get(name).payloads.length, 0));
+
+    if (authEntry) {
+      const AUTHCHK = 'auth_chk';
+      const authExists = (await query(`select 1 from information_schema.tables where table_schema = 'auth' and table_name = 'users'`)).length > 0;
+      if (!authExists) {
+        authNote = `auth.users: ${authEntry.declared} logins in the file, not replayed (this database has no auth schema)`;
+      } else {
+        await query(`drop schema if exists ${AUTHCHK} cascade`);
+        await query(`create schema ${AUTHCHK}`);
+        await query(`create table ${AUTHCHK}.users (like auth.users including all)`);
+        const lines = authEntry.payloads.map((payload) =>
+          `insert into ${AUTHCHK}.users select * from jsonb_populate_record(null::${AUTHCHK}.users, '${payload.replaceAll("'", "''")}') on conflict (id) do nothing;`);
+        for (let i = 0; i < lines.length; i += 100) await query(['begin;', ...lines.slice(i, i + 100), 'commit;'].join('\n'));
+        const landed = (await query(`select count(*)::int n from ${AUTHCHK}.users`))[0].n;
+        await query(`drop schema ${AUTHCHK} cascade`);
+        if (landed !== authEntry.declared) mismatched.push(`auth.users: file says ${authEntry.declared}, replayed ${landed}`);
+        authNote = `auth.users: ${landed} of ${authEntry.declared} logins replayed, ${landed === authEntry.declared ? 'all present' : 'MISSING ROWS'}`;
+      }
+    }
+
+    if (mismatched.length) {
+      console.log('MISMATCH: the file does not hold what it declares');
+      for (const line of mismatched) console.log('  - ' + line);
+      process.exitCode = 2;
+      return;
+    }
+
+    console.log(`PASS: ${replayed.get('tables')} tables, ${replayed.get('rows')} rows replayed into a scratch schema, every row matches the file`);
+    if (authNote) console.log(`PASS: ${authNote}`);
+    if (unhashed.length) console.log(`note: this file predates declared hashes, so these tables were checked by row count only: ${unhashed.join(', ')}`);
+    if (droppedSince.length) console.log(`note: ${droppedSince.join(', ')} are no longer in the live database, their rows could not be replayed`);
+    if (schemaMoved.length) console.log(`note: the schema moved since this file was written, so these tables were checked by row count only: ${schemaMoved.join('; ')}`);
+    const since = [];
+    for (const [name, entry] of dump.tables) {
+      if (name.includes('.') || !liveTables.has(name) || schemaMoved.some((m) => m.startsWith(`${name} `))) continue;
+      since.push({ name, declared: entry.declared });
+    }
+    if (since.length) {
+      const live = await query(since.map((t) =>
+        `select '${t.name}'::text t, (select count(*)::int from public."${t.name}") n`).join('\nunion all\n'));
+      const grown = live.filter((row) => row.n > (since.find((t) => t.name === row.t)?.declared ?? 0));
+      if (grown.length) {
+        console.log(`note: the live database has moved on since this file (${grown.map((g) => `${g.t} +${g.n - (since.find((t) => t.name === g.t)?.declared ?? 0)}`).join(', ')}), which is expected for an older backup`);
+      }
+    }
   } finally {
-    await q(`drop schema if exists ${CHK} cascade`);
+    await query(`drop schema if exists ${CHK} cascade`);
   }
 }
 
@@ -342,30 +531,47 @@ function pushBackups(dir, retention) {
 
 // ---------------------------------------------------------------- main
 
-const verifyFile = opt('verify');
-if (verifyFile) {
-  await verify(verifyFile);
-  process.exit(process.exitCode || 0);
+async function main() {
+  try {
+    await run();
+  } catch (error) {
+    if (!(error instanceof BackupError)) throw error;
+    console.error('BACKUP FAILED: ' + error.message);
+    process.exit(1);
+  }
 }
 
-if (flag('schema-only')) {
-  const schemaText = await structure();
-  const target = path.join(process.cwd(), 'supabase', 'schema.sql');
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, schemaText + '\n');
-  console.log(`wrote ${target}, ${schemaText.split('\n').length} lines`);
-  process.exit(0);
+async function run() {
+  const verifyFile = opt('verify');
+  if (verifyFile) {
+    await verify(verifyFile, q);
+    process.exit(process.exitCode || 0);
+  }
+
+  if (flag('schema-only')) {
+    const schemaText = await structure();
+    const target = path.join(process.cwd(), 'supabase', 'schema.sql');
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, schemaText + '\n');
+    console.log(`wrote ${target}, ${schemaText.split('\n').length} lines`);
+    process.exit(0);
+  }
+
+  const out = opt('out', process.env.BACKUP_DIR || '/tmp/backups');
+  const retention = Number(opt('retention', '14'));
+  fs.mkdirSync(out, { recursive: true });
+  const dump = await fullDump();
+  const file = path.join(out, `juice-menu-${dump.today}.sql.gz`);
+  fs.writeFileSync(file, zlib.gzipSync(Buffer.from(dump.text, 'utf8'), { level: 9 }));
+  const size = fs.statSync(file).size;
+  console.log(`wrote ${file} (${size} bytes compressed, ${dump.text.length} bytes raw)`);
+  console.log('rows: ' + JSON.stringify(dump.counts));
+  console.log(`auth.users: ${dump.authUsers}`);
+  fs.writeFileSync(path.join(out, 'last-run.json'), JSON.stringify({ at: new Date().toISOString(), file, size, rows: dump.counts, authUsers: dump.authUsers }, null, 1));
+  if (flag('push')) pushBackups(out, retention);
 }
 
-const out = opt('out', process.env.BACKUP_DIR || '/tmp/backups');
-const retention = Number(opt('retention', '14'));
-fs.mkdirSync(out, { recursive: true });
-const dump = await fullDump();
-const file = path.join(out, `juice-menu-${dump.today}.sql.gz`);
-fs.writeFileSync(file, zlib.gzipSync(Buffer.from(dump.text, 'utf8'), { level: 9 }));
-const size = fs.statSync(file).size;
-console.log(`wrote ${file} (${size} bytes compressed, ${dump.text.length} bytes raw)`);
-console.log('rows: ' + JSON.stringify(dump.counts));
-console.log(`auth.users: ${dump.authUsers}`);
-fs.writeFileSync(path.join(out, 'last-run.json'), JSON.stringify({ at: new Date().toISOString(), file, size, rows: dump.counts, authUsers: dump.authUsers }, null, 1));
-if (flag('push')) pushBackups(out, retention);
+// Run only when executed, so the verifier can be imported and tested on its own.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+
+export { verify, parseDump };
