@@ -109,6 +109,9 @@ export const STRINGS = {
   backToMenu: { ar: 'العودة للمنيو', en: 'Back to the menu' },
   tryAgain: { ar: 'المحاولة مرة أخرى', en: 'Try again' },
   loadingOrder: { ar: 'جارِ تحميل الطلب...', en: 'Loading your order...' },
+  // The order is written and its code and total are on screen; only the item list is
+  // still on its way back from the database.
+  orderDetailsArriving: { ar: 'بنجيب تفاصيل الطلب...', en: 'Fetching your order details...' },
   orderLinkInvalid: { ar: 'رابط الطلب غير صالح', en: 'This order link is not valid' },
   orderNotFound: { ar: 'لم يتم العثور على هذا الطلب، أو انتهت مدة متابعة الطلب (24 ساعة)', en: 'We could not find this order, or its 24-hour tracking window has ended' },
   orderLoadFailed: { ar: 'تعذر تحميل الطلب', en: 'We could not load your order' },

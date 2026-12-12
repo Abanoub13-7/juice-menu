@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { signInBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin, myShops } from '../lib/staff'
+import { myStaffInvitations } from '../lib/staffInvites'
 import { OrderError } from '../lib/orders'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { shopPath } from '../lib/shopPath'
@@ -63,7 +64,16 @@ export default function LoginPage() {
     const shops = await myShops().catch(() => [])
     if (shops.length === 1) navigate(shopPath(shops[0].shop_id, 'barista'), { replace: true })
     else if (shops.length === 0) {
-      setError('الحساب ده مش تابع لأي محل لسه. كلّم صاحب المنصة يضيفك.')
+      // An invitation waiting for this account is the way on. It is bound to the
+      // account's own confirmed email, so it can be found again without the WhatsApp
+      // link, and opening it is what asks the shop owner to approve him.
+      const pending = await myStaffInvitations().catch(() => [])
+      const waiting = pending.find((row) => row.status !== 'activated')
+      if (waiting) {
+        navigate(shopPath(waiting.shop_id, 'staff-invite'), { replace: true })
+        return
+      }
+      setError('الحساب ده مش تابع لأي محل لسه. لو صاحب المحل بعتلك دعوة، افتح لينك الدعوة اللي وصلك منه وسجّل بيه. الموافقة على حسابك عند صاحب المحل.')
     } else navigate('/shops', { replace: true })
   }
 

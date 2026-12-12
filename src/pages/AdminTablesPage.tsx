@@ -218,7 +218,10 @@ export default function AdminTablesPage() {
     }
   }
 
-  if (checking) return <div className="min-h-screen bg-[#07170f]"><StaffNav /><p className="px-4 py-10 text-center text-sm font-bold text-white/60">جارٍ التحقق…</p></div>
+  // Nothing of the console is drawn before the role is known: the sidebar used to appear
+  // for a moment and then be replaced by the refusal, which told a barista he had seen a
+  // screen he is not allowed to see.
+  if (checking) return <div dir="rtl" className="min-h-screen bg-[#07170f]"><p className="px-4 py-10 text-center text-sm font-bold text-white/60">جارٍ التحقق…</p></div>
 
   const manager = canManage
 
@@ -241,7 +244,9 @@ export default function AdminTablesPage() {
           />
         )}
         <PageHeader title="الطاولات" subtitle="كل طاولة ليها كود. العميل يمسحه، يطلب، والطلب يوصلك برقم الطاولة." />
-        <ConsoleSectionNav current="tables" />
+        {/* The strip lists the manager sections. A barista who opens this address is
+            shown the refusal and his own way back, not a row of doors that all refuse him. */}
+        {manager && <ConsoleSectionNav current="tables" />}
 
         {!manager && (
           <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-sm font-bold text-white/50">الشاشة دي لصاحب المحل أو المدير.</p>

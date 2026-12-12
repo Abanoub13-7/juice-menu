@@ -34,6 +34,18 @@ interface CartDrawerProps {
   tableMenu: boolean
 }
 
+/** What the order page can draw straight from the write's own answer. */
+export interface OrderSummary {
+  display_code: string
+  total_amount: number
+  created_at: string
+  channel: 'table' | 'pickup' | 'delivery'
+}
+
+function summaryOf(order: { display_code: string; total_amount: number; created_at: string }, channel: OrderSummary['channel']): OrderSummary {
+  return { display_code: order.display_code, total_amount: order.total_amount, created_at: order.created_at, channel }
+}
+
 export default function CartDrawer({ onClose, tableSession, delivery, tableMenu }: CartDrawerProps) {
   const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames, sizeLabelsEn } = useCart()
   const [payment, setPayment] = useState<'cash' | 'wallet'>('cash')
@@ -280,7 +292,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
         rememberCustomerOrder(order)
         clearCart()
         onClose()
-        navigate(p('order'), { state: { token: order.public_token } })
+        // The tracking page is handed what the write itself answered, so it paints the
+        // moment the order exists instead of waiting for a second read of the same row.
+        navigate(p('order'), { state: { token: order.public_token, summary: summaryOf(order, 'pickup') } })
         return
       }
       if (mode === 'delivery') {
@@ -298,7 +312,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
         rememberCustomerOrder(order)
         clearCart()
         onClose()
-        navigate(p('order'), { state: { token: order.public_token } })
+        navigate(p('order'), { state: { token: order.public_token, summary: summaryOf(order, 'delivery') } })
         return
       }
       const order = await createOrder(lines, tableSession?.session_id ?? null)
@@ -306,7 +320,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       rememberCustomerOrder(order)
       clearCart()
       onClose()
-      navigate(p('order'), { state: { token: order.public_token } })
+      navigate(p('order'), { state: { token: order.public_token, summary: summaryOf(order, 'table') } })
     } catch (err) {
       // A captcha answer is spent by one attempt: a refusal has to come with a fresh one.
       if (captchaSiteKey) setCaptchaNonce((nonce) => nonce + 1)

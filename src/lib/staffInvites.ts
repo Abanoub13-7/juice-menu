@@ -50,3 +50,33 @@ export async function claimStaffInvite(shop: string, token: string) {
   if (error) throw error
   return data as 'waiting' | 'activated'
 }
+
+/** An invitation waiting for the signed-in account, found by its own confirmed email. */
+export type MyInvite = {
+  id: string
+  shop_id: string
+  name_ar: string | null
+  name_en: string | null
+  role: InviteRole
+  created_at: string
+  expires_at: string
+  status: 'invited' | 'waiting' | 'activated'
+}
+
+/**
+ * The invitations this account can still answer. A person who signs in on the phone
+ * instead of through the WhatsApp link has no other way back to their invitation, and
+ * the account's own confirmed email is what the invitation is bound to.
+ */
+export async function myStaffInvitations(): Promise<MyInvite[]> {
+  const { data, error } = await client().rpc('my_staff_invitations')
+  if (error) throw error
+  return (data ?? []) as MyInvite[]
+}
+
+/** Claims it the same way the link does, and still waits for the shop owner's approval. */
+export async function claimMyStaffInvitation(shop: string, id: string) {
+  const { data, error } = await client().rpc('claim_my_staff_invitation', { p_shop: shop, p_id: id })
+  if (error) throw error
+  return data as 'waiting' | 'activated'
+}

@@ -298,7 +298,7 @@ export default function AdminDeliveryPage() {
     return (
       <Message>
         <ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" />
-        <p>هذا القسم مخصص لحسابات الإدارة فقط</p>
+        <p>الشاشة دي لصاحب المحل أو المدير.</p>
         <Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-white">العودة للطلبات</Link>
       </Message>
     )

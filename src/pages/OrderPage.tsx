@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Check, MapPin, Phone, WifiOff } from 'lucide-react'
 import { getOrderByToken, subscribeToOrder, OrderError } from '../lib/orders'
+import type { OrderSummary } from '../components/CartDrawer'
 import type { OrderWithItems } from '../types/order'
 import type { OrderStatus } from '../types/order'
 import { useLanguage } from '../lib/language'
@@ -26,7 +27,11 @@ export default function OrderPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const { token: urlToken } = useParams()
-  const locationToken = (location.state as { token?: string } | null)?.token
+  const routeState = location.state as { token?: string; summary?: OrderSummary } | null
+  const locationToken = routeState?.token
+  // What the order was written with, handed over by the screen that placed it: the page
+  // can show the code, the total and the first step before the row is read back.
+  const summary = routeState?.summary ?? null
   const token = urlToken ?? locationToken ?? getActiveCustomerOrderToken()
   const [order, setOrder] = useState<OrderWithItems | null>(null)
   const [loading, setLoading] = useState(true)
@@ -124,8 +129,26 @@ export default function OrderPage() {
     )
   }
 
-  if (loading) return <CenteredMessage>{t('loadingOrder')}</CenteredMessage>
-  if (error || !order) {
+  // The order the page draws: the row it read, or - until that read lands - what the
+  // write itself answered. Nothing here is guessed: the code, the total and the time are
+  // the server's own, and the item list arrives with the read.
+  const shown: OrderWithItems | null = order ?? (summary
+    ? {
+        id: '',
+        public_token: token ?? '',
+        display_code: summary.display_code,
+        status: 'new' as OrderStatus,
+        total_amount: summary.total_amount,
+        created_at: summary.created_at,
+        updated_at: summary.created_at,
+        channel: summary.channel,
+        delivery_confirmed: summary.channel === 'delivery' ? false : undefined,
+        items: [],
+      }
+    : null)
+
+  if (!shown && loading) return <CenteredMessage>{t('loadingOrder')}</CenteredMessage>
+  if (error || !shown) {
     return (
       <CenteredMessage>
         <p>{error ? (error.key ? t(error.key) : error.text) : t('orderMissing')}</p>
@@ -145,43 +168,43 @@ export default function OrderPage() {
 
   // A delivery order has one step more than a table order, and its last step is
   // «تم التسليم», which only lights up when the driver confirms the handover.
-  const channel = order.channel ?? (tracking ? 'delivery' : null)
+  const channel = shown.channel ?? (tracking ? 'delivery' : null)
   const sequence = orderStatusSequence(channel)
-  const cancelled = order.status === 'cancelled'
-  const currentIndex = sequence.indexOf(order.status)
+  const cancelled = shown.status === 'cancelled'
+  const currentIndex = sequence.indexOf(shown.status)
   const finished = !cancelled && currentIndex === sequence.length - 1
   const running = !cancelled && !finished
   // The shop confirms an online order by calling the customer. Until it does, the
   // first step is not a confirmation yet, so it must not be labelled as one.
-  const awaitingConfirm = channel === 'delivery' && order.delivery_confirmed === false
+  const awaitingConfirm = channel === 'delivery' && shown.delivery_confirmed === false
 
   const stepLabel = (status: OrderStatus) => {
     if (status === 'new') return awaitingConfirm ? t('trackAwaitingConfirm') : t('trackConfirmed')
     return orderStatusLabel(status, lang)
   }
-  const headline = cancelled ? orderStatusLabel('cancelled', lang) : stepLabel(order.status)
+  const headline = cancelled ? orderStatusLabel('cancelled', lang) : stepLabel(shown.status)
   const hint = cancelled
     ? t('trackHintCancelled')
-    : order.status === 'new'
+    : shown.status === 'new'
       ? (awaitingConfirm ? t('trackHintAwaiting') : t('trackHintConfirmed'))
-      : order.status === 'preparing'
+      : shown.status === 'preparing'
         ? t('trackHintPreparing')
-        : order.status === 'ready'
+        : shown.status === 'ready'
           ? (channel === 'delivery' ? t('trackHintReadyDelivery') : t('trackHintReadyTable'))
-          : order.status === 'on_the_way'
+          : shown.status === 'on_the_way'
             ? t('trackHintOnTheWay')
-            : order.status === 'delivered'
+            : shown.status === 'delivered'
               ? t('trackHintDelivered')
               : t('trackHintCompleted')
   const progress = sequence.length > 1 ? Math.max(currentIndex, 0) / (sequence.length - 1) : 1
-  const shopPhone = order.shop?.phone ?? storeConfig.phone ?? ''
+  const shopPhone = shown.shop?.phone ?? storeConfig.phone ?? ''
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-paper px-4 py-8 text-ink">
       <div className="w-full max-w-md">
         <div className="text-center mb-6">
-          <p className="font-display text-2xl font-bold text-brand-strong">{pick(order.shop?.name_en ?? storeConfig.nameEn, order.shop?.name_ar ?? storeConfig.nameAr)}</p>
-          <p className="text-[11px] text-muted-55">{lang === 'en' ? (order.shop?.name_ar ?? storeConfig.nameAr) : (order.shop?.name_en ?? storeConfig.nameEn)}</p>
+          <p className="font-display text-2xl font-bold text-brand-strong">{pick(shown.shop?.name_en ?? storeConfig.nameEn, shown.shop?.name_ar ?? storeConfig.nameAr)}</p>
+          <p className="text-[11px] text-muted-55">{lang === 'en' ? (shown.shop?.name_ar ?? storeConfig.nameAr) : (shown.shop?.name_en ?? storeConfig.nameEn)}</p>
         </div>
 
         {(!online || (lastUpdatedAt !== null && clock - lastUpdatedAt > 60000)) && (
@@ -207,10 +230,10 @@ export default function OrderPage() {
             <div>
               <p className="text-[11px] text-muted-55">{t('orderNumber')}</p>
               <p dir="ltr" className="font-mono font-bold text-lg text-ink">
-                {order.display_code}
+                {shown.display_code}
               </p>
             </div>
-            <StatusBadge status={order.status} label={headline} large lang={lang} tone={awaitingConfirm ? 'pending' : undefined} />
+            <StatusBadge status={shown.status} label={headline} large lang={lang} tone={awaitingConfirm ? 'pending' : undefined} />
           </div>
 
           <div
@@ -293,7 +316,7 @@ export default function OrderPage() {
           </div>
 
           <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
-            {order.items.map((item) => (
+            {shown.items.map((item) => (
               <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
                 <div className="min-w-0 flex-1 break-words text-ink">
                   {englishNames.products[item.product_id] ?? item.product_name_snapshot} <span dir={lang === 'en' ? 'ltr' : undefined} className="text-muted-55">({lang === 'en' ? (englishNames.sizes[item.size] ?? item.size) : item.size})</span>
@@ -305,6 +328,9 @@ export default function OrderPage() {
                 </span>
               </div>
             ))}
+            {!order && (
+              <p className="text-[12px] font-bold text-muted-55">{t('orderDetailsArriving')}</p>
+            )}
           </div>
 
           {tracking && (
@@ -323,11 +349,11 @@ export default function OrderPage() {
 
           <div className="flex items-center justify-between border-t border-line mt-3 pt-3">
             <span className="font-bold text-ink">{t('total')}</span>
-            <span className="font-display text-xl text-brand-strong">{money(Number(order.total_amount))}</span>
+            <span className="font-display text-xl text-brand-strong">{money(Number(shown.total_amount))}</span>
           </div>
 
           <p className="mt-2 text-[11px] text-muted-55">
-            {new Date(order.created_at).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn')}
+            {new Date(shown.created_at).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn')}
           </p>
         </div>
 
