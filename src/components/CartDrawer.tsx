@@ -12,6 +12,8 @@ import TurnstileWidget from './TurnstileWidget'
 import { useLanguage } from '../lib/language'
 import { sizeLabelAr } from '../lib/sizes'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
+import { proofFileProblem, uploadOrderProof } from '../lib/orderProof'
+import { getActiveShopId } from '../lib/shop'
 import { useOnline } from '../hooks/useOnline'
 
 // The map is the heaviest thing a customer page can carry, and most guests never open
@@ -80,6 +82,14 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const [collect, setCollect] = useState(false)
   const [when, setWhen] = useState<'asap' | 'later'>('asap')
   const [slot, setSlot] = useState('')
+  // The picture of a wallet transfer. A Vodafone Cash order is money already sent, so
+  // the order carries the proof of it; the file is uploaded the moment it is picked, so
+  // sending the order never waits on an upload, and the database refuses the order
+  // without the path this leaves behind.
+  const [proofPath, setProofPath] = useState<string | null>(null)
+  const [proofPreview, setProofPreview] = useState<string | null>(null)
+  const [proofBusy, setProofBusy] = useState(false)
+  const [proofError, setProofError] = useState<string | null>(null)
 
   // Written on every keystroke, not on submit: leaving the form half done has to keep it.
   useEffect(() => {
@@ -162,6 +172,23 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     )
   }
 
+  async function pickProof(file: File | null) {
+    if (!file) return
+    setProofError(null)
+    const problem = proofFileProblem(file)
+    if (problem) return setProofError(problem)
+    setProofBusy(true)
+    setProofPreview(URL.createObjectURL(file))
+    try {
+      setProofPath(await uploadOrderProof(getActiveShopId(), file))
+    } catch {
+      setProofPath(null)
+      setProofError(L('الصورة مرفعتش، جرّب تاني', 'The picture did not upload. Try again.'))
+    } finally {
+      setProofBusy(false)
+    }
+  }
+
   async function handleConfirm() {
     if (submitLock.current) return
     setError(null)
@@ -174,6 +201,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       }
       if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
       if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
+      if (payment === 'vodafone_cash' && !proofPath) return setError(L('صوّر تحويل فودافون كاش وابعته الأول', 'Send a picture of the Vodafone Cash transfer first'))
       if (when === 'later' && !chosenSlot) return setError(L('اختار وقت للطلب', 'Pick a time for the order'))
     } else if (mode === 'delivery') {
       if (name.trim().length < 2) return setError(L('اكتب اسمك', 'Enter your name'))
@@ -188,6 +216,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       if (belowMinimum) return setError(L('الطلب أقل من الحد الأدنى للتوصيل', 'Order is below the delivery minimum'))
       if (payment === 'vodafone_cash' && !vodafoneOk) return setError(L('فودافون كاش مش متاح', 'Vodafone Cash is not available'))
       if (payment === 'cash' && !cashOk) return setError(L('الدفع كاش مش متاح', 'Cash is not available'))
+      if (payment === 'vodafone_cash' && !proofPath) return setError(L('صوّر تحويل فودافون كاش وابعته الأول', 'Send a picture of the Vodafone Cash transfer first'))
       if (when === 'later' && !chosenSlot) return setError(L('اختار وقت للطلب', 'Pick a time for the order'))
       if (captchaSiteKey && !captchaToken) return setError(L('التحقق لسه ما خلصش. لو المربع مش ظاهر، دوس «جرّب التحقق تاني» اللي تحت المربع.', 'The check has not finished. If the box is not showing, tap "Try the check again" under it.'))
     }
@@ -202,6 +231,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           phone: normalizeEgyptianMobile(phone),
           payment,
           requestedFor: when === 'later' ? chosenSlot : null,
+          paymentProof: payment === 'vodafone_cash' ? proofPath : null,
         })
         rememberCustomerOrder(order)
         clearCart()
@@ -219,6 +249,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           payment,
           location,
           requestedFor: when === 'later' ? chosenSlot : null,
+          paymentProof: payment === 'vodafone_cash' ? proofPath : null,
           captchaToken: captchaSiteKey ? captchaToken : null,
         })
         rememberCustomerOrder(order)
@@ -255,16 +286,20 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     // A time the guest picked inside the shop's own hours is bookable even while the
     // shop is still closed: that is what scheduling is for.
     (mode === 'delivery'
-      ? (openNow || (when === 'later' && Boolean(chosenSlot))) && (collect || !location || placeConfirmed)
+      ? (openNow || (when === 'later' && Boolean(chosenSlot)))
+        && (collect || !location || placeConfirmed)
+        && (payment !== 'vodafone_cash' || Boolean(proofPath))
       : Boolean(tableSession)) &&
     (!captchaSiteKey || Boolean(captchaToken))
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('cartReview')} className="fixed inset-0 z-40 flex flex-col justify-end bg-ink/45 sm:items-center sm:justify-center sm:p-6">
-      {/* The sheet hugs its content up to 88% of the screen. A two-line table order used to sit
-          in a full-screen panel with an empty screen between the line and the total. */}
-      <div className="flex max-h-[88dvh] w-full flex-col rounded-t-[26px] bg-paper pb-[env(safe-area-inset-bottom)] shadow-2xl sm:max-w-md sm:rounded-[26px] sm:pb-0">
-      <div className="flex items-center justify-between border-b border-line px-4 py-4">
+      {/* The sheet takes most of the phone's height: the order, the address, the map, the
+          payment and the time are a long form, and a band of it behind a scroll was too
+          tight to move in. The total and the send button stay pinned to the bottom, so
+          what is being paid and how to send it are always in view. */}
+      <div className="flex h-[93dvh] w-full flex-col rounded-t-[26px] bg-paper pb-[env(safe-area-inset-bottom)] shadow-2xl sm:h-auto sm:max-h-[88dvh] sm:max-w-md sm:rounded-[26px] sm:pb-0">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="font-display text-2xl font-bold text-ink">{t('cart')}</h2>
         <button
           type="button"
@@ -559,6 +594,39 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               {payment === 'vodafone_cash' && delivery?.vodafone_number && (
                 <p dir="ltr" className="rounded-lg bg-brand-94 px-2 py-1.5 text-center text-[12px] font-extrabold text-brand-strong">{delivery.vodafone_number}</p>
               )}
+              {payment === 'vodafone_cash' && (
+                <div className="mt-1 rounded-xl border border-dashed border-line bg-paper-97 p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 text-[11.5px] font-bold leading-5 text-muted">
+                      {proofPath
+                        ? L('صورة التحويل اتسجلت مع الطلب', 'The transfer picture is attached')
+                        : L('صوّر تحويل فودافون كاش وابعته', 'Photograph the transfer and send it')}
+                    </span>
+                    <label className={'shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-bold ' + (proofPath ? 'border border-line bg-white text-muted' : 'bg-brand text-on-brand')}>
+                      {proofBusy ? L('بيرفع...', 'Uploading...') : proofPath ? L('تغيير الصورة', 'Change') : L('اختار صورة', 'Choose')}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(event) => void pickProof(event.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  </div>
+                  {proofPreview && (
+                    <img
+                      src={proofPreview}
+                      alt={L('صورة التحويل', 'Transfer picture')}
+                      className="mt-2 h-24 w-24 rounded-lg border border-line object-cover"
+                    />
+                  )}
+                  {!proofPath && !proofBusy && (
+                    <p className="mt-1 text-[11px] font-bold text-clay-500">
+                      {L('من غير الصورة دي الطلب مش هينفع يتبعت', 'The order cannot be sent without this picture')}
+                    </p>
+                  )}
+                  {proofError && <p className="mt-1 text-[11px] font-bold text-clay-500">{proofError}</p>}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-1">
@@ -635,7 +703,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       </div>
 
       {lines.length > 0 && (
-        <div className="border-t border-line bg-white px-4 py-4">
+        <div className="border-t border-line bg-white px-4 py-3">
           {!isSupabaseConfigured && (
             <p className="mb-2 rounded-lg bg-clay-500/15 px-3 py-2 text-[12.5px] text-clay-500/90 text-center">
               {t('ordersOffline')}

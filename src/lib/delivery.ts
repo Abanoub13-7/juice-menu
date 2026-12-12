@@ -211,6 +211,9 @@ export interface DeliveryOrderInput {
   requestedFor?: string | null
   /** The captcha answer, when the shop's page asked for one. */
   captchaToken?: string | null
+  /** The path of the transfer picture a wallet payment carries. The database refuses
+   *  a Vodafone Cash order without one, so the page uploads it before it calls. */
+  paymentProof?: string | null
 }
 
 export interface PlacedDeliveryOrder {
@@ -242,6 +245,10 @@ function refusalText(technical?: string): string | null {
   if (technical.includes('too many delivery orders')) return 'المحل واخد طلبات كتير دلوقتي، جرّب تاني بعد شوية'
   if (technical.includes('quick check')) return 'التحقق مش عدّى، جرّب تاني'
   if (technical.includes('Unknown payment method')) return 'اختار طريقة الدفع'
+  if (technical.includes('A transfer proof is required')) return 'ابعت صورة تحويل فودافون كاش الأول'
+  if (technical.includes('Invalid transfer proof')) return 'الصورة مش وصلت صح، جرّب ترفعها تاني'
+  if (technical.includes('today or the next open day')) return 'الوقت ده مش متاح، اختار من المواعيد اللي ظاهرة'
+  if (technical.includes('does not deliver at that time')) return 'المحل مش بيفتح في الوقت ده، اختار موعد تاني'
   return null
 }
 
@@ -268,6 +275,7 @@ async function placeDeliveryOrderWithCaptcha(
       payment: input.payment,
       location: input.location ?? null,
       requested_for: input.requestedFor ?? null,
+      payment_proof: input.paymentProof ?? null,
       captcha_token: captchaToken,
     },
   })
@@ -313,6 +321,7 @@ export async function placeDeliveryOrder(input: DeliveryOrderInput, shopId = get
     p_payment_method: input.payment,
     p_customer_location: input.location ?? null,
     p_requested_for: input.requestedFor ?? null,
+    p_payment_proof: input.paymentProof ?? null,
   })
   if (error || !data) {
     throw new DeliveryError(refusalText(error?.message) ?? 'تعذر إرسال الطلب، برجاء المحاولة تاني', error?.message)
@@ -332,6 +341,8 @@ export async function placePickupOrder(input: {
   phone: string
   payment: 'cash' | 'vodafone_cash'
   requestedFor?: string | null
+  /** The transfer picture a wallet payment carries, as its path in the bucket. */
+  paymentProof?: string | null
 }, shopId = getActiveShopId()): Promise<PlacedDeliveryOrder> {
   const client = requireClient()
   if (input.lines.length === 0) throw new DeliveryError('السلة فاضية، ضيف حاجة الأول')
@@ -351,6 +362,7 @@ export async function placePickupOrder(input: {
     p_customer_phone: input.phone.trim(),
     p_payment_method: input.payment,
     p_requested_for: input.requestedFor ?? null,
+    p_payment_proof: input.paymentProof ?? null,
   })
   if (error || !data) {
     throw new DeliveryError(refusalText(error?.message) ?? 'تعذر إرسال الطلب، برجاء المحاولة تاني', error?.message)

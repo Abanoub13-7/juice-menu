@@ -115,12 +115,19 @@ export interface DeliverySlot {
   inDays: number
 }
 
+/** The day a guest is booking, said out loud: today is left unsaid because the picker
+ *  only falls back to a later day when today has nothing left, and that day is named. */
+const DAY_WORDS_AR = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت']
+
 /**
- * The times a guest can ask for: every half hour inside the shop's own delivery
- * hours, from a little ahead of now to closing, for today and the next two days.
- * A shut day offers nothing, so a shop that is closed never shows a bookable slot.
- * The server judges the moment again against the same hours, so a stale page
- * cannot slip a closed time through.
+ * The times a guest can ask for: the rest of today inside the shop's own delivery
+ * hours, and - only when today has nothing left - the whole of the next day the shop
+ * opens. There is no free choice of a later day: the picker offers what the shop can
+ * actually make, and the database judges the same rule before it saves the order.
+ *
+ * A trading day runs from its opening to its closing, even when the closing lands
+ * after midnight, so at 12:30 AM the shop is still inside the day that opened at noon
+ * yesterday and those hours belong to today's list.
  */
 export function deliverySlots(
   hours: DeliveryWeek | undefined,
@@ -135,38 +142,62 @@ export function deliverySlots(
   // minute makes the same slot the same string every time it is built.
   const atMinute = new Date(Math.floor(at.getTime() / 60000) * 60000)
   const { day, minutes } = shopClock(timezone, atMinute)
-  const out: DeliverySlot[] = []
-  // A trading day runs from its opening to its closing, even when the closing lands
-  // after midnight: a shop open 12:00-02:00 sells until 2 AM of the same day, so its
-  // 12:30 AM slots belong to today's list and not to tomorrow's. Yesterday's window is
-  // walked too, because at 12:30 AM the shop is still inside the day that opened at
-  // noon yesterday.
-  for (let offset = -1; offset <= 2; offset += 1) {
-    const weekday = ((day + offset) % 7 + 7) % 7
-    const window = hours[String(weekday)]
-    if (!window || window.closed) continue
+
+  /** Every hour the shop is open on one trading day, measured from that day's own
+   *  midnight, so a slot past midnight simply keeps counting. */
+  function marksFor(offset: number): { mark: number; clock: string }[] {
+    const weekday = (((day + offset) % 7) + 7) % 7
+    const window = hours?.[String(weekday)]
+    if (!window || window.closed) return []
     const open = minutesOfDay(window.open)
     const close = minutesOfDay(window.close)
-    if (open < 0 || close < 0) continue
-    // How long the window stays open, counted straight through midnight when it
-    // closes later than it opens.
+    if (open < 0 || close < 0) return []
     const length = close > open ? close - open : 24 * 60 - open + close
-    const word = offset <= 0 ? { ar: 'النهارده', en: 'today' } : offset === 1 ? { ar: 'بكرة', en: 'tomorrow' } : { ar: 'بعد بكرة', en: 'in two days' }
-    // Every hour the shop is open, measured from today's midnight so a slot past
-    // midnight simply keeps counting. The guest picks an hour, not a wall of half hours.
+    const out: { mark: number; clock: string }[] = []
     for (let mark = open; mark <= open + length - 60; mark += 60) {
+      out.push({
+        mark,
+        clock: `${String(Math.floor((mark % 1440) / 60)).padStart(2, '0')}:${String(mark % 60).padStart(2, '0')}`,
+      })
+    }
+    return out
+  }
+
+  const slot = (offset: number, mark: number, clock: string, word?: { ar: string; en: string }): DeliverySlot => {
+    const fromMidnight = offset * 1440 + mark
+    const time = openingLabel(clock)
+    return {
+      value: new Date(atMinute.getTime() + (fromMidnight - minutes) * 60000).toISOString(),
+      inDays: Math.floor(fromMidnight / 1440),
+      label: word
+        ? { ar: `${word.ar} ${time.ar}`, en: `${word.en} ${time.en}` }
+        : { ar: time.ar, en: time.en },
+    }
+  }
+
+  // Today, including the tail of a shift that opened yesterday and is still running.
+  const today: DeliverySlot[] = []
+  for (const offset of [-1, 0]) {
+    for (const { mark, clock } of marksFor(offset)) {
       const fromMidnight = offset * 1440 + mark
+      if (fromMidnight < 0 || fromMidnight >= 1440) continue
       // Nothing sooner than half an hour from now, so a guest never picks a time the
       // kitchen cannot make.
       if (fromMidnight < minutes + 30) continue
-      const clock = `${String(Math.floor((mark % 1440) / 60)).padStart(2, '0')}:${String(mark % 60).padStart(2, '0')}`
-      const time = openingLabel(clock)
-      out.push({
-        value: new Date(atMinute.getTime() + (fromMidnight - minutes) * 60000).toISOString(),
-        inDays: Math.floor(fromMidnight / 1440),
-        label: { ar: `${word.ar} ${time.ar}`, en: `${word.en} ${time.en}` },
-      })
+      today.push(slot(offset, mark, clock))
     }
   }
-  return out
+  if (today.length) return today
+
+  // Nothing left today: the next day the shop opens gets its whole day, named.
+  for (let offset = 1; offset <= 7; offset += 1) {
+    const marks = marksFor(offset)
+    if (!marks.length) continue
+    const weekday = (((day + offset) % 7) + 7) % 7
+    const word = offset === 1
+      ? { ar: 'بكرة', en: 'tomorrow' }
+      : { ar: DAY_WORDS_AR[weekday], en: WEEKDAYS[weekday] }
+    return marks.map(({ mark, clock }) => slot(offset, mark, clock, word))
+  }
+  return []
 }

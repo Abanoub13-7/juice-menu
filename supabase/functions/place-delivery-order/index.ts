@@ -238,6 +238,10 @@ Deno.serve(async (req) => {
       p_payment_method: str(body.payment) || 'cash',
       p_customer_location: (body.location as unknown) ?? null,
       p_requested_for: (body.requested_for as string | null) ?? null,
+      // The picture of a wallet transfer, already uploaded by the guest's page. The
+      // database refuses a Vodafone Cash order without it, so it travels with the order
+      // through this function and not around it.
+      p_payment_proof: str(body.payment_proof) || null,
     })
 
     if (error) {
