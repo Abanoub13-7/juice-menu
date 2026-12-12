@@ -1,7 +1,40 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+
+/**
+ * Every file a cold offline open needs, read off the build's own output.
+ *
+ * The worker used to keep only what index.html named, which is the entry script and the
+ * stylesheet: the console, the board and every platform screen are fetched when their
+ * address is opened, so their chunk was never on the phone and a cold offline open of
+ * one of them died on a failed import. This walks dist/ instead of trusting a list that
+ * someone has to remember to update, so a new page's chunk is precached the moment it is
+ * built.
+ *
+ * Left out on purpose: the worker itself, the iOS startup pictures (the system draws
+ * those before the page exists, so they never pass through the worker) and the social
+ * share image.
+ */
+const PRECACHE_EXTENSIONS = /\.(js|mjs|css|html|woff2?|ttf|otf|png|jpe?g|webp|avif|svg|ico|json|webmanifest|mp3|wav|ogg)$/i
+const PRECACHE_SKIP = [/^sw\.js$/, /^og-image\.(png|jpe?g)$/, /^splash\//, /^_redirects$/, /^manifest\.json$/]
+
+function walk(dir: string, base = dir, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry)
+    const rel = relative(base, full).split(sep).join('/')
+    if (statSync(full).isDirectory()) {
+      if (PRECACHE_SKIP.some((rule) => rule.test(`${rel}/`))) continue
+      walk(full, base, out)
+      continue
+    }
+    if (!PRECACHE_EXTENSIONS.test(rel)) continue
+    if (PRECACHE_SKIP.some((rule) => rule.test(rel))) continue
+    out.push(`/${rel}`)
+  }
+  return out
+}
 
 /**
  * Stamps the built worker with the bundle it ships with.
@@ -20,12 +53,25 @@ function stampServiceWorker() {
       const html = readFileSync(join(dist, 'index.html'), 'utf8')
       const match = html.match(/assets\/index-([\w-]+)\.js/)
       const build = match ? match[1] : `t${Date.now()}`
+      const precache = walk(dist).sort()
+      if (!precache.includes('/index.html')) throw new Error('precache manifest: the build produced no index.html')
+      if (!precache.some((url) => /^\/assets\/.+\.js$/.test(url))) throw new Error('precache manifest: the build produced no scripts')
       const swPath = join(dist, 'sw.js')
-      writeFileSync(swPath, readFileSync(swPath, 'utf8').split('__BUILD_ID__').join(build).split('__VAPID_PUBLIC_KEY__').join('BIj97_WO2Oh_4cfvOllbORTVnUCJ078gw27mL93pzJ0ATGFWHNWjLUd3VzhEJH8uVn0MOVWPx-EwILSfuO0Hh5o')
+      const source = readFileSync(swPath, 'utf8')
+      if (!source.includes("['__PRECACHE__']")) throw new Error('precache manifest: the worker has no placeholder to fill')
+      const stamped = source.split("['__PRECACHE__']").join(JSON.stringify(precache))
+        .split('__BUILD_ID__').join(build).split('__VAPID_PUBLIC_KEY__').join('BIj97_WO2Oh_4cfvOllbORTVnUCJ078gw27mL93pzJ0ATGFWHNWjLUd3VzhEJH8uVn0MOVWPx-EwILSfuO0Hh5o')
         // The worker reports when the phone actually drew an alert, so the one hop no
         // server can see stops being a guess. Same public values the page already ships.
         .split('__SUPABASE_URL__').join(process.env.VITE_SUPABASE_URL || '')
-        .split('__SUPABASE_ANON_KEY__').join(process.env.VITE_SUPABASE_ANON_KEY || ''))
+        .split('__SUPABASE_ANON_KEY__').join(process.env.VITE_SUPABASE_ANON_KEY || '')
+      if (stamped.includes('__PRECACHE__') || stamped.includes('__BUILD_ID__')) {
+        throw new Error('precache manifest: a placeholder survived the stamp')
+      }
+      writeFileSync(swPath, stamped)
+      // One line per build for whoever reads the deploy log: how many files a phone will
+      // keep so that a cold offline open of any screen works.
+      console.log(`precache: ${precache.length} files stamped into dist/sw.js for build ${build}`)
     },
   }
 }

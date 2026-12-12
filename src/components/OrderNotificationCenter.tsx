@@ -5,6 +5,7 @@ import type { OrderWithItems } from '../types/order'
 import { scopedGet, scopedSet } from '../lib/scopedStorage'
 import { alertSoundOn, alertSoundRunning, onAlertSoundChange, playAlertChime, unlockAlertSound } from '../lib/alertSound'
 import { newOrdersPhrase } from './console'
+import { setOrderAlertVisible } from '../lib/liveNotice'
 
 type Props = { orders?: OrderWithItems[] }
 type Notice = { id: string; code: string; createdAt: string; total: number; table: number | null; count?: number }
@@ -67,6 +68,14 @@ export default function OrderNotificationCenter({ orders: suppliedOrders }: Prop
   const settleTimer = useRef<number | null>(null)
   const reduceMotion = usePrefersReducedMotion()
   const [dismissedNotices, setDismissedNotices] = useState<Record<string, number>>({})
+  // Told to the rest of the page, so the «رجع النت» line stands down while an order card
+  // is on screen: two cards at once is one card too many.
+  const alertOnScreen = notices.length > 0
+  useEffect(() => {
+    if (!alertOnScreen) return
+    setOrderAlertVisible(true)
+    return () => setOrderAlertVisible(false)
+  }, [alertOnScreen])
   // The sound preference is shared with the header's alert button, so a tap there is
   // heard here without a reload.
   const [soundEnabled, setSoundEnabled] = useState(alertSoundOn)

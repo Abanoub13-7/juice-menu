@@ -27,7 +27,11 @@ window.addEventListener('beforeinstallprompt', (event) => {
 // 3) A deploy replaces the files a lazily loaded page asks for, and an import that
 //    fails leaves the page blank with nothing to click. One reload fetches the
 //    current build; the flag stops a loop when the failure is something else.
+//    A phone with no connection is the other case: reloading there asks for the same
+//    missing file and lands on the crash screen, so the screen itself falls back to the
+//    copy it saved instead (see components/RouteBoundary.tsx).
 window.addEventListener('vite:preloadError', () => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
   try {
     if (sessionStorage.getItem('jm-chunk-reload') === '1') return
     sessionStorage.setItem('jm-chunk-reload', '1')

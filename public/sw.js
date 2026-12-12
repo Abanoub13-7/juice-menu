@@ -15,9 +15,21 @@
    (see vite.config.ts), so a deploy ships a worker whose cache has a new name, and
    the old copy is deleted the moment this one takes over. */
 const BUILD = '__BUILD_ID__'
+/* The shape of the copy this worker keeps. Bumped when what the worker stores or how it
+   answers changes, so a phone that still has the older copy throws it away even when the
+   bundle hash happens to match. */
+const CACHE_VERSION = 'v2'
 /* The same public VAPID key the page subscribes with (public by definition). */
 const VAPID_PUBLIC_KEY = '__VAPID_PUBLIC_KEY__'
-const SHELL_CACHE = `shell-${BUILD}`
+const SHELL_CACHE = `shell-${CACHE_VERSION}-${BUILD}`
+
+/* Everything this build needs to open with no connection at all, written by the build
+   from dist/ itself (see vite.config.ts). It is every route's chunk, not only the two
+   files index.html names: the console, the board and the platform screens are fetched
+   when their address is opened, and a phone that never opened one of them offline has
+   nothing to run when it does. Hand-listing these is exactly what left the route chunk
+   missing, so the list comes from the build output. */
+const PRECACHE = ['__PRECACHE__']
 
 /* The worker's own line in the trace. A push that the server sent, the push service
    accepted, and the phone never drew is the one failure no server can see, so every
@@ -38,54 +50,59 @@ function trace(hop, orderId) {
   }).catch(() => undefined)
 }
 
-/* Every page the app serves from its own saved shell. */
-const SHELL_PATHS = [
-  /^\/s\/[^/]+\/admin(\/|$)/,
-  /^\/s\/[^/]+\/barista(\/|$)/,
-  /^\/platform(\/|$)/,
-  /^\/login\/?$/,
-  /^\/shops(\/|$)/,
-  /^\/account\//,
-  // The driver's own link. It holds no order data offline either: it opens on the
-  // same «مفيش نت، جرّب تاني» refusal instead of the browser's error page.
-  /^\/d\//,
-  // The guest's menu and the order pages under it. The shell is the same file for every
-  // shop; the shop's own name, prices and cart come from that phone's saved copy, keyed
-  // by shop, and the page says plainly that it is a saved copy and that nothing can be
-  // sent. A menu that cannot reach the shop therefore never looks like a live one.
-  /^\/s\/[^/]+\/?$/,
-  /^\/s\/[^/]+\/order(\/|$)/,
-  // The installed app opens at the manifest's start_url, which is the site root. A launch
-  // with no connection and no address bar must still land on the app, not on the
-  // browser's own error page.
-  /^\/$/,
-  /^\/index\.html$/,
-]
+/* Every page the app has is answered from its own saved shell, with no list of paths to
+   keep in step: the worker answers a navigation for any address on this origin, including
+   the platform console and its three screens, every shop admin and barista screen, the
+   login page, the guest menu and the driver's link. The list that used to sit here was
+   never read by the fetch handler, so a route outside it was answered by the network or by
+   the browser's error page - which is what a cold offline open of a console route hit. */
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     try {
       const cache = await caches.open(SHELL_CACHE)
-      // The whole shell, not just the page: the page plus every script and style it
-      // names. A saved page whose own files are missing is a blank screen, which is
-      // worse than no offline copy at all.
-      // The plain offline page: what a failed navigation gets when there is no shell.
-      try { await cache.add(new Request('/offline.html', { cache: 'reload' })) } catch { /* not fatal */ }
-      const page = await fetch(new Request('/index.html', { cache: 'reload' }))
-      if (page.ok) {
-        await cache.put('/index.html', page.clone())
-        const html = await page.text()
-        const assets = Array.from(html.matchAll(/\/assets\/[A-Za-z0-9_.\-]+\.(?:js|css)/g)).map((hit) => hit[0])
-        await Promise.all(assets.map(async (url) => {
-          try { await cache.add(new Request(url, { cache: 'reload' })) } catch { /* one missing file must not block the worker */ }
-        }))
-      }
+      // The whole build, one file at a time and each in its own try: a single file that
+      // will not come must never leave the phone with half a shell, and must never stop
+      // the rest of the build from landing.
+      const listed = PRECACHE.filter((url) => typeof url === 'string' && url.charAt(0) === '/')
+      await Promise.all(listed.map(async (url) => {
+        try {
+          const response = await fetch(new Request(url, { cache: 'reload' }))
+          if (response && response.ok) await cache.put(url, response)
+        } catch { /* one missing file is not a broken worker */ }
+      }))
+      // The document itself, under the name a navigation is answered with.
+      try {
+        const page = await fetch(new Request('/index.html', { cache: 'reload' }))
+        if (page && page.ok) await cache.put('/index.html', page.clone())
+      } catch { /* the navigation path still fills this on the first online visit */ }
+      // A worker built without the manifest (a preview without the build step) still
+      // keeps the two files the document names, which is better than nothing.
+      if (!listed.length) await discoverFromHtml(cache)
     } catch {
       /* no copy means a board that needs a connection, not a broken worker */
     }
     await self.skipWaiting()
   })())
 })
+
+/** The entry script and stylesheet, read off the saved document. Only used when the
+ *  build did not stamp the manifest in. */
+async function discoverFromHtml(cache) {
+  try {
+    await cache.add(new Request('/offline.html', { cache: 'reload' })).catch(() => undefined)
+    const page = await fetch(new Request('/index.html', { cache: 'reload' }))
+    if (!page.ok) return
+    await cache.put('/index.html', page.clone())
+    const html = await page.text()
+    const assets = Array.from(html.matchAll(/\/assets\/[A-Za-z0-9_.\-]+\.(?:js|css)/g)).map((hit) => hit[0])
+    await Promise.all(assets.map(async (url) => {
+      try { await cache.add(new Request(url, { cache: 'reload' })) } catch { /* one missing file */ }
+    }))
+  } catch {
+    /* nothing to discover */
+  }
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -109,6 +126,30 @@ const SHOP_ASSET = /\/storage\/v1\/object\/public\/shop-assets\//
 // cards in view - and they are kept now. Waiting for them to pass through the worker is
 // not enough: on a repeat visit Chrome's own cache answers them and the worker never sees
 // them, so the copy would never be filled.
+// A page (or the person testing a deploy) can ask what this worker actually kept, so
+// "the chunk is on the phone" is answered by the cache itself instead of by a guess.
+self.addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || data.type !== 'precache-status') return
+  event.waitUntil((async () => {
+    let reply = { type: 'precache-status', cache: SHELL_CACHE, count: 0, urls: [], expected: PRECACHE.length }
+    try {
+      const cache = await caches.open(SHELL_CACHE)
+      const keys = await cache.keys()
+      reply = {
+        type: 'precache-status',
+        cache: SHELL_CACHE,
+        count: keys.length,
+        urls: keys.map((key) => new URL(key.url).pathname).sort(),
+        expected: PRECACHE.filter((url) => typeof url === 'string' && url.charAt(0) === '/').length,
+      }
+    } catch {
+      /* an unreadable cache reports nothing rather than failing the page */
+    }
+    try { if (event.source) event.source.postMessage(reply) } catch { /* the page may be gone */ }
+  })())
+})
+
 self.addEventListener('message', (event) => {
   const data = event.data
   if (!data || data.type !== 'precache-images' || !Array.isArray(data.urls)) return
@@ -155,8 +196,10 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname === '/sw.js') return
 
   if (request.mode === 'navigate') {
-    // Every page of this app gets an Arabic answer when the network is gone, whether or
-    // not it is one the shell keeps: a browser error page tells a customer nothing.
+    // Every page of this app, on every address, gets the saved shell when the network is
+    // gone: /platform and its three screens, /s/*/admin/*, /s/*/barista, /login, the guest
+    // menu, the driver's link, and a reload of whichever one the person was on. A browser
+    // error page tells a customer nothing, and a blank shell tells them less.
     event.respondWith(shellNavigation(request))
     return
   }
@@ -192,7 +235,10 @@ async function shellNavigation(request) {
     // A real answer from the server, even a bad one, is the server's to give.
     return response
   } catch {
-    const stored = await cache.match('/index.html')
+    // The saved shell, under whichever address was asked for. This is the cold open and
+    // the reload alike: the document is the same file for every route, and the route's
+    // own chunk is already in this cache because the build listed it.
+    const stored = (await cache.match(request).catch(() => null)) || (await cache.match('/index.html'))
     // A saved shell is only worth serving if the script it runs is saved with it.
     // Half a shell is a blank cream page, which is worse than saying what is happening.
     if (stored && await shellComplete(cache, stored)) return stored

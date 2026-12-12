@@ -143,3 +143,40 @@ export async function clearEverything(): Promise<void> {
     /* nothing stored, nothing to clear */
   }
 }
+
+/**
+ * The newest record this account left for one screen, whichever shop it came from.
+ *
+ * The console's fallback needs a saved copy without knowing the shop's id: a cold open
+ * of a console address has the shop's slug in it, not its uuid, and a page that cannot
+ * even load its own code has no way to ask. The account is the only thing that can be
+ * read in that moment, so the copy is found by account and screen and the newest one
+ * wins. One account on one phone is one owner's console, so that is the right copy.
+ */
+export async function getLatestSnapshot<T>(userId: string, kind: SnapshotKind): Promise<{ at: number; shopId: string; data: T } | null> {
+  const found: Record[] = []
+  const db = await openDb()
+  if (db) {
+    try {
+      await new Promise<void>((resolve) => {
+        const cursorRequest = tx(db, 'readonly').index('byUser').openCursor(IDBKeyRange.only(userId))
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result
+          if (!cursor) return resolve()
+          const record = cursor.value as Record
+          if (record && record.kind === kind && typeof record.at === 'number') found.push(record)
+          cursor.continue()
+        }
+        cursorRequest.onerror = () => resolve()
+      })
+    } catch {
+      /* fall through to the memory copy */
+    }
+  }
+  for (const record of memory.values()) {
+    if (record.userId === userId && record.kind === kind && typeof record.at === 'number') found.push(record)
+  }
+  if (!found.length) return null
+  const best = found.reduce((newest, record) => (record.at > newest.at ? record : newest))
+  return { at: best.at, shopId: best.shopId, data: best.data as T }
+}

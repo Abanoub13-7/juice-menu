@@ -5,6 +5,8 @@ import ShopLayout from './components/ShopLayout'
 import LegacyRedirect from './components/LegacyRedirect'
 import ShopRedirect from './components/ShopRedirect'
 import LoadingScreen, { ShopMark } from './components/LoadingScreen'
+import RouteGuard from './components/RouteBoundary'
+import LiveAgainNotice from './components/LiveAgainNotice'
 import ConsoleThemeSync from './components/ConsoleThemeSync'
 import ConsoleLanguageLock from './components/ConsoleLanguageLock'
 import MenuPage from './pages/MenuPage'
@@ -59,6 +61,9 @@ function PageFallback() {
 export default function App() {
   return (
     <BrowserRouter>
+      {/* A screen whose own code did not arrive falls back to its saved copy instead of
+          the crash screen; a real crash still reaches the guard in main.tsx. */}
+      <RouteGuard>
       <ShopProvider>
         <ConsoleThemeSync />
         <ConsoleLanguageLock />
@@ -122,8 +127,10 @@ export default function App() {
           <Route path="*" element={<LegacyRedirect />} />
         </Routes>
         </Suspense>
+        <LiveAgainNotice />
         <LoadingScreen />
       </ShopProvider>
+      </RouteGuard>
     </BrowserRouter>
   )
 }

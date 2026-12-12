@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { CloudOff, RefreshCw, Upload } from 'lucide-react'
+import { announceLiveAgain } from '../lib/liveNotice'
 
 /**
  * The line above the owner's screens that says two things plainly: the data on screen
@@ -29,6 +31,25 @@ function clockOf(value: number): string {
 }
 
 export default function OfflineBanner({ offline, savedAt, pending, failed, syncing, onSync, onDropFailed, keptLabel }: OfflineBannerProps) {
+  // This banner leaving the screen is the one moment a page is provably live again: it is
+  // drawn only while the screen is showing its saved copy, and the page drops it when its
+  // own read from the database came back. So the confirmation comes from here instead of
+  // from the network flag, which can be up while the shop's server is still unreachable.
+  const wasOffline = useRef(false)
+  const announce = useRef(() => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+    announceLiveAgain()
+  })
+  useEffect(() => {
+    if (offline) { wasOffline.current = true; return }
+    if (!wasOffline.current) return
+    wasOffline.current = false
+    announce.current()
+  }, [offline])
+  // Leaving the page while it was not live is not a reconnect: the network check above
+  // keeps that quiet, and a real reconnect still gets its line.
+  useEffect(() => () => { if (wasOffline.current) announce.current() }, [])
+
   return (
     <div className="mb-4 space-y-2">
       <div className="rounded-xl border border-[#ff9f1c]/35 bg-[#ff9f1c]/10 px-3 py-2.5">

@@ -264,10 +264,16 @@ export default function PlatformPage() {
       }
       setMe(session.user?.email ?? null)
       setUserId(session.user?.id ?? null)
-      const isAdmin = await amIPlatformAdmin().catch(() => false)
+      const isAdmin = await amIPlatformAdmin().catch(() => null)
       if (cancelled) return
-      setAllowed(isAdmin)
-      if (isAdmin) await load()
+      // A phone with no connection cannot ask the database who this account is. If this
+      // account has already opened the console on this phone, the copy it left is the
+      // answer: the page opens on that copy with its not-live line, instead of refusing the
+      // platform owner at his own console because the question could not be asked.
+      const held = session.user?.id ? loadAdminSnapshot('platform', 'platform', session.user.id) : null
+      const allowedNow = isAdmin === true || (isAdmin === null && Boolean(held))
+      setAllowed(allowedNow)
+      if (allowedNow) await load()
       if (!cancelled) setLoading(false)
     }
     void check()
