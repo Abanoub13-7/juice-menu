@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
  */
 import { useEffect, useRef, useState } from 'react'
 import ConsoleBell from './ConsoleBell'
+import SubscriptionCountdown from './SubscriptionCountdown'
 
 /** The logo's lime and orange, and the deep forest the console sits on. */
 export const LIME = '#8ee035'
@@ -153,7 +154,12 @@ export function PageHeader({
         {icon && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">{icon}</span>}
         <h1 className="font-display text-[21px] font-bold leading-tight text-white">{title}</h1>
         {badge}
-        {bell && <span className="ms-auto"><ConsoleBell /></span>}
+        {bell && (
+          <span className="ms-auto flex items-center gap-2">
+            <SubscriptionCountdown />
+            <ConsoleBell />
+          </span>
+        )}
       </div>
       {subtitle && <p className="mt-1.5 max-w-[46ch] text-[13px] leading-6 text-white/50">{subtitle}</p>}
       {action && <div className="mt-3">{action}</div>}

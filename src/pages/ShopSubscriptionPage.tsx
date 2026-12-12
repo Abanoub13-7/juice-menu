@@ -4,6 +4,7 @@ import { AlertTriangle, Check, CheckCircle2, Clock3, Copy, ReceiptText, Sparkles
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL, count } from '../components/console'
+import { SubscriptionCountdownBanner } from '../components/SubscriptionCountdown'
 import { useShop, useShopSubscription } from '../context/ShopContext'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { shopAccess } from '../lib/staff'
@@ -302,6 +303,9 @@ export default function ShopSubscriptionPage() {
         {notice && (
           <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f08a]">{notice}</p>
         )}
+
+        {/* the countdown, once the end is close enough to act on */}
+        <SubscriptionCountdownBanner />
 
         {/* a shop on a trial is told so, and how long is left, right above its plan */}
         {trialDays !== null && (

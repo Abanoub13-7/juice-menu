@@ -16,6 +16,7 @@ import {
   type OwnerNotification,
 } from '../lib/notifications'
 import { BUSINESS_TIME_ZONE, formatMoney, formatOrderDateTime } from '../utils/format'
+import { renewalState, reminderLines } from '../lib/renewal'
 
 /**
  * /s/<slug>/admin/notifications: what the shop needs from him, in one list.
@@ -92,17 +93,22 @@ function describe(item: OwnerNotification): { title: string; body: string; note?
         title: 'لم يتم تأكيد الدفعة',
         body: [d.plan, amount, typeof d.note === 'string' ? d.note : ''].filter(Boolean).join(' · '),
       }
-    case 'plan': {
-      const days = Number(d.days)
-      const title = days < 0 ? 'انتهى اشتراكك' : days === 0 ? 'اشتراكك ينتهي اليوم' : 'اشتراكك ينتهي قريبًا'
-      const left = days > 0 ? `متبقي ${counted(days, 'يوم واحد', 'يومين', 'أيام', 'يوم')}` : ''
-      return { title, body: left, note: d.due_on ? `ينتهي في ${datePhrase(d.due_on)}` : undefined }
-    }
+    // The daily reminder: the same sentence the countdown uses, so the bell, the page and
+    // the subscription screen never say the number differently.
+    case 'plan':
     case 'trial': {
-      const days = Number(d.days)
-      const title = days < 0 ? 'انتهت فترة التجربة' : days === 0 ? 'فترة التجربة تنتهي اليوم' : 'فترة التجربة تنتهي قريبًا'
-      const left = days > 0 ? `متبقي ${counted(days, 'يوم واحد', 'يومين', 'أيام', 'يوم')}` : ''
-      return { title, body: left, note: d.until ? `تنتهي في ${datePhrase(d.until)}` : undefined }
+      const onTrial = item.kind === 'trial'
+      const days = typeof d.days === 'number' ? d.days : Number(d.days)
+      const until = onTrial ? d.until : d.due_on
+      const lines = reminderLines({
+        state: renewalState(Number.isFinite(days) ? days : null),
+        days: Number.isFinite(days) ? days : null,
+        onTrial,
+        until: typeof until === 'string' ? until : null,
+      })
+      const day = typeof until === 'string' && until ? datePhrase(until) : ''
+      const note = day ? (days < 0 ? `كان ينتهي في ${day}` : `ينتهي في ${day}`) : undefined
+      return { title: lines.title, body: lines.body, note }
     }
     default:
       return { title: 'إشعار', body: '' }

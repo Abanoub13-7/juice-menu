@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { getActiveShopId } from './shop'
+import { RENEWAL_WARNING_DAYS } from './renewal'
 
 /**
  * The owner's notifications, as the database derives them.
@@ -52,7 +53,7 @@ function requireClient() {
 /** Everything the owner has to look at, newest first, plus how many he has not read. */
 export async function listOwnerNotifications(): Promise<OwnerNotificationFeed> {
   const client = requireClient()
-  const { data, error } = await client.rpc('owner_notifications', { p_shop_id: getActiveShopId() })
+  const { data, error } = await client.rpc('owner_notifications', { p_shop_id: getActiveShopId(), p_warn_days: RENEWAL_WARNING_DAYS })
   if (error) throw new NotificationError('تعذر تحميل الإشعارات', error.message)
   const feed = (data ?? { items: [], unread: 0 }) as OwnerNotificationFeed
   const items = (Array.isArray(feed.items) ? feed.items : []).map((item) => ({
@@ -65,7 +66,7 @@ export async function listOwnerNotifications(): Promise<OwnerNotificationFeed> {
 /** The bell's number. Small and cheap, so the header can ask for it on every page. */
 export async function ownerNotificationBadge(): Promise<number> {
   const client = requireClient()
-  const { data, error } = await client.rpc('owner_notification_badge', { p_shop_id: getActiveShopId() })
+  const { data, error } = await client.rpc('owner_notification_badge', { p_shop_id: getActiveShopId(), p_warn_days: RENEWAL_WARNING_DAYS })
   if (error) throw new NotificationError('تعذر تحميل عدد الإشعارات', error.message)
   return Number(data) || 0
 }
