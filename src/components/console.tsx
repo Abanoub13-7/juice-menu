@@ -105,6 +105,9 @@ export function ConsoleStyle() {
       .pf-console select,.pf-console textarea{background-color:rgba(255,255,255,.06);color:#eef6ea;border-color:rgba(255,255,255,.16)}
       .pf-console input::placeholder,.pf-console textarea::placeholder{color:rgba(238,246,234,.38)}
       .pf-console input:disabled,.pf-console select:disabled,.pf-console textarea:disabled{opacity:.65}
+      /* A screen showing a saved copy is not live: nothing that changes a shop can be
+         pressed until a read lands. A control that only reads opts back in with .pf-allow. */
+      .pf-not-live button:not(.pf-allow),.pf-not-live [role=button]:not(.pf-allow){pointer-events:none;opacity:.5}
       .pf-console select option{background-color:#0b2116;color:#eef6ea}
     `}</style>
   )

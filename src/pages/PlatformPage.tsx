@@ -34,6 +34,10 @@ import {
 } from '../lib/platformBoard'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, Num, PANEL, count } from '../components/console'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
+import { looksOffline } from '../lib/adminQueue'
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import TwoStepNotice from '../components/TwoStepNotice'
 import { TwoStepError } from '../lib/security'
 
@@ -207,16 +211,39 @@ export default function PlatformPage() {
   const [me, setMe] = useState<string | null>(null)
   const [resetting, setResetting] = useState<string | null>(null)
   const [reset, setReset] = useState<ResetResult | null>(null)
+  // True while the board on screen is the copy this account saved, not a live read.
+  const [offline, setOffline] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
   const refreshRef = useRef<() => void>(() => {})
 
   const load = useCallback(async () => {
     try {
-      setBoard(await platformBoard())
+      const fresh = await platformBoard()
+      setBoard(fresh)
       setError(null)
+      setOffline(false)
+      setSavedAt(null)
+      // The board this account last saw, kept on the phone for a launch with no
+      // connection. Keyed by the platform account itself, so a shop account signing
+      // in on the same phone can never read it.
+      if (userId) saveAdminSnapshot('platform', 'platform', userId, fresh)
     } catch (err) {
-      setError(err instanceof TwoStepError ? err.message : 'تعذر تحميل بيانات المحلات')
+      if (err instanceof TwoStepError) { setError(err.message); return }
+      const saved = userId ? loadAdminSnapshot<PlatformBoardData>('platform', 'platform', userId) : null
+      if (saved && looksOffline(err)) {
+        setBoard(saved.data)
+        setOffline(true)
+        setSavedAt(saved.at)
+        setError(null)
+        return
+      }
+      setError('تعذر تحميل بيانات المحلات')
     }
-  }, [])
+  }, [userId])
+
+  // A dropped connection refreshes itself the moment it is back.
+  useOnlineRefresh(() => { void load() })
 
   useEffect(() => {
     refreshRef.current = () => void load()
@@ -236,6 +263,7 @@ export default function PlatformPage() {
         return
       }
       setMe(session.user?.email ?? null)
+      setUserId(session.user?.id ?? null)
       const isAdmin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
       setAllowed(isAdmin)
@@ -306,12 +334,24 @@ export default function PlatformPage() {
   const healthyShops = shops.filter((shop) => healthIssues(shop).length === 0)
 
   return (
-    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
       <ConsoleGlow />
 
       <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
         <TwoStepNotice />
+        {offline && (
+          <OfflineBanner
+            offline
+            savedAt={savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="تغييرات"
+            onSync={() => { void load() }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <header className="pf-rise mb-4 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/platform-logo.webp" alt="Juice Menu" className="h-12 w-12 shrink-0" />
@@ -326,7 +366,7 @@ export default function PlatformPage() {
               type="button"
               onClick={() => void load()}
               aria-label="تحديث"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
+              className="pf-allow flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </button>

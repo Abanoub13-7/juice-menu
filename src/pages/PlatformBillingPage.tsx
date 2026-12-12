@@ -23,6 +23,10 @@ import {
   type PendingPayment,
   type SubscriptionPlan,
 } from '../lib/platform'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
+import { looksOffline } from '../lib/adminQueue'
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, PANEL } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
@@ -92,6 +96,11 @@ export default function PlatformBillingPage() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [proof, setProof] = useState<ProofToShow | null>(null)
 
+  // True while what is on screen is the copy this account saved, not a live read.
+  const [offline, setOffline] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+
   const load = useCallback(async () => {
     try {
       setError(null)
@@ -106,12 +115,27 @@ export default function PlatformBillingPage() {
       setChannels(storedChannels.map(toChannelDraft))
       setWindowDays(String(settings.renewal_window_days))
       setSavedWindowDays(String(settings.renewal_window_days))
+      setOffline(false)
+      setSavedAt(null)
+      if (userId) saveAdminSnapshot('platform-billing', 'platform', userId, { waiting, plans: storedPlans, channels: storedChannels, settings })
     } catch (failure) {
+      const saved = userId
+        ? loadAdminSnapshot<{ waiting: unknown[]; plans: unknown[]; channels: unknown[]; settings: unknown }>('platform-billing', 'platform', userId)
+        : null
+      if (saved && looksOffline(failure)) {
+        setOffline(true)
+        setSavedAt(saved.at)
+        setError(null)
+        return
+      }
       setError(failure instanceof Error ? failure.message : 'تعذر تحميل البيانات')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [userId])
+
+  // A dropped connection refreshes itself the moment it is back.
+  useOnlineRefresh(() => { void load() })
 
   useEffect(() => {
     let cancelled = false
@@ -122,6 +146,7 @@ export default function PlatformBillingPage() {
         return
       }
       const session = await getBaristaSession()
+      setUserId(session?.user?.id ?? null)
       if (!session) {
         navigate('/login', { replace: true })
         return
@@ -260,11 +285,23 @@ export default function PlatformBillingPage() {
   }
 
   return (
-    <div dir="rtl" className={CONSOLE_PAGE}>
+    <div dir="rtl" className={`${CONSOLE_PAGE}${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
       <ConsoleGlow />
       <TwoStepNotice />
       <div className="relative mx-auto w-full max-w-3xl lg:max-w-4xl">
+        {offline && (
+          <OfflineBanner
+            offline
+            savedAt={savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="تغييرات"
+            onSync={() => { void load() }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <div className="mb-3 flex items-center justify-between gap-3">
           <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#8ee035]">
             ← لوحة المنصة

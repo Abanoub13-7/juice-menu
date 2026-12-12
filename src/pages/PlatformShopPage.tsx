@@ -63,6 +63,10 @@ import DeleteShopDialog from '../components/DeleteShopDialog'
 import QrPosterEditor from '../components/QrPosterEditor'
 import ShopDetailsForm from '../components/ShopDetailsForm'
 import ShopThemePanel from '../components/ShopThemePanel'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
+import { looksOffline } from '../lib/adminQueue'
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, LIME, Num, ORANGE, PANEL, count, money, tablePhrase } from '../components/console'
 
 function cairoDayOf(iso: string) {
@@ -284,6 +288,10 @@ export default function PlatformShopPage() {
   const qrRef = useRef<HTMLDivElement | null>(null)
   // The menu sheet needs the shop's code even when the links section is collapsed.
   const refreshRef = useRef<() => void>(() => {})
+  // True while this shop's page is the copy the phone saved, not a live read.
+  const [offline, setOffline] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -305,10 +313,48 @@ export default function PlatformShopPage() {
       setState((states ?? []).find((item) => item.shop_id === shopId) ?? null)
       setTheme(looks.find((item) => item.shop_id === shopId) ?? null)
       setError(null)
-    } catch {
+      setOffline(false)
+      setSavedAt(null)
+      if (userId) {
+        saveAdminSnapshot('platform-shop', shopId, userId, {
+          stats: figures, shopLive: liveNow, plans: planRows, found,
+          subsReady: states !== null,
+          state: (states ?? []).find((item) => item.shop_id === shopId) ?? null,
+          theme: looks.find((item) => item.shop_id === shopId) ?? null,
+        })
+      }
+    } catch (failure) {
+      const saved = userId
+        ? loadAdminSnapshot<{
+            stats: PlatformShopStats | null
+            shopLive: PlatformShopLive | null
+            plans: SubscriptionPlan[]
+            found: PlatformShopRow | null
+            subsReady: boolean
+            state: ShopSubscriptionState | null
+            theme: ShopThemeState | null
+          }>('platform-shop', shopId, userId)
+        : null
+      if (saved && looksOffline(failure)) {
+        setStats(saved.data.stats)
+        setShopLive(saved.data.shopLive)
+        setPlans(saved.data.plans)
+        setRow(saved.data.found)
+        setMissing(!saved.data.found)
+        setSubsReady(saved.data.subsReady)
+        setState(saved.data.state)
+        setTheme(saved.data.theme)
+        setOffline(true)
+        setSavedAt(saved.at)
+        setError(null)
+        return
+      }
       setError('تعذر تحميل بيانات المحل')
     }
-  }, [shopId])
+  }, [shopId, userId])
+
+  // A dropped connection refreshes itself the moment it is back.
+  useOnlineRefresh(() => { void load() })
 
   useEffect(() => {
     refreshRef.current = () => void load()
@@ -327,6 +373,7 @@ export default function PlatformShopPage() {
         navigate('/login', { replace: true })
         return
       }
+      setUserId(session.user?.id ?? null)
       const isAdmin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
       setAllowed(isAdmin)
@@ -723,11 +770,23 @@ export default function PlatformShopPage() {
   const redFaults = faults.filter((fault) => fault.tone === 'red').length
 
   return (
-    <div dir="rtl" className={CONSOLE_PAGE}>
+    <div dir="rtl" className={`${CONSOLE_PAGE}${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
       <ConsoleGlow />
 
       <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl">
+        {offline && (
+          <OfflineBanner
+            offline
+            savedAt={savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="تغييرات"
+            onSync={() => { void load() }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <div className="flex items-center justify-between gap-3">
           <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#8ee035]">
             ← كل المحلات

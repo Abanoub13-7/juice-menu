@@ -35,6 +35,10 @@ import {
   type SubscriptionsBoardData,
 } from '../lib/platformSubscriptions'
 import { isSupabaseConfigured } from '../lib/supabase'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
+import { looksOffline } from '../lib/adminQueue'
+import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, Num, PANEL, count } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
 import { dayMonth, type Tone } from '../lib/platformBoard'
@@ -229,6 +233,10 @@ export default function PlatformSubscriptionsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [filter, setFilter] = useState<ShopStateKey | 'all' | 'needs'>('all')
+  // True while the board on screen is the copy this account saved, not a live read.
+  const [offline, setOffline] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
   const [proof, setProof] = useState<ProofToShow | null>(null)
   // The trial length he edits here. It is a server setting, so it survives deploys and
   // every new shop starts on it; saving it also moves the shops that are on a trial now.
@@ -238,10 +246,24 @@ export default function PlatformSubscriptionsPage() {
 
   const load = useCallback(async () => {
     try {
-      setBoard(await subscriptionsBoard())
+      const fresh = await subscriptionsBoard()
+      setBoard(fresh)
       setError(null)
-    } catch {
-      setError('تعذر تحميل بيانات الاشتراكات')
+      setOffline(false)
+      setSavedAt(null)
+      if (userId) saveAdminSnapshot('platform-subscriptions', 'platform', userId, fresh)
+    } catch (failure) {
+      const saved = userId
+        ? loadAdminSnapshot<Awaited<ReturnType<typeof subscriptionsBoard>>>('platform-subscriptions', 'platform', userId)
+        : null
+      if (saved && looksOffline(failure)) {
+        setBoard(saved.data)
+        setOffline(true)
+        setSavedAt(saved.at)
+        setError(null)
+      } else {
+        setError('تعذر تحميل بيانات الاشتراكات')
+      }
     }
     try {
       const days = await trialSettings()
@@ -249,7 +271,10 @@ export default function PlatformSubscriptionsPage() {
     } catch {
       // the field keeps whatever it had; the board above already said what failed
     }
-  }, [])
+  }, [userId])
+
+  // A dropped connection refreshes itself the moment it is back.
+  useOnlineRefresh(() => { void load() })
 
   async function saveTrial() {
     setTrialError(null)
@@ -284,6 +309,7 @@ export default function PlatformSubscriptionsPage() {
         return
       }
       const session = await getBaristaSession()
+      setUserId(session?.user?.id ?? null)
       if (!session) {
         navigate('/login', { replace: true })
         return
@@ -386,12 +412,24 @@ export default function PlatformSubscriptionsPage() {
   const plans = board?.plans ?? []
 
   return (
-    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
       <ConsoleGlow />
       <TwoStepNotice />
 
       <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
+        {offline && (
+          <OfflineBanner
+            offline
+            savedAt={savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="تغييرات"
+            onSync={() => { void load() }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <div className="pf-rise mb-3 flex items-center justify-between gap-3">
           <Link to="/platform" className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#8ee035]">
             <ArrowLeft className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
