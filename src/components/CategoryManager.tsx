@@ -82,7 +82,7 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
       </div>}
       {draft && (
         <div
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={editing ? 'تعديل الفئة' : 'إضافة فئة'}
@@ -95,16 +95,16 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
               in a row pinned to its bottom, clear of everything behind it. */}
           <div
             onClick={(event) => event.stopPropagation()}
-            className="flex max-h-[calc(100dvh-0.5rem)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-white/12 bg-[#0b2016] shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+            className="flex max-h-[calc(100dvh-0.5rem)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-line bg-paper shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-              <h3 className="font-display text-lg font-bold text-[#eef6ea]">{editing ? 'تعديل الفئة' : 'إضافة فئة'}</h3>
+            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <h3 className="font-display text-lg font-bold text-ink">{editing ? 'تعديل الفئة' : 'إضافة فئة'}</h3>
               <button
                 type="button"
                 onClick={() => { if (!saving) { setDraft(null); setError(null) } }}
                 disabled={saving}
                 aria-label="إغلاق"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-white/60 active:scale-95 disabled:opacity-40"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-50 active:scale-95 disabled:opacity-40"
               >
                 ×
               </button>
@@ -113,24 +113,24 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
               {error && <p className="mb-3 rounded-xl bg-[#ff9f1c]/15 px-3 py-2 text-xs font-bold text-[#ff9f1c]">{error}</p>}
               <div className="space-y-3">
-                <label className="block text-[16px] font-bold text-white/60 md:text-xs">معرف الفئة<input disabled={editing || saving} value={draft.id} onChange={(event) => setDraft({ ...draft, id: event.target.value })} placeholder="مثال: hot-drinks" dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 bg-[#08160f] p-2 text-[16px] text-white md:text-sm disabled:bg-white/[0.03]" /></label>
-                <label className="block text-[16px] font-bold text-white/60 md:text-xs">اسم الفئة<input disabled={saving} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-xl border border-white/15 bg-[#08160f] p-2 text-[16px] text-white md:text-sm" /></label>
-                <label className="block text-[16px] font-bold text-white/60 md:text-xs">اسم الفئة بالإنجليزي<input disabled={saving} value={draft.name_en ?? ''} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 bg-[#08160f] p-2 text-[16px] text-white md:text-sm" /></label>
-                <label className="block text-[16px] font-bold text-white/60 md:text-xs">رابط الصورة (اختياري)<input disabled={saving} value={draft.image_url ?? ''} onChange={(event) => setDraft({ ...draft, image_url: event.target.value })} type="url" dir="ltr" className="mt-1 w-full rounded-xl border border-white/15 bg-[#08160f] p-2 text-[16px] text-white md:text-sm" /></label>
+                <label className="block text-[16px] font-bold text-muted-55 md:text-xs">معرف الفئة<input disabled={editing || saving} value={draft.id} onChange={(event) => setDraft({ ...draft, id: event.target.value })} placeholder="مثال: hot-drinks" dir="ltr" className="mt-1 w-full rounded-xl border border-line bg-white p-2 text-[16px] text-ink outline-none focus:border-brand md:text-sm disabled:bg-paper-95" /></label>
+                <label className="block text-[16px] font-bold text-muted-55 md:text-xs">اسم الفئة<input disabled={saving} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-xl border border-line bg-white p-2 text-[16px] text-ink outline-none focus:border-brand md:text-sm" /></label>
+                <label className="block text-[16px] font-bold text-muted-55 md:text-xs">اسم الفئة بالإنجليزي<input disabled={saving} value={draft.name_en ?? ''} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} dir="ltr" className="mt-1 w-full rounded-xl border border-line bg-white p-2 text-[16px] text-ink outline-none focus:border-brand md:text-sm" /></label>
+                <label className="block text-[16px] font-bold text-muted-55 md:text-xs">رابط الصورة (اختياري)<input disabled={saving} value={draft.image_url ?? ''} onChange={(event) => setDraft({ ...draft, image_url: event.target.value })} type="url" dir="ltr" className="mt-1 w-full rounded-xl border border-line bg-white p-2 text-[16px] text-ink outline-none focus:border-brand md:text-sm" /></label>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className={`inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-white/15 px-3 text-xs font-bold text-[#b9ef7a] ${saving || uploading ? 'opacity-50' : ''}`}>
+                  <label className={`inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-line px-3 text-xs font-bold text-brand-strong ${saving || uploading ? 'opacity-50' : ''}`}>
                     {uploading ? 'جارِ رفع الصورة...' : 'أو ارفع صورة من الجهاز'}
                     <input type="file" accept="image/*" className="hidden" disabled={saving || uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadImage(file); event.target.value = '' }} />
                   </label>
-                  <span className="text-[11px] text-white/50">تُصغَّر تلقائيًا إلى {CATEGORY_IMAGE_MAX_SIDE} بكسل بصيغة WebP، والأصل محفوظ.</span>
+                  <span className="text-[11px] text-muted-55">تُصغَّر تلقائيًا إلى {CATEGORY_IMAGE_MAX_SIDE} بكسل بصيغة WebP، والأصل محفوظ.</span>
                 </div>
-                <label className="flex items-center gap-2 text-[16px] text-white/85 md:text-sm"><input disabled={saving} type="checkbox" checked={draft.is_active} onChange={(event) => setDraft({ ...draft, is_active: event.target.checked })} />نشطة وتظهر للزوار</label>
+                <label className="flex items-center gap-2 text-[16px] text-ink md:text-sm"><input disabled={saving} type="checkbox" checked={draft.is_active} onChange={(event) => setDraft({ ...draft, is_active: event.target.checked })} />نشطة وتظهر للزوار</label>
               </div>
             </div>
 
-            <div className="flex gap-2 border-t border-white/10 bg-[#0b2016] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-              <button type="button" onClick={() => void save()} disabled={saving} className="min-h-11 flex-1 rounded-xl bg-[#8ee035] px-4 text-sm font-extrabold text-[#07170f] disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ'}</button>
-              <button type="button" onClick={() => { if (!saving) { setDraft(null); setError(null) } }} disabled={saving} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm text-white/80">إلغاء</button>
+            <div className="flex gap-2 border-t border-line bg-paper px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+              <button type="button" onClick={() => void save()} disabled={saving} className="min-h-11 flex-1 rounded-xl bg-brand px-4 text-sm font-extrabold text-on-brand disabled:opacity-50">{saving ? 'جارِ الحفظ...' : 'حفظ'}</button>
+              <button type="button" onClick={() => { if (!saving) { setDraft(null); setError(null) } }} disabled={saving} className="min-h-11 rounded-xl border border-line px-4 text-sm text-muted">إلغاء</button>
             </div>
           </div>
         </div>
