@@ -377,7 +377,9 @@ export interface ShopSubscriptionSnapshot {
  */
 export function trialDaysLeft(snapshot: ShopSubscriptionSnapshot | null): number | null {
   const until = snapshot?.trial_until
-  if (!until) return null
+  // The trial is only a trial while the database says so. A shop on a live plan has no
+  // trial date at all, and a date left behind by an older server must not draw a label.
+  if (!until || snapshot?.serving_state !== 'trial') return null
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
   const days = Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
   return days > 0 ? days : 0
