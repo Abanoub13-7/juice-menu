@@ -226,7 +226,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
     !outsideRange &&
     !belowMinimum &&
     isSupabaseConfigured &&
-    (mode === 'delivery' ? openNow && (!location || placeConfirmed) : Boolean(tableSession)) &&
+    // A time the guest picked inside the shop's own hours is bookable even while the
+    // shop is still closed: that is what scheduling is for.
+    (mode === 'delivery' ? (openNow || (when === 'later' && Boolean(chosenSlot))) && (!location || placeConfirmed) : Boolean(tableSession)) &&
     (!captchaSiteKey || Boolean(captchaToken))
 
   return (
@@ -526,16 +528,38 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
                 </button>
               </div>
               {when === 'later' && slots.length > 0 && (
-                <select
-                  value={chosenSlot}
-                  onChange={(event) => setSlot(event.target.value)}
+                <div
+                  role="listbox"
                   aria-label={L('وقت الطلب', 'Order time')}
-                  className="h-11 rounded-xl border border-line bg-white px-2 text-base font-bold text-ink outline-none focus:border-brand"
+                  className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-1"
                 >
-                  {slots.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label[lang === 'en' ? 'en' : 'ar']}</option>
-                  ))}
-                </select>
+                  {slots.map((option) => {
+                    const on = option.value === chosenSlot
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="option"
+                        aria-selected={on}
+                        onClick={() => setSlot(option.value)}
+                        className={
+                          'min-h-11 shrink-0 snap-start rounded-xl border px-3 text-[12.5px] font-bold ' +
+                          (on ? 'border-brand bg-brand text-on-brand' : 'border-line bg-white text-muted')
+                        }
+                      >
+                        {option.label[lang === 'en' ? 'en' : 'ar']}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              {when === 'later' && !openNow && chosenSlot && (
+                <span className="text-[11px] font-bold text-muted-55">
+                  {L(
+                    'التوصيل لسه مفتحش، بس طلبك هيتحضر في الميعاد اللي اخترته.',
+                    'Delivery has not opened yet, but your order will be made for the time you picked.',
+                  )}
+                </span>
               )}
               {when === 'later' && slots.length === 0 && (
                 <span className="text-[11px] font-bold text-muted-55">{L('مفيش مواعيد متاحة دلوقتي', 'No times available right now')}</span>
@@ -601,7 +625,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
           </div>
           {belowMinimum && (
             <p className="mb-2 rounded-lg bg-gold-300/25 px-3 py-2 text-center text-[12px] font-bold text-ink">
-              {L('أقل حد للطلب', 'Minimum order')} {money(minimum)}
+              {L('أقل حد للطلب', 'Minimum order')} {money(minimum)}{' '}
+              {L('بدون التوصيل', 'without delivery')} · {L('فاضل', 'add')} {money(minimum - subtotal)}
             </p>
           )}
           {/* Nothing can leave the phone with no connection, and the button must not

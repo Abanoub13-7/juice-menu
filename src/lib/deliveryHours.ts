@@ -128,7 +128,13 @@ export function deliverySlots(
   at: Date = new Date(),
 ): DeliverySlot[] {
   if (!hours) return []
-  const { day, minutes } = shopClock(timezone, at)
+  // The value of a slot is the moment itself, rounded down to the minute. Built from a
+  // fresh `new Date()` it changed on every render by a few milliseconds, so a <select>
+  // could never hold the guest's pick: the option he chose no longer existed by the time
+  // React set the value, and the browser fell back to the first one. Rounding to the
+  // minute makes the same slot the same string every time it is built.
+  const atMinute = new Date(Math.floor(at.getTime() / 60000) * 60000)
+  const { day, minutes } = shopClock(timezone, atMinute)
   const out: DeliverySlot[] = []
   // A trading day runs from its opening to its closing, even when the closing lands
   // after midnight: a shop open 12:00-02:00 sells until 2 AM of the same day, so its
@@ -146,9 +152,9 @@ export function deliverySlots(
     // closes later than it opens.
     const length = close > open ? close - open : 24 * 60 - open + close
     const word = offset <= 0 ? { ar: 'النهارده', en: 'today' } : offset === 1 ? { ar: 'بكرة', en: 'tomorrow' } : { ar: 'بعد بكرة', en: 'in two days' }
-    // Every half hour the shop is open, measured from today's midnight so a slot past
-    // midnight simply keeps counting.
-    for (let mark = open; mark <= open + length - 30; mark += 30) {
+    // Every hour the shop is open, measured from today's midnight so a slot past
+    // midnight simply keeps counting. The guest picks an hour, not a wall of half hours.
+    for (let mark = open; mark <= open + length - 60; mark += 60) {
       const fromMidnight = offset * 1440 + mark
       // Nothing sooner than half an hour from now, so a guest never picks a time the
       // kitchen cannot make.
@@ -156,7 +162,7 @@ export function deliverySlots(
       const clock = `${String(Math.floor((mark % 1440) / 60)).padStart(2, '0')}:${String(mark % 60).padStart(2, '0')}`
       const time = openingLabel(clock)
       out.push({
-        value: new Date(at.getTime() + (fromMidnight - minutes) * 60000).toISOString(),
+        value: new Date(atMinute.getTime() + (fromMidnight - minutes) * 60000).toISOString(),
         inDays: Math.floor(fromMidnight / 1440),
         label: { ar: `${word.ar} ${time.ar}`, en: `${word.en} ${time.en}` },
       })
