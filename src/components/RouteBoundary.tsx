@@ -88,6 +88,17 @@ function clockOf(value: number): string {
   }
 }
 
+/** What each saved figure is called on the screen it belongs to. A field with no name
+ *  here is not shown at all: a key path is a note to whoever wrote the page, not a figure
+ *  an owner should be reading on his own shop. */
+const FIGURE_LABELS: Record<string, string> = {
+  'counts.online': 'طلبات جديدة',
+  'counts.all': 'كل الطلبات',
+  'counts.tables': 'طاولات مفتوحة',
+  'counts.staff': 'الموظفين',
+  waiting: 'اشتراكات مستنية',
+}
+
 /** The figures the phone kept: a count for every list, the value for every number.
  *
  *  Only what a person can read as a figure. The copy also carries the seat this account
@@ -114,7 +125,10 @@ function figures(data: unknown): { label: string; value: string }[] {
       if (rows.length >= 8) break
     }
   }
+  // Only what has a name on this screen, and the name replaces the key path.
   return rows
+    .filter((row) => FIGURE_LABELS[row.label])
+    .map((row) => ({ label: FIGURE_LABELS[row.label], value: row.value }))
 }
 
 function SavedCopyScreen({ screen }: { screen: Screen }) {
@@ -180,7 +194,7 @@ function SavedCopyScreen({ screen }: { screen: Screen }) {
               <ul className="mt-1.5 divide-y divide-white/10">
                 {rows.map((row) => (
                   <li key={row.label} className="flex items-baseline justify-between gap-3 py-1.5">
-                    <span dir="ltr" className="min-w-0 truncate font-mono text-[11px] text-white/80">{row.label}</span>
+                    <span dir="auto" className="min-w-0 truncate text-[12px] font-bold text-white/80">{row.label}</span>
                     <span dir="ltr" className="shrink-0 text-[13px] font-extrabold text-white">{row.value}</span>
                   </li>
                 ))}
