@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Download, WifiOff } from 'lucide-react'
 import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
-import { advanceOrderStatus, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
+import { advanceOrderStatus, cancelLiveOrder, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import { startOfBusinessDay, todayInBusinessZone } from '../lib/dailyReport'
 import type { OrderStatus, OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR, nextOrderStatus } from '../types/order'
@@ -50,6 +50,7 @@ export default function BaristaDashboardPage() {
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   // The delivery details of the orders on the board, keyed by order id. A shop with
   // delivery switched off never gets an entry here and the board is what it was.
   const [deliveryInfo, setDeliveryInfo] = useState<Record<string, DeliveryOrderInfo>>({})
@@ -256,6 +257,25 @@ export default function BaristaDashboardPage() {
     }
   }
 
+  async function handleCancel(order: OrderWithItems) {
+    if (refuseOffline()) return
+    const typed = window.prompt(`هيتلغي الطلب ${order.display_code}. اكتب سبب الإلغاء — هيظهر في الطلب.`)
+    if (typed === null) return
+    const reason = typed.trim()
+    if (reason.length < 3) return setError('اكتب سبب الإلغاء الأول')
+    try {
+      const result = await cancelLiveOrder(order.id, reason)
+      setError(null)
+      setNotice(result.refund_due
+        ? `الطلب ${order.display_code} اتلغى. لازم ترجّع ${result.refund_amount} ج.م للمحفظة — الإيصال والرقم في صفحة الإيصالات.`
+        : `الطلب ${order.display_code} اتلغى.`)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof OrderError ? err.userMessage : 'تعذر إلغاء الطلب')
+      void refresh().catch(() => undefined)
+    }
+  }
+
   async function confirmDeleteOrder() {
     if (!deleteTarget || deleting) return
     if (refuseOffline()) return
@@ -292,6 +312,11 @@ export default function BaristaDashboardPage() {
       {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} delivery={printJob.delivery} onDone={() => setPrintJob(null)} />}
 
 
+      {notice && (
+        <div role="status" className="mb-3 rounded-lg bg-[#8ee035]/15 px-3 py-2 text-sm font-bold text-[#c8f08a]">
+          {notice}
+        </div>
+      )}
       {error && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-[#ff6b6b]/15 px-3 py-2 text-sm text-[#ffb4b4]">
           <p>{error}</p>
@@ -406,6 +431,7 @@ export default function BaristaDashboardPage() {
                       readOnly={!online}
                       onConfirm={() => void handleConfirmDelivery(order)}
                       onAdvance={() => void handleAdvance(order)}
+                      onCancel={() => void handleCancel(order)}
                       onPrint={() => setPrintJob({ order, delivery: deliveryInfo[order.id] ?? null, nonce: Date.now() })}
                     />
                     {status === 'completed' && platformAdmin && (
@@ -440,7 +466,7 @@ export default function BaristaDashboardPage() {
   )
 }
 
-function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, onPrint }: { order: OrderWithItems; delivery: DeliveryOrderInfo | null; wallet: boolean; readOnly: boolean; onConfirm: () => void; onAdvance: () => void; onPrint: () => void }) {
+function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, onPrint, onCancel }: { order: OrderWithItems; delivery: DeliveryOrderInfo | null; wallet: boolean; readOnly: boolean; onConfirm: () => void; onAdvance: () => void; onPrint: () => void; onCancel: () => void }) {
   const channel = delivery?.channel ?? order.channel
   const advanceLabel = advanceLabelFor(order.status, channel)
   const next = nextOrderStatus(order.status, channel)
@@ -454,7 +480,13 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
   const wantedDay = wanted && wanted.toDateString() !== new Date().toDateString()
     ? wanted.toLocaleDateString('ar-EG', { weekday: 'long' })
     : null
-  const canAdvance = next !== null && !waitingConfirm
+  // Never offer the step the order already stands on: on a delivered card the old
+  // control repeated «تم التسليم» and looked like it did something.
+  const canAdvance = next !== null && next !== order.status && !waitingConfirm
+  const cancellable = !readOnly && ['new', 'preparing', 'ready', 'on_the_way'].includes(order.status)
+  const guestName = delivery?.customer_name ?? null
+  const guestPhone = (delivery?.customer_phone ?? '').replace(/[^\d+]/g, '')
+  const canCall = /^\+?\d{7,15}$/.test(guestPhone)
 
   return (
     <div className="rounded-lg bg-white/[0.06] border border-white/5 p-3 print:text-black print:bg-white">
@@ -497,6 +529,24 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
         ))}
       </div>
 
+      {(guestName || canCall) && (
+        <div className="mb-1.5 text-[12px] leading-5 text-[#eef6ea]/90">
+          {guestName && <span className="font-extrabold">{guestName}</span>}
+          {canCall && (
+            <>
+              {guestName ? ' · ' : null}
+              <a href={`tel:${guestPhone}`} className="font-bold text-[#8ee035] underline underline-offset-2" dir="ltr">{guestPhone}</a>
+            </>
+          )}
+        </div>
+      )}
+      {delivery && delivery.channel === 'delivery' && (delivery.delivery_area || delivery.customer_address) && (
+        <div className="mb-2 rounded-lg bg-[#07170f]/30 px-2 py-1 text-[11.5px] leading-5 text-[#eef6ea]/80">
+          {delivery.delivery_area && <span className="font-bold">{delivery.delivery_area}</span>}
+          {delivery.delivery_area && delivery.customer_address ? ' · ' : null}
+          {delivery.customer_address && <span>{delivery.customer_address}</span>}
+        </div>
+      )}
       {delivery && (
         <div className="mb-2 rounded-lg bg-[#07170f]/40 px-2 py-1.5 text-[11.5px] leading-5 text-[#eef6ea]/85">
           {waitingConfirm && <p className="mb-1 rounded-md bg-amber-300/20 px-1.5 py-0.5 text-[10.5px] font-extrabold text-amber-100">بانتظار تأكيد العميل</p>}
@@ -536,6 +586,15 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
             className="flex-1 rounded-full bg-[#8ee035] py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95 disabled:opacity-40"
           >
             {advanceLabel}
+          </button>
+        )}
+        {cancellable && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="shrink-0 rounded-full border border-[#ff9f1c]/40 px-2.5 py-1.5 text-[11px] font-extrabold text-[#ffcf8a] active:scale-95"
+          >
+            إلغاء
           </button>
         )}
         <button

@@ -182,12 +182,54 @@ export async function advanceOrderStatus(orderId: string, currentStatus: OrderSt
   const next = nextOrderStatus(currentStatus, channel)
   if (!next) return
 
+  // The status the card was drawn with travels with the move: if the order changed on
+  // another screen in the meantime, the database refuses instead of applying a step the
+  // person did not intend.
   const { error } = await client.rpc('advance_order_status', {
     p_order_id: orderId,
     p_new_status: next,
+    p_expected_status: currentStatus,
   })
 
-  if (error) throw new OrderError('تعذر تحديث حالة الطلب', error.message)
+  if (error) {
+    if (error.message.includes('changed on another screen')) {
+      throw new OrderError('الطلب اتغير على شاشة تانية. اللوحة هتتحدث دلوقتي — راجع الطلب قبل ما تحركه.', error.message)
+    }
+    throw new OrderError('تعذر تحديث حالة الطلب', error.message)
+  }
+}
+
+/**
+ * Cancelling an order the shop has already accepted.
+ *
+ * The reason is required and stored, the order row and its invoice stay, and a wallet
+ * order records the refund the shop owes in the same call - the platform cannot move a
+ * Vodafone Cash transfer itself, so the money is never quietly kept.
+ */
+export async function cancelLiveOrder(orderId: string, reason: string): Promise<{ refund_due: boolean; refund_amount: number }> {
+  const client = requireClient()
+  const { data, error } = await client.rpc('cancel_live_order', { p_order_id: orderId, p_reason: reason })
+  if (error || !data) throw new OrderError('تعذر إلغاء الطلب', error?.message)
+  const row = data as { refund_due?: boolean; refund_amount?: number }
+  return { refund_due: Boolean(row.refund_due), refund_amount: Number(row.refund_amount ?? 0) }
+}
+
+/** Which cancelled orders still owe a transfer back to the guest. */
+export async function listOrderRefunds(orderIds: string[]): Promise<Record<string, { amount: number; refunded: boolean }>> {
+  if (!supabase || orderIds.length === 0) return {}
+  const { data, error } = await supabase.rpc('list_order_refunds', { p_order_ids: orderIds.slice(0, 200) })
+  if (error || !data) return {}
+  const out: Record<string, { amount: number; refunded: boolean }> = {}
+  for (const row of data as { order_id: string; amount: number; refunded_at: string | null }[]) {
+    out[row.order_id] = { amount: Number(row.amount), refunded: Boolean(row.refunded_at) }
+  }
+  return out
+}
+
+export async function markOrderRefunded(orderId: string): Promise<void> {
+  const client = requireClient()
+  const { error } = await client.rpc('mark_order_refunded', { p_order_id: orderId })
+  if (error) throw new OrderError('تعذر تسجيل الاسترداد', error.message)
 }
 
 /**

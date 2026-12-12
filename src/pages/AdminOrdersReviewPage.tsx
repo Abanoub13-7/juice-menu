@@ -10,7 +10,7 @@ import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PANEL } from '../
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
-import { listOrders, reviewOrder, OrderError } from '../lib/orders'
+import { cancelLiveOrder, listOrderRefunds, listOrders, markOrderRefunded, reviewOrder, OrderError } from '../lib/orders'
 import { getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
 import { getOrderProofs, type OrderProof } from '../lib/orderProof'
 import { resolveWalletReceipt, shopWalletImage, shopWalletReceipts, type ShopReceipt } from '../lib/wallet'
@@ -61,6 +61,7 @@ export default function AdminOrdersReviewPage() {
   const [proofs, setProofs] = useState<Record<string, OrderProof>>({})
   const [proof, setProof] = useState<ProofToShow | null>(null)
   const [walletReceipts, setWalletReceipts] = useState<ShopReceipt[]>([])
+  const [refunds, setRefunds] = useState<Record<string, { amount: number; refunded: boolean }>>({})
   const [walletCode, setWalletCode] = useState('')
   const [walletSearch, setWalletSearch] = useState<ShopReceipt[] | null>(null)
   const [walletReadFailed, setWalletReadFailed] = useState(false)
@@ -99,6 +100,9 @@ export default function AdminOrdersReviewPage() {
     setInfo(kept)
     // A wallet transfer's picture, with a signed link that lasts this visit.
     const proofIds = [...waiting, ...inFlight, ...fresh.filter(order => order.status === 'cancelled' && online(order))].map(order => order.id)
+    // Money the shop owes a guest on a cancelled wallet order, in the same place the
+    // cashier already works, so it cannot be missed.
+    setRefunds(await listOrderRefunds(proofIds))
     setProofs(await getOrderProofs(proofIds))
     // This read is shop-staff-only; the platform view continues to load existing orders.
     try {
@@ -253,6 +257,27 @@ export default function AdminOrdersReviewPage() {
     }
   }
 
+  async function cancelAccepted(order: OrderWithItems) {
+    const typed = window.prompt(`هيتلغي الطلب ${order.display_code} بعد ما اتأكد. اكتب سبب الإلغاء — هيظهر في الطلب.`)
+    if (typed === null) return
+    const reason = typed.trim()
+    if (reason.length < 3) return setError('اكتب سبب الإلغاء الأول')
+    setBusy(order.id)
+    setError(null)
+    try {
+      const result = await cancelLiveOrder(order.id, reason)
+      setNotice(result.refund_due
+        ? `الطلب ${order.display_code} اتلغى. مطلوب ترد ${result.refund_amount} ج.م للعميل — ظاهرة تحت في «فلوس مستحقة تترد للعميل».`
+        : `الطلب ${order.display_code} اتلغى.`)
+      await load()
+    } catch (err) {
+      setError(err instanceof OrderError ? err.userMessage : 'تعذر إلغاء الطلب')
+      void load().catch(() => undefined)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function viewWalletReceipt(receipt: ShopReceipt) {
     setError(null)
     try {
@@ -340,6 +365,38 @@ export default function AdminOrdersReviewPage() {
                 </div>
               </article>
             ))}
+          </section>
+        )}
+        {Object.entries(refunds).filter(([, row]) => !row.refunded).length > 0 && (
+          <section className="my-3 space-y-2 rounded-xl border border-[#ff6b6b]/40 p-3 text-white">
+            <h2 className="font-bold">فلوس مستحقة تترد للعميل</h2>
+            <p className="text-xs text-white/70">طلبات محفظة اتلغت بعد ما العميل حوّل. المحل لازم يرجّع المبلغ على فودافون كاش بنفسه، وبعدها يعلّم هنا إنه رجّعه.</p>
+            {Object.entries(refunds).filter(([, row]) => !row.refunded).map(([orderId, row]) => {
+              const order = [...confirmed, ...cancelled].find((item) => item.id === orderId)
+              const details = info[orderId]
+              const phone = (details?.customer_phone ?? '').replace(/[^\d+]/g, '')
+              return (
+                <article key={orderId} className="space-y-1 rounded-lg border border-white/15 p-2 text-sm">
+                  <p className="font-bold">{Number(row.amount)} ج.م مستحقة للعميل {details?.customer_name ?? ''}</p>
+                  <p dir="ltr" className="font-mono text-xs">{order?.display_code ?? orderId}</p>
+                  {phone && <a className="font-bold underline" href={`tel:${phone}`} dir="ltr">{phone}</a>}
+                  <button
+                    type="button"
+                    disabled={busy === orderId}
+                    onClick={async () => {
+                      if (!window.confirm('اتأكدت إنك رجّعت المبلغ للعميل على فودافون كاش؟')) return
+                      setBusy(orderId)
+                      try { await markOrderRefunded(orderId); await load(); setNotice('المبلغ اتعلّم إنه اترد للعميل.') }
+                      catch { setError('مقدرناش نسجل إن المبلغ اترد') }
+                      finally { setBusy(null) }
+                    }}
+                    className="mt-1 inline-flex min-h-9 items-center rounded-full bg-[#8ee035] px-3 text-[12px] font-extrabold text-[#07170f] disabled:opacity-50"
+                  >
+                    رجّعت المبلغ للعميل
+                  </button>
+                </article>
+              )
+            })}
           </section>
         )}
         {unfulfilledReceipts.length > 0 && (
@@ -561,6 +618,15 @@ export default function AdminOrdersReviewPage() {
                 )}
 
                 <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void cancelAccepted(order)}
+                    disabled={busy === order.id}
+                    className="col-span-2 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#ff9f1c]/40 text-[12.5px] font-bold text-[#ffcf8a] disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    إلغاء الطلب بعد التأكيد
+                  </button>
                   <button
                     type="button"
                     onClick={() => void decide(order, true)}

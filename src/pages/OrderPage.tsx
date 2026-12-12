@@ -333,7 +333,7 @@ export default function OrderPage() {
 
         {/* A table order is placed inside the shop, so calling the shop about it makes
             no sense. The row is for the customer waiting on a delivery. */}
-        {shopPhone && channel === 'delivery' && (
+        {shopPhone && (channel === 'delivery' || cancelled) && (
           <a
             href={`tel:${shopPhone.replace(/[^\d+]/g, '')}`}
             className="flex items-center justify-between gap-3 rounded-[20px] border border-brand-89 bg-white px-4 py-3 shadow-sm active:scale-[0.99]"
