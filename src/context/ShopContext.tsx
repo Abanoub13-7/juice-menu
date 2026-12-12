@@ -45,7 +45,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   // The platform's own pages - login, the dashboard, the shop list, and the public terms,
   // privacy and refund pages - are not a shop. They keep the platform's title, description
   // and palette instead of the default shop's.
-  const platformRoute = /^\/(login|platform|shops|create-shop|change-password|terms|privacy|refunds)(\/|$)/.test(location.pathname)
+  const platformRoute = /^\/(login|platform|shops|create-shop|change-password|staff-activation|terms|privacy|refunds)(\/|$)/.test(location.pathname)
   const urlSlug = match?.params.slug
   // Old paths (/, /order, /barista, ...) belong to the original shop and are redirected by the router.
   const slug = urlSlug ?? DEFAULT_SHOP_ID

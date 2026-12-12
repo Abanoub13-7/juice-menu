@@ -4,11 +4,13 @@ import { RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { friendlyStaffError, shopAccess, staffAdd, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
+import { friendlyStaffError, shopAccess, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
+import { createStaffInvite, decideStaffInvite, listStaffInvites, type Invite, type InviteRole } from '../lib/staffInvites'
+import { isEgyptianMobile, normalizeEgyptianMobile } from '../lib/delivery'
 import { isSupabaseConfigured } from '../lib/supabase'
 
 const ROLE_AR: Record<ShopRole, string> = { owner: 'صاحب المحل', admin: 'مدير', barista: 'باريستا' }
@@ -27,8 +29,12 @@ export default function StaffPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [email, setEmail] = useState('')
-  const [newRole, setNewRole] = useState<ShopRole>('barista')
+  const [inviteName, setInviteName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [newRole, setNewRole] = useState<InviteRole>('barista')
+  const [invites, setInvites] = useState<Invite[]>([])
+  const [inviteError, setInviteError] = useState(false)
+  const [draft, setDraft] = useState<{ url: string; phone: string; expires: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   // The team this phone last read, so the page opens on it with no connection.
@@ -39,6 +45,10 @@ export default function StaffPage() {
     try {
       const rows = await staffList(shop.id)
       setMembers(rows)
+      if (role === 'owner') {
+        try { setInvites(await listStaffInvites(shop.id)); setInviteError(false) }
+        catch { setInvites([]); setInviteError(true) }
+      }
       setError(null)
       copy.save({ members: rows, role, canManage: true })
     } catch (err) {
@@ -95,15 +105,40 @@ export default function StaffPage() {
     setError(null)
     setNotice(null)
     try {
-      await staffAdd(shop.id, email.trim(), newRole)
-      setEmail('')
-      setNotice('اتضاف. لو الإيميل مالوش حساب، الحساب لازم يتعمل الأول.')
+      if (!isEgyptianMobile(phone)) throw new Error('invalid_phone')
+      const number = normalizeEgyptianMobile(phone)
+      const link = await createStaffInvite(shop.id, inviteName, number, newRole)
+      setDraft({ ...link, phone: number })
+      setInviteName('')
+      setPhone('')
+      setNotice('الدعوة اتعملت. لسه ما اتبعتتش.')
       await refresh()
     } catch (err) {
-      setError(friendlyStaffError(err, 'تعذر إضافة الشخص'))
+      const msg = (err as { message?: string })?.message
+      setError(msg === 'invalid_phone' ? 'اكتب رقم موبايل مصري صحيح' : msg === 'An active invitation exists'
+        ? 'فيه دعوة سارية للرقم ده. الغِ القديمة قبل ما تعمل واحدة جديدة.' : 'مقدرناش نعمل الدعوة. اتأكد من صلاحيتك والاتصال وجرّب تاني.')
     } finally {
       setBusy(false)
     }
+  }
+
+  async function decideInvite(row: Invite, approve: boolean) {
+    if (approve && !window.confirm(`اتأكدت إن ${row.claimed_email} هو حساب ${row.name} اللي دعوته على رقم ${row.phone}؟`)) return
+    if (!approve && !window.confirm(`تلغي دعوة ${row.name}؟`)) return
+    setBusy(true)
+    setError(null)
+    try {
+      await decideStaffInvite(shop.id, row.id, approve)
+      if (!approve && draft?.phone === row.phone) setDraft(null)
+      setNotice(approve ? 'الدعوة اتأكدت والموظف يقدر يدخل.' : 'الدعوة اتلغت.')
+      await refresh()
+    } catch { setError('مقدرناش نغيّر حالة الدعوة. حدّث القائمة وجرّب تاني.') }
+    finally { setBusy(false) }
+  }
+
+  async function copyInviteText(value: string, label: string) {
+    try { await navigator.clipboard.writeText(value); setNotice(label) }
+    catch { setError('النسخ التلقائي مش متاح. حدّد النص وانسخه.') }
   }
 
   async function handleRole(member: StaffMember, next: ShopRole) {
@@ -204,31 +239,45 @@ export default function StaffPage() {
         {!loading && members.length === 0 && <li className="rounded-2xl border border-[#e8e0d2] bg-white/[0.045] px-4 py-6 text-center text-sm text-[rgba(238,246,234,0.6)]">مفيش موظفين لسه.</li>}
       </ul>
 
-      {canChange && (
-        <form onSubmit={handleAdd} className="mt-6 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
-          <p className="flex items-center gap-2 font-bold"><UserPlus className="h-4 w-4" aria-hidden="true" /> إضافة شخص</p>
-          <p className="mt-1 text-xs text-[rgba(238,246,234,0.6)]">الحساب لازم يكون موجود في Supabase Authentication الأول (بإيميل مؤكد).</p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <input
-              required
-              type="email"
-              dir="ltr"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="person@example.com"
-              className="min-w-0 flex-1 rounded-lg border border-[rgba(255,255,255,0.15)] px-3 py-2.5 text-[16px] md:text-sm outline-none focus:border-[#8ee035]"
-            />
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value as ShopRole)} className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-3 py-2.5 text-[16px] md:text-sm" aria-label="الدور">
-              <option value="barista">باريستا</option>
-              <option value="admin">مدير</option>
-              <option value="owner">صاحب المحل</option>
-            </select>
-            <button type="submit" disabled={busy} className="rounded-full bg-[#8ee035] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">
-              {busy ? '...' : 'إضافة'}
-            </button>
+      {canChange && <>
+        <form onSubmit={handleAdd} className="mt-6 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
+          <p className="flex items-center gap-2 font-bold"><UserPlus className="h-4 w-4" aria-hidden="true" /> دعوة موظف</p>
+          <p className="text-xs">الدعوة صالحة ٢٤ ساعة. الموظف مش هيقدر يدخل المحل غير لما تأكد هويته.</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="grid gap-1 text-sm">الاسم<input required minLength={2} maxLength={80} value={inviteName} onChange={e => setInviteName(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
+            <label className="grid gap-1 text-sm">رقم الموبايل<input required dir="ltr" type="tel" maxLength={22} value={phone} onChange={e => setPhone(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
+            <label className="grid gap-1 text-sm">الدور<select value={newRole} onChange={e => setNewRole(e.target.value as InviteRole)} className="rounded-lg border border-white/20 bg-transparent p-2"><option value="barista">باريستا</option><option value="admin">مدير</option></select></label>
           </div>
+          <button type="submit" disabled={busy || copy.offline} className="rounded-full bg-[#8ee035] px-5 py-2.5 text-sm font-bold text-[#07170f] disabled:opacity-40">{busy ? 'لحظة...' : 'اعمل دعوة'}</button>
         </form>
-      )}
+        {draft && <section className="mt-3 space-y-2 rounded-xl border border-white/20 p-3 text-sm">
+          <p>ابعت الرابط للرقم ده بس: <bdi>{draft.phone}</bdi>. لو الشخص معندوش حساب، اطلب رابط إعداد الحساب من دعم المنصة أولاً.</p>
+          <textarea dir="ltr" readOnly value={draft.url} aria-label="رابط الدعوة" className="w-full rounded-lg border border-white/20 bg-transparent p-2 text-xs" />
+          <div className="flex flex-wrap gap-3 font-bold">
+            <button type="button" className="underline" onClick={() => void copyInviteText(draft.url, 'الرابط اتنسخ')}>انسخ الرابط</button>
+            <button type="button" className="underline" onClick={() => void copyInviteText(`دعوة للانضمام لفريق ${shop.name_ar}. افتح الرابط من حسابك وما تبعتوش لحد تاني: ${draft.url}`, 'الرسالة اتنسخت. افتح واتساب والصقها.')}>انسخ رسالة واتساب</button>
+            {typeof navigator.share === 'function' && <button type="button" className="underline" onClick={() => {
+              void navigator.share({ text: `دعوة للانضمام لفريق ${shop.name_ar}. افتح الرابط من حسابك وما تبعتوش لحد تاني: ${draft.url}` })
+                .catch(() => undefined)
+            }}>شارك الدعوة</button>}
+            <a className="underline" href={`https://wa.me/20${draft.phone.slice(1)}`} target="_blank" rel="noopener noreferrer">افتح واتساب</a>
+          </div>
+        </section>}
+        <section className="mt-5 space-y-2">
+          <h2 className="font-bold">دعوات الفريق</h2>
+          {inviteError && <p role="status" className="text-sm">مقدرناش نقرأ الدعوات. حدّث الصفحة.</p>}
+          {!inviteError && invites.length === 0 && <p className="text-sm">مفيش دعوات لسه.</p>}
+          {invites.map(row => <article key={row.id} className="rounded-xl border border-white/20 p-3 text-sm">
+            <p className="font-bold">{row.name} · {ROLE_AR[row.role]} · <a href={`tel:${row.phone}`} className="underline"><bdi>{row.phone}</bdi></a></p>
+            <p>{({ invited: 'في انتظار الموظف', waiting: 'في انتظار تأكيدك', activated: 'اتفعّلت', expired: 'انتهت', revoked: 'اتلغت' })[row.status]}</p>
+            {row.claimed_email && <p>إيميل الحساب: <bdi>{row.claimed_email}</bdi></p>}
+            <div className="mt-2 flex gap-3">
+              {row.status === 'waiting' && <button type="button" disabled={busy || copy.offline} className="font-bold underline" onClick={() => void decideInvite(row, true)}>أكّد الانضمام</button>}
+              {(row.status === 'waiting' || row.status === 'invited') && <button type="button" disabled={busy || copy.offline} className="underline" onClick={() => void decideInvite(row, false)}>الغِ الدعوة</button>}
+            </div>
+          </article>)}
+        </section>
+      </>}
 
       </div>
     </div>

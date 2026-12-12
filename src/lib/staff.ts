@@ -147,12 +147,6 @@ export async function staffList(shopId: string): Promise<StaffMember[]> {
   return (data ?? []) as StaffMember[]
 }
 
-export async function staffAdd(shopId: string, email: string, role: ShopRole): Promise<void> {
-  const { error } = await client().rpc('staff_add', { p_shop_id: shopId, p_email: email, p_role: role })
-  if (error) throwRpc(error)
-  forgetSessionAnswers()
-}
-
 export async function staffSetRole(shopId: string, userId: string, role: ShopRole): Promise<void> {
   const { error } = await client().rpc('staff_set_role', { p_shop_id: shopId, p_user_id: userId, p_role: role })
   if (error) throwRpc(error)

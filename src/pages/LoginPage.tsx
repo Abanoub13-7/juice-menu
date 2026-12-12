@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { signInBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin, myShops } from '../lib/staff'
 import { OrderError } from '../lib/orders'
@@ -11,6 +11,7 @@ import TurnstileWidget from '../components/TurnstileWidget'
 /** /login: one login for every shop. Lands in the shop, or in the list when there are several. */
 export default function LoginPage() {
   const navigate = useNavigate()
+  const returnPath: unknown = (useLocation().state as { staffInvite?: unknown } | null)?.staffInvite
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -33,6 +34,10 @@ export default function LoginPage() {
 
   /** Where the account belongs, once it is fully signed in. */
   async function land() {
+    if (typeof returnPath === 'string' && /^\/s\/[a-z0-9][a-z0-9-]{0,62}\/staff-invite#[0-9a-f-]{36}$/i.test(returnPath)) {
+      navigate(returnPath, { replace: true })
+      return
+    }
     const isPlatform = await amIPlatformAdmin().catch(() => false)
     if (isPlatform) {
       navigate('/platform', { replace: true })

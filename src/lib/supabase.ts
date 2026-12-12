@@ -20,3 +20,11 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 /** Only the anon (public) key is ever read here — never a service-role key.
  *  See supabase/schema.sql for the RLS policies that make the anon key safe
  *  to ship to the browser. */
+
+/** A provider activation is deliberately isolated from any saved staff session. */
+export function createActivationClient() {
+  if (!url || !anonKey) throw new Error('Supabase not configured')
+  return createClient(url, anonKey, {
+    auth: { storageKey: 'jm-staff-activation', persistSession: false, autoRefreshToken: false, detectSessionInUrl: true },
+  })
+}

@@ -25,6 +25,8 @@ const ConsoleHubPage = lazy(() => import('./pages/ConsoleHubPage'))
 const AdminDayPage = lazy(() => import('./pages/AdminDayPage'))
 const AdminAllOrdersPage = lazy(() => import('./pages/AdminAllOrdersPage'))
 const AdminNotificationsPage = lazy(() => import('./pages/AdminNotificationsPage'))
+const StaffActivationPage = lazy(() => import('./pages/StaffActivationPage'))
+const StaffInvitePage = lazy(() => import('./pages/StaffInvitePage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const ShopsPage = lazy(() => import('./pages/ShopsPage'))
 const CreateShopPage = lazy(() => import('./pages/CreateShopPage'))
@@ -66,6 +68,7 @@ export default function App() {
             <Route path="wallet-payment" element={<WalletPaymentPage />} />
             <Route path="order" element={<OrderPage />} />
             <Route path="order/:token" element={<OrderPage />} />
+            <Route path="staff-invite" element={<StaffInvitePage />} />
             <Route path="barista/login" element={<BaristaLoginPage />} />
             <Route path="barista" element={<BaristaDashboardPage />} />
             <Route path="admin" element={<ShopRedirect to="admin/menu" />} />
@@ -88,6 +91,7 @@ export default function App() {
           {/* Account pages: one login, then the shop (or the list of shops). */}
           {/* The driver's page: one order, no login, nothing else. */}
           <Route path="/d/:token" element={<DriverPage />} />
+          <Route path="/staff-activation" element={<StaffActivationPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/shops" element={<ShopsPage />} />
           <Route path="/shops/new" element={<CreateShopPage />} />
