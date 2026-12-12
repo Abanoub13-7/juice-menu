@@ -15,6 +15,25 @@ import { isSupabaseConfigured } from '../lib/supabase'
 
 const ROLE_AR: Record<ShopRole, string> = { owner: 'صاحب المحل', admin: 'مدير', barista: 'باريستا' }
 
+/** Every refusal the decision can produce, said in Arabic. */
+function decisionMessage(message: string | undefined, fallback: string): string {
+  const text = (message ?? '').toLowerCase()
+  if (text.includes('already a member')) {
+    const role = (message ?? '').split('role').pop()?.trim()
+    const label = role === 'owner' ? 'صاحب المحل' : role === 'admin' ? 'مدير' : role === 'barista' ? 'باريستا' : ''
+    return `الحساب ده عضو في المحل بالفعل${label ? ` بدور ${label}` : ''}. غيّر دوره من قائمة الموظفين بدل ما تعمل دعوة جديدة.`
+  }
+  if (text.includes('invitation expired')) return 'الدعوة دي انتهت صلاحيتها. اعمل دعوة جديدة وابعت الرابط.'
+  if (text.includes('invitation revoked')) return 'الدعوة دي ملغية. اعمل دعوة جديدة لو لسه محتاج.'
+  if (text.includes('already approved')) return 'الدعوة دي اتأكدت قبل كده.'
+  if (text.includes('not claimed')) return 'الموظف لسه ما طلبش الانضمام. ابعتله رابط الدعوة تاني.'
+  if (text.includes('another account')) return 'الموظف داخل بحساب مختلف عن الإيميل اللي في الدعوة. راجع الإيميل معاه.'
+  if (text.includes('not found')) return 'الدعوة دي مش موجودة في المحل. حدّث القائمة.'
+  if (text.includes('not allowed') || text.includes('shop_not_serving')) return 'مش مسموح: لازم تكون صاحب المحل والاشتراك شغال.'
+  return fallback
+}
+
+
 /** /s/<slug>/admin/staff: the people of one shop. Owners change, admins look. */
 /** What the staff screen saves: the team and the access it opened under. */
 type StaffCopy = { members: StaffMember[]; role: ShopRole | null; canManage: boolean }
@@ -135,10 +154,15 @@ export default function StaffPage() {
     try {
       await decideStaffInvite(shop.id, row.id, approve)
       if (!approve && draft?.phone === row.phone) setDraft(null)
-      setNotice(approve ? 'الدعوة اتأكدت والموظف يقدر يدخل.' : 'الدعوة اتلغت.')
-      await refresh()
-    } catch { setError('مقدرناش نغيّر حالة الدعوة. حدّث القائمة وجرّب تاني.') }
-    finally { setBusy(false) }
+      setNotice(approve ? `الدعوة اتأكدت و${row.name} يقدر يدخل المحل دلوقتي.` : `دعوة ${row.name} اتلغت.`)
+    } catch (err) {
+      // A silent card reads as a dead button: every refusal says what it was.
+      setError(decisionMessage((err as { message?: string })?.message, 'مقدرناش نغيّر حالة الدعوة. جرّب تاني بعد تحديث الصفحة.'))
+    } finally {
+      // Whatever happened, the list is read again so the card shows the truth.
+      await refresh().catch(() => undefined)
+      setBusy(false)
+    }
   }
 
   async function copyInviteText(value: string, label: string) {
