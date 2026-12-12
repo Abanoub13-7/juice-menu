@@ -48,17 +48,24 @@ export function ShopMark() {
   const logo = cached?.logo_url || null
   return (
     <div className="brand-splash__content" style={vars}>
-      <div className="brand-splash__mark">
-        <span className="brand-splash__halo" aria-hidden="true" />
-        <span className="brand-splash__ring" aria-hidden="true" />
-        {logo ? (
+      {logo ? (
+        // The logo he uploaded has no background, so it is drawn as it is: nothing behind
+        // it, no border, no fill. A box around it would be a second frame he did not ask for.
+        <div className="brand-splash__mark brand-splash__mark--bare">
+          <span className="brand-splash__halo" aria-hidden="true" />
           <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
-        ) : initial ? (
-          <span className="brand-splash__monogram" aria-hidden="true">{initial}</span>
-        ) : (
-          <span className="brand-splash__bead" aria-hidden="true" />
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="brand-splash__mark">
+          <span className="brand-splash__halo" aria-hidden="true" />
+          <span className="brand-splash__ring" aria-hidden="true" />
+          {initial ? (
+            <span className="brand-splash__monogram" aria-hidden="true">{initial}</span>
+          ) : (
+            <span className="brand-splash__bead" aria-hidden="true" />
+          )}
+        </div>
+      )}
       {name && <p className="brand-splash__title">{name}</p>}
       <span className="brand-splash__progress" aria-hidden="true"><span /></span>
     </div>
@@ -112,17 +119,24 @@ export default function LoadingScreen() {
       aria-live="polite"
     >
       <div className="brand-splash__content">
-        <div className="brand-splash__mark">
-          <span className="brand-splash__halo" aria-hidden="true" />
-          <span className="brand-splash__ring" aria-hidden="true" />
-          {logo ? (
+        {logo ? (
+          // The logo he uploaded has no background, so it is drawn as it is: nothing behind
+          // it, no border, no fill. A box around it would be a second frame he did not ask for.
+          <div className="brand-splash__mark brand-splash__mark--bare">
+            <span className="brand-splash__halo" aria-hidden="true" />
             <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
-          ) : initial ? (
-            <span className="brand-splash__monogram" aria-hidden="true">{initial}</span>
-          ) : (
-            <span className="brand-splash__bead" aria-hidden="true" />
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="brand-splash__mark">
+            <span className="brand-splash__halo" aria-hidden="true" />
+            <span className="brand-splash__ring" aria-hidden="true" />
+            {initial ? (
+              <span className="brand-splash__monogram" aria-hidden="true">{initial}</span>
+            ) : (
+              <span className="brand-splash__bead" aria-hidden="true" />
+            )}
+          </div>
+        )}
         {name && <p className="brand-splash__title">{name}</p>}
         <span className="brand-splash__progress" aria-hidden="true"><span /></span>
       </div>
