@@ -103,6 +103,26 @@ self.addEventListener('activate', (event) => {
 // than a page of empty green panels. Nothing else from another origin is touched.
 const SHOP_ASSET = /\/storage\/v1\/object\/public\/shop-assets\//
 
+// The page names the pictures it actually drew - its logo, its cover, the photos on the
+// cards in view - and they are kept now. Waiting for them to pass through the worker is
+// not enough: on a repeat visit Chrome's own cache answers them and the worker never sees
+// them, so the copy would never be filled.
+self.addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || data.type !== 'precache-images' || !Array.isArray(data.urls)) return
+  const urls = data.urls.filter((url) => typeof url === 'string' && /^https?:\/\//.test(url)).slice(0, 80)
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE)
+    await Promise.all(urls.map(async (url) => {
+      try {
+        if (await cache.match(url)) return
+        const response = await fetch(url, { mode: 'no-cors', credentials: 'omit' })
+        if (response.ok || response.type === 'opaque') await cache.put(url, response)
+      } catch { /* one picture that will not come must not stop the rest */ }
+    }))
+  })())
+})
+
 self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
@@ -120,7 +140,9 @@ self.addEventListener('fetch', (event) => {
         const cache = await caches.open(SHELL_CACHE)
         const hit = await cache.match(request)
         const network = fetch(request).then((response) => {
-          if (response.ok) cache.put(request, response.clone()).catch(() => undefined)
+          // A picture loaded by an <img> tag comes back opaque: status 0, ok false. It is
+          // still a perfectly good copy of that picture, so it is kept like any other.
+          if (response.ok || response.type === 'opaque') cache.put(request, response.clone()).catch(() => undefined)
           return response
         }).catch(() => null)
         return hit || (await network) || Response.error()

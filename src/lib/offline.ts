@@ -31,6 +31,28 @@ export function ensureShellWorker(): void {
   }
 }
 
+/**
+ * Hands the worker the pictures this page actually drew, so they are kept for the next
+ * visit with no connection. Called once the menu has painted: what is on screen is what a
+ * guest would miss.
+ */
+export function precacheShopImages(urls: string[]): void {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+  const unique = Array.from(new Set(urls.filter(Boolean)))
+  if (!unique.length) return
+  void navigator.serviceWorker.ready
+    .then((registration) => (registration.active ?? navigator.serviceWorker.controller)?.postMessage({ type: 'precache-images', urls: unique }))
+    .catch(() => undefined)
+}
+
+/** Every picture currently painted on the page, in the order they appear. */
+export function drawnImageUrls(): string[] {
+  if (typeof document === 'undefined') return []
+  return Array.from(document.images)
+    .filter((image) => image.currentSrc || image.src)
+    .map((image) => image.currentSrc || image.src)
+}
+
 /** True while the phone has a connection, and it follows the phone as it changes. */
 export function useOnline(): boolean {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false))

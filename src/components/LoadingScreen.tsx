@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { useShopIfReady } from '../context/ShopContext'
+import { BUILT_IN_LOGO, useShopIfReady } from '../context/ShopContext'
 import { loadMenuSnapshot } from '../lib/menuSnapshot'
 import { themeStyle, themeVarsFor } from '../lib/theme'
 
@@ -44,28 +44,17 @@ export function ShopMark() {
     [cached?.brand_color, cached?.theme_overrides],
   )
   const name = cached ? (lang === 'en' ? cached.name_en || cached.name_ar : cached.name_ar) : ''
-  const initial = name.trim().charAt(0)
-  const logo = cached?.logo_url || null
+  // A shop's own logo when it has one, the platform's mark otherwise - and on a page that
+  // belongs to no shop, the platform's mark.
+  const logo = cached?.logo_url || BUILT_IN_LOGO
   return (
     <div className="brand-splash__content" style={vars}>
-      {logo ? (
-        // The logo he uploaded has no background, so it is drawn as it is: nothing behind
-        // it, no border, no fill. A box around it would be a second frame he did not ask for.
-        <div className="brand-splash__mark brand-splash__mark--bare">
-          <span className="brand-splash__halo" aria-hidden="true" />
-          <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
-        </div>
-      ) : (
-        <div className="brand-splash__mark">
-          <span className="brand-splash__halo" aria-hidden="true" />
-          <span className="brand-splash__ring" aria-hidden="true" />
-          {initial ? (
-            <span className="brand-splash__monogram" aria-hidden="true">{initial}</span>
-          ) : (
-            <span className="brand-splash__bead" aria-hidden="true" />
-          )}
-        </div>
-      )}
+      {/* The logo is drawn as it is: nothing behind it, no border, no fill, no box. A shop
+          without one shows the platform's mark on that shop's colour. */}
+      <div className="brand-splash__mark brand-splash__mark--bare">
+        <span className="brand-splash__halo" aria-hidden="true" />
+        <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
+      </div>
       {name && <p className="brand-splash__title">{name}</p>}
       <span className="brand-splash__progress" aria-hidden="true"><span /></span>
     </div>
@@ -106,8 +95,10 @@ export default function LoadingScreen() {
   if (gone) return null
 
   const name = shop ? (lang === 'en' ? shop.name_en || shop.name_ar : shop.name_ar) : ''
-  const initial = name.trim().charAt(0)
-  const logo = shop?.logo_url || null
+  // A shop route shows that shop's logo; a page that belongs to no shop shows the
+  // platform's own mark. A shop with no logo uploaded gets the platform mark too, drawn
+  // on the shop's colour rather than a made-up initial in a box.
+  const logo = slug ? (shop?.logo_url || BUILT_IN_LOGO) : BUILT_IN_LOGO
   const label = name ? `جارٍ تجهيز منيو ${name}` : 'جارٍ تجهيز المنيو'
 
   return (
@@ -119,24 +110,12 @@ export default function LoadingScreen() {
       aria-live="polite"
     >
       <div className="brand-splash__content">
-        {logo ? (
-          // The logo he uploaded has no background, so it is drawn as it is: nothing behind
-          // it, no border, no fill. A box around it would be a second frame he did not ask for.
-          <div className="brand-splash__mark brand-splash__mark--bare">
-            <span className="brand-splash__halo" aria-hidden="true" />
-            <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
-          </div>
-        ) : (
-          <div className="brand-splash__mark">
-            <span className="brand-splash__halo" aria-hidden="true" />
-            <span className="brand-splash__ring" aria-hidden="true" />
-            {initial ? (
-              <span className="brand-splash__monogram" aria-hidden="true">{initial}</span>
-            ) : (
-              <span className="brand-splash__bead" aria-hidden="true" />
-            )}
-          </div>
-        )}
+        {/* The logo is drawn as it is: nothing behind it, no border, no fill, no box. A
+            shop without one shows the platform's mark on that shop's colour. */}
+        <div className="brand-splash__mark brand-splash__mark--bare">
+          <span className="brand-splash__halo" aria-hidden="true" />
+          <img src={logo} alt="" className="brand-splash__logo" fetchPriority="high" />
+        </div>
         {name && <p className="brand-splash__title">{name}</p>}
         <span className="brand-splash__progress" aria-hidden="true"><span /></span>
       </div>

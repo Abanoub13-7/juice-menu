@@ -374,7 +374,10 @@ export default function OrderPage() {
 
 function CenteredMessage({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 text-center text-cream/70 text-sm">
+    // A column: the message and the buttons that belong to it are stacked, not laid out
+    // side by side. In a row they sat on top of each other at phone width and the message
+    // could not be read.
+    <div className="min-h-screen flex flex-col items-center justify-center gap-1 px-6 text-center text-cream/70 text-sm">
       {children}
     </div>
   )

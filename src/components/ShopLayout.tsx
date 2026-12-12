@@ -4,7 +4,7 @@ import { CartProvider } from '../context/CartContext'
 import { useShopState, useShopSubscription, useSubscriptionReady } from '../context/ShopContext'
 import { defaultShopPath } from '../lib/shopPath'
 import { useLanguage } from '../lib/language'
-import { ensureShellWorker, useOnline } from '../lib/offline'
+import { drawnImageUrls, ensureShellWorker, precacheShopImages, useOnline } from '../lib/offline'
 import OfflineNotice from './OfflineNotice'
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -28,6 +28,14 @@ export default function ShopLayout() {
   // dead spot instead of the browser's error page. This used to be installed only by the
   // console's alert button, which a guest never presses.
   useEffect(() => { ensureShellWorker() }, [])
+
+  // Once the page has painted, the pictures it drew are the ones worth keeping: the shop's
+  // logo, its cover and the photos on the cards. A second pass a few seconds later catches
+  // the ones that arrive with the menu rather than the shop.
+  useEffect(() => {
+    const timers = [1500, 5000].map((ms) => window.setTimeout(() => precacheShopImages(drawnImageUrls()), ms))
+    return () => timers.forEach((timer) => window.clearTimeout(timer))
+  }, [state.status])
 
   if (state.status === 'loading') return <Centered><p className="text-sm text-[#687268]">{t('loadingShort')}</p></Centered>
 
