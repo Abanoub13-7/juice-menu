@@ -17,9 +17,28 @@ import { useEffect, useState } from 'react'
 
 const WORKER = '/sw.js'
 
+let reloadWired = false
+
 /** Keeps the app's own files on this phone. Never asks for anything, never throws. */
 export function ensureShellWorker(): void {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+  // A new build installs itself and takes over at once (skipWaiting + clients.claim in
+  // the worker). The page that is already open is still running the old scripts, so it
+  // reloads once when the new worker takes control. Without this an installed app could
+  // sit on an old build for as long as it was never closed.
+  if (!reloadWired) {
+    reloadWired = true
+    let hadController = Boolean(navigator.serviceWorker.controller)
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // The first controller a fresh install gets is not an update: nothing to reload.
+      if (!hadController) { hadController = true; return }
+      try {
+        if (sessionStorage.getItem('jm-update-reloaded') === '1') return
+        sessionStorage.setItem('jm-update-reloaded', '1')
+      } catch { /* no storage: one reload is still better than a stale build */ }
+      window.location.reload()
+    })
+  }
   try {
     void navigator.serviceWorker
       .getRegistration('/')

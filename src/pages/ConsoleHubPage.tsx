@@ -24,6 +24,7 @@ import { getDeliveryOrderInfo } from '../lib/delivery'
 import { listOrders, listOrderArchive } from '../lib/orders'
 import { listOpenTables } from '../lib/tables'
 import { previewAlertChime } from '../lib/alertSound'
+import InstallApp from '../components/InstallApp'
 
 /**
  * /s/<slug>/admin/dashboard: the door to the console's own section.
@@ -187,6 +188,8 @@ export default function ConsoleHubPage() {
       <ConsoleGlow />
       <StaffNav admin={admin} role={role} />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+        {/* Offered only when the browser says the app can be installed, and once. */}
+        <InstallApp variant="console" />
         {copy.offline && (
           <OfflineBanner
             offline

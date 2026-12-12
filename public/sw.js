@@ -69,6 +69,8 @@ self.addEventListener('install', (event) => {
       // The whole shell, not just the page: the page plus every script and style it
       // names. A saved page whose own files are missing is a blank screen, which is
       // worse than no offline copy at all.
+      // The plain offline page: what a failed navigation gets when there is no shell.
+      try { await cache.add(new Request('/offline.html', { cache: 'reload' })) } catch { /* not fatal */ }
       const page = await fetch(new Request('/index.html', { cache: 'reload' }))
       if (page.ok) {
         await cache.put('/index.html', page.clone())
@@ -153,7 +155,8 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname === '/sw.js') return
 
   if (request.mode === 'navigate') {
-    if (!SHELL_PATHS.some((pattern) => pattern.test(url.pathname))) return
+    // Every page of this app gets an Arabic answer when the network is gone, whether or
+    // not it is one the shell keeps: a browser error page tells a customer nothing.
     event.respondWith(shellNavigation(request))
     return
   }
@@ -193,7 +196,9 @@ async function shellNavigation(request) {
     // A saved shell is only worth serving if the script it runs is saved with it.
     // Half a shell is a blank cream page, which is worse than saying what is happening.
     if (stored && await shellComplete(cache, stored)) return stored
-    return new Response(UPDATING_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    const offline = await cache.match('/offline.html')
+    if (offline) return offline
+    return new Response(OFFLINE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } })
   }
 }
 
@@ -209,8 +214,8 @@ async function shellComplete(cache, stored) {
   }
 }
 
-/* Shown instead of a half shell: one line and one reload, once. */
-const UPDATING_PAGE = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>بنحدّث الصفحة</title></head><body style="margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;background:#f6f3e9;color:#0a3d33;font-family:system-ui,-apple-system,sans-serif"><div style="text-align:center;padding:24px"><p style="font-weight:800;font-size:17px;margin:0 0 8px">بنحدّث الصفحة…</p><p style="font-size:13px;margin:0 0 16px;opacity:.75">افتح الصفحة تاني لو مااشتغلتش لوحدها.</p><a href="/" style="display:inline-block;padding:10px 18px;border-radius:12px;background:#0a3d33;color:#f6f3e9;font-weight:800;text-decoration:none;font-size:14px">تحديث</a></div><script>try{if(!sessionStorage.getItem('jm-shell-retry')){sessionStorage.setItem('jm-shell-retry','1');location.replace('/')}}catch(e){}</script></body></html>`
+/* The last resort when even the offline page was never stored. */
+const OFFLINE_PAGE = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>مفيش نت</title></head><body style="margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;background:#f6f3e9;color:#0a3d33;font-family:system-ui,-apple-system,sans-serif"><div style="text-align:center;padding:24px;max-width:340px"><p style="font-weight:800;font-size:18px;margin:0 0 8px">مفيش نت دلوقتي</p><p style="font-size:13px;line-height:1.9;margin:0 0 16px;opacity:.75">التطبيق محتاج اتصال عشان يفتح. جرّب تاني لما الشبكة ترجع، ومش بنعرض بيانات قديمة على إنها حقيقية.</p><button onclick="location.reload()" style="padding:11px 22px;border:0;border-radius:999px;background:#2f805e;color:#fff;font-weight:800;font-size:14px">جرّب تاني</button></div></body></html>`
 
 /** Scripts, styles, fonts and pictures: from the copy when there is one, otherwise
  *  from the network and kept for next time.

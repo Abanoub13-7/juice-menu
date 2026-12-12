@@ -18,6 +18,7 @@ function Centered({ children }: { children: React.ReactNode }) {
 /** Gate for every /s/<slug>/... page: nothing renders until the shop is known, and the cart is per shop. */
 export default function ShopLayout() {
   const state = useShopState()
+  const shopSlug = (state as { shop?: { id?: string } }).shop?.id ?? ''
   const { t } = useLanguage()
   const online = useOnline()
   const { pathname } = useLocation()
@@ -28,6 +29,17 @@ export default function ShopLayout() {
   // dead spot instead of the browser's error page. This used to be installed only by the
   // console's alert button, which a guest never presses.
   useEffect(() => { ensureShellWorker() }, [])
+
+  // This shop's own manifest, so an install from this menu opens this menu and carries
+  // the shop's name and colour on the home screen. The platform's manifest comes back
+  // when the page leaves the shop.
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+    if (!link) return
+    const original = link.getAttribute('href') ?? '/manifest.webmanifest'
+    link.setAttribute('href', `/api/manifest?shop=${encodeURIComponent(shopSlug)}`)
+    return () => { link.setAttribute('href', original) }
+  }, [shopSlug])
 
   // Once the page has painted, the pictures it drew are the ones worth keeping: the shop's
   // logo, its cover and the photos on the cards. A second pass a few seconds later catches

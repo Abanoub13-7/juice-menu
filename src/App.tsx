@@ -26,6 +26,7 @@ const AdminAllOrdersPage = lazy(() => import('./pages/AdminAllOrdersPage'))
 const AdminNotificationsPage = lazy(() => import('./pages/AdminNotificationsPage'))
 const StaffActivationPage = lazy(() => import('./pages/StaffActivationPage'))
 const StaffInvitePage = lazy(() => import('./pages/StaffInvitePage'))
+const LaunchPage = lazy(() => import('./pages/LaunchPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const ShopsPage = lazy(() => import('./pages/ShopsPage'))
 const CreateShopPage = lazy(() => import('./pages/CreateShopPage'))
@@ -106,7 +107,9 @@ export default function App() {
           <Route path="/refunds" element={<RefundsPage />} />
 
           {/* Old addresses: redirect to the same page of the original shop (alharam). */}
-          <Route path="/" element={<LegacyRedirect />} />
+          {/* The installed app opens here and lands by who is signed in; a plain visit
+              to the root still opens the first shop's menu. */}
+          <Route path="/" element={<LaunchPage />} />
           <Route path="/order" element={<LegacyRedirect to="order" />} />
           <Route path="/order/:token" element={<LegacyRedirect to="order" />} />
           <Route path="/barista/login" element={<LegacyRedirect to="barista/login" />} />

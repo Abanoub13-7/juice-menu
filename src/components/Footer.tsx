@@ -2,6 +2,7 @@ import { useLanguage } from '../lib/language'
 import { ExternalLink, MapPin } from 'lucide-react'
 import { useShopLogo, useStoreConfig } from '../context/ShopContext'
 import StoreContact from './StoreContact'
+import InstallApp from './InstallApp'
 
 export default function Footer() {
   const storeConfig = useStoreConfig()
@@ -24,7 +25,9 @@ export default function Footer() {
         )}
         <p className="mx-auto mb-4 max-w-md text-xs leading-6 text-muted-50">{pick(storeConfig.descriptionEn, storeConfig.description)}</p>
 
-        <div className="flex flex-col items-center gap-4 text-sm text-muted">
+        <InstallApp />
+
+        <div className="mt-4 flex flex-col items-center gap-4 text-sm text-muted">
           <StoreContact />
           <a href={storeConfig.location.mapUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-center transition-colors hover:text-brand-strong">
             <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />

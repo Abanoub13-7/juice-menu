@@ -330,12 +330,12 @@ export default function BaristaDashboardPage() {
         <div className="mb-3 flex items-start gap-2 rounded-lg border border-line bg-white px-3 py-2 text-[12px] font-bold leading-5 text-ink" role="status">
           <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" aria-hidden="true" />
           <p>
-            {online ? 'الطلبات مش بتتحدث' : 'مفيش نت'}
+            {online ? 'الطلبات مش بتتحدث' : 'مفيش نت — الشاشة دي مش لايف'}
             {lastLoadedAt
               ? ` — آخر تحديث ${new Date(lastLoadedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}.`
               : '.'}
-            {' '}اللي على الشاشة ممكن يكون قديم، متعتمدش عليه في قرار.
-            {!online && ' التعديل مقفول لحد ما النت يرجع.'}
+            {' '}اللي على الشاشة آخر حاجة وصلت للتليفون، وممكن يكون فيه طلبات جديدة مش ظاهرة.
+            {!online && ' مفيش تأكيد ولا تحضير ولا إلغاء غير لما النت يرجع.'}
           </p>
         </div>
       )}
@@ -387,6 +387,15 @@ export default function BaristaDashboardPage() {
           )
         })}
       </div>
+
+      {/* Offline with nothing saved on this phone: never four empty lanes. An empty board
+          reads as «مفيش شغل», and a barista would stop looking. */}
+      {!online && orders.length === 0 && (
+        <div role="status" className="mb-3 rounded-2xl border border-[#ff9f1c]/40 bg-[#ff9f1c]/10 p-4 text-[13px] font-bold leading-6 text-[#ffcf8a]">
+          مفيش نت، ومفيش نسخة محفوظة على التليفون ده. الشاشة فاضية عشان مفيش اتصال — مش عشان مفيش طلبات.
+          افتح الصفحة تاني أول ما الشبكة ترجع.
+        </div>
+      )}
 
       <div className="no-scrollbar -mx-3 flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
         {columns.map((status) => {
