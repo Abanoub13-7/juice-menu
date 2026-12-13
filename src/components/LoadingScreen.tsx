@@ -20,9 +20,9 @@ import { themeStyle, themeVarsFor } from '../lib/theme'
  * floor so it reads as a deliberate entrance and a ceiling so a slow network cannot keep
  * a customer staring at it.
  */
-const MIN_VISIBLE_MS = 700
-const MAX_VISIBLE_MS = 1600
-const FADE_MS = 320
+const MIN_VISIBLE_MS = 250
+const MAX_VISIBLE_MS = 900
+const FADE_MS = 220
 
 function languageNow(): 'ar' | 'en' {
   try {

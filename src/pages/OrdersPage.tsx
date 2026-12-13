@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { shopAccess } from '../lib/staff'
+import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { useShop } from '../context/ShopContext'
 import { useSearchParams } from 'react-router-dom'
 import StaffNav from '../components/StaffNav'
@@ -45,7 +46,20 @@ export default function OrdersPage({ initialTab = 'online' }: { initialTab?: Ord
   // The queue's number on its own tab, so a cashier sees there is work without opening it.
   useEffect(() => {
     let alive = true
-    void shopAccess(shop.id).then((access) => { if (alive) setAllowed(Boolean(access.canManage)) }).catch(() => { if (alive) setAllowed(false) })
+    void (async () => {
+      const session = await getBaristaSession().catch(() => null)
+      const access = await shopAccess(shop.id).catch(() => null)
+      if (access?.canManage) {
+        // Remembered so the queue opens with the network off: the role cannot be asked for
+        // without a connection, and a refusal screen for the owner's own orders is worse
+        // than a stale queue.
+        if (session) saveAdminSnapshot('orders-access', shop.id, session.user.id, { canManage: true })
+        if (alive) setAllowed(true)
+        return
+      }
+      const saved = session ? loadAdminSnapshot<{ canManage: boolean }>('orders-access', shop.id, session.user.id) : null
+      if (alive) setAllowed(Boolean(saved?.data.canManage))
+    })()
     return () => { alive = false }
   }, [shop.id])
 
