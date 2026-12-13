@@ -30,6 +30,7 @@ import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, PANEL } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
+import PlatformNav from '../components/PlatformNav'
 
 type PlanDraft = {
   code: string
@@ -293,8 +294,9 @@ export default function PlatformBillingPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE}${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <TwoStepNotice />
-      <div className="relative mx-auto w-full max-w-3xl lg:max-w-4xl">
+      <PlatformNav />
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+        <TwoStepNotice />
         {offline && (
           <OfflineBanner
             offline

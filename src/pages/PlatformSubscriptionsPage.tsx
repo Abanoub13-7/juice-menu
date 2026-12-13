@@ -42,6 +42,7 @@ import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleSection, ConsoleStyle, Num, PANEL, count } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
 import { dayMonth, type Tone } from '../lib/platformBoard'
+import PlatformNav from '../components/PlatformNav'
 
 /**
  * /platform/subscriptions: every shop's subscription in one place.
@@ -409,6 +410,7 @@ export default function PlatformSubscriptionsPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
       <ConsoleGlow />
+      <PlatformNav />
       <TwoStepNotice />
 
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
