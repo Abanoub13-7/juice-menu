@@ -11,57 +11,29 @@ import { useEffect } from 'react'
  * comes back only when the last one closes.
  */
 let depth = 0
-let saved: {
-  y: number
-  position: string
-  top: string
-  left: string
-  right: string
-  width: string
-  overflow: string
-  padding: string
-  htmlOverscroll: string
-} | null = null
+let saved: { overflow: string; padding: string; htmlOverscroll: string } | null = null
 
-/** Puts the page back at an offset, and keeps it there through the end of a tap. */
-function restoreScroll(y: number): void {
-  const put = () => {
-    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y)
-  }
-  window.scrollTo(0, y)
-  requestAnimationFrame(put)
-  window.setTimeout(put, 60)
-  window.setTimeout(put, 200)
-}
-
+/**
+ * Stops the page scrolling without moving it. Only the body's overflow is touched: hiding
+ * the html element's overflow is what drops the scroll position to the top, and pinning
+ * the body with position:fixed loses it on the way back, so neither is used. The scroll
+ * offset stays exactly where it is and the page is scrollable again the moment this is
+ * released.
+ */
 export function lockPageScroll(): () => void {
   if (typeof document === 'undefined') return () => {}
   const body = document.body
   const html = document.documentElement
   if (depth === 0) {
-    const y = window.scrollY
     saved = {
-      y,
-      position: body.style.position,
-      top: body.style.top,
-      left: body.style.left,
-      right: body.style.right,
-      width: body.style.width,
       overflow: body.style.overflow,
       padding: body.style.paddingRight,
       htmlOverscroll: html.style.overscrollBehavior,
     }
-    // The page is pinned where it stands rather than merely told not to scroll: hiding
-    // the overflow alone drops the scroll position on some browsers, which would put the
-    // person back at the top of the page when the overlay closes. Pinning keeps the
-    // pixels still and the position intact, and the position is restored on release.
+    // A desktop scrollbar disappearing would shift the whole page sideways under the
+    // overlay; the gap it leaves is held open instead.
     const gap = window.innerWidth - html.clientWidth
     if (gap > 0) body.style.paddingRight = `${gap}px`
-    body.style.position = 'fixed'
-    body.style.top = `-${y}px`
-    body.style.left = '0'
-    body.style.right = '0'
-    body.style.width = '100%'
     body.style.overflow = 'hidden'
     // The end of the page's own scroll must not chain to anything behind it.
     html.style.overscrollBehavior = 'none'
@@ -75,20 +47,9 @@ export function lockPageScroll(): () => void {
     if (depth > 0 || !saved) return
     const s = saved
     saved = null
-    body.style.position = s.position
-    body.style.top = s.top
-    body.style.left = s.left
-    body.style.right = s.right
-    body.style.width = s.width
     body.style.overflow = s.overflow
     body.style.paddingRight = s.padding
     html.style.overscrollBehavior = s.htmlOverscroll
-    // Whatever happened while it was locked, the page is exactly where it was. A tap on
-    // the scrim is still being processed when this runs, and the browser puts a body it
-    // has just unfixed back at the top as it finishes, so the position is set again on
-    // the next frame and once more a beat later. Setting it more than once costs nothing
-    // when the first one already took.
-    restoreScroll(s.y)
   }
 }
 
