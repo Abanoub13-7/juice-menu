@@ -209,7 +209,7 @@ export default function SecurityPanel() {
     items.length === 0 ? (
       <p className="px-1 text-[12px] leading-6 text-white/45">{emptyLine}</p>
     ) : (
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045]">
+      <div className="max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045]">
         {items.slice(0, 6).map((row) => (
           <details key={row.key} className="group border-b border-white/10 last:border-b-0">
             <summary className={`${rowClass} cursor-pointer ${row.unseen ? 'bg-[#ff9f1c]/10' : ''}`}>
@@ -275,7 +275,7 @@ export default function SecurityPanel() {
 
       {/* 3. The two guards on incoming orders, saved together. */}
       <ConsoleSection icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />} title="حماية الطلبات">
-        <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.045] p-3.5">
+        <div className="max-w-2xl space-y-3 rounded-2xl border border-white/10 bg-white/[0.045] p-3.5">
           <div>
             <p className="text-[12.5px] font-bold text-white">سقف طلبات الدليفري</p>
             <p className="mt-0.5 text-[11.5px] leading-6 text-white/50">
@@ -312,7 +312,11 @@ export default function SecurityPanel() {
               type="button"
               onClick={() => void saveProtection()}
               disabled={busy}
-              className="min-h-10 rounded-full bg-[#8ee035] px-4 text-[12px] font-extrabold text-[#07170f] disabled:opacity-40"
+              className={`min-h-10 rounded-full px-4 text-[12px] font-extrabold disabled:opacity-40 ${
+                siteKey || secret
+                  ? 'bg-[#8ee035] text-[#07170f]'
+                  : 'border border-white/20 text-white/75'
+              }`}
             >
               {busy ? '...' : 'حفظ حماية الطلبات'}
             </button>
@@ -332,7 +336,7 @@ export default function SecurityPanel() {
 
       {/* 4. His own second step. */}
       <ConsoleSection icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />} title="التحقق بخطوتين">
-        <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] p-3.5">
+        <div className="flex max-w-2xl items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] p-3.5">
           <div className="min-w-0 flex-1">
             <p className="text-[12.5px] font-bold text-white">
               {twoStep === 'on' ? 'مفعّل على حسابك' : twoStep === 'off' ? 'مقفول على حسابك' : 'جارِ التحميل'}

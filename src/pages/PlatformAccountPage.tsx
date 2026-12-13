@@ -69,7 +69,7 @@ export default function PlatformAccountPage() {
         {error && <p className="mb-3 rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
         <ConsoleSection icon={<KeyRound className="h-4 w-4" aria-hidden="true" />} title="كلمة المرور والجلسات" delay={40}>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+          <div className="max-w-2xl rounded-2xl border border-white/10 bg-white/[0.045] p-4">
             <p className="text-[12px] leading-6 text-white/60">
               كلمة المرور دي بتاعت حسابك انت. لو غيّرتها، كل الأجهزة التانية اللي داخلة بحسابك هتخرج، وهتسجّل دخول من جديد.
             </p>
