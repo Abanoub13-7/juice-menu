@@ -141,6 +141,14 @@ export async function shopAccess(shopId: string): Promise<ShopAccess> {
   return { role, platformAdmin, canManage: platformAdmin || role === 'owner' || role === 'admin' }
 }
 
+/** The shop's own account: its owner's email. Readable by the shop's owner/admin and by
+ *  a platform admin, without the second step the platform board needs. */
+export async function shopOwnerEmail(shopId: string): Promise<string | null> {
+  const { data, error } = await client().rpc('shop_owner_email', { p_shop_id: shopId })
+  if (error) return null
+  return typeof data === 'string' && data ? data : null
+}
+
 export async function staffList(shopId: string): Promise<StaffMember[]> {
   const { data, error } = await client().rpc('staff_list', { p_shop_id: shopId })
   if (error) throwRpc(error)
