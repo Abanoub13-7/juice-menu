@@ -13,9 +13,13 @@ import { useEffect } from 'react'
 let depth = 0
 let saved: {
   y: number
-  bodyOverflow: string
-  bodyPadding: string
-  htmlOverflow: string
+  position: string
+  top: string
+  left: string
+  right: string
+  width: string
+  overflow: string
+  padding: string
   htmlOverscroll: string
 } | null = null
 
@@ -24,19 +28,30 @@ export function lockPageScroll(): () => void {
   const body = document.body
   const html = document.documentElement
   if (depth === 0) {
+    const y = window.scrollY
     saved = {
-      y: window.scrollY,
-      bodyOverflow: body.style.overflow,
-      bodyPadding: body.style.paddingRight,
-      htmlOverflow: html.style.overflow,
+      y,
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+      padding: body.style.paddingRight,
       htmlOverscroll: html.style.overscrollBehavior,
     }
-    // A desktop scrollbar disappearing would shift the whole page sideways under the
-    // overlay; the gap it leaves is held open instead.
+    // The page is pinned where it stands rather than merely told not to scroll: hiding
+    // the overflow alone drops the scroll position on some browsers, which would put the
+    // person back at the top of the page when the overlay closes. Pinning keeps the
+    // pixels still and the position intact, and the position is restored on release.
     const gap = window.innerWidth - html.clientWidth
     if (gap > 0) body.style.paddingRight = `${gap}px`
+    body.style.position = 'fixed'
+    body.style.top = `-${y}px`
+    body.style.left = '0'
+    body.style.right = '0'
+    body.style.width = '100%'
     body.style.overflow = 'hidden'
-    html.style.overflow = 'hidden'
     // The end of the page's own scroll must not chain to anything behind it.
     html.style.overscrollBehavior = 'none'
   }
@@ -47,14 +62,18 @@ export function lockPageScroll(): () => void {
     released = true
     depth = Math.max(0, depth - 1)
     if (depth > 0 || !saved) return
-    const { y, bodyOverflow, bodyPadding, htmlOverflow, htmlOverscroll } = saved
-    body.style.overflow = bodyOverflow
-    body.style.paddingRight = bodyPadding
-    html.style.overflow = htmlOverflow
-    html.style.overscrollBehavior = htmlOverscroll
+    const s = saved
     saved = null
+    body.style.position = s.position
+    body.style.top = s.top
+    body.style.left = s.left
+    body.style.right = s.right
+    body.style.width = s.width
+    body.style.overflow = s.overflow
+    body.style.paddingRight = s.padding
+    html.style.overscrollBehavior = s.htmlOverscroll
     // Whatever happened while it was locked, the page is exactly where it was.
-    if (window.scrollY !== y) window.scrollTo(0, y)
+    window.scrollTo(0, s.y)
   }
 }
 
