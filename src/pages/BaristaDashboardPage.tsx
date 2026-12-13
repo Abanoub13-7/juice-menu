@@ -360,6 +360,12 @@ export default function BaristaDashboardPage() {
               <div key={table.table_number} className="flex items-center gap-2 rounded-xl bg-white/[0.06] px-2.5 py-1.5">
                 <span className="text-[13px] font-bold text-[#c8f08a]">طاولة {table.table_number}</span>
                 <span className="text-[11px] text-[#eef6ea]/50">{table.orders_count} طلب</span>
+                {/* The table stays here after its hour - there may be an unpaid order on
+                    it, and closing it is still the staff's call - but it says the guest
+                    can no longer order from it until the card is scanned again. */}
+                {table.session_expired && (
+                  <span className="rounded-md bg-[#ff9f1c]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#ffcf8a]">انتهت جلستها</span>
+                )}
               </div>
             ))}
           </div>

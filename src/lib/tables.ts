@@ -16,8 +16,8 @@ export class TableError extends Error {
   /** Arabic message safe to show to staff or to a guest. */
   userMessage: string
   /** Set when the refusal has its own line in the interface. */
-  code?: 'table-closed' | 'table-limit' | 'table-delete'
-  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed' | 'table-limit' | 'table-delete') {
+  code?: 'table-closed' | 'table-limit' | 'table-delete' | 'table-expired'
+  constructor(userMessage: string, technicalMessage?: string, code?: 'table-closed' | 'table-limit' | 'table-delete' | 'table-expired') {
     super(technicalMessage ?? userMessage)
     this.userMessage = userMessage
     this.code = code
@@ -36,6 +36,10 @@ export interface ShopTable {
   /** The open session on this table, or null when nobody is sitting at it. */
   session_id: string | null
   opened_at: string | null
+  /** When the guest's hour on this table runs out. Null until the card is scanned. */
+  expires_at?: string | null
+  /** True when the hour has passed: the table is still open for staff, not for orders. */
+  session_expired?: boolean
   orders_count: number
   orders_total: number
 }
@@ -45,6 +49,11 @@ export interface TableSession {
   shop_id: string
   table_number: number
   opened_at: string
+  /** The moment the guest's hour ends, decided by the database when the card is scanned. */
+  scanned_at?: string | null
+  expires_at?: string | null
+  /** True when this scan started a new visit because the last one ran out. */
+  renewed?: boolean
   /** The card this visit was opened from, when it is known. */
   token?: string | null
 }
@@ -144,6 +153,9 @@ export async function openTableSessionByToken(token: string): Promise<TableSessi
   if (error || !data) {
     if (error?.message?.includes('Table is closed')) {
       throw new TableError('الطاولة مقفولة، كلّم الكاشير من فضلك', error.message, 'table-closed')
+    }
+    if (error?.message?.includes('Table session expired')) {
+      throw new TableError('جلسة الطاولة خلصت، امسح كود الطاولة تاني', error.message, 'table-expired')
     }
     throw new TableError('الكود مش مقروء، كلّم الكاشير من فضلك', error?.message)
   }

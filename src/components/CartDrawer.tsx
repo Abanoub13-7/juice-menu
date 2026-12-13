@@ -53,6 +53,9 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const [captchaNonce, setCaptchaNonce] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // The guest's hour on this table ran out: the sheet says so and offers the scan again,
+  // instead of a message that asks him to try the same thing once more.
+  const [expired, setExpired] = useState(false)
   const submitLock = useRef(false)
   const navigate = useNavigate()
   const p = useShopPath()
@@ -280,6 +283,10 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
       // A captcha answer is spent by one attempt: a refusal has to come with a fresh one.
       if (captchaSiteKey) setCaptchaNonce((nonce) => nonce + 1)
       if (err instanceof DeliveryError) setError(err.userMessage)
+      else if (err instanceof OrderError && err.code === 'table-expired') {
+        setError(null)
+        setExpired(true)
+      }
       else if (err instanceof OrderError && err.code === 'table-closed') setError(t('tableClosedError'))
       else if (err instanceof OrderError && err.code === 'table-required') setError(t('tableRequiredError'))
       else setError(err instanceof OrderError ? err.userMessage : t('unexpectedError'))
@@ -684,6 +691,14 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             <p className="mb-2 rounded-lg bg-clay-500/15 px-3 py-2 text-[12.5px] text-clay-500/90 text-center">
               {t('ordersOffline')}
             </p>
+          )}
+          {expired && (
+            <div role="alert" className="mx-4 mb-2 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-[13px] font-bold leading-6 text-amber-900">
+              جلسة الطاولة خلصت بعد ساعة، والطلب منها مابقاش ينفع. امسح كود الطاولة تاني عشان تفتح جلسة جديدة وتطلب.
+              <button type="button" onClick={() => window.location.reload()} className="mt-2 block w-full rounded-xl bg-amber-900 px-3 py-2 text-[13px] font-extrabold text-amber-50 active:scale-95">
+                امسح كود الطاولة تاني
+              </button>
+            </div>
           )}
           {error && (
             <p className="mb-2 rounded-lg bg-clay-500/15 px-3 py-2 text-[12.5px] text-clay-500/90 text-center">

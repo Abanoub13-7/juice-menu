@@ -9,11 +9,11 @@ export class OrderError extends Error {
   userMessage: string
   /** Set when the refusal has its own line in the interface, so the page shows
    *  it in the reader's language instead of this Arabic fallback. */
-  code?: 'table-closed' | 'table-required' | 'captcha_failed' | 'locked'
+  code?: 'table-closed' | 'table-required' | 'captcha_failed' | 'locked' | 'table-expired'
   constructor(
     userMessage: string,
     technicalMessage?: string,
-    code?: 'table-closed' | 'table-required' | 'captcha_failed' | 'locked',
+    code?: 'table-closed' | 'table-required' | 'captcha_failed' | 'locked' | 'table-expired',
   ) {
     super(technicalMessage ?? userMessage)
     this.userMessage = userMessage
@@ -44,6 +44,12 @@ export interface CreatedOrder {
 
 /** The database's own refusal, said in a way the page can act on. */
 function refusal(technical?: string): OrderError {
+  // The guest's hour on that table ran out while he was sitting there. The visit is over,
+  // and the next scan of the card starts a new one: say that, and put the scan in front of
+  // him, instead of a generic «try again» that cannot work.
+  if (technical?.includes('Table session expired')) {
+    return new OrderError('جلسة الطاولة خلصت بعد ساعة. امسح كود الطاولة تاني عشان تطلب.', technical, 'table-expired')
+  }
   if (technical?.includes('Table session is closed')) {
     return new OrderError('الطاولة اتقفلت، كلّم الكاشير من فضلك', technical, 'table-closed')
   }
