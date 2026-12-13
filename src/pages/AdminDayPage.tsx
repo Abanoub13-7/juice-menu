@@ -72,7 +72,7 @@ type DayGroup = { date: string; orders: OrderWithItems[] }
 /** What the day report saves: the days it read and the period it was asked for. */
 type DayCopy = { groups: DayGroup[]; from: string; to: string; role: ShopRole | null; canManage: boolean }
 
-export default function AdminDayPage() {
+export default function AdminDayPage({ embedded = false }: { embedded?: boolean } = {}) {
   const location = useLocation()
   const shop = useShop()
   const p = useShopPath()
@@ -225,7 +225,7 @@ export default function AdminDayPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin={admin} role={role} shell />
+      {!embedded && <StaffNav admin={admin} role={role} shell />}
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {/* The trading-day boundary is stated once, in the subtitle, and the chosen day
             is named once, in the period card below. */}

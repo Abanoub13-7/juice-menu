@@ -21,11 +21,9 @@ const AdminMenuPage = lazy(() => import('./pages/AdminMenuPage'))
 const StaffPage = lazy(() => import('./pages/StaffPage'))
 const AdminTablesPage = lazy(() => import('./pages/AdminTablesPage'))
 const AdminDeliveryPage = lazy(() => import('./pages/AdminDeliveryPage'))
-const AdminOrdersReviewPage = lazy(() => import('./pages/AdminOrdersReviewPage'))
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'))
 const ConsoleHubPage = lazy(() => import('./pages/ConsoleHubPage'))
-const AdminDayPage = lazy(() => import('./pages/AdminDayPage'))
-const AdminAllOrdersPage = lazy(() => import('./pages/AdminAllOrdersPage'))
+const OrdersPage = lazy(() => import('./pages/OrdersPage'))
 const AdminNotificationsPage = lazy(() => import('./pages/AdminNotificationsPage'))
 const StaffActivationPage = lazy(() => import('./pages/StaffActivationPage'))
 const StaffInvitePage = lazy(() => import('./pages/StaffInvitePage'))
@@ -83,13 +81,13 @@ export default function App() {
             <Route path="admin/staff" element={<StaffPage />} />
             <Route path="admin/tables" element={<AdminTablesPage />} />
             <Route path="admin/delivery" element={<AdminDeliveryPage />} />
-            <Route path="admin/orders" element={<AdminOrdersReviewPage />} />
+            <Route path="admin/orders" element={<OrdersPage tab="online" />} />
             <Route path="admin/dashboard" element={<ConsoleHubPage />} />
             <Route path="admin/suspended-receipts" element={<SuspendedReceiptsPage />} />
             <Route path="admin/subscription" element={<ShopSubscriptionPage />} />
             <Route path="admin/overview" element={<AdminDashboardPage />} />
-            <Route path="admin/day" element={<AdminDayPage />} />
-            <Route path="admin/all-orders" element={<AdminAllOrdersPage />} />
+            <Route path="admin/day" element={<OrdersPage tab="day" />} />
+            <Route path="admin/all-orders" element={<OrdersPage tab="history" />} />
             <Route path="admin/notifications" element={<AdminNotificationsPage />} />
             <Route path="*" element={<ShopRedirect />} />
           </Route>

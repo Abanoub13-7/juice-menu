@@ -38,7 +38,7 @@ type ReviewCache = {
   info: Record<string, DeliveryOrderInfo>
 }
 
-export default function AdminOrdersReviewPage() {
+export default function AdminOrdersReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
   const location = useLocation()
   const navigate = useNavigate()
   const p = useShopPath()
@@ -299,7 +299,7 @@ export default function AdminOrdersReviewPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin role={role} shell />
+      {!embedded && <StaffNav admin role={role} shell />}
       <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {/* One thin row: what the page is, how many orders are waiting, and the way back to
             the hub. Nothing here grows with the page; it only takes colour when orders are

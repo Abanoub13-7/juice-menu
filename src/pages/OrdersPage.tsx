@@ -1,0 +1,95 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import StaffNav from '../components/StaffNav'
+import { useShopPath } from '../context/ShopContext'
+import { listOrders } from '../lib/orders'
+import { getBaristaSession } from '../lib/baristaAuth'
+import { getDeliveryOrderInfo } from '../lib/delivery'
+import AdminOrdersReviewPage from './AdminOrdersReviewPage'
+import AdminDayPage from './AdminDayPage'
+import AdminAllOrdersPage from './AdminAllOrdersPage'
+
+export type OrdersTab = 'online' | 'day' | 'history'
+
+const TABS: { key: OrdersTab; path: string; label: string }[] = [
+  { key: 'online', path: 'admin/orders', label: 'أونلاين' },
+  { key: 'day', path: 'admin/day', label: 'اليوم' },
+  { key: 'history', path: 'admin/all-orders', label: 'كل الطلبات' },
+]
+
+/**
+ * The orders, cut three ways - the queue, one trading day, the history - behind one tab
+ * row. Each tab keeps its own page and its own data; a tab is mounted the first time it is
+ * opened and then only hidden, so switching is instant and nothing is read twice. The URL
+ * still names the tab, so a bookmark opens the one it was saved on.
+ */
+export default function OrdersPage({ tab }: { tab: OrdersTab }) {
+  const p = useShopPath()
+  const navigate = useNavigate()
+  const [visited, setVisited] = useState<Set<OrdersTab>>(() => new Set([tab]))
+  const [waiting, setWaiting] = useState(0)
+
+  useEffect(() => {
+    setVisited((prev) => (prev.has(tab) ? prev : new Set([...prev, tab])))
+  }, [tab])
+
+  // The queue's number on its own tab, so a cashier sees there is work without opening it.
+  useEffect(() => {
+    let alive = true
+    const run = async () => {
+      try {
+        const session = await getBaristaSession()
+        if (!session) return
+        const rows = await listOrders(60)
+        const info = await getDeliveryOrderInfo(rows.map((o) => o.id))
+        if (!alive) return
+        const count = rows.filter((o) => o.status === 'new' && (info[o.id]?.channel ?? o.channel) === 'delivery').length
+        setWaiting(count)
+      } catch {
+        /* the tab is a shortcut, not a source of truth: a failed count stays silent */
+      }
+    }
+    void run()
+    const timer = window.setInterval(run, 30000)
+    return () => { alive = false; window.clearInterval(timer) }
+  }, [])
+
+  const label = useMemo(() => TABS.find((t) => t.key === tab)?.label ?? '', [tab])
+
+  return (
+    <div>
+      <StaffNav admin shell />
+      <div className="mx-auto mb-3 flex max-w-6xl gap-1.5 px-3 sm:px-6" role="tablist" aria-label="الطلبات">
+        {TABS.map((entry) => {
+          const active = entry.key === tab
+          return (
+            <button
+              key={entry.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => { if (!active) navigate(p(entry.path), { replace: true }) }}
+              className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-extrabold transition ${
+                active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.06] text-white/70 hover:bg-white/10'
+              }`}
+            >
+              {entry.label}
+              {entry.key === 'online' && waiting > 0 && (
+                <span className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-5 ${active ? 'bg-[#07170f] text-[#8ee035]' : 'bg-[#ff9f1c] text-[#07170f]'}`}>{waiting}</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+      <div role="tabpanel" aria-label={label} className={tab === 'online' ? '' : 'hidden'}>
+        {visited.has('online') && <AdminOrdersReviewPage embedded />}
+      </div>
+      <div role="tabpanel" aria-label="اليوم" className={tab === 'day' ? '' : 'hidden'}>
+        {visited.has('day') && <AdminDayPage embedded />}
+      </div>
+      <div role="tabpanel" aria-label="كل الطلبات" className={tab === 'history' ? '' : 'hidden'}>
+        {visited.has('history') && <AdminAllOrdersPage embedded />}
+      </div>
+    </div>
+  )
+}

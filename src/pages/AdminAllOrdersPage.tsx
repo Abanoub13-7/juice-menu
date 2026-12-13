@@ -106,7 +106,7 @@ function fromConsoleDate(text: string): string | null {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
-export default function AdminAllOrdersPage() {
+export default function AdminAllOrdersPage({ embedded = false }: { embedded?: boolean } = {}) {
   const location = useLocation()
   const navigate = useNavigate()
   const shop = useShop()
@@ -389,7 +389,7 @@ export default function AdminAllOrdersPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin={admin} role={role} shell />
+      {!embedded && <StaffNav admin={admin} role={role} shell />}
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {copy.offline && (
           <OfflineBanner
