@@ -156,9 +156,16 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   // focus back to the body, and the browser scrolls the body into view - which is the top
   // of the page. The focus is dropped before the drawer goes, and the scrim never takes it.
   const closeDrawer = useCallback(() => {
+    const y = window.scrollY
     const active = document.activeElement as HTMLElement | null
     if (active && typeof active.blur === 'function') active.blur()
     setDrawerOpen(false)
+    // A tap on the scrim is still being processed when this runs, and the browser finishes
+    // it by bringing its own idea of the page position forward. The page is put back where
+    // it was on the next frame, and once more a beat later in case the tap lands after it.
+    const put = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y) }
+    requestAnimationFrame(put)
+    window.setTimeout(put, 80)
   }, [])
   // A folded rail keeps its names: the label floats beside the icon it belongs to. It is
   // fixed, not absolute, because the rail's own list scrolls and would clip it.
