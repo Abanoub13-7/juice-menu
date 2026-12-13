@@ -266,12 +266,15 @@ export default function PlatformPage() {
       setUserId(session.user?.id ?? null)
       const isAdmin = await amIPlatformAdmin().catch(() => null)
       if (cancelled) return
-      // A phone with no connection cannot ask the database who this account is. If this
-      // account has already opened the console on this phone, the copy it left is the
-      // answer: the page opens on that copy with its not-live line, instead of refusing the
-      // platform owner at his own console because the question could not be asked.
+      // A phone with no connection cannot ask the database who this account is: the call
+      // answers false rather than failing, so the network itself is the second signal. If
+      // this account has already opened the console on this phone, the copy it left is the
+      // answer - the page opens on that copy with its not-live line, instead of refusing
+      // the platform owner at his own console because the question could not be asked. A
+      // login with no copy of its own still gets the refusal, offline or not.
+      const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false
       const held = session.user?.id ? loadAdminSnapshot('platform', 'platform', session.user.id) : null
-      const allowedNow = isAdmin === true || (isAdmin === null && Boolean(held))
+      const allowedNow = isAdmin === true || ((isAdmin === null || offlineNow) && Boolean(held))
       setAllowed(allowedNow)
       if (allowedNow) await load()
       if (!cancelled) setLoading(false)
