@@ -586,7 +586,7 @@ export default function AdminDeliveryPage() {
           <button
             type="button"
             onClick={addArea}
-            className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#8ee035] px-3 text-[13px] font-bold text-[#8ee035] active:scale-95"
+            className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#8ee035] px-3.5 text-[13px] font-bold text-[#8ee035] active:scale-95"
           >
             <Plus className="h-4 w-4" aria-hidden="true" /> ضيف منطقة
           </button>

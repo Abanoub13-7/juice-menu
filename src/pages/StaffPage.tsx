@@ -259,7 +259,7 @@ export default function StaffPage() {
                 <select
                   value={member.role}
                   onChange={(e) => void handleRole(member, e.target.value as ShopRole)}
-                  className="rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 py-2 text-[16px] md:text-xs"
+                  className="min-h-11 rounded-lg border border-[rgba(255,255,255,0.15)] bg-white/[0.045] px-2 text-[16px] md:text-[13px]"
                   aria-label={`دور ${member.email ?? member.user_id}`}
                 >
                   <option value="owner">صاحب المحل</option>
@@ -271,7 +271,7 @@ export default function StaffPage() {
                 </button>
               </div>
             ) : (
-              <span className="rounded-full bg-[#f6f2ea] px-3 py-1 text-xs font-bold text-[rgba(238,246,234,0.6)]">{ROLE_AR[member.role] ?? member.role}</span>
+              <span className="inline-flex min-h-11 items-center rounded-full bg-[#f6f2ea] px-3 text-[12.5px] font-bold text-[rgba(238,246,234,0.6)]">{ROLE_AR[member.role] ?? member.role}</span>
             )}
           </li>
         ))}
