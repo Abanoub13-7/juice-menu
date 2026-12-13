@@ -285,7 +285,7 @@ export default function StaffPage() {
               <p dir="ltr" className="truncate text-sm font-bold">{member.email ?? member.user_id}</p>
               {!canChange && <p className="mt-0.5 text-xs text-[rgba(238,246,234,0.6)]">{ROLE_AR[member.role] ?? member.role}</p>}
             </div>
-            {canWrite ? (
+            {canChange ? (
               <div className="flex items-center gap-2">
                 <select
                   value={member.role}
@@ -315,7 +315,7 @@ export default function StaffPage() {
       </ul>
 
       {canChange && <>
-        {canWrite && <form onSubmit={handleAdd} autoComplete="off" className="mt-6 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
+        <form onSubmit={handleAdd} autoComplete="off" className="mt-6 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
           <p className="flex items-center gap-2 font-bold"><UserPlus className="h-4 w-4" aria-hidden="true" /> دعوة موظف</p>
           <p className="text-xs">الدعوة صالحة ٢٤ ساعة. الموظف مش هيقدر يدخل المحل غير لما تأكد هويته.</p>
           <div className="grid gap-2 sm:grid-cols-3">
@@ -325,8 +325,8 @@ export default function StaffPage() {
             <label className="grid gap-1 text-sm">الدور<select value={newRole} onChange={e => setNewRole(e.target.value as InviteRole)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2"><option value="barista">باريستا</option><option value="admin">مدير</option></select></label>
           </div>
           <button type="submit" disabled={busy || copy.offline} className="min-h-11 rounded-full bg-[#8ee035] px-5 text-[14px] font-bold text-[#07170f] disabled:opacity-40">{busy ? 'لحظة...' : 'اعمل دعوة'}</button>
-        </form>}
-        {canWrite && draft && <section className="mt-3 space-y-2.5">
+        </form>
+        {draft && <section className="mt-3 space-y-2.5">
           <p className="px-1 text-[12.5px] font-bold text-white/70">
             ابعته للرقم ده بس: <bdi dir="ltr" className="font-extrabold text-white">{draft.phone}</bdi>
             {shop.whatsapp && draft.phone === shop.whatsapp.replace(/[^0-9]/g, '').slice(-11) && (
