@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, WifiOff } from 'lucide-react'
-import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
+import { Clock, Download, WifiOff } from 'lucide-react'
+import { getBaristaSession, isAdminSession, onBaristaAuthChange, signOutBarista } from '../lib/baristaAuth'
+import { forgetSessionAnswers } from '../lib/staff'
 import { advanceOrderStatus, cancelLiveOrder, deleteOrder, listOrders, subscribeToOrderFeed, OrderError } from '../lib/orders'
 import { startOfBusinessDay, todayInBusinessZone } from '../lib/dailyReport'
 import type { OrderStatus, OrderWithItems } from '../types/order'
@@ -17,6 +18,7 @@ import { useOnlineStatus, useTick } from '../hooks/useOnlineStatus'
 import { loadBoardSnapshot, preloadBoardSnapshot, saveBoardSnapshot } from '../lib/boardSnapshot'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
+import { myInvitationState, type InvitationState, type MyInvitationState } from '../lib/staffInvites'
 import { listOpenTables, type ShopTable } from '../lib/tables'
 import { confirmDeliveryOrder, getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
 import { getOrderPaymentMethods, type OrderPaymentMethod } from '../lib/orderProof'
@@ -47,6 +49,15 @@ export default function BaristaDashboardPage() {
   // shop's: it destroys the shop's own history. The server refuses it for anyone
   // else, and the button is hidden so a shop owner never reaches for it.
   const [platformAdmin, setPlatformAdmin] = useState(false)
+  // A login that is signed in but holds no role in this shop: what is waiting for them.
+  // Kept apart from `error`, because "the owner has not confirmed you yet" is not a
+  // failure of the board and must never be dressed as one.
+  const [pending, setPending] = useState<MyInvitationState | null>(null)
+  /** The access check, so the waiting screen can ask again without a page reload. */
+  const recheckRef = useRef<() => void>(() => {})
+  /** Whether the order feed is already open, so a person who was approved while the page
+   *  was open gets a live board and not an empty one. */
+  const subscribedRef = useRef(false)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -189,6 +200,8 @@ export default function BaristaDashboardPage() {
       if (!session) {
         setAdmin(false)
         setRole(null)
+        setPending(null)
+        subscribedRef.current = false
         setCheckingAuth(false)
         navigate(p('barista/login'))
         return
@@ -214,11 +227,24 @@ export default function BaristaDashboardPage() {
       setAdmin(isAdminSession(session) || canManage)
       accessRef.current = { role, canManage }
       setCheckingAuth(false)
-      if (initial) {
+      if (!role && !canManage) {
+        // Signed in, but not a member of this shop yet. The board does not go on to read
+        // orders it will be refused: it asks what is actually waiting for this account and
+        // says that, so an invitation the owner has not confirmed never reads as a broken
+        // screen. Nobody should meet a load error because of a permission they do not have.
+        const waiting = await myInvitationState(shop.id).catch(() => null)
+        setPending(waiting ?? { state: 'none' })
+        return
+      }
+      setPending(null)
+      if (initial || !subscribedRef.current) {
         await refresh()
+        unsubscribeFeed?.()
         unsubscribeFeed = subscribeToOrderFeed(refresh)
+        subscribedRef.current = true
       }
     }
+    recheckRef.current = () => { forgetSessionAnswers(); void evaluate(false) }
     void evaluate(true)
 
     const unsubscribeAuth = onBaristaAuthChange(() => { void evaluate(false) })
@@ -233,6 +259,14 @@ export default function BaristaDashboardPage() {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [navigate, refresh, p])
+
+  // While the owner has not confirmed, the board keeps asking quietly, so the page opens
+  // on its own the moment the approval lands. Nobody has to guess whether to reload.
+  useEffect(() => {
+    if (!pending) return
+    const timer = window.setInterval(() => recheckRef.current(), 20000)
+    return () => window.clearInterval(timer)
+  }, [pending])
 
   /**
    * Offline, a press must not look like it worked. Nothing reaches the server with no
@@ -304,6 +338,16 @@ export default function BaristaDashboardPage() {
   }
   if (checkingAuth) return <Centered>جارِ التحقق من الدخول...</Centered>
   if (!authed) return <Centered>يجب تسجيل الدخول لعرض اللوحة</Centered>
+  if (pending) {
+    return (
+      <WaitingForApproval
+        state={pending}
+        shopName={shop.name_ar}
+        onRetry={() => recheckRef.current()}
+        onSignOut={() => { void signOutBarista().then(() => navigate(p('barista/login'), { replace: true })) }}
+      />
+    )
+  }
 
   // The first three columns always stand; the delivery stages and «مكتمل» appear
   // when something is actually in them, so a table-only shop never sees an empty
@@ -651,4 +695,79 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
 
 function Centered({ children }: { children: ReactNode }) {
   return <div className="min-h-screen flex items-center justify-center px-6 text-center text-[#eef6ea]/70 text-sm">{children}</div>
+}
+
+/**
+ * What a signed-in person sees when the shop has not confirmed them as staff yet. It is
+ * deliberately not a refusal and not a load error: it says which of the states this is
+ * (waiting on the owner, invitation not accepted, expired, revoked, or none at all) and
+ * what to do about it. The board opens by itself once the approval lands.
+ */
+function WaitingForApproval({ state, shopName, onRetry, onSignOut }: {
+  state: MyInvitationState
+  shopName: string
+  onRetry: () => void
+  onSignOut: () => void
+}) {
+  const copy: Record<InvitationState, { title: string; body: string }> = {
+    waiting: {
+      title: 'لسه مستني تأكيد صاحب المحل',
+      body: `دخلت بحسابك، ودعوتك لـ${shopName} وصلت. صاحب المحل لسه ما أكدش إنك موظف، وأول ما يوافق اللوحة هتفتح لوحدها.`,
+    },
+    invited: {
+      title: 'عندك دعوة لسه ما اتقبلتش',
+      body: `في دعوة لـ${shopName} على الإيميل ده لسه ما اتقبلتش. افتح لينك الدعوة اللي وصلك عشان تكمّل، وبعدها صاحب المحل هو اللي بيأكد.`,
+    },
+    expired: {
+      title: 'الدعوة انتهت مدتها',
+      body: `دعوتك لـ${shopName} كان صلاحيتها ٢٤ ساعة وخلصت. كلّم صاحب المحل يبعتلك دعوة جديدة على نفس الإيميل.`,
+    },
+    revoked: {
+      title: 'الدعوة اتلغت',
+      body: `صاحب المحل لغى الدعوة بتاعتك لـ${shopName}. لو ده مش مقصود، كلّمه.`,
+    },
+    approved: {
+      title: 'صاحب المحل أكدك',
+      body: `التأكيد وصل، بس صلاحيات الحساب لسه ما اتحدثتش. جرّب تحديث الصفحة بعد لحظة.`,
+    },
+    no_email: {
+      title: 'أكد إيميلك الأول',
+      body: `عشان نعرف دعوتك، لازم الإيميل بتاع الحساب ده يكون متأكد.`,
+    },
+    no_shop: {
+      title: 'المحل مش موجود',
+      body: `مش لاقيين المحل ده. اتأكد من اللينك اللي جيت منه.`,
+    },
+    none: {
+      title: `الحساب ده مش موظف في ${shopName}`,
+      body: `مفيش دعوة على الإيميل ده للمحل. لو صاحب المحل بعتلك دعوة، اتأكد إنك داخل بنفس الإيميل اللي وصله.`,
+    },
+  }
+  const said = copy[state.state] ?? copy.none
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-4 py-10 text-[#eef6ea]">
+      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.045] p-5">
+        <div className="mb-3 flex items-center gap-2">
+          <Clock className="h-5 w-5 shrink-0 text-[#8ee035]" aria-hidden="true" />
+          <h1 className="text-[17px] font-bold leading-7">{said.title}</h1>
+        </div>
+        <p className="text-[13px] leading-6 text-[#eef6ea]/75">{said.body}</p>
+        {state.state === 'waiting' && (
+          <p className="mt-3 text-[12px] leading-5 text-[#eef6ea]/50">الصفحة بتتحقق لوحدها كل شوية — مش محتاج تعمل حاجة.</p>
+        )}
+        <div className="mt-5 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-lg bg-[#8ee035] px-4 py-2 text-[13px] font-bold text-[#07170f]"
+          >
+            إعادة المحاولة
+          </button>
+          <button type="button" onClick={onSignOut} className="text-[13px] font-bold text-[#eef6ea]/70 underline">
+            تسجيل الخروج
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }

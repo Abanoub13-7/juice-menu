@@ -80,3 +80,31 @@ export async function claimMyStaffInvitation(shop: string, id: string) {
   if (error) throw error
   return data as 'waiting' | 'activated'
 }
+
+/** What is waiting for this account in one shop while it is not a member yet. */
+export type InvitationState =
+  | 'waiting'
+  | 'invited'
+  | 'approved'
+  | 'expired'
+  | 'revoked'
+  | 'none'
+  | 'no_email'
+  | 'no_shop'
+
+export interface MyInvitationState {
+  state: InvitationState
+  role?: InviteRole
+  expires_at?: string
+}
+
+/**
+ * The board asks this when the login holds no role in the shop. A person who signed in
+ * on an invitation that the owner has not confirmed yet is not a broken screen: they are
+ * waiting, and the board says so in the shop's own words instead of a load error.
+ */
+export async function myInvitationState(shopId: string): Promise<MyInvitationState> {
+  const { data, error } = await client().rpc('my_invitation_state', { p_shop: shopId })
+  if (error) throw error
+  return (data ?? { state: 'none' }) as MyInvitationState
+}
