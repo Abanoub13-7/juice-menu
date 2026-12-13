@@ -56,7 +56,7 @@ export default function PlatformShopsPage() {
           bell={false}
           icon={<Store className="h-4 w-4" aria-hidden="true" />}
           title="المحلات"
-          subtitle={`${count(shops.length)} محل على المنصة، وحالة كل واحد منهم في سطر.`}
+          subtitle={board ? `${count(shops.length)} محل على المنصة، وحالة كل واحد منهم في سطر.` : undefined}
           action={
             <Link to="/shops/new" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#8ee035] px-4 text-[12.5px] font-extrabold text-[#07170f]">
               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -64,8 +64,13 @@ export default function PlatformShopsPage() {
             </Link>
           }
         />
-        {error && <p className="mb-3 rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
-        <PlatformShopRows shops={shops} />
+        {/* A read that failed says so and nothing else: no empty list, no zero, no nudge to
+            add a first shop. An empty screen would be a claim the page never checked. */}
+        {error ? (
+          <p className="rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>
+        ) : (
+          <PlatformShopRows shops={shops} />
+        )}
       </div>
     </div>
   )

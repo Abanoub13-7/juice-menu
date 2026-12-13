@@ -200,6 +200,11 @@ export default function PlatformPage() {
 
         {error && <p className="mb-3 rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
+        {/* No board, no page: a failed read never also paints zeros, an empty list or an
+            empty state, because each of those would read as a fact the page did not get. */}
+        {board && (<>
+
+
         {/* 1. How the platform is doing, in two numbers and a live line. */}
         <section className="pf-rise mb-3 w-full rounded-2xl border border-white/10 bg-white/[0.045] p-4 sm:w-fit" style={{ animationDelay: '40ms' }}>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -233,11 +238,11 @@ export default function PlatformPage() {
           delay={80}
         >
           {decisionError && <p className="mb-2 rounded-xl border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-[12px] font-bold text-[#ffd7a1]">{decisionError}</p>}
-          {decisions.length === 0 ? (
+          {!decisionError && decisions.length === 0 ? (
             <p className="px-1 py-2 text-[12px] leading-6 text-white/45">
               كل حاجة متجاوبة. مفيش دفعة مستنية من أي محل.
             </p>
-          ) : (
+          ) : decisionError ? null : (
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045]">
               {decisions.map((item) => (
                 <div key={item.payment_id} className="border-b border-white/10 px-3.5 py-3 last:border-b-0">
@@ -286,6 +291,7 @@ export default function PlatformPage() {
         >
           <PlatformShopRows shops={shops} />
         </ConsoleSection>
+        </>)}
       </div>
     </div>
   )
