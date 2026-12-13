@@ -411,7 +411,7 @@ export default function PlatformSubscriptionsPage() {
       <ConsoleGlow />
       <TwoStepNotice />
 
-      <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {offline && (
           <OfflineBanner
             offline

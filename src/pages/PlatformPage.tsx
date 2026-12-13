@@ -183,7 +183,7 @@ export default function PlatformPage() {
       <ConsoleGlow />
       <PlatformNav onRefresh={() => void load()} />
 
-      <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         <TwoStepNotice />
         {offline && (
           <OfflineBanner
@@ -201,23 +201,28 @@ export default function PlatformPage() {
         {error && <p className="mb-3 rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
         {/* 1. How the platform is doing, in two numbers and a live line. */}
-        <section className="pf-rise mb-3 grid grid-cols-3 gap-2" style={{ animationDelay: '40ms' }}>
-          {[
-            { label: 'محلات على المنصة', value: totals?.shops ?? shops.length, tone: 'plain' },
-            { label: 'بيشتغلوا النهارده', value: totals?.shops_using_today ?? 0, tone: 'live' },
-            { label: 'جداد آخر ٣٠ يوم', value: totals?.shops_new_30d ?? 0, tone: 'plain' },
-          ].map((item) => (
-            <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-3">
-              <p className={`font-display text-[26px] font-extrabold leading-none ${item.tone === 'live' ? 'text-[#8ee035]' : 'text-white'}`}>
-                <Num value={item.value} format={count} />
-              </p>
-              <p className="mt-1.5 text-[10.5px] leading-4 text-white/50">{item.label}</p>
+        <section className="pf-rise mb-3 rounded-2xl border border-white/10 bg-white/[0.045] p-4" style={{ animationDelay: '40ms' }}>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-end gap-6 sm:gap-10">
+              {[
+                { label: 'محلات على المنصة', value: totals?.shops ?? shops.length, live: false },
+                { label: 'بيشتغلوا النهارده', value: totals?.shops_using_today ?? 0, live: true },
+                { label: 'جداد آخر ٣٠ يوم', value: totals?.shops_new_30d ?? 0, live: false },
+              ].map((item) => (
+                <div key={item.label}>
+                  {/* Lime is the live accent: a zero in lime would say the opposite of zero. */}
+                  <p className={`font-display text-[28px] font-extrabold leading-none ${item.live && item.value > 0 ? 'text-[#8ee035]' : 'text-white'}`}>
+                    <Num value={item.value} format={count} />
+                  </p>
+                  <p className="mt-1.5 text-[10.5px] leading-4 text-white/50">{item.label}</p>
+                </div>
+              ))}
             </div>
-          ))}
-          <p className="col-span-3 flex items-center gap-1.5 px-1 text-[10.5px] text-white/40">
-            <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-white/30'}`} aria-hidden="true" />
-            {live ? 'بيتحدّث لوحده مع كل طلب' : 'التحديث التلقائي مش شغال'}
-          </p>
+            <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-white/50">
+              <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-white/30'}`} aria-hidden="true" />
+              {live ? 'بيتحدّث لوحده' : 'التحديث التلقائي مش شغال'}
+            </span>
+          </div>
         </section>
 
         {/* 2. Everything waiting on a decision, with the decision itself on the line. */}
