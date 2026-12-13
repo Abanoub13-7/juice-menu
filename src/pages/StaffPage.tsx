@@ -310,12 +310,12 @@ export default function StaffPage() {
       </ul>
 
       {canChange && <>
-        <form onSubmit={handleAdd} className="mt-6 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
+        <form onSubmit={handleAdd} autoComplete="off" className="mt-6 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
           <p className="flex items-center gap-2 font-bold"><UserPlus className="h-4 w-4" aria-hidden="true" /> دعوة موظف</p>
           <p className="text-xs">الدعوة صالحة ٢٤ ساعة. الموظف مش هيقدر يدخل المحل غير لما تأكد هويته.</p>
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="grid gap-1 text-sm">الاسم<input required minLength={2} maxLength={80} value={inviteName} onChange={e => setInviteName(e.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2" /></label>
-            <label className="grid gap-1 text-sm">رقم الموبايل<input required dir="ltr" type="tel" maxLength={22} value={phone} onChange={e => setPhone(e.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2" /></label>
+            <label className="grid gap-1 text-sm">رقم الموبايل<input required dir="ltr" type="tel" inputMode="tel" autoComplete="off" name="staff-phone" maxLength={22} value={phone} onChange={e => setPhone(e.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2" /></label>
             <label className="grid gap-1 text-sm sm:col-span-3">إيميل الموظف (هو اللي هيدخل بيه)<input required dir="ltr" type="email" autoComplete="off" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2" /></label>
             <label className="grid gap-1 text-sm">الدور<select value={newRole} onChange={e => setNewRole(e.target.value as InviteRole)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2"><option value="barista">باريستا</option><option value="admin">مدير</option></select></label>
           </div>
@@ -379,21 +379,25 @@ export default function StaffPage() {
 
           {/* What is still live: a person who can still act on it, or who is waiting on him. */}
           {liveInvites.length > 0 && (
-            <div className="space-y-2">
+            <div>
               <p className="px-1 text-[11.5px] font-bold text-white/45">شغالة دلوقتي</p>
-              {liveInvites.map((row) => (
-                <InviteCard key={row.id} row={row} busy={busy} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
-              ))}
+              <div className="mt-1.5 grid gap-2 lg:grid-cols-2">
+                {liveInvites.map((row) => (
+                  <InviteCard key={row.id} row={row} busy={busy} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
+                ))}
+              </div>
             </div>
           )}
 
           {/* The history: what was used, what expired, what was cancelled. His to clear. */}
           {historyInvites.length > 0 && (
-            <div className="space-y-2">
+            <div>
               <p className="px-1 text-[11.5px] font-bold text-white/45">السجل</p>
-              {historyInvites.map((row) => (
-                <InviteCard key={row.id} row={row} busy={busy} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
-              ))}
+              <div className="mt-1.5 grid gap-2 lg:grid-cols-2">
+                {historyInvites.map((row) => (
+                  <InviteCard key={row.id} row={row} busy={busy} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
+                ))}
+              </div>
             </div>
           )}
         </section>
