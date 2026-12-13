@@ -195,7 +195,9 @@ export function ConsoleSection({
 }) {
   return (
     <section className="pf-rise mb-4" style={{ animationDelay: `${delay}ms` }}>
-      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+      {/* The head is bounded to the measure of the group it introduces: on a wide screen a
+          heading and its own chip must not end up at opposite edges of the page. */}
+      <div className="mb-2 flex max-w-2xl items-center justify-between gap-3 px-1">
         <h2 className="flex min-w-0 items-center gap-2 font-display text-[15px] font-bold text-white">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[#8ee035]">
             {icon}
