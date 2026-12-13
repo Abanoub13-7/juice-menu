@@ -320,7 +320,7 @@ export default function ShopSubscriptionPage() {
     <div dir="rtl" className={CONSOLE_PAGE}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin role="owner" />
+      <StaffNav admin role="owner" shell />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl pt-4 lg:max-w-4xl">
         <PageHeader
           icon={<ReceiptText className="h-4 w-4" aria-hidden="true" />}

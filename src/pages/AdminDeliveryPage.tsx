@@ -325,7 +325,7 @@ export default function AdminDeliveryPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin role={role} />
+      <StaffNav admin role={role} shell />
       <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pb-10 pt-4">
         {copy.offline && (
           <OfflineBanner

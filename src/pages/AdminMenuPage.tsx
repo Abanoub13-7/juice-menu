@@ -295,7 +295,7 @@ export default function AdminMenuPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin role={role} />
+      <StaffNav admin role={role} shell />
       <main className="relative z-10 mx-auto max-w-7xl">
         <nav aria-label="أقسام إعدادات المنيو" className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.045] p-2">
           <button type="button" onClick={() => setActiveSection('categories')} aria-current={activeSection === 'categories' ? 'page' : undefined} className={`flex min-h-11 items-center justify-center rounded-xl px-1.5 py-2 text-[11.5px] font-bold leading-tight transition sm:text-sm ${activeSection === 'categories' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إدارة الفئات</button>

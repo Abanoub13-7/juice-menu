@@ -254,7 +254,7 @@ export default function AdminNotificationsPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin={admin} role={role} />
+      <StaffNav admin={admin} role={role} shell />
       <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
         <PageHeader
           title="الإشعارات"

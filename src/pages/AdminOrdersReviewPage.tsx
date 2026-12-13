@@ -1,7 +1,7 @@
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
+import { Bike, Check, MapPin, Phone, ShieldAlert, X } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import DriverLinkButton from '../components/DriverLinkButton'
 import OfflineBanner from '../components/OfflineBanner'
@@ -299,7 +299,7 @@ export default function AdminOrdersReviewPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin role={role} />
+      <StaffNav admin role={role} shell />
       <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {/* One thin row: what the page is, how many orders are waiting, and the way back to
             the hub. Nothing here grows with the page; it only takes colour when orders are
@@ -311,15 +311,8 @@ export default function AdminOrdersReviewPage() {
         >
           <h1 className="font-display text-[18px] font-bold leading-tight text-white">مراجعة طلبات الأونلاين</h1>
           <HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار</HeaderBadge>
-          <Link
-            to={p('admin/dashboard')}
-            className="ms-auto inline-flex min-h-8 shrink-0 items-center gap-1 text-[11px] font-bold text-[#9fb8a8]"
-          >
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            كل الأقسام
-          </Link>
         </div>
-        <ConsoleSectionNav current="online" back={false} />
+        <ConsoleSectionNav current="online" />
         {Object.entries(refunds).filter(([, row]) => !row.refunded).length > 0 && (
           <section className="my-3 space-y-2 rounded-xl border border-[#ff6b6b]/40 p-3 text-white">
             <h2 className="font-bold">فلوس مستحقة تترد للعميل</h2>

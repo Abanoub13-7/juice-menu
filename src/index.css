@@ -508,3 +508,10 @@
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 1px 6px rgba(0, 0, 0, .5);
   pointer-events: none;
 }
+
+/* The shop console's rail: from sm up the sections live in a sidebar that is always
+   there, so the page makes room for it instead of every screen having to know about it. */
+@media (min-width: 640px) {
+  html[data-console-shell] #root { padding-inline-start: 236px; transition: padding-inline-start .2s ease; }
+  html[data-console-shell='collapsed'] #root { padding-inline-start: 72px; }
+}

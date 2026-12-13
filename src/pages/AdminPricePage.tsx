@@ -98,7 +98,7 @@ export default function AdminPricePage() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#fbfaf6] text-[#20352a]">
-      <StaffNav admin />
+      <StaffNav admin shell />
 
       <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8">
         <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_220px]">

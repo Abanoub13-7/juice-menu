@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AlertTriangle, LayoutDashboard, LogOut, ReceiptText, Settings2, Store } from 'lucide-react'
+import { AlertTriangle, Bell, Bike, CreditCard, LayoutDashboard, LayoutGrid, LogOut, Menu, ReceiptText, Settings2, Store, Users, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import DeviceAlertsButton from './DeviceAlertsButton'
 import { signOutBarista } from '../lib/baristaAuth'
@@ -9,13 +9,19 @@ import { useShopLogo, useShopPath, useShopIfReady, useShopSubscription, useStore
 import { addDays, cairoToday, dayMonth, duePhase, shopBilling, type ShopBilling } from '../lib/platform'
 import type { ShopRole } from '../lib/staff'
 
-type Props = { admin?: boolean; role?: ShopRole | null }
+type Props = {
+  admin?: boolean
+  role?: ShopRole | null
+  /** The shop console's shell: a drawer on a phone, a rail from sm up. The barista board
+   *  keeps the plain header, because its own lane tabs are the navigation there. */
+  shell?: boolean
+}
 
 /**
  * The staff header, shared by every page of one shop: the board, the menu settings
  * and the staff list. Add a section by adding one entry to the list below.
  */
-export default function StaffNav({ admin, role }: Props) {
+export default function StaffNav({ admin, role, shell = false }: Props) {
   const storeConfig = useStoreConfig()
   const subscription = useShopSubscription()
   const suspended = subscription?.subscription_status === 'suspended'
@@ -135,6 +141,183 @@ export default function StaffNav({ admin, role }: Props) {
     window.addEventListener('resize', updateEdges)
     return () => window.removeEventListener('resize', updateEdges)
   }, [updateEdges])
+
+  // The console shell: a drawer on a phone, a rail from sm up, and one list of sections
+  // shared by both. The four controls that used to sit in the header live at its bottom.
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [railCollapsed, setRailCollapsed] = useState(() => {
+    try { return window.localStorage.getItem('jm-console-rail') === 'collapsed' } catch { return false }
+  })
+  useEffect(() => {
+    if (!shell) return
+    const root = document.documentElement
+    root.dataset.consoleShell = railCollapsed ? 'collapsed' : '1'
+    try { window.localStorage.setItem('jm-console-rail', railCollapsed ? 'collapsed' : 'open') } catch { /* storage is optional */ }
+    return () => { delete root.dataset.consoleShell }
+  }, [shell, railCollapsed])
+  // Escape closes the drawer; the scrim is the other way out.
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawerOpen])
+  useEffect(() => { setDrawerOpen(false) }, [location.pathname])
+
+  if (shell) {
+    const items: { to: string; label: string; icon: typeof ReceiptText; also?: string[]; show?: boolean }[] = [
+      { to: p('admin/overview'), label: 'نظرة عامة', icon: LayoutDashboard },
+      { to: p('admin/all-orders'), label: 'الطلبات', icon: ReceiptText, also: ['admin/orders', 'admin/day', 'admin/all-orders'].map((x) => p(x)) },
+      { to: p('admin/tables'), label: 'الطاولات', icon: LayoutGrid },
+      { to: p('admin/delivery'), label: 'التوصيل', icon: Bike },
+      { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager },
+      { to: p('admin/notifications'), label: 'الإشعارات', icon: Bell },
+      { to: p('admin/subscription'), label: 'الاشتراك', icon: CreditCard },
+      { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, also: [p('admin/prices')] },
+    ].filter((item) => item.show !== false)
+
+    const isActive = (item: { to: string; also?: string[] }) =>
+      location.pathname === item.to || location.pathname.startsWith(`${item.to}/`) || (item.also ?? []).some((x) => location.pathname === x || location.pathname.startsWith(`${x}/`))
+
+    const list = (rail: boolean) => (
+      <nav aria-label="أقسام لوحة التحكم" className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+        {items.map((item) => {
+          const Icon = item.icon
+          const active = isActive(item)
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              aria-current={active ? 'page' : undefined}
+              title={item.label}
+              className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-bold transition ${
+                active ? 'bg-[#8ee035] text-[#07170f]' : 'text-[#9fb8a8] hover:bg-white/[0.06] hover:text-[#eef6ea]'
+              } ${rail ? 'justify-center px-0' : ''}`}
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              {!rail && <span className="truncate">{item.label}</span>}
+            </Link>
+          )
+        })}
+      </nav>
+    )
+
+    const bottom = (rail: boolean) => (
+      <div className="border-t border-white/10 p-2">
+        <div className={`flex items-center gap-2 rounded-xl px-1 py-1 ${rail ? 'flex-col' : 'justify-between'}`}>
+          {!rail && <span className="ps-2 text-[12.5px] font-bold text-[#9fb8a8]">الثيم</span>}
+          <ThemeToggle className="h-11 w-11" />
+        </div>
+        <div className={`mt-0.5 flex items-center gap-2 rounded-xl px-1 py-1 ${rail ? 'flex-col' : 'justify-between'}`}>
+          {!rail && <span className="ps-2 text-[12.5px] font-bold text-[#9fb8a8]">الصوت</span>}
+          <DeviceAlertsButton className="h-11 w-11" />
+        </div>
+        <button
+          type="button"
+          onClick={() => { void signOutBarista().then(() => navigate('/login', { replace: true })) }}
+          className={`mt-1 flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-bold text-[#ffb4b4] transition hover:bg-[#ff6b6b]/10 ${rail ? 'justify-center px-0' : ''}`}
+        >
+          <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          {!rail && 'تسجيل الخروج'}
+        </button>
+      </div>
+    )
+
+    return (
+      <>
+        <header className="sticky top-0 z-40 border-b border-white/10 bg-[#07170f]">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:px-6">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="افتح القائمة"
+              aria-expanded={drawerOpen}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 text-[#cfe3d3] transition hover:bg-white/[0.06] sm:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setRailCollapsed((v) => !v)}
+              aria-label={railCollapsed ? 'وسّع القائمة' : 'اطوِ القائمة'}
+              className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 text-[#cfe3d3] transition hover:bg-white/[0.06] sm:flex"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <Link
+              to={p('admin/overview')}
+              title="نظرة عامة"
+              className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.06] text-[#8ee035]">
+                {logoBroken
+                  ? <Store className="h-4 w-4" aria-hidden="true" />
+                  : <img src={logo} alt="" className="h-full w-full object-contain p-0.5" onError={() => setLogoBroken(true)} />}
+              </span>
+              <span className="min-w-0">
+                <span className="block font-display text-[13.5px] font-bold leading-tight text-[#eef6ea] sm:truncate sm:text-[16px]">{storeConfig.nameAr}</span>
+                {storeConfig.nameEn && storeConfig.nameEn !== storeConfig.nameAr && (
+                  <span dir="ltr" className="hidden truncate text-[10.5px] font-normal leading-tight text-[#7f9a88] sm:block">{storeConfig.nameEn}</span>
+                )}
+              </span>
+            </Link>
+            <div className="ms-auto flex shrink-0 items-center gap-1.5">
+              {platformAdmin && (
+                <Link to="/platform" aria-label="لوحة المنصة" title="لوحة المنصة" className="hidden h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[12px] font-bold text-[#cfe3d3] sm:flex">
+                  <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" /> المنصة
+                </Link>
+              )}
+              <Link to={p('')} aria-label="منيو المحل للزوار" title="منيو المحل للزوار" className="hidden h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[12px] font-bold text-[#cfe3d3] sm:flex">
+                <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" /> المنيو
+              </Link>
+              <Link
+                to={p('admin/notifications')}
+                aria-label="الإشعارات"
+                title="الإشعارات"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3] transition hover:bg-white/[0.06]"
+              >
+                <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+          {warning && noticeRead && (
+            <div dir="rtl" className="border-t border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#ffd7a1]">
+              {warning}
+              {manager && <Link to={p('admin/subscription')} className="mr-1 text-[#8ee035] underline">تجديد الاشتراك</Link>}
+            </div>
+          )}
+          {suspended && (
+            <div dir="rtl" className="border-t border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-3 py-2 text-center text-[12px] font-bold leading-relaxed text-[#ffb4b4]">
+              اشتراك المحل موقوف مؤقتًا: الطلبات الجديدة متوقفة، والمنيو مش ظاهر للعملاء. كل بياناتك ومكانها زي ما هي.
+            </div>
+          )}
+        </header>
+
+        {/* From sm up: the rail is simply there. */}
+        <aside className={`fixed inset-y-0 start-0 z-30 hidden flex-col border-e border-white/10 bg-[#07170f] pt-2 transition-[width] duration-200 sm:flex ${railCollapsed ? 'w-[72px]' : 'w-[236px]'}`}>
+          {list(railCollapsed)}
+          {bottom(railCollapsed)}
+        </aside>
+
+        {/* On a phone: the same list in a drawer, opened from the start of the header. */}
+        {drawerOpen && (
+          <div className="fixed inset-0 z-[60] sm:hidden" role="dialog" aria-modal="true" aria-label="قائمة أقسام المحل">
+            <button type="button" aria-label="اقفل القائمة" onClick={() => setDrawerOpen(false)} className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" />
+            <div className="absolute inset-y-0 start-0 flex w-[84%] max-w-xs flex-col border-e border-white/10 bg-[#07170f] shadow-2xl">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+                <span className="truncate ps-1 text-[13px] font-bold text-[#eef6ea]">{storeConfig.nameAr}</span>
+                <button type="button" onClick={() => setDrawerOpen(false)} aria-label="اقفل القائمة" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]">
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              {list(false)}
+              {bottom(false)}
+            </div>
+          </div>
+        )}
+      </>
+    )
+  }
 
   return (
     <header className="border-b border-white/10 bg-[#07170f]">

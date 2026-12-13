@@ -273,7 +273,7 @@ export default function ConsoleHubPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
-      <StaffNav admin={admin} role={role} />
+      <StaffNav admin={admin} role={role} shell />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {/* Offered only when the browser says the app can be installed, and once. */}
         <InstallApp variant="console" />
