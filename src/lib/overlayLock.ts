@@ -23,6 +23,17 @@ let saved: {
   htmlOverscroll: string
 } | null = null
 
+/** Puts the page back at an offset, and keeps it there through the end of a tap. */
+function restoreScroll(y: number): void {
+  const put = () => {
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y)
+  }
+  window.scrollTo(0, y)
+  requestAnimationFrame(put)
+  window.setTimeout(put, 60)
+  window.setTimeout(put, 200)
+}
+
 export function lockPageScroll(): () => void {
   if (typeof document === 'undefined') return () => {}
   const body = document.body
@@ -72,14 +83,12 @@ export function lockPageScroll(): () => void {
     body.style.overflow = s.overflow
     body.style.paddingRight = s.padding
     html.style.overscrollBehavior = s.htmlOverscroll
-    // Whatever happened while it was locked, the page is exactly where it was. The
-    // second pass is not belt-and-braces for its own sake: a tap on the scrim finishes
-    // after this runs, and the browser puts a body it has just unfixed back at the top
-    // when it does. One frame later nothing else is going to move it.
-    window.scrollTo(0, s.y)
-    requestAnimationFrame(() => {
-      if (Math.abs(window.scrollY - s.y) > 1) window.scrollTo(0, s.y)
-    })
+    // Whatever happened while it was locked, the page is exactly where it was. A tap on
+    // the scrim is still being processed when this runs, and the browser puts a body it
+    // has just unfixed back at the top as it finishes, so the position is set again on
+    // the next frame and once more a beat later. Setting it more than once costs nothing
+    // when the first one already took.
+    restoreScroll(s.y)
   }
 }
 
