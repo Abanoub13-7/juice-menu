@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Check, CheckCircle2, Clock3, Copy, ReceiptText, Sparkles, Wallet } from 'lucide-react'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
@@ -23,6 +23,7 @@ import {
   trialDaysLeft,
   type BillingOverview,
   type PaymentChannel,
+  type ShopSubscriptionSnapshot,
   type SubscriptionPlan,
 } from '../lib/platform'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -64,15 +65,20 @@ function yearlySaving(plans: SubscriptionPlan[], plan: SubscriptionPlan): number
  * number the money goes to, and the log. Prices, features and the number all come from the
  * database, so the platform owner changes them from the platform page with no deploy.
  */
-/** What the subscription page saves: the plan and prices it drew, and the seat it opened under. */
-type SubscriptionCopy = { canManage: boolean; overview: BillingOverview | null }
+/** What the subscription page saves: the plan and prices it drew, the shop's subscription
+ *  dates the status pill reads, and the seat it opened under. */
+type SubscriptionCopy = { canManage: boolean; overview: BillingOverview | null; subscription: ShopSubscriptionSnapshot | null }
 
 export default function ShopSubscriptionPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const shop = useShop()
   const subscription = useShopSubscription()
-  const trialDays = trialDaysLeft(subscription)
+  // The same snapshot the header's countdown reads, kept from the last good read so the
+  // status pill can still say «تجريبي · ٤ يوم» with no connection. Without it the page
+  // falls back to «من غير باقة», which reads as though the plan had vanished.
+  const [savedSubscription, setSavedSubscription] = useState<ShopSubscriptionSnapshot | null>(null)
+  const trialDays = trialDaysLeft(subscription ?? savedSubscription)
   const [ready, setReady] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const [allowed, setAllowed] = useState(false)
@@ -94,19 +100,24 @@ export default function ShopSubscriptionPage() {
   // travels with the copy, so the owner still opens his own subscription page with no
   // connection; nothing is saved while the seat is refused.
   const copy = useAdminCopy<SubscriptionCopy>('subscription', shop.id, userId)
+  // Read at save time rather than captured, so the copy always carries the newest dates
+  // without making the page's own read depend on the subscription context.
+  const subscriptionRef = useRef(subscription)
+  subscriptionRef.current = subscription
 
   const load = useCallback(async () => {
     try {
       setError(null)
       const next = await shopBillingOverview(shop.id)
       setOverview(next)
-      if (userId) copy.save({ canManage: true, overview: next })
+      if (userId) copy.save({ canManage: true, overview: next, subscription: subscriptionRef.current })
       const usable = (next?.channels ?? []).filter((channel) => Boolean(channel.account))
       setMethod((current) => current || usable[0]?.method || '')
     } catch (failure) {
       const saved = copy.restore()
       if (saved) {
         setOverview(saved.overview)
+        setSavedSubscription(saved.subscription ?? null)
         setError(null)
       } else {
         setError(failure instanceof Error ? failure.message : 'تعذر تحميل بيانات الاشتراك')
