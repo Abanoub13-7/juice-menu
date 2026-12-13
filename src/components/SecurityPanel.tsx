@@ -133,6 +133,9 @@ export default function SecurityPanel() {
   const [captcha, setCaptcha] = useState<CaptchaState | null>(null)
   const [siteKey, setSiteKey] = useState('')
   const [secret, setSecret] = useState('')
+  // The key the server already holds, so "unchanged" is a fact and not a guess: the site key
+  // comes back on every read, the secret never does.
+  const [savedSiteKey, setSavedSiteKey] = useState('')
   const [twoStep, setTwoStep] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -152,6 +155,7 @@ export default function SecurityPanel() {
     if (captchaResult.status === 'fulfilled') {
       setCaptcha(captchaResult.value)
       setSiteKey(captchaResult.value.site_key)
+      setSavedSiteKey(captchaResult.value.site_key)
     }
     if (mfa.status === 'fulfilled') setTwoStep(mfa.value.factorId ? 'on' : 'off')
   }, [])
@@ -249,7 +253,7 @@ export default function SecurityPanel() {
       <ConsoleSection
         icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />}
         title="الأجهزة والجلسات"
-        meta={deviceRows.length > 0 ? `${count(deviceRows.length)}` : 'مفيش جديد'}
+        meta={deviceRows.length > 0 ? `${count(deviceRows.length)} أجهزة` : 'مفيش جديد'}
       >
         <p className="mb-2 px-1 text-[11.5px] leading-6 text-white/50">
           كل جهاز دخل على حساب من حسابات المنصة لأول مرة. لو شفت جهاز مش بتاعك، غيّر كلمة المرور بتاعة الحساب ده من صفحة المحل.
@@ -313,7 +317,7 @@ export default function SecurityPanel() {
               onClick={() => void saveProtection()}
               disabled={busy}
               className={`min-h-10 rounded-full px-4 text-[12px] font-extrabold disabled:opacity-40 ${
-                siteKey || secret
+                siteKey !== savedSiteKey || secret !== ''
                   ? 'bg-[#8ee035] text-[#07170f]'
                   : 'border border-white/20 text-white/75'
               }`}
