@@ -6,9 +6,9 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Plus,
   RefreshCw,
   Store,
+  UserRound,
   X,
 } from 'lucide-react'
 import { signOutBarista } from '../lib/baristaAuth'
@@ -68,10 +68,10 @@ export default function PlatformNav({ onRefresh }: { onRefresh?: () => void }) {
 
   const items = [
     { to: '/platform', label: 'نظرة عامة', icon: LayoutDashboard, also: [] as string[] },
-    { to: '/shops', label: 'المحلات', icon: Store, also: [] as string[] },
+    { to: '/platform/shops', label: 'المحلات', icon: Store, also: [] as string[] },
     { to: '/platform/subscriptions', label: 'الاشتراكات', icon: CalendarClock, also: [] as string[] },
     { to: '/platform/billing', label: 'الباقات والدفع', icon: CreditCard, also: [] as string[] },
-    { to: '/shops/new', label: 'إضافة محل جديد', icon: Plus, also: [] as string[] },
+    { to: '/platform/account', label: 'حسابي', icon: UserRound, also: [] as string[] },
   ]
   const isActive = (item: { to: string; also: string[] }) =>
     location.pathname === item.to
