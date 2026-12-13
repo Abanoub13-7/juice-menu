@@ -4,6 +4,8 @@ import { BellOff, BellRing, Check, ChevronLeft, CircleAlert, CreditCard, Receipt
 import StaffNav from '../components/StaffNav'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, counted, count } from '../components/console'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
@@ -133,6 +135,9 @@ function toneFor(kind: OwnerNotification['kind']): string {
   return 'border-[#8ee035]/30 bg-[#8ee035]/15 text-[#b9ef7a]'
 }
 
+/** What the notifications page saves: the list it drew and the seat it opened under. */
+type NotificationsCopy = { canManage: boolean; role: ShopRole | null; items: OwnerNotification[]; unread: number }
+
 export default function AdminNotificationsPage() {
   const location = useLocation()
   const p = useShopPath()
@@ -142,6 +147,11 @@ export default function AdminNotificationsPage() {
   const [admin, setAdmin] = useState(false)
   const [checking, setChecking] = useState(true)
   const [allowed, setAllowed] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
+  // What this phone last saw here, so the list opens with no connection instead of the
+  // owner being told the screen is not his. The seat travels with the copy, and nothing is
+  // saved while the seat is refused.
+  const copy = useAdminCopy<NotificationsCopy>('notifications', shop.id, userId)
   const [items, setItems] = useState<OwnerNotification[]>([])
   const [unread, setUnread] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -162,7 +172,10 @@ export default function AdminNotificationsPage() {
       if (cancelled) return
       setRole(access?.role ?? null)
       setAdmin(platformAdmin)
-      setAllowed(Boolean(access?.canManage) || platformAdmin)
+      setUserId(session.user.id)
+      const saved = access?.canManage ? null : loadAdminSnapshot<NotificationsCopy>('notifications', shop.id, session.user.id)
+      setRole(access?.role ?? saved?.data.role ?? null)
+      setAllowed(Boolean(access?.canManage) || platformAdmin || Boolean(saved?.data.canManage))
       setChecking(false)
     }
     void evaluate()
@@ -175,12 +188,20 @@ export default function AdminNotificationsPage() {
       setItems(feed.items)
       setUnread(feed.unread)
       setError(null)
+      if (userId) copy.save({ canManage: true, role, items: feed.items, unread: feed.unread })
     } catch (err) {
-      setError(err instanceof NotificationError ? err.userMessage : 'تعذر تحميل الإشعارات')
+      const saved = copy.restore()
+      if (saved) {
+        setItems(saved.items)
+        setUnread(saved.unread)
+        setError(null)
+      } else {
+        setError(err instanceof NotificationError ? err.userMessage : 'تعذر تحميل الإشعارات')
+      }
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [copy.restore, copy.save, role, userId])
 
   useEffect(() => {
     if (!allowed) return
@@ -240,6 +261,18 @@ export default function AdminNotificationsPage() {
           subtitle="كل اللي محتاج منك تصرف، الأحدث الأول. الإشعار يختفي من هنا لما تحل اللي وراه."
           badge={unread > 0 ? <span className="rounded-full bg-[#ff9f1c] px-2.5 py-1 text-[11.5px] font-bold text-[#07170f]">{count(unread)} جديد</span> : undefined}
         />
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="إشعارات"
+            onSync={() => { void load().catch(() => undefined) }}
+            onDropFailed={() => undefined}
+          />
+        )}
         <ConsoleSectionNav current="notifications" />
 
         {unread > 0 && (

@@ -7,6 +7,8 @@ import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL
 import { SubscriptionCountdownBanner } from '../components/SubscriptionCountdown'
 import { useShop, useShopSubscription } from '../context/ShopContext'
 import { getBaristaSession } from '../lib/baristaAuth'
+import OfflineBanner from '../components/OfflineBanner'
+import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { shopAccess } from '../lib/staff'
 import {
   cancelSubscriptionRequest,
@@ -62,6 +64,9 @@ function yearlySaving(plans: SubscriptionPlan[], plan: SubscriptionPlan): number
  * number the money goes to, and the log. Prices, features and the number all come from the
  * database, so the platform owner changes them from the platform page with no deploy.
  */
+/** What the subscription page saves: the plan and prices it drew, and the seat it opened under. */
+type SubscriptionCopy = { canManage: boolean; overview: BillingOverview | null }
+
 export default function ShopSubscriptionPage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -69,6 +74,7 @@ export default function ShopSubscriptionPage() {
   const subscription = useShopSubscription()
   const trialDays = trialDaysLeft(subscription)
   const [ready, setReady] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
   const [allowed, setAllowed] = useState(false)
   const [adminOnly, setAdminOnly] = useState(false)
   const [overview, setOverview] = useState<BillingOverview | null>(null)
@@ -84,20 +90,31 @@ export default function ShopSubscriptionPage() {
   const [proofFile, setProofFile] = useState<File | null>(null)
   const [proofPreview, setProofPreview] = useState<string | null>(null)
   const [proof, setProof] = useState<ProofToShow | null>(null)
+  // The plan, its prices and the number to send to, as this phone last read them. The seat
+  // travels with the copy, so the owner still opens his own subscription page with no
+  // connection; nothing is saved while the seat is refused.
+  const copy = useAdminCopy<SubscriptionCopy>('subscription', shop.id, userId)
 
   const load = useCallback(async () => {
     try {
       setError(null)
       const next = await shopBillingOverview(shop.id)
       setOverview(next)
+      if (userId) copy.save({ canManage: true, overview: next })
       const usable = (next?.channels ?? []).filter((channel) => Boolean(channel.account))
       setMethod((current) => current || usable[0]?.method || '')
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'تعذر تحميل بيانات الاشتراك')
+      const saved = copy.restore()
+      if (saved) {
+        setOverview(saved.overview)
+        setError(null)
+      } else {
+        setError(failure instanceof Error ? failure.message : 'تعذر تحميل بيانات الاشتراك')
+      }
     } finally {
       setLoading(false)
     }
-  }, [shop.id])
+  }, [copy.restore, copy.save, shop.id, userId])
 
   useEffect(() => {
     let mounted = true
@@ -117,14 +134,16 @@ export default function ShopSubscriptionPage() {
       }
       const access = await shopAccess(shop.id).catch(() => null)
       if (!mounted) return
-      setAllowed(Boolean(access?.canManage))
+      setUserId(session.user.id)
+      const saved = access?.canManage ? null : loadAdminSnapshot<SubscriptionCopy>('subscription', shop.id, session.user.id)
+      setAllowed(Boolean(access?.canManage) || Boolean(saved?.data.canManage))
       // The platform owner opens a shop as if it were its manager, but is not one of its
       // members, and a proof may only be uploaded into a shop you belong to. So the send
       // form is not offered here: it would fail at the upload. The request comes from the
       // shop's own account, and the platform owner is the one who confirms it.
       setAdminOnly(Boolean(access?.platformAdmin) && !access?.role)
       setReady(true)
-      if (access?.canManage) await load()
+      if (access?.canManage || saved?.data.canManage) await load()
       else setLoading(false)
     }
     void check()
@@ -300,6 +319,18 @@ export default function ShopSubscriptionPage() {
           }
         />
 
+        {copy.offline && (
+          <OfflineBanner
+            offline
+            savedAt={copy.savedAt}
+            pending={0}
+            failed={[]}
+            syncing={false}
+            keptLabel="بيانات"
+            onSync={() => { void load() }}
+            onDropFailed={() => undefined}
+          />
+        )}
         {error && (
           <p className="mb-3 rounded-2xl border border-[#ff6b6b]/35 bg-[#ff6b6b]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#ffb4b4]">{error}</p>
         )}

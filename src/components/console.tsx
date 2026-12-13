@@ -141,6 +141,7 @@ export function PageHeader({
   action,
   icon,
   bell = true,
+  countdown = true,
 }: {
   title: string
   subtitle?: string
@@ -150,6 +151,9 @@ export function PageHeader({
   /** The notifications bell, on every console page. Platform pages turn it off: it
    *  belongs to a shop, and a platform page is not inside one. */
   bell?: boolean
+  /** The days left on the plan, beside the bell. On the hub it is turned off because the
+   *  countdown rides on the settings door there, and two of the same number is noise. */
+  countdown?: boolean
 }) {
   return (
     <div className="mb-4">
@@ -159,7 +163,7 @@ export function PageHeader({
         {badge}
         {bell && (
           <span className="ms-auto flex items-center gap-2">
-            <SubscriptionCountdown />
+            {countdown && <SubscriptionCountdown />}
             <ConsoleBell />
           </span>
         )}

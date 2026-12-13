@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { clearEverything, getSnapshot, putSnapshot } from './offlineStore'
 
-export type AdminSnapshotKind = 'menu' | 'review' | 'overview' | 'day' | 'archive' | 'tables' | 'delivery' | 'staff' | 'hub' | 'platform' | 'platform-shop' | 'platform-billing' | 'platform-subscriptions'
+export type AdminSnapshotKind = 'menu' | 'review' | 'overview' | 'day' | 'archive' | 'tables' | 'delivery' | 'staff' | 'hub' | 'notifications' | 'subscription' | 'platform' | 'platform-shop' | 'platform-billing' | 'platform-subscriptions'
 
 export interface AdminSnapshot<T> {
   at: number

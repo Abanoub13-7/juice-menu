@@ -251,6 +251,7 @@ export default function ConsoleHubPage() {
           icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
           title="لوحة التحكم"
           subtitle={`كل أقسام ${shop.name_ar} في مكان واحد. اختار القسم اللي محتاجه.`}
+          countdown={false}
         />
 
         {/* Two columns from the tablet up: the day's work, and the shop's own settings
