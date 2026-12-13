@@ -4,7 +4,7 @@ import { useLocation, useMatch } from 'react-router-dom'
 import { DEFAULT_SHOP_ID, setActiveShopId } from '../lib/shop'
 import { isValidSlug, shopPath } from '../lib/shopPath'
 import { getPageTitle } from '../lib/pageTitle'
-import { loadShop, shopToConfig, type Shop } from '../lib/shopRecord'
+import { loadShop, shopToConfig, type Shop, type ShopLookup } from '../lib/shopRecord'
 import { shopSubscriptionBySlug, type ShopSubscriptionSnapshot } from '../lib/platform'
 import type { StoreConfig } from '../config/store'
 import { useLanguage } from '../lib/language'
@@ -61,8 +61,24 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       return
     }
     setState({ status: 'loading', slug })
-    void Promise.all([loadShop(slug), shopSubscriptionBySlug(slug).catch(() => null)]).then(([result, sub]) => {
-      if (cancelled) return
+    // Nothing on this path may wait without an end: a call that never answers used to
+    // leave the console on «جارٍ التحميل...» forever, with the copy already on the phone
+    // never read. Both reads are given an answer here, and a deadline decides if they
+    // cannot give one.
+    let settled = false
+    const deadline = window.setTimeout(() => {
+      if (settled || cancelled) return
+      settled = true
+      setSubscriptionReady(true)
+      setState({ status: 'error', slug })
+    }, 8000)
+    void Promise.all([
+      loadShop(slug).catch((): ShopLookup => ({ status: 'error' })),
+      shopSubscriptionBySlug(slug).catch(() => null),
+    ]).then(([result, sub]) => {
+      if (cancelled || settled) return
+      settled = true
+      window.clearTimeout(deadline)
       setSubscription(sub)
       setSubscriptionReady(true)
       if (result.status === 'found') {
@@ -72,7 +88,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         setState({ status: result.status, slug })
       }
     })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      window.clearTimeout(deadline)
+    }
   }, [slug, attempt])
 
   // The serving decision is read once per shop, but a page can outlive that answer: a guest

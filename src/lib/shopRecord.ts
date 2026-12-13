@@ -110,17 +110,29 @@ export async function loadShop(slug: string): Promise<ShopLookup> {
   if (hit) return { status: 'found', shop: hit }
   // No database configured (local preview): only the built-in shop exists.
   if (!supabase) return slug === DEFAULT_SHOP_ID ? { status: 'found', shop: fallbackShop() } : { status: 'missing' }
-  // The menu bundle carries the shop record too, so the first paint costs one request
-  // instead of one here plus five on the menu. Null when the function is not installed.
-  const bundle = await getMenuBundle(slug)
-  const bundled = bundle ? asShop(bundle.shop) : null
-  if (bundled) {
-    cache.set(slug, bundled)
-    saveMenuSnapshotShop(slug, bundled)
-    return { status: 'found', shop: bundled }
-  }
-  const { data, error } = await supabase.rpc('get_shop_by_slug', { p_slug: slug })
-  if (error) {
+  // A read that never answers and a read that rejects are the same thing to the page
+  // waiting for a shop: nothing. Offline, supabase-js can hand the rejection straight up
+  // instead of an error result, and that used to leave the console on «جارٍ التحميل...»
+  // for good, with the copy it already had on the phone never read. Both shapes are
+  // handled here, and both fall back to that copy.
+  try {
+    // The menu bundle carries the shop record too, so the first paint costs one request
+    // instead of one here plus five on the menu. Null when the function is not installed.
+    const bundle = await getMenuBundle(slug)
+    const bundled = bundle ? asShop(bundle.shop) : null
+    if (bundled) {
+      cache.set(slug, bundled)
+      saveMenuSnapshotShop(slug, bundled)
+      return { status: 'found', shop: bundled }
+    }
+    const { data, error } = await supabase.rpc('get_shop_by_slug', { p_slug: slug })
+    if (error) throw error
+    const shop = asShop(data)
+    if (!shop) return { status: 'missing' }
+    cache.set(slug, shop)
+    saveMenuSnapshotShop(slug, shop)
+    return { status: 'found', shop }
+  } catch {
     // A network or server problem is not "this shop does not exist". A shop this phone
     // has already opened keeps its real record, so its menu still opens with no
     // connection; without one, the original shop keeps its built-in details and the
@@ -132,11 +144,6 @@ export async function loadShop(slug: string): Promise<ShopLookup> {
     }
     return slug === DEFAULT_SHOP_ID ? { status: 'found', shop: fallbackShop() } : { status: 'error' }
   }
-  const shop = asShop(data)
-  if (!shop) return { status: 'missing' }
-  cache.set(slug, shop)
-  saveMenuSnapshotShop(slug, shop)
-  return { status: 'found', shop }
 }
 
 /** Builds the StoreConfig shape the info components already use, from the shop record. */
