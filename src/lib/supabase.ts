@@ -111,10 +111,11 @@ const retryingFetch: typeof fetch = async (input, init) => {
   if (body && typeof body !== 'string') return response
   const token = await refreshOnce()
   if (!token) {
-    // Nothing to retry with: if the SDK is holding no session either, this device is
-    // signed out and the screen has to say so instead of reporting a connection problem.
-    const live = await client.auth.getSession().catch(() => null)
-    if (!live?.data.session) await signOutAfterRefusal()
+    // The server answered, and it answered 401: the connection is fine, so a refresh that
+    // produced no token is a session this device no longer has. The SDK keeps the stale
+    // session in memory after a failed refresh, so its own answer cannot decide this.
+    // Signed out here means the next screen is the sign-in, not «check your connection».
+    await signOutAfterRefusal()
     return response
   }
   const headers = new Headers(init?.headers ?? undefined)
