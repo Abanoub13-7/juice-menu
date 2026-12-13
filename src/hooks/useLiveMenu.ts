@@ -22,6 +22,27 @@ export function useLiveMenu() {
   const [savedAt, setSavedAt] = useState<number | null>(null)
 
   const refresh = useCallback(async () => {
+    // The copy on the phone answers before the network when there is nothing to ask, and
+    // answers in place of a read that is taking too long: the menu must never be a
+    // «جارِ تحميل المنيو...» line on a page that already has its shop, its address and its
+    // pictures, which is exactly what a read with no deadline left on the screen.
+    const saved = loadMenuSnapshot(getActiveShopId())
+    const showSaved = () => {
+      if (!saved || saved.catalog.length === 0) return false
+      setCategories(buildLiveCategories(saved.catalog, [], saved.categories, saved.sizeLabels))
+      setSavedAt(saved.at)
+      setError(null)
+      return true
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && showSaved()) {
+      setLoading(false)
+      return
+    }
+    let answered = false
+    const deadline = window.setTimeout(() => {
+      if (answered) return
+      if (showSaved()) setLoading(false)
+    }, 6000)
     try {
       setError(null)
       // Category metadata is optional: a missing RPC (for example when the
@@ -62,6 +83,8 @@ export function useLiveMenu() {
         }
       }
     } finally {
+      answered = true
+      window.clearTimeout(deadline)
       setLoading(false)
     }
   }, [])
