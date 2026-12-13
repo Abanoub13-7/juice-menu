@@ -14,7 +14,7 @@ export type ConsoleSectionKey = 'overview' | 'day' | 'online' | 'all' | 'tables'
 
 const PAGES: { key: ConsoleSectionKey; path: string; label: string }[] = [
   { key: 'overview', path: 'admin/overview', label: 'نظرة عامة' },
-  { key: 'day', path: 'admin/day', label: 'الطلبات والمنتجات' },
+  { key: 'day', path: 'admin/day', label: 'اليوم' },
   { key: 'online', path: 'admin/orders', label: 'طلبات أونلاين' },
   { key: 'all', path: 'admin/all-orders', label: 'كل الطلبات' },
   { key: 'tables', path: 'admin/tables', label: 'الطاولات' },

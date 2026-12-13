@@ -242,7 +242,7 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
           />
         )}
         <PageHeader
-          title="الطلبات والمنتجات"
+          title="اليوم"
           subtitle={`يوم المحل من ${count(BUSINESS_DAY_START_HOUR)} الصبح لـ ${count(BUSINESS_DAY_START_HOUR)} الصبح: الطلبات واحد واحد، والكميات اللي خرجت.`}
         />
         <ConsoleSectionNav current="day" />

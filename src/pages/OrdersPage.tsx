@@ -61,7 +61,7 @@ export default function OrdersPage({ initialTab = 'online' }: { initialTab?: Ord
   return (
     <div>
       <StaffNav admin shell />
-      <div className="mx-auto mb-3 flex max-w-6xl gap-1.5 px-3 sm:px-6" role="tablist" aria-label="الطلبات">
+      <div className="sticky top-0 z-20 mb-3 flex gap-1.5 border-b border-white/10 bg-[#07170f]/95 px-3 py-2 backdrop-blur sm:px-6" role="tablist" aria-label="الطلبات">
         {TABS.map((entry) => {
           const active = entry.key === tab
           return (
