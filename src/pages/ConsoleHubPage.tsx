@@ -20,6 +20,7 @@ import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { amIPlatformAdmin, shopAccess, staffList, type ShopRole } from '../lib/staff'
+import { platformBoard } from '../lib/platformBoard'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { getDeliveryOrderInfo } from '../lib/delivery'
@@ -114,6 +115,16 @@ export default function ConsoleHubPage() {
         new Promise<[null, false]>((resolve) => { window.setTimeout(() => resolve([null, false]), 5000) }),
       ])
       if (cancelled) return
+      // The platform owner is not a member of this shop, so the staff list that carries
+      // the shop's own account is not his to read: the platform board answers it for him.
+      if (platformAdmin) {
+        void platformBoard()
+          .then((board) => {
+            const row = board.shops.find((entry) => entry.id === shop.id)
+            if (row?.owner_email) setShopOwnerEmail(row.owner_email)
+          })
+          .catch(() => undefined)
+      }
       const saved = access?.canManage ? null : savedCopy
       setRole(access?.role ?? saved?.data.role ?? null)
       setAdmin(platformAdmin)
