@@ -7,17 +7,14 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCopy,
-  LogOut,
   Plus,
-  RefreshCw,
   ShieldCheck,
   Store,
   Table2,
   TriangleAlert,
 } from 'lucide-react'
-import ThemeToggle from '../components/ThemeToggle'
 import SecurityPanel from '../components/SecurityPanel'
-import { getBaristaSession, signOutBarista } from '../lib/baristaAuth'
+import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { resetAccountPassword, subscribeToOrders, type ResetResult } from '../lib/platform'
 import {
@@ -40,6 +37,7 @@ import { looksOffline } from '../lib/adminQueue'
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import TwoStepNotice from '../components/TwoStepNotice'
 import { TwoStepError } from '../lib/security'
+import PlatformNav from '../components/PlatformNav'
 
 /**
  * /platform: the platform owner's home page, about the shops rather than about orders.
@@ -346,6 +344,7 @@ export default function PlatformPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
       <ConsoleGlow />
+      <PlatformNav onRefresh={() => void load()} />
 
       <div className="relative mx-auto w-full max-w-3xl lg:max-w-5xl">
         <TwoStepNotice />
@@ -361,34 +360,6 @@ export default function PlatformPage() {
             onDropFailed={() => undefined}
           />
         )}
-        <header className="pf-rise mb-4 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <img src="/platform-logo.webp" alt="Juice Menu" className="h-12 w-12 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-[10.5px] font-bold tracking-wide text-[#8ee035]">منصة المنيو الرقمي</p>
-              <h1 className="font-display text-[21px] font-extrabold leading-tight text-white">لوحة المنصة</h1>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ThemeToggle className="h-9 w-9" />
-            <button
-              type="button"
-              onClick={() => void load()}
-              aria-label="تحديث"
-              className="pf-allow flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => void signOutBarista().then(() => navigate('/login', { replace: true }))}
-              aria-label="تسجيل الخروج"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </header>
 
         {error && <p className="mb-3 rounded-2xl bg-[#3b1616] px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
