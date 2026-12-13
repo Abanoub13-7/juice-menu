@@ -127,6 +127,19 @@ export default function ConsoleHubPage() {
     if (!allowed) return
     let cancelled = false
     async function load() {
+      // The numbers this phone read last time, before anything is asked. With no
+      // connection the four reads below cannot answer, and the hub waited on them for
+      // good: the rows had no figures and the screen never said it was not live.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const saved = copy.restore()
+        if (saved) setCounts(saved.counts)
+        return
+      }
+      const deadline = window.setTimeout(() => {
+        if (cancelled) return
+        const saved = copy.restore()
+        if (saved) setCounts(saved.counts)
+      }, 6000)
       const [online, all, tables, staff] = await Promise.allSettled([
         listOrders().then(async (orders) => {
           const info = orders.length ? await getDeliveryOrderInfo(orders.map((order) => order.id)) : {}
@@ -136,6 +149,7 @@ export default function ConsoleHubPage() {
         listOpenTables().then((rows) => rows.length),
         staffList(shop.id).then((rows) => rows.length),
       ])
+      window.clearTimeout(deadline)
       if (cancelled) return
       const next = {
         online: online.status === 'fulfilled' ? online.value : undefined,
