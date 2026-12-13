@@ -237,7 +237,7 @@ export default function StaffPage() {
         title="الموظفين"
         subtitle={shop.name_ar}
         action={
-          <button type="button" onClick={() => void refresh()} aria-label="تحديث" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70">
+          <button type="button" onClick={() => void refresh()} aria-label="تحديث" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-white/70">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
         }
@@ -266,7 +266,7 @@ export default function StaffPage() {
                   <option value="admin">مدير</option>
                   <option value="barista">باريستا</option>
                 </select>
-                <button type="button" onClick={() => void handleRemove(member)} aria-label="مسح من المحل" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f3d6d6] text-[#9b2c2c]">
+                <button type="button" onClick={() => void handleRemove(member)} aria-label="مسح من المحل" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#f3d6d6] text-[#9b2c2c]">
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
@@ -288,7 +288,7 @@ export default function StaffPage() {
             <label className="grid gap-1 text-sm sm:col-span-3">إيميل الموظف (هو اللي هيدخل بيه)<input required dir="ltr" type="email" autoComplete="off" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
             <label className="grid gap-1 text-sm">الدور<select value={newRole} onChange={e => setNewRole(e.target.value as InviteRole)} className="rounded-lg border border-white/20 bg-transparent p-2"><option value="barista">باريستا</option><option value="admin">مدير</option></select></label>
           </div>
-          <button type="submit" disabled={busy || copy.offline} className="rounded-full bg-[#8ee035] px-5 py-2.5 text-sm font-bold text-[#07170f] disabled:opacity-40">{busy ? 'لحظة...' : 'اعمل دعوة'}</button>
+          <button type="submit" disabled={busy || copy.offline} className="min-h-11 rounded-full bg-[#8ee035] px-5 text-[14px] font-bold text-[#07170f] disabled:opacity-40">{busy ? 'لحظة...' : 'اعمل دعوة'}</button>
         </form>
         {draft && <section className="mt-3 space-y-3 rounded-xl border border-white/20 p-3 text-sm">
           <p>ابعت الرابطين للرقم ده بس: <bdi>{draft.phone}</bdi>.</p>

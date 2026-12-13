@@ -325,7 +325,7 @@ export default function AdminTablesPage() {
                             onClick={() => setConfirming({ table: table.table_number, mode: open ? 'close' : 'open' })}
                             disabled={busy}
                             aria-label={`${open ? 'إغلاق' : 'فتح'} طاولة ${table.table_number}`}
-                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-extrabold active:scale-95 disabled:opacity-50 ${open ? 'border-clay-500/40 text-[#ff9f1c]' : 'border-brand/40 text-[#b9ef7a]'}`}
+                            className={`flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-[12px] font-extrabold active:scale-95 disabled:opacity-50 ${open ? 'border-[#ff9f1c]/40 text-[#ff9f1c]' : 'border-[#2f805e]/40 text-[#b9ef7a]'}`}
                           >
                             {open ? 'إغلاق الطاولة' : 'فتح الطاولة'}
                           </button>

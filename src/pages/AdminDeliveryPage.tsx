@@ -403,7 +403,7 @@ export default function AdminDeliveryPage() {
                 type="button"
                 onClick={useCurrentPlace}
                 disabled={locating}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#8ee035] px-2.5 py-2 text-[11.5px] font-bold text-[#07170f] disabled:opacity-50"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full bg-[#8ee035] px-3 text-[12.5px] font-bold text-[#07170f] disabled:opacity-50"
               >
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 {locating ? 'بيجيب...' : 'مكان المحل دلوقتي'}
@@ -413,7 +413,7 @@ export default function AdminDeliveryPage() {
                   href={`https://www.google.com/maps/search/?api=1&query=${settings.latitude},${settings.longitude}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center justify-center rounded-full border border-[rgba(255,255,255,0.15)] px-3 py-2 text-[11.5px] font-bold text-white/70"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(255,255,255,0.15)] px-3.5 text-[12.5px] font-bold text-white/70"
                 >
                   الخريطة
                 </a>
@@ -463,9 +463,11 @@ export default function AdminDeliveryPage() {
                       aria-checked={closed}
                       aria-label={`${dayName(day)} مقفول`}
                       onClick={() => setDay(day, { closed: !closed })}
-                      className={`h-7 w-12 shrink-0 rounded-full border p-0.5 transition ${closed ? 'border-white/20 bg-white/15' : 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]'}`}
+                      className="flex min-h-11 w-12 shrink-0 items-center justify-center"
                     >
-                      <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition ${closed ? 'translate-x-0' : '-translate-x-5'}`} />
+                      <span className={`relative block h-6 w-11 rounded-full border transition ${closed ? 'border-[#9fb8a8] bg-[#dbe4da]' : 'border-[#5aa61e] bg-[#8ee035]'}`}>
+                        <span className={`absolute top-[1px] h-5 w-5 rounded-full bg-white shadow-sm transition-all ${closed ? 'start-[22px]' : 'start-0.5'}`} />
+                      </span>
                     </button>
                   </div>
                   {!closed && (
@@ -534,9 +536,11 @@ export default function AdminDeliveryPage() {
                     aria-checked={area.active !== false}
                     aria-label={`${area.name || 'المنطقة'} متاحة`}
                     onClick={() => updateArea(area.id, { active: area.active === false })}
-                    className={`h-7 w-11 shrink-0 rounded-full border p-0.5 transition ${area.active === false ? 'border-white/20 bg-white/15' : 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]'}`}
+                    className="flex min-h-11 w-12 shrink-0 items-center justify-center"
                   >
-                    <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition ${area.active === false ? 'translate-x-0' : '-translate-x-4'}`} />
+                    <span className={`relative block h-6 w-11 rounded-full border transition ${area.active === false ? 'border-[#9fb8a8] bg-[#dbe4da]' : 'border-[#5aa61e] bg-[#8ee035]'}`}>
+                      <span className={`absolute top-[1px] h-5 w-5 rounded-full bg-white shadow-sm transition-all ${area.active === false ? 'start-[22px]' : 'start-0.5'}`} />
+                    </span>
                   </button>
                   <button
                     type="button"
