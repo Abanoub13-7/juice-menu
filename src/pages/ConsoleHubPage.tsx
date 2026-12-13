@@ -299,7 +299,7 @@ export default function ConsoleHubPage() {
         {/* Two columns from the tablet up: the day's work, and the shop's own settings
             on the side of it. On a phone the door sits above the list, one row, so it
             never eats the width the sections need. The days left ride on the door. */}
-        <div className="md:grid md:grid-cols-[minmax(0,1fr)_280px] md:items-start md:gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="md:grid md:grid-cols-[minmax(0,1fr)_280px] md:items-start md:gap-3 lg:grid-cols-3">
         <div className="order-1 md:order-2">
         <button
           type="button"
@@ -330,7 +330,12 @@ export default function ConsoleHubPage() {
         </button>
         </div>
 
-        <div className="order-2 mt-2 grid gap-2 md:order-1 md:mt-0 lg:grid-cols-2">
+        {/* Wide screens get all five doors in one grid: the settings door used to sit alone
+            in a narrow column with a hole under it while the other four filled the rest,
+            which is what an owner sees when he opens the console on a laptop. At lg this
+            wrapper dissolves into the grid above, so the five fill rows evenly and keep
+            the order they have always had. */}
+        <div className="order-2 mt-2 grid gap-2 md:order-1 md:mt-0 lg:contents">
           {rows.map((row) => {
             const Icon = row.icon
             return (
