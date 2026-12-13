@@ -199,7 +199,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
         {/* The way back out of a shop, for the platform owner only. It is not a section of
             this shop, so it sits above a divider and reads as leaving rather than as one
             more page. */}
-        {platformAdmin && (
+        {platformAdmin && role !== 'barista' && (
           <>
             <Link
               to="/platform"
