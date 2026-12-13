@@ -7,6 +7,7 @@ import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL
 import { SubscriptionCountdownBanner } from '../components/SubscriptionCountdown'
 import { useShop, useShopSubscription } from '../context/ShopContext'
 import { getBaristaSession } from '../lib/baristaAuth'
+import { daysWord } from '../lib/renewal'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { shopAccess } from '../lib/staff'
@@ -297,7 +298,7 @@ export default function ShopSubscriptionPage() {
   // what the badge says, so the header and the banner never disagree.
   const statusText =
     trialDays !== null
-      ? `تجريبي · ${count(trialDays)} يوم`
+      ? `تجريبي · ${count(trialDays)} ${daysWord(trialDays)}`
       : !hasPlan
         ? 'من غير باقة'
         : status === 'active'
@@ -312,7 +313,7 @@ export default function ShopSubscriptionPage() {
     if (status === 'expired') return `كان مستحق ${dayMonth(overview.due_on)}`
     if (days !== null && days < 0) return `الاستحقاق عدّى (${dayMonth(overview.due_on)})`
     if (days === 0) return `الاستحقاق النهارده (${dayMonth(overview.due_on)})`
-    return `الاستحقاق الجاي ${dayMonth(overview.due_on)} · فاضل ${count(days ?? 0)} يوم`
+    return `الاستحقاق الجاي ${dayMonth(overview.due_on)} · فاضل ${count(days ?? 0)} ${daysWord(days ?? 0)}`
   })()
 
   return (
@@ -357,7 +358,7 @@ export default function ShopSubscriptionPage() {
           <section className="mb-3 flex items-center gap-2 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/[0.10] px-3 py-2.5">
             <Sparkles className="h-4 w-4 shrink-0 text-[#c8f08a]" aria-hidden="true" />
             <p className="min-w-0 flex-1 text-[12px] font-bold text-[#eef6ea]">
-              تجريبي — باقي {count(trialDays)} يوم
+              تجريبي — باقي {count(trialDays)} {daysWord(trialDays)}
               {subscription?.trial_until ? ` · لحد ${dayMonthLong(subscription.trial_until)}` : ''}
             </p>
           </section>
@@ -525,7 +526,7 @@ export default function ShopSubscriptionPage() {
                   )}
                   {blocked && overview?.renewal_opens_on && (
                     <p className="mt-1.5 text-[11px] leading-relaxed text-[#687268]">
-                      التجديد بيفتح قبل ما الباقة تخلص بـ {count(overview.renewal_window_days)} يوم، يعني من{' '}
+                      التجديد بيفتح قبل ما الباقة تخلص بـ {count(overview.renewal_window_days)} {daysWord(overview.renewal_window_days)}، يعني من{' '}
                       {dayMonthLong(overview.renewal_opens_on)}
                     </p>
                   )}

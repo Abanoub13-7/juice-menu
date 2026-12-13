@@ -40,6 +40,16 @@ export function daysInArabic(days: number): string {
   return `${days} يومًا`
 }
 
+/** Only the noun, for the places that already print the number: «4 أيام», not «4 يوم».
+ *  Arabic counts its days in four shapes and a template that hardcodes one of them reads
+ *  wrong for every other number. */
+export function daysWord(days: number): string {
+  if (days === 1) return 'يوم'
+  if (days === 2) return 'يومين'
+  if (days >= 3 && days <= 10) return 'أيام'
+  return 'يومًا'
+}
+
 /** The sentence the owner reads, in the formal voice the subscription wording uses. */
 export function countdownPhrase(renewal: Renewal): string {
   const trial = renewal.onTrial
