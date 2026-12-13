@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { requestPersistentStorage } from './storagePersist'
 import { OrderError } from './orders'
 import type { Session } from '@supabase/supabase-js'
 import { forgetSessionAnswers } from './staff'
@@ -134,32 +135,71 @@ function storedSession(): Session | null {
 
 const wait = (ms: number) => new Promise((resolve) => { window.setTimeout(resolve, ms) })
 
-/**
- * The session for this device.
+/** A refresh the server refused, as opposed to one that could not be made. A phone in a
+ *  lift fails with a fetch error and keeps its session; a refused token answers 4xx and
+ *  means this device really is outside. */
+function refusedRefresh(error: unknown): boolean {
+  if (!error) return false
+  const status = (error as { status?: unknown }).status
+  if (typeof status === 'number' && status >= 400 && status < 500) return true
+  const message = String((error as { message?: unknown }).message ?? '')
+  return /invalid refresh token|already used|refresh token not found|token is expired|invalid jwt/i.test(message)
+}
+
+/** The session for this device.
  *
  * The person stays signed in until they sign out themselves: closing the app, coming
  * back after an idle stretch, or a worker update must not end the session. A refresh
  * that fails because the phone has no network yet is not a signed-out person, so it is
  * retried, then tried once more explicitly, and only then does it fall back to the
  * stored session so the page can stay open and try again on the next interaction.
+ *
+ * A refresh the server *refused* is the opposite case, and used to be handled the same
+ * way: the stale session went back to the page, every read then answered 401, and the
+ * console sat on a loading screen until someone cleared the browser. That answer is a
+ * signed-out device, so it says so - after one more look at the storage, because another
+ * tab may have refreshed the same session a moment earlier and this tab's token is only
+ * the one that lost.
  */
 export async function getBaristaSession(): Promise<Session | null> {
   if (!supabase) return null
   let lastError: unknown = null
+  let refused = false
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const { data, error } = await supabase.auth.getSession()
-    if (data.session) return data.session
+    if (data.session) return keepStorage(data.session)
     lastError = error
     if (attempt === 0) {
       // getSession() answers from memory. A refresh that failed leaves the stored
       // tokens in place, so asking for a refresh explicitly is worth one try.
       const refreshed = await supabase.auth.refreshSession().catch((e: unknown) => { lastError = e; return null })
-      if (refreshed?.data.session) return refreshed.data.session
+      if (refreshed?.data.session) return keepStorage(refreshed.data.session)
+      refused = refusedRefresh(refreshed?.error ?? lastError)
+      if (refused) break
     }
     await wait(400 * (attempt + 1))
   }
+  if (refused) {
+    await wait(250)
+    const again = await supabase.auth.getSession().catch(() => null)
+    if (again?.data.session) return keepStorage(again.data.session)
+    console.warn('session refused by the server: signing this device out')
+    try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* already gone */ }
+    try {
+      const raw = import.meta.env.VITE_SUPABASE_URL as string | undefined
+      if (raw) window.localStorage.removeItem(`sb-${new URL(raw).hostname.split('.')[0]}-auth-token`)
+    } catch { /* storage refused */ }
+    return null
+  }
   if (lastError) console.warn('session refresh failed', lastError)
   return storedSession()
+}
+
+/** A signed-in session is the moment to ask the browser to keep this origin's storage:
+ *  a phone that fills up otherwise evicts the session and the saved copies together. */
+function keepStorage(session: Session): Session {
+  void requestPersistentStorage()
+  return session
 }
 
 /** Frontend convenience check only; the database RPC remains the security boundary. */

@@ -44,7 +44,12 @@
     <link rel="preload" href="/fonts/tajawal-arabic-700.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body style="background-color: rgb(var(--frame))">
-    <div id="root"></div>
+    <!-- The first frame. Installed on a phone, the system splash stays until this
+         document paints, and until the bundle has run there is nothing on it at all: a
+         cream rectangle is the best case, and a navigation that never arrives leaves the
+         splash on the screen for good. This is drawn by the document itself, needs no
+         script, and is taken out the moment the app mounts. -->
+    <div id="root"><div id="jm-boot-splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#f6f3e9;color:#0a3d33;font-family:system-ui,-apple-system,'Segoe UI',sans-serif"><img src="/icon-512.png" alt="" width="104" height="104" style="border-radius:24px;display:block"><p style="margin:0;font-size:14px;font-weight:700;opacity:.7">جارٍ التحميل…</p></div></div>
     <!-- Loaded before the app, unversioned, so a stale or missing bundle cannot leave a
          blank page with nothing to click. See public/boot.js. -->
     <script src="/boot.js"></script>

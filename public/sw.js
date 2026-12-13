@@ -224,28 +224,49 @@ self.addEventListener('fetch', (event) => {
  * answer from the copy, and on a phone that was still fetching the page that showed
  * as a blank dark screen, or as the browser's own error page when there was no copy
  * yet. The request is left to finish now; the copy is only for one that failed.
+ *
+ * One thing is worse than a slow page, and that is no page at all. Android holds an
+ * installed app's splash until the document paints, and a navigation that is never
+ * answered is a splash that never leaves - full screen, no address bar, nothing to tap,
+ * not even a reload. So a navigation always gets a document: the network's answer if it
+ * arrives inside the deadline, and otherwise the copy already on the phone. The network
+ * request is left running, and whatever it brings is kept for the next load.
  */
+const NAV_DEADLINE_MS = 2500
+
 async function shellNavigation(request) {
   const cache = await caches.open(SHELL_CACHE)
-  try {
-    const response = await fetch(request)
+  const network = fetch(request).then((response) => {
     if (response && response.ok) {
       cache.put('/index.html', response.clone()).catch(() => {})
     }
     // A real answer from the server, even a bad one, is the server's to give.
     return response
+  })
+  // Nothing is left waiting on that request: a rejection after the deadline is already
+  // answered from the copy below.
+  network.catch(() => undefined)
+  let timer
+  const deadline = new Promise((resolve) => { timer = setTimeout(() => resolve(null), NAV_DEADLINE_MS) })
+  let response = null
+  try {
+    response = await Promise.race([network, deadline])
   } catch {
-    // The saved shell, under whichever address was asked for. This is the cold open and
-    // the reload alike: the document is the same file for every route, and the route's
-    // own chunk is already in this cache because the build listed it.
-    const stored = (await cache.match(request).catch(() => null)) || (await cache.match('/index.html'))
-    // A saved shell is only worth serving if the script it runs is saved with it.
-    // Half a shell is a blank cream page, which is worse than saying what is happening.
-    if (stored && await shellComplete(cache, stored)) return stored
-    const offline = await cache.match('/offline.html')
-    if (offline) return offline
-    return new Response(OFFLINE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    response = null
+  } finally {
+    clearTimeout(timer)
   }
+  if (response) return response
+  // The saved shell, under whichever address was asked for. This is the cold open and
+  // the reload alike: the document is the same file for every route, and the route's
+  // own chunk is already in this cache because the build listed it.
+  const stored = (await cache.match(request).catch(() => null)) || (await cache.match('/index.html').catch(() => null))
+  // A saved shell is only worth serving if the script it runs is saved with it.
+  // Half a shell is a blank cream page, which is worse than saying what is happening.
+  if (stored && await shellComplete(cache, stored)) return stored
+  const offline = await cache.match('/offline.html').catch(() => null)
+  if (offline) return offline
+  return new Response(OFFLINE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } })
 }
 
 /** Whether the saved shell still has the script that mounts the app. */

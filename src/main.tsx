@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { supabase } from './lib/supabase'
+import { hardReset } from './lib/hardReset'
 import { LanguageProvider } from './lib/language'
 import './index.css'
 import './console-theme.css'
@@ -33,7 +34,13 @@ window.addEventListener('beforeinstallprompt', (event) => {
 window.addEventListener('vite:preloadError', () => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return
   try {
-    if (sessionStorage.getItem('jm-chunk-reload') === '1') return
+    if (sessionStorage.getItem('jm-chunk-reload') === '1') {
+      // The reload did not fix it, so the page in front of the person is a shell whose
+      // files are not coming: clear the worker and its caches and load from the server,
+      // which is the part he would otherwise do by hand in the browser settings.
+      void hardReset().then(() => window.location.reload())
+      return
+    }
     sessionStorage.setItem('jm-chunk-reload', '1')
   } catch {
     /* storage is optional */
@@ -55,6 +62,15 @@ if (authClient) {
   document.addEventListener('visibilitychange', refreshOnReturn)
   window.addEventListener('focus', refreshOnReturn)
 }
+
+// A refresh the server refused is a signed-out device, not a dead page. The same sign-in
+// a person reaches after signing out is where this goes, and it is reached once: the
+// screens themselves send a null session there too.
+window.addEventListener('jm-session-expired', () => {
+  const path = window.location.pathname
+  if (/^\/(login|shops|create-shop)(\/|$)/.test(path)) return
+  window.location.replace('/login')
+})
 
 const PUSH_WORKER_PATH = '/sw.js'
 if ('serviceWorker' in navigator) {
@@ -115,6 +131,11 @@ class CrashGuard extends React.Component<{ children: React.ReactNode }, { failed
     )
   }
 }
+
+// The document draws the logo and «جارٍ التحميل…» before any of this runs, so the first
+// frame is the app's own and not an empty cream rectangle. It goes the moment the app
+// takes the page over.
+document.getElementById('jm-boot-splash')?.remove()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -11,11 +11,115 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
  */
 export const isSupabaseConfigured = Boolean(url && anonKey)
 
+/** The client, for the calls below that have to refresh it. Set right after creation. */
+let client: SupabaseClient | null = null
+
+/** One refresh at a time, shared by every call that needs it.
+ *
+ *  A refresh token is single use: the server trades it for a new pair and the old one
+ *  stops working. Six console reads that each notice an expired token and each ask for a
+ *  refresh would spend the same token six times, and the ones that lose the race are
+ *  refused - which used to leave the console holding a session the server no longer
+ *  accepts, on a loading screen. One shared refresh answers all of them. */
+let refreshing: Promise<string | null> | null = null
+
+/** The calls that carry the session. The auth endpoints are not among them: a 401 there
+ *  is the refresh's own answer, and retrying it would go round in a circle. */
+const DATA_CALL = /\/(rest|functions|storage)\/v1\//
+
+/** A refresh the server refused, as opposed to one that could not be made.
+ *
+ *  A phone in a lift fails with a fetch error and must keep its session - that is a bad
+ *  connection, not a signed-out person. A refused token comes back as a 4xx answer and
+ *  means this device really is outside. */
+function isRefusal(error: unknown): boolean {
+  if (!error) return false
+  const status = (error as { status?: unknown }).status
+  if (typeof status === 'number' && status >= 400 && status < 500) return true
+  const message = String((error as { message?: unknown }).message ?? '')
+  return /invalid refresh token|already used|refresh token not found|token is expired|invalid jwt/i.test(message)
+}
+
+/** Take this device out of the session and put it on the sign-in screen.
+ *
+ *  A dead session is not a page to stare at: it is a person who has to sign in again. The
+ *  copies the console saved stay where they are - they belong to the login that made
+ *  them, and the next sign-in by the same account finds them again. */
+async function signOutAfterRefusal(): Promise<void> {
+  try {
+    await client?.auth.signOut({ scope: 'local' })
+  } catch {
+    /* already gone */
+  }
+  try {
+    if (url) {
+      const ref = new URL(url).hostname.split('.')[0]
+      window.localStorage.removeItem(`sb-${ref}-auth-token`)
+    }
+  } catch {
+    /* a browser that refuses storage still gets the redirect */
+  }
+  try {
+    window.dispatchEvent(new Event('jm-session-expired'))
+  } catch {
+    /* no window to tell */
+  }
+}
+
+/** Refresh the session once for everyone waiting, and answer with the new token. */
+function refreshOnce(): Promise<string | null> {
+  if (refreshing) return refreshing
+  const run = (async (): Promise<string | null> => {
+    if (!client) return null
+    try {
+      const { data, error } = await client.auth.refreshSession()
+      if (data?.session?.access_token) return data.session.access_token
+      if (isRefusal(error)) await signOutAfterRefusal()
+      return null
+    } catch {
+      // No connection: keep the session and let the next attempt try again.
+      return null
+    }
+  })()
+  refreshing = run
+  void run.finally(() => {
+    if (refreshing === run) refreshing = null
+  })
+  return run
+}
+
+/**
+ * Every data call goes through here.
+ *
+ * A session that has just gone past its hour answers 401 on the next read, and the read
+ * simply failed: the screen kept a spinner and the person was left with a console that
+ * looked frozen until he cleared the browser. One refresh, then the same call again with
+ * the new token, is the whole fix. When the refresh is refused, the device is signed out
+ * properly instead, so the next screen is the sign-in and not a dead one.
+ */
+const retryingFetch: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init)
+  if (response.status !== 401 || !client) return response
+  const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  if (!DATA_CALL.test(target)) return response
+  // A stream body cannot be sent twice; a JSON string can, and that is what these calls send.
+  const body = init?.body
+  if (body && typeof body !== 'string') return response
+  const token = await refreshOnce()
+  if (!token) return response
+  const headers = new Headers(init?.headers ?? undefined)
+  headers.set('Authorization', `Bearer ${token}`)
+  return fetch(target, { ...init, headers })
+}
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(url as string, anonKey as string, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      global: { fetch: retryingFetch },
     })
   : null
+
+client = supabase
 
 /** Only the anon (public) key is ever read here — never a service-role key.
  *  See supabase/schema.sql for the RLS policies that make the anon key safe
