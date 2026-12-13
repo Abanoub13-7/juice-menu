@@ -165,7 +165,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
     // it was on the next frame, and once more a beat later in case the tap lands after it.
     const put = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y) }
     requestAnimationFrame(put)
-    window.setTimeout(put, 80)
+    for (const delay of [60, 150, 300, 500]) window.setTimeout(put, delay)
   }, [])
   // A folded rail keeps its names: the label floats beside the icon it belongs to. It is
   // fixed, not absolute, because the rail's own list scrolls and would clip it.
