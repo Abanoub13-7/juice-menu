@@ -266,9 +266,14 @@ export default function StaffPage() {
                   <option value="admin">مدير</option>
                   <option value="barista">باريستا</option>
                 </select>
-                <button type="button" onClick={() => void handleRemove(member)} aria-label="مسح من المحل" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#f3d6d6] text-[#9b2c2c]">
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+                {/* A person is not offered the control that would remove himself: the
+                    server refuses it anyway (a shop keeps at least one owner), and a button
+                    that can only fail is a trap. */}
+                {member.user_id !== userId && (
+                  <button type="button" onClick={() => void handleRemove(member)} aria-label="مسح من المحل" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#f3d6d6] text-[#9b2c2c]">
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
               </div>
             ) : (
               <span className="inline-flex min-h-11 items-center rounded-full bg-[#f6f2ea] px-3 text-[12.5px] font-bold text-[rgba(238,246,234,0.6)]">{ROLE_AR[member.role] ?? member.role}</span>
