@@ -335,7 +335,7 @@ export default function ConsoleHubPage() {
             which is what an owner sees when he opens the console on a laptop. At lg this
             wrapper dissolves into the grid above, so the five fill rows evenly and keep
             the order they have always had. */}
-        <div className="order-2 mt-2 grid gap-2 md:order-1 md:mt-0 lg:contents">
+        <div className="order-2 mt-2 grid gap-2 md:order-1 md:mt-0 lg:order-2 lg:contents">
           {rows.map((row) => {
             const Icon = row.icon
             return (
