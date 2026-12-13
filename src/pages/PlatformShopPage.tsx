@@ -943,7 +943,7 @@ export default function PlatformShopPage() {
                           {person.last_action_at ? ` · حرّك طلب ${sinceText(person.last_action_at)}` : ''}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[10px] text-white/35">{count(person.actions_7d)}</span>
+                      <span className="shrink-0 text-[10px] text-white/35">{count(person.actions_7d)} حركة في ٧ أيام</span>
                     </li>
                   )
                 })}
@@ -959,35 +959,34 @@ export default function PlatformShopPage() {
           <>
 
         <section
-          className="pf-rise relative mb-4 overflow-hidden rounded-[32px] border border-[#8ee035]/25 bg-gradient-to-br from-[#12391f] via-[#0d2b18] to-[#0a2013] p-5"
+          className={`${PANEL} pf-rise relative mb-4 overflow-hidden !rounded-[24px]`}
           style={{ animationDelay: '60ms' }}
         >
-          <div aria-hidden="true" className="absolute -left-10 -top-10 h-40 w-40 rounded-full border-[14px] border-[#ff9f1c]/20" />
           <div className="relative flex items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-bold text-[#cfe3d3]">النهارده</h2>
-            <span className="flex items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-1 text-[10px] text-[#cfe3d3]">
-              <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-[#6b7d70]'}`} aria-hidden="true" />
+            <h2 className="font-display text-sm font-bold text-white">النهارده</h2>
+            <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-white/60">
+              <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-white/30'}`} aria-hidden="true" />
               {live ? 'بيتحدّث لوحده مع كل طلب جديد' : 'التحديث التلقائي مش شغال'}
             </span>
           </div>
 
           <div className="relative mt-4 flex items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] text-[#9fb8a8]">طلبات النهارده</p>
+              <p className="text-[11px] text-white/50">طلبات النهارده</p>
               <p className="font-display text-6xl font-extrabold leading-none text-white"><Num value={row.orders_today} format={count} /></p>
             </div>
             <div className="shrink-0 rounded-2xl border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-left">
-              <p className="text-[11px] text-[#e9c79a]">إيراد النهارده</p>
+              <p className="text-[11px] text-[#ffd7a1]">إيراد النهارده</p>
               <p className="font-display text-2xl font-extrabold leading-tight" style={{ color: ORANGE }}><Num value={row.revenue_today} format={money} /></p>
             </div>
           </div>
 
-          <div className="relative mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] text-[#9fb8a8]">
+          <div className="relative mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] text-white/50">
             <span>{count(row.staff_count)} حساب · {count(row.catalog_count)} صف منيو</span>
-            <span className="rounded-full bg-black/25 px-2 py-0.5">
+            <span className="rounded-full border border-white/10 px-2 py-0.5">
               أول طلب {stats?.first_order_at ? shortDate(stats.first_order_at) : '—'}
             </span>
-            <span className="rounded-full bg-black/25 px-2 py-0.5">من 6 الصبح بتوقيت القاهرة</span>
+            <span className="rounded-full border border-white/10 px-2 py-0.5">من 6 الصبح بتوقيت القاهرة</span>
           </div>
 
           {lastOrder.quiet && <p className="relative mt-2 text-[11px] font-bold text-[#ffd7a1]">{lastOrder.quiet}</p>}
@@ -997,10 +996,14 @@ export default function PlatformShopPage() {
           <section className={`${PANEL} pf-rise mb-4`} style={{ animationDelay: '120ms' }}>
             <div className="mb-4 flex items-baseline justify-between gap-3">
               <h2 className="font-display text-base font-bold">آخر 14 يوم</h2>
-              <span className="text-[11px] text-[#9fb8a8]">
+              <span className="text-[11px] text-white/50">
                 {count(windowOrders)} طلب · {money(windowRevenue)} في 14 يوم
               </span>
             </div>
+            {/* A quiet fortnight is a sentence, not an empty grid with axes drawn on it. */}
+            {!window14.some((point) => point.orders > 0) ? (
+              <p className="text-[12px] leading-6 text-white/45">مفيش طلبات في آخر ١٤ يوم.</p>
+            ) : (
             <div className="relative" style={{ height: 164 }}>
               {[0.25, 0.5, 0.75, 1].map((g) => (
                 <div key={g} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-white/10" style={{ top: 14 + 120 - 120 * g }} />
@@ -1035,6 +1038,7 @@ export default function PlatformShopPage() {
                 })}
               </div>
             </div>
+            )}
           </section>
         )}
 
@@ -1043,24 +1047,23 @@ export default function PlatformShopPage() {
             <h2 className="font-display text-base font-bold">المحل من أول يوم</h2>
             <span className="text-[11px] text-[#9fb8a8]">{stats ? `${count(stats.orders_total)} طلب` : 'مش متاح'}</span>
           </div>
+          {!stats ? (
+            <p className="px-1 text-[12px] leading-6 text-white/45">الإجماليات لسه مش متاحة للمحل ده.</p>
+          ) : (
           <div className="grid grid-cols-2 gap-2.5">
             {([
-              ['إجمالي الطلبات', stats ? <Num key="a" value={stats.orders_total} format={count} /> : '—', true],
-              ['إجمالي الإيراد', stats ? <Num key="b" value={stats.revenue_total} format={money} /> : '—', false],
-              ['متوسط الطلب (30 يوم)', stats ? <Num key="c" value={stats.avg_order_30d} format={money} /> : '—', false],
-              ['آخر طلب', lastOrder.text, false],
-            ] as [string, ReactNode, boolean][]).map(([label, value, lead]) => (
-              <div
-                key={label}
-                className={`relative overflow-hidden rounded-2xl border px-3 py-3 ${
-                  lead ? 'border-[#8ee035]/35 bg-[#8ee035]/10' : 'border-white/10 bg-white/[0.05]'
-                }`}
-              >
-                <p className="text-[10px] text-[#9fb8a8]">{label}</p>
-                <p className="mt-1 font-display text-lg font-extrabold leading-tight">{value}</p>
+              ['إجمالي الطلبات', <Num key="a" value={stats.orders_total} format={count} />],
+              ['إجمالي الإيراد', <Num key="b" value={stats.revenue_total} format={money} />],
+              ['متوسط الطلب (30 يوم)', <Num key="c" value={stats.avg_order_30d} format={money} />],
+              ['آخر طلب', lastOrder.text],
+            ] as [string, ReactNode][]).map(([label, value]) => (
+              <div key={label} className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-3">
+                <p className="text-[10px] text-white/50">{label}</p>
+                <p className="mt-1 font-display text-lg font-extrabold leading-tight text-white">{value}</p>
               </div>
             ))}
           </div>
+          )}
 
           {statusItems.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-1.5 px-1">
@@ -1081,19 +1084,23 @@ export default function PlatformShopPage() {
           )}
         </section>
 
+        {stats && stats.top_products.length === 0 && (
+          <p className="mb-4 px-1 text-[12px] leading-6 text-white/45">مفيش طلبات في آخر ٣٠ يوم، فمفيش أكثر طلبًا لسه.</p>
+        )}
+
         {stats && stats.top_products.length > 0 && (
           <section className={`${PANEL} pf-rise mb-4`} style={{ animationDelay: '210ms' }}>
             <div className="mb-3 flex items-baseline justify-between gap-3">
               <h2 className="font-display text-base font-bold">الأكثر طلبًا</h2>
-              <span className="text-[11px] text-[#9fb8a8]">آخر 30 يوم</span>
+              <span className="text-[11px] text-white/50">آخر 30 يوم</span>
             </div>
             <ul className="space-y-2">
               {stats.top_products.slice(0, 5).map((product, index) => (
                 <li key={product.product_id} className="flex items-center gap-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[10px] font-bold text-[#cfe3d3]">{index + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-[12px]">{product.name}</span>
-                  <span className="shrink-0 text-[11px] font-bold text-[#cfe3d3]">{count(product.quantity)}</span>
-                  <span className="shrink-0 text-[11px] text-[#7f9a88]">{money(product.revenue)}</span>
+                  <span className="shrink-0 text-[11px] font-bold text-white/70">{count(product.quantity)}</span>
+                  <span className="shrink-0 text-[11px] text-white/45">{money(product.revenue)}</span>
                 </li>
               ))}
             </ul>
