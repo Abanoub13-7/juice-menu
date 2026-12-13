@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import StaffNav from '../components/StaffNav'
-import { useShopPath } from '../context/ShopContext'
 import { listOrders } from '../lib/orders'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { getDeliveryOrderInfo } from '../lib/delivery'
@@ -23,9 +22,12 @@ const TABS: { key: OrdersTab; path: string; label: string }[] = [
  * opened and then only hidden, so switching is instant and nothing is read twice. The URL
  * still names the tab, so a bookmark opens the one it was saved on.
  */
-export default function OrdersPage({ tab }: { tab: OrdersTab }) {
-  const p = useShopPath()
-  const navigate = useNavigate()
+export default function OrdersPage({ initialTab = 'online' }: { initialTab?: OrdersTab }) {
+  // The tab lives in the query string, not in the path: changing it is not a route change,
+  // so nothing unmounts, nothing is read twice, and a bookmark still opens the same tab.
+  const [params, setParams] = useSearchParams()
+  const fromQuery = params.get('tab') as OrdersTab | null
+  const tab: OrdersTab = fromQuery && ['online', 'day', 'history'].includes(fromQuery) ? fromQuery : initialTab
   const [visited, setVisited] = useState<Set<OrdersTab>>(() => new Set([tab]))
   const [waiting, setWaiting] = useState(0)
 
@@ -54,7 +56,7 @@ export default function OrdersPage({ tab }: { tab: OrdersTab }) {
     return () => { alive = false; window.clearInterval(timer) }
   }, [])
 
-  const label = useMemo(() => TABS.find((t) => t.key === tab)?.label ?? '', [tab])
+  const label = TABS.find((t) => t.key === tab)?.label ?? ''
 
   return (
     <div>
@@ -68,7 +70,12 @@ export default function OrdersPage({ tab }: { tab: OrdersTab }) {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => { if (!active) navigate(p(entry.path), { replace: true }) }}
+              onClick={() => {
+                if (active) return
+                const next = new URLSearchParams(params)
+                next.set('tab', entry.key)
+                setParams(next, { replace: true })
+              }}
               className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-extrabold transition ${
                 active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.06] text-white/70 hover:bg-white/10'
               }`}

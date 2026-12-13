@@ -81,13 +81,13 @@ export default function App() {
             <Route path="admin/staff" element={<StaffPage />} />
             <Route path="admin/tables" element={<AdminTablesPage />} />
             <Route path="admin/delivery" element={<AdminDeliveryPage />} />
-            <Route path="admin/orders" element={<OrdersPage tab="online" />} />
+            <Route path="admin/orders" element={<OrdersPage />} />
             <Route path="admin/dashboard" element={<ConsoleHubPage />} />
             <Route path="admin/suspended-receipts" element={<SuspendedReceiptsPage />} />
             <Route path="admin/subscription" element={<ShopSubscriptionPage />} />
             <Route path="admin/overview" element={<AdminDashboardPage />} />
-            <Route path="admin/day" element={<OrdersPage tab="day" />} />
-            <Route path="admin/all-orders" element={<OrdersPage tab="history" />} />
+            <Route path="admin/day" element={<OrdersPage initialTab="day" />} />
+            <Route path="admin/all-orders" element={<OrdersPage initialTab="history" />} />
             <Route path="admin/notifications" element={<AdminNotificationsPage />} />
             <Route path="*" element={<ShopRedirect />} />
           </Route>
