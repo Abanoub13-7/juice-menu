@@ -20,9 +20,12 @@ export default function PlatformShopRows({ shops }: { shops: BoardShop[] }) {
       {shops.map((shop) => {
         const sub = subscriptionLine(shop)
         const issues = healthIssues(shop)
-        const high = issues.filter((issue) => issue.level === 'high').length
-        const tone = high > 0 ? 'red' : sub.tone === 'orange' || sub.tone === 'red' || issues.length > 0 ? 'orange' : 'lime'
-        const dot = tone === 'red' ? 'bg-[#ff6b6b]' : tone === 'orange' ? 'bg-[#ff9f1c]' : 'bg-[#8ee035]'
+        // Red is one thing only: this shop cannot work - it is closed, or its subscription
+        // is suspended. A note about something to look at is gold; a shop that is open and
+        // paid up is lime even when it has a note against it.
+        const cannotWork = !shop.is_active || shop.subscription_status === 'suspended'
+        const look = issues.length > 0 || sub.tone === 'orange' || sub.tone === 'red'
+        const dot = cannotWork ? 'bg-[#ff6b6b]' : look ? 'bg-[#ff9f1c]' : 'bg-[#8ee035]'
         return (
           <Link
             key={shop.id}

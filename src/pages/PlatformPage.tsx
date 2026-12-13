@@ -277,7 +277,6 @@ export default function PlatformPage() {
         <ConsoleSection
           icon={<Store className="h-4 w-4" aria-hidden="true" />}
           title="المحلات"
-          meta={<Link to="/platform/shops" className="font-bold text-[#8ee035]">كل المحلات</Link>}
           delay={120}
         >
           <PlatformShopRows shops={shops} />
