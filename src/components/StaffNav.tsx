@@ -152,6 +152,14 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   // does not take a drag, and the drawer's own list is the only thing that moves. The
   // lock is counted and released on close, whichever way it was closed.
   useOverlayLock(drawerOpen)
+  // Closing must not move the page. A button that is focused when it unmounts hands the
+  // focus back to the body, and the browser scrolls the body into view - which is the top
+  // of the page. The focus is dropped before the drawer goes, and the scrim never takes it.
+  const closeDrawer = useCallback(() => {
+    const active = document.activeElement as HTMLElement | null
+    if (active && typeof active.blur === 'function') active.blur()
+    setDrawerOpen(false)
+  }, [])
   // A folded rail keeps its names: the label floats beside the icon it belongs to. It is
   // fixed, not absolute, because the rail's own list scrolls and would clip it.
   const [railTip, setRailTip] = useState<{ label: string; top: number } | null>(null)
@@ -169,10 +177,10 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   // Escape closes the drawer; the scrim is the other way out.
   useEffect(() => {
     if (!drawerOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeDrawer() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [drawerOpen])
+  }, [drawerOpen, closeDrawer])
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
 
   if (shell) {
@@ -356,11 +364,11 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
         {/* On a phone: the same list in a drawer, opened from the start of the header. */}
         {drawerOpen && (
           <div className="fixed inset-0 z-[60] sm:hidden" role="dialog" aria-modal="true" aria-label="قائمة أقسام المحل">
-            <button type="button" aria-label="اقفل القائمة" onClick={() => setDrawerOpen(false)} className="absolute inset-0 touch-none bg-black/55 backdrop-blur-[2px]" />
+            <button type="button" aria-label="اقفل القائمة" onClick={closeDrawer} onMouseDown={(e) => e.preventDefault()} className="absolute inset-0 touch-none bg-black/55 backdrop-blur-[2px]" />
             <div className="absolute inset-y-0 start-0 flex w-[84%] max-w-xs flex-col overflow-y-auto overscroll-contain border-e border-white/10 bg-[#07170f] shadow-2xl">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
                 <span className="truncate ps-1 text-[13px] font-bold text-[#eef6ea]">{storeConfig.nameAr}</span>
-                <button type="button" onClick={() => setDrawerOpen(false)} aria-label="اقفل القائمة" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]">
+                <button type="button" onClick={closeDrawer} aria-label="اقفل القائمة" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]">
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
