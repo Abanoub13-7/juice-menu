@@ -62,10 +62,12 @@ export default function StaffPage() {
   const historyInvites = invites.filter((row) => row.status !== 'invited' && row.status !== 'waiting')
   // A number is shown on a row only when it can be that person's own. The shop's own number
   // is not theirs, and a number carried by several rows belongs to none of them.
-  const shopNumber = (shop.whatsapp ?? '').replace(/[^0-9]/g, '').slice(-11)
+  const shopNumbers = [shop.phone, shop.whatsapp]
+    .map((value) => (value ?? '').replace(/[^0-9]/g, '').slice(-11))
+    .filter(Boolean)
   const phoneUse = new Map<string, number>()
   invites.forEach((row) => phoneUse.set(row.phone, (phoneUse.get(row.phone) ?? 0) + 1))
-  const phoneIsTheirs = (row: Invite) => Boolean(row.phone) && row.phone !== shopNumber && (phoneUse.get(row.phone) ?? 0) === 1
+  const phoneIsTheirs = (row: Invite) => Boolean(row.phone) && !shopNumbers.includes(row.phone) && (phoneUse.get(row.phone) ?? 0) === 1
   const [draft, setDraft] = useState<{ invitationUrl: string; activationUrl: string | null; phone: string; existingAccount: boolean; activationFailed: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
