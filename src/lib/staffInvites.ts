@@ -109,3 +109,9 @@ export async function myInvitationState(shopId: string): Promise<MyInvitationSta
   if (error) throw error
   return (data ?? { state: 'unknown' }) as MyInvitationState
 }
+
+/** Takes one row out of the invitation log. The owner's own record, his to tidy. */
+export async function deleteStaffInvitation(shop: string, id: string): Promise<void> {
+  const { error } = await client().rpc('delete_staff_invitation', { p_shop: shop, p_id: id })
+  if (error) throw error
+}

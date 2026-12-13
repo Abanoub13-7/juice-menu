@@ -1,7 +1,7 @@
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { RefreshCw, Trash2, UserPlus } from 'lucide-react'
+import { Copy, RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
@@ -10,7 +10,7 @@ import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
-import { createStaffInvite, decideStaffInvite, listStaffInvites, type Invite, type InviteRole } from '../lib/staffInvites'
+import { deleteStaffInvitation, createStaffInvite, decideStaffInvite, listStaffInvites, type Invite, type InviteRole } from '../lib/staffInvites'
 import { isEgyptianMobile, normalizeEgyptianMobile } from '../lib/delivery'
 import { isSupabaseConfigured } from '../lib/supabase'
 
@@ -56,6 +56,16 @@ export default function StaffPage() {
   const [newRole, setNewRole] = useState<InviteRole>('barista')
   const [invites, setInvites] = useState<Invite[]>([])
   const [inviteError, setInviteError] = useState(false)
+  // The log split in two: what can still be acted on, and what is history. A cancelled and
+  // an activated row look nothing alike to a person reading it, so they are not one list.
+  const liveInvites = invites.filter((row) => row.status === 'invited' || row.status === 'waiting')
+  const historyInvites = invites.filter((row) => row.status !== 'invited' && row.status !== 'waiting')
+  // A number is shown on a row only when it can be that person's own. The shop's own number
+  // is not theirs, and a number carried by several rows belongs to none of them.
+  const shopNumber = (shop.whatsapp ?? '').replace(/[^0-9]/g, '').slice(-11)
+  const phoneUse = new Map<string, number>()
+  invites.forEach((row) => phoneUse.set(row.phone, (phoneUse.get(row.phone) ?? 0) + 1))
+  const phoneIsTheirs = (row: Invite) => Boolean(row.phone) && row.phone !== shopNumber && (phoneUse.get(row.phone) ?? 0) === 1
   const [draft, setDraft] = useState<{ invitationUrl: string; activationUrl: string | null; phone: string; existingAccount: boolean; activationFailed: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
@@ -150,8 +160,22 @@ export default function StaffPage() {
     }
   }
 
+  /** Removes one line from the log. Cancelled and used rows included - it is his record. */
+  async function deleteInvite(row: Invite) {
+    if (!window.confirm(`تشيل «${row.name}» من سجل الدعوات؟ السطر بس، مش الموظف.`)) return
+    setBusy(true)
+    try {
+      await deleteStaffInvitation(shop.id, row.id)
+      setInvites((all) => all.filter((x) => x.id !== row.id))
+    } catch {
+      setNotice('مقدرناش نشيل السطر، جرّب تاني')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function decideInvite(row: Invite, approve: boolean) {
-    if (approve && !window.confirm(`اتأكدت إن ${row.claimed_email} هو حساب ${row.name} اللي دعوته على رقم ${row.phone}؟`)) return
+    if (approve && !window.confirm(`اتأكدت إن ${row.claimed_email} هو حساب ${row.name} اللي دعوته؟`)) return
     if (!approve && !window.confirm(`تلغي دعوة ${row.name}؟`)) return
     setBusy(true)
     setError(null)
@@ -295,50 +319,144 @@ export default function StaffPage() {
           </div>
           <button type="submit" disabled={busy || copy.offline} className="min-h-11 rounded-full bg-[#8ee035] px-5 text-[14px] font-bold text-[#07170f] disabled:opacity-40">{busy ? 'لحظة...' : 'اعمل دعوة'}</button>
         </form>
-        {draft && <section className="mt-3 space-y-3 rounded-xl border border-white/20 p-3 text-sm">
-          <p>ابعت الرابطين للرقم ده بس: <bdi>{draft.phone}</bdi>.</p>
-          <div className="space-y-1">
-            <p className="font-bold">١. رابط إعداد الحساب (كلمة المرور)</p>
-            {draft.activationUrl ? <>
-              <textarea dir="ltr" readOnly value={draft.activationUrl} aria-label="رابط إعداد الحساب" className="w-full rounded-lg border border-white/20 bg-transparent p-2 text-xs" />
-              <button type="button" className="underline" onClick={() => void copyInviteText(draft.activationUrl!, 'رابط إعداد الحساب اتنسخ')}>انسخ رابط إعداد الحساب</button>
-            </> : draft.existingAccount
-              ? <p className="text-xs text-white/70">الإيميل ده عنده حساب بالفعل، فمش محتاج إعداد حساب. ابعته رابط الدعوة بس.</p>
-              : <p className="text-xs text-[#ffcf8a]">رابط إعداد الحساب ماتجهزش. الدعوة اتعملت، بس محتاج رابط من الدعم قبل ما الموظف يقدر يدخل.</p>}
+        {draft && <section className="mt-3 space-y-2.5">
+          <p className="px-1 text-[12.5px] font-bold text-white/70">
+            ابعته للرقم ده بس: <bdi dir="ltr" className="font-extrabold text-white">{draft.phone}</bdi>
+            {shop.whatsapp && draft.phone === shop.whatsapp.replace(/[^0-9]/g, '').slice(-11) && (
+              <span className="ms-2 rounded-full border border-[#ff9f1c]/40 bg-[#ff9f1c]/10 px-2 py-0.5 text-[10.5px] font-bold text-[#ffd7a1]">ده رقم المحل</span>
+            )}
+          </p>
+
+          {/* One card per link: what it is, the link itself, and the one action it needs. */}
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3.5">
+            <p className="text-[12.5px] font-bold text-white">١. رابط إعداد الحساب</p>
+            <p className="mt-0.5 text-[11px] leading-5 text-white/45">الموظف بيفتحه وبيحدد كلمة المرور بتاعته. إنت مش بتشوفها.</p>
+            {draft.activationUrl ? (
+              <div className="mt-2 flex items-center gap-2">
+                <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-black/25 px-2.5 py-2 text-[11px] text-white/75">{draft.activationUrl}</code>
+                <button type="button" onClick={() => void copyInviteText(draft.activationUrl!, 'رابط إعداد الحساب اتنسخ')} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#8ee035]/40 px-2.5 text-[11px] font-bold text-[#8ee035]">
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" /> انسخ
+                </button>
+              </div>
+            ) : draft.existingAccount ? (
+              <p className="mt-2 text-[11.5px] leading-5 text-white/60">الإيميل ده عنده حساب بالفعل، فمش محتاج إعداد حساب. ابعته رابط الدعوة بس.</p>
+            ) : (
+              <p className="mt-2 text-[11.5px] leading-5 text-[#ffd7a1]">رابط إعداد الحساب ماتجهزش. الدعوة اتعملت، بس محتاج رابط من الدعم قبل ما الموظف يقدر يدخل.</p>
+            )}
           </div>
-          <div className="space-y-1">
-            <p className="font-bold">٢. رابط الدعوة للمحل</p>
-            <textarea dir="ltr" readOnly value={draft.invitationUrl} aria-label="رابط الدعوة" className="w-full rounded-lg border border-white/20 bg-transparent p-2 text-xs" />
-            <div className="flex flex-wrap gap-3 font-bold">
-              <button type="button" className="underline" onClick={() => void copyInviteText(draft.invitationUrl, 'رابط الدعوة اتنسخ')}>انسخ رابط الدعوة</button>
-              <button type="button" className="underline" onClick={() => void copyInviteText([
-                `دعوة للانضمام لفريق ${shop.name_ar}.`,
-                draft.activationUrl ? `١) افتح الرابط ده وحدد كلمة المرور: ${draft.activationUrl}` : null,
-                `٢) بعدها افتح رابط الدعوة من نفس الحساب: ${draft.invitationUrl}`,
-                'الروابط دي ليك لوحدك، ما تبعهاش لحد تاني.',
-              ].filter(Boolean).join('\n'), 'الرسالة اتنسخت. افتح واتساب والصقها.')}>انسخ رسالة واتساب</button>
-              <a className="underline" href={`https://wa.me/20${draft.phone.slice(1)}`} target="_blank" rel="noopener noreferrer">افتح واتساب</a>
+
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3.5">
+            <p className="text-[12.5px] font-bold text-white">٢. رابط الدعوة للمحل</p>
+            <p className="mt-0.5 text-[11px] leading-5 text-white/45">بيفتحه من نفس الحساب بعد ما يحدد كلمة المرور، وبعدها إنت بتأكد إنه هو.</p>
+            <div className="mt-2 flex items-center gap-2">
+              <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-black/25 px-2.5 py-2 text-[11px] text-white/75">{draft.invitationUrl}</code>
+              <button type="button" onClick={() => void copyInviteText(draft.invitationUrl, 'رابط الدعوة اتنسخ')} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#8ee035]/40 px-2.5 text-[11px] font-bold text-[#8ee035]">
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" /> انسخ
+              </button>
             </div>
+          </div>
+
+          {/* One message, ready to paste, and the one place to paste it. */}
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#8ee035]/25 bg-[#8ee035]/[0.06] p-3">
+            <p className="min-w-0 flex-1 text-[11.5px] leading-5 text-white/70">فيه رسالة جاهزة فيها الرابطين بالترتيب اللي الموظف محتاجه.</p>
+            <button type="button" onClick={() => void copyInviteText([
+              `دعوة للانضمام لفريق ${shop.name_ar}.`,
+              draft.activationUrl ? `١) افتح الرابط ده وحدد كلمة المرور: ${draft.activationUrl}` : null,
+              `٢) بعدها افتح رابط الدعوة من نفس الحساب: ${draft.invitationUrl}`,
+              'الروابط دي ليك لوحدك، ما تبعهاش لحد تاني.',
+            ].filter(Boolean).join('\n'), 'الرسالة اتنسخت. افتح واتساب والصقها.')} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11.5px] font-extrabold text-[#07170f]">
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" /> انسخ الرسالة
+            </button>
+            <a href={`https://wa.me/20${draft.phone.slice(1)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-full border border-white/20 px-3 text-[11.5px] font-bold text-white/80">افتح واتساب</a>
           </div>
         </section>}
-        <section className="mt-5 space-y-2">
-          <h2 className="font-bold">دعوات الفريق</h2>
-          {inviteError && <p role="status" className="text-sm">مقدرناش نقرأ الدعوات. حدّث الصفحة.</p>}
-          {!inviteError && invites.length === 0 && <p className="text-sm">مفيش دعوات لسه.</p>}
-          {invites.map(row => <article key={row.id} className="rounded-xl border border-white/20 p-3 text-sm">
-            <p className="font-bold">{row.name} · {ROLE_AR[row.role]} · <a href={`tel:${row.phone}`} className="underline"><bdi>{row.phone}</bdi></a></p>
-            {row.email && <p dir="ltr" className="text-xs">{row.email}</p>}
-            <p>{({ invited: 'في انتظار الموظف', waiting: 'في انتظار تأكيدك', activated: 'اتفعّلت', expired: 'انتهت', revoked: 'اتلغت' })[row.status]}</p>
-            {row.claimed_email && <p>إيميل الحساب: <bdi>{row.claimed_email}</bdi></p>}
-            <div className="mt-2 flex gap-3">
-              {row.status === 'waiting' && <button type="button" disabled={busy || copy.offline} className="font-bold underline" onClick={() => void decideInvite(row, true)}>أكّد الانضمام</button>}
-              {(row.status === 'waiting' || row.status === 'invited') && <button type="button" disabled={busy || copy.offline} className="underline" onClick={() => void decideInvite(row, false)}>الغِ الدعوة</button>}
+        <section className="mt-6 space-y-3">
+          <h2 className="px-1 font-display text-[15px] font-bold text-white">دعوات الفريق</h2>
+          {inviteError && <p role="status" className="px-1 text-[12.5px] text-[#ffb4b4]">مقدرناش نقرأ الدعوات. حدّث الصفحة.</p>}
+          {!inviteError && invites.length === 0 && <p className="px-1 text-[12.5px] text-white/45">مفيش دعوات لسه.</p>}
+
+          {/* What is still live: a person who can still act on it, or who is waiting on him. */}
+          {liveInvites.length > 0 && (
+            <div className="space-y-2">
+              <p className="px-1 text-[11.5px] font-bold text-white/45">شغالة دلوقتي</p>
+              {liveInvites.map((row) => (
+                <InviteCard key={row.id} row={row} busy={busy} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
+              ))}
             </div>
-          </article>)}
+          )}
+
+          {/* The history: what was used, what expired, what was cancelled. His to clear. */}
+          {historyInvites.length > 0 && (
+            <div className="space-y-2">
+              <p className="px-1 text-[11.5px] font-bold text-white/45">السجل</p>
+              {historyInvites.map((row) => (
+                <InviteCard key={row.id} row={row} busy={busy} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
+              ))}
+            </div>
+          )}
         </section>
       </>}
 
       </div>
     </div>
+  )
+}
+
+/** One line of the invitation log: who, what role, which number, where it stands, and the
+ *  one action that applies. A history row keeps its delete. */
+function InviteCard({ row, busy, showPhone, onDecide, onDelete }: {
+  row: Invite
+  busy: boolean
+  showPhone: boolean
+  onDecide: (row: Invite, approve: boolean) => Promise<void>
+  onDelete: (row: Invite) => Promise<void>
+}) {
+  const state: Record<string, { label: string; className: string }> = {
+    invited: { label: 'في انتظار الموظف', className: 'border-white/15 text-white/60' },
+    waiting: { label: 'في انتظار تأكيدك', className: 'border-[#ff9f1c]/45 bg-[#ff9f1c]/10 text-[#ffd7a1]' },
+    activated: { label: 'اتفعّلت', className: 'border-[#8ee035]/40 bg-[#8ee035]/10 text-[#c8f08a]' },
+    expired: { label: 'انتهت', className: 'border-white/15 text-white/45' },
+    revoked: { label: 'اتلغت', className: 'border-white/15 text-white/45' },
+  }
+  const chip = state[row.status] ?? state.expired
+  return (
+    <article className="rounded-2xl border border-white/10 bg-white/[0.045] p-3.5">
+      <div className="flex items-start gap-2.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="truncate text-[13.5px] font-bold text-white">{row.name}</p>
+            <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[10.5px] font-bold text-white/60">{ROLE_AR[row.role] ?? row.role}</span>
+            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${chip.className}`}>{chip.label}</span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-white/45">
+            {showPhone
+              ? <a href={`tel:${row.phone}`} dir="ltr" className="underline decoration-white/20 underline-offset-2">{row.phone}</a>
+              : <span className="text-white/30">الرقم مش متسجّل</span>}
+            {row.email && <span dir="ltr" className="truncate">{row.email}</span>}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void onDelete(row)}
+          disabled={busy}
+          aria-label={`شيل ${row.name} من السجل`}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/45 disabled:opacity-40"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+      {(row.status === 'waiting' || row.status === 'invited') && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          {row.status === 'waiting' && (
+            <button type="button" disabled={busy} onClick={() => void onDecide(row, true)} className="min-h-9 rounded-full bg-[#8ee035] px-3.5 text-[11.5px] font-extrabold text-[#07170f] disabled:opacity-40">
+              أكّد الانضمام
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => void onDecide(row, false)} className="min-h-9 rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/70 disabled:opacity-40">
+            الغِ الدعوة
+          </button>
+        </div>
+      )}
+    </article>
   )
 }
