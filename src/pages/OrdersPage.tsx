@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { shopAccess } from '../lib/staff'
+import { useShop } from '../context/ShopContext'
 import { useSearchParams } from 'react-router-dom'
 import StaffNav from '../components/StaffNav'
 import { useStoreConfig } from '../context/ShopContext'
@@ -30,14 +32,23 @@ export default function OrdersPage({ initialTab = 'online' }: { initialTab?: Ord
   const fromQuery = params.get('tab') as OrdersTab | null
   const tab: OrdersTab = fromQuery && ['online', 'day', 'history'].includes(fromQuery) ? fromQuery : initialTab
   const storeConfig = useStoreConfig()
+  const shop = useShop()
   const [visited, setVisited] = useState<Set<OrdersTab>>(() => new Set([tab]))
   const [waiting, setWaiting] = useState(0)
+  // null while the role is being asked for; a barista is refused here, at the route.
+  const [allowed, setAllowed] = useState<boolean | null>(null)
 
   useEffect(() => {
     setVisited((prev) => (prev.has(tab) ? prev : new Set([...prev, tab])))
   }, [tab])
 
   // The queue's number on its own tab, so a cashier sees there is work without opening it.
+  useEffect(() => {
+    let alive = true
+    void shopAccess(shop.id).then((access) => { if (alive) setAllowed(Boolean(access.canManage)) }).catch(() => { if (alive) setAllowed(false) })
+    return () => { alive = false }
+  }, [shop.id])
+
   useEffect(() => {
     let alive = true
     const run = async () => {
@@ -65,6 +76,19 @@ export default function OrdersPage({ initialTab = 'online' }: { initialTab?: Ord
   useEffect(() => {
     document.title = `${label} · ${storeConfig.nameAr}`
   }, [label, storeConfig.nameAr])
+
+  // The route refuses the role: a barista who types this address is answered here, not
+  // shown an empty console.
+  if (allowed === false) {
+    return (
+      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-sm font-bold text-white/60">
+        <div>
+          <p>الشاشة دي لصاحب المحل أو المدير.</p>
+          <a href={`/s/${shop.id}/barista`} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-[#07170f]">العودة للطلبات</a>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>

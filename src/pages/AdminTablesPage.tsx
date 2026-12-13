@@ -229,6 +229,19 @@ export default function AdminTablesPage() {
 
   const manager = canManage
 
+  // The route refuses the role, not only the drawer: a barista who types this address
+  // gets the same answer as one who never sees the link.
+  if (!manager) {
+    return (
+      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-sm font-bold text-white/60">
+        <div>
+          <p>الشاشة دي لصاحب المحل أو المدير.</p>
+          <a href={`/s/${shop.id}/barista`} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-[#07170f]">العودة للطلبات</a>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
