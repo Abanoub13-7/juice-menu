@@ -170,6 +170,11 @@ export async function getBaristaSession(): Promise<Session | null> {
     const stored = storedSession()
     if (stored) return keepStorage(stored)
   }
+  // A device that has never signed in has nothing to refresh. Asking anyway gets a
+  // refusal ("refresh token not found"), and a refusal is the sign-out path: it sends
+  // the person to the platform login and takes the shop's own sign-in form away with
+  // it. No stored session is a signed-out device, not a refused one.
+  if (!storedSession()) return null
   let lastError: unknown = null
   let refused = false
   for (let attempt = 0; attempt < 3; attempt += 1) {
