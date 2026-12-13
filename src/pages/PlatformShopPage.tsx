@@ -376,8 +376,14 @@ export default function PlatformShopPage() {
       setUserId(session.user?.id ?? null)
       const isAdmin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
-      setAllowed(isAdmin)
-      if (isAdmin) await load()
+      // The role check answers false when it cannot reach the database, so the network
+      // being down is the second signal. A login that has this shop's copy saved opens on
+      // it with the not-live line; a login with no copy still gets the refusal.
+      const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false
+      const held = session.user?.id ? loadAdminSnapshot('platform-shop', shopId, session.user.id) : null
+      const allowedNow = isAdmin || (offlineNow && Boolean(held))
+      setAllowed(allowedNow)
+      if (allowedNow) await load()
       if (!cancelled) setLoading(false)
     }
     void check()

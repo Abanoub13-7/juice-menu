@@ -316,8 +316,13 @@ export default function PlatformSubscriptionsPage() {
       }
       const admin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
-      setAllowed(admin)
-      if (admin) await load()
+      // Same rule as the platform board: with the network down, a login that has this
+      // screen's copy saved opens on it; a login with no copy is still refused.
+      const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false
+      const held = session?.user?.id ? loadAdminSnapshot('platform-subscriptions', 'platform', session.user.id) : null
+      const allowedNow = admin || (offlineNow && Boolean(held))
+      setAllowed(allowedNow)
+      if (allowedNow) await load()
       if (!cancelled) setLoading(false)
     }
     void check()
