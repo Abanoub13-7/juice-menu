@@ -19,6 +19,7 @@ import { useOnline } from '../hooks/useOnline'
 // reaches for the pin, so the menu's first open does not pay for it.
 const DeliveryMapPicker = lazy(() => import('./DeliveryMapPicker'))
 import type { TableSession } from '../lib/tables'
+import { useOverlayLock } from '../lib/overlayLock'
 
 interface CartDrawerProps {
   onClose: () => void
@@ -45,6 +46,8 @@ function summaryOf(order: { display_code: string; total_amount: number; created_
 }
 
 export default function CartDrawer({ onClose, tableSession, delivery, tableMenu }: CartDrawerProps) {
+  // The page behind does not scroll or take a drag while this is open.
+  useOverlayLock()
   const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames, sizeLabelsEn } = useCart()
   const [submitting, setSubmitting] = useState(false)
   // The quick check the platform can switch on for delivery orders. Empty site key
@@ -330,7 +333,7 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
         {lines.length === 0 ? (
           <div className="mx-auto mt-16 max-w-xs text-center"><p className="text-sm text-muted-50">{t('cartEmpty')}</p></div>
         ) : (

@@ -5,6 +5,7 @@ import { useLanguage } from '../lib/language'
 import type { Category } from '../types/menu'
 import { textMatches } from '../utils/search'
 import ProductCard from './ProductCard'
+import { useOverlayLock } from '../lib/overlayLock'
 
 interface SearchOverlayProps {
   categories: Category[]
@@ -35,6 +36,8 @@ function flattenCategories(categories: Category[]): SearchableProduct[] {
 }
 
 export default function SearchOverlay({ categories, onClose }: SearchOverlayProps) {
+  // The page behind does not scroll or take a drag while this is open.
+  useOverlayLock()
   const { t, pick } = useLanguage()
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -107,7 +110,7 @@ export default function SearchOverlay({ categories, onClose }: SearchOverlayProp
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3">
         {!query.trim() && (
           <p className="text-center text-sm text-muted-55 mt-10">{t('searchHint')}</p>
         )}

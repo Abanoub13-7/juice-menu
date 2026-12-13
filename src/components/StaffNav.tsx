@@ -10,6 +10,7 @@ import { useShopLogo, useShopPath, useShopIfReady, useShopSubscription, useStore
 import { addDays, cairoToday, dayMonth, duePhase, shopBilling, type ShopBilling } from '../lib/platform'
 import { daysInArabic, useRenewal } from '../lib/renewal'
 import type { ShopRole } from '../lib/staff'
+import { useOverlayLock } from '../lib/overlayLock'
 
 type Props = {
   admin?: boolean
@@ -147,6 +148,10 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   // The console shell: a drawer on a phone, a rail from sm up, and one list of sections
   // shared by both. The four controls that used to sit in the header live at its bottom.
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // While the drawer is open the page behind it is held still: it does not scroll, it
+  // does not take a drag, and the drawer's own list is the only thing that moves. The
+  // lock is counted and released on close, whichever way it was closed.
+  useOverlayLock(drawerOpen)
   // A folded rail keeps its names: the label floats beside the icon it belongs to. It is
   // fixed, not absolute, because the rail's own list scrolls and would clip it.
   const [railTip, setRailTip] = useState<{ label: string; top: number } | null>(null)
@@ -195,7 +200,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
       location.pathname === item.to || location.pathname.startsWith(`${item.to}/`) || (item.also ?? []).some((x) => location.pathname === x || location.pathname.startsWith(`${x}/`))
 
     const list = (rail: boolean) => (
-      <nav aria-label="أقسام لوحة التحكم" className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+      <nav aria-label="أقسام لوحة التحكم" className="flex flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2">
         {/* The way back out of a shop, for the platform owner only. It is not a section of
             this shop, so it sits above a divider and reads as leaving rather than as one
             more page. */}
@@ -351,8 +356,8 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
         {/* On a phone: the same list in a drawer, opened from the start of the header. */}
         {drawerOpen && (
           <div className="fixed inset-0 z-[60] sm:hidden" role="dialog" aria-modal="true" aria-label="قائمة أقسام المحل">
-            <button type="button" aria-label="اقفل القائمة" onClick={() => setDrawerOpen(false)} className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" />
-            <div className="absolute inset-y-0 start-0 flex w-[84%] max-w-xs flex-col border-e border-white/10 bg-[#07170f] shadow-2xl">
+            <button type="button" aria-label="اقفل القائمة" onClick={() => setDrawerOpen(false)} className="absolute inset-0 touch-none bg-black/55 backdrop-blur-[2px]" />
+            <div className="absolute inset-y-0 start-0 flex w-[84%] max-w-xs flex-col overflow-y-auto overscroll-contain border-e border-white/10 bg-[#07170f] shadow-2xl">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
                 <span className="truncate ps-1 text-[13px] font-bold text-[#eef6ea]">{storeConfig.nameAr}</span>
                 <button type="button" onClick={() => setDrawerOpen(false)} aria-label="اقفل القائمة" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3]">

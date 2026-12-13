@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, Check, Copy, Trash2, X } from 'lucide-react'
 import { copyText } from '../lib/clipboard'
 import { deleteShop, shopImpact, type PlatformShopRow, type ShopDeleteResult, type ShopImpact } from '../lib/platform'
+import { useOverlayLock } from '../lib/overlayLock'
 
 type Props = {
   shop: PlatformShopRow
@@ -18,6 +19,8 @@ function num(value: number) {
  * with it, and it does not delete anything until the name or slug is typed back.
  */
 export default function DeleteShopDialog({ shop, onClose, onDeleted }: Props) {
+  // The page behind does not scroll or take a drag while this is open.
+  useOverlayLock()
   const [impact, setImpact] = useState<ShopImpact | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [typed, setTyped] = useState('')
@@ -79,7 +82,7 @@ export default function DeleteShopDialog({ shop, onClose, onDeleted }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="delete-shop-title">
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[24px] bg-white p-5 text-[#20352a] shadow-xl sm:rounded-[24px]">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[24px] bg-white p-5 text-[#20352a] shadow-xl sm:rounded-[24px]">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#9b2c2c]" aria-hidden="true" />

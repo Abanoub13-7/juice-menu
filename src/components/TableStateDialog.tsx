@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { useOverlayLock } from '../lib/overlayLock'
 
 /**
  * The last step before a table is opened or closed.
@@ -20,6 +21,8 @@ export default function TableStateDialog({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  // The page behind does not scroll or take a drag while this is open.
+  useOverlayLock()
   const closing = mode === 'close'
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-3 pb-3 sm:items-center sm:pb-0">

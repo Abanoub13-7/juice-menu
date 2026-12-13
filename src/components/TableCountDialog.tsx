@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { tablePhrase } from './console'
+import { useOverlayLock } from '../lib/overlayLock'
 
 /**
  * The last step before a lower table count removes tables.
@@ -24,6 +25,8 @@ export default function TableCountDialog({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  // The page behind does not scroll or take a drag while this is open.
+  useOverlayLock()
   const list = (numbers: number[]) => numbers.map((n) => `طاولة ${n}`).join('، ')
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-3 pb-3 sm:items-center sm:pb-0">

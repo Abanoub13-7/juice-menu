@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, Copy, Trash2, X } from 'lucide-react'
 import { copyText } from '../lib/clipboard'
+import { useOverlayLock } from '../lib/overlayLock'
 
 type Props = {
   displayCode: string
@@ -21,6 +22,8 @@ type Props = {
  * board's light and dark themes instead of being a dark card on a light board.
  */
 export default function ConfirmOrderDeleteDialog({ displayCode, busy, error, onClose, onConfirm }: Props) {
+  // The page behind does not scroll or take a drag while this is open.
+  useOverlayLock()
   const [typed, setTyped] = useState('')
   const [copyState, setCopyState] = useState<'idle' | 'done' | 'failed'>('idle')
   const inputRef = useRef<HTMLInputElement>(null)
