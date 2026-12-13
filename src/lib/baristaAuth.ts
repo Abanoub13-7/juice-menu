@@ -163,6 +163,13 @@ function refusedRefresh(error: unknown): boolean {
  */
 export async function getBaristaSession(): Promise<Session | null> {
   if (!supabase) return null
+  // With no connection there is nothing to refresh against, and asking anyway holds the
+  // console on «جارِ التحقق من الدخول...» while the request times out: the session this
+  // phone already stored is the answer.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const stored = storedSession()
+    if (stored) return keepStorage(stored)
+  }
   let lastError: unknown = null
   let refused = false
   for (let attempt = 0; attempt < 3; attempt += 1) {
