@@ -189,13 +189,21 @@ export async function getBaristaSession(): Promise<Session | null> {
   if (refused) {
     await wait(250)
     const again = await supabase.auth.getSession().catch(() => null)
-    if (again?.data.session) return keepStorage(again.data.session)
+    // Another tab may have refreshed this session a moment ago. Its token has to be one
+    // that is still good: the refused token is sitting in memory, and handing that back
+    // is the whole failure this branch exists to end.
+    const fresh = again?.data.session
+    const stillGood = Boolean(fresh?.expires_at && fresh.expires_at * 1000 > Date.now() + 5000)
+    if (fresh && stillGood) return keepStorage(fresh)
     console.warn('session refused by the server: signing this device out')
     try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* already gone */ }
     try {
       const raw = import.meta.env.VITE_SUPABASE_URL as string | undefined
       if (raw) window.localStorage.removeItem(`sb-${new URL(raw).hostname.split('.')[0]}-auth-token`)
     } catch { /* storage refused */ }
+    // The screens send a null session to the sign-in; this is the same answer for a
+    // screen that is already open, so the person lands on the form instead of a spinner.
+    try { window.dispatchEvent(new Event('jm-session-expired')) } catch { /* no window */ }
     return null
   }
   if (lastError) console.warn('session refresh failed', lastError)
