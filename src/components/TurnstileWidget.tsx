@@ -141,7 +141,17 @@ export default function TurnstileWidget({
     <div className="mt-2">
       {/* Centred and no wider than the sheet: the bar sits in the flow of the footer,
           above the total and the button, and never over them. */}
-      <div ref={box} className="mx-auto flex min-h-[65px] w-full max-w-[300px] items-center justify-center" />
+      {/* Cloudflare's flexible frame fills the width it is given and wraps its own label
+          into a taller card. Pinned to the thin bar's 300px, the label was cropped at the
+          bottom edge of the frame; it gets the sheet's width and the card's height. */}
+      <div
+        ref={box}
+        className={
+          size === 'flexible'
+            ? 'mx-auto flex min-h-[78px] w-full items-center justify-center'
+            : 'mx-auto flex min-h-[65px] w-full max-w-[300px] items-center justify-center'
+        }
+      />
       {!ready && !failed && !stuck && (
         <p className="mt-1 text-[11px] leading-5 text-muted-50">
           مستنيين التحقق الأمني يخلص، وبعدها زرار الإرسال يفتح.

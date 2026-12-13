@@ -375,7 +375,14 @@ export default function MenuPage() {
         </div>
       )}
 
-      {categories.length > 0 && <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />}
+      {/* The bar arrives with the menu. Held to the height it takes at each width while
+          the menu is still loading, so the card under it is not shoved down the page a
+          moment after the guest starts reading it. */}
+      {categories.length > 0 ? (
+        <CategoryNav categories={categories} activeId={activeId} onSelect={scrollToSection} />
+      ) : (
+        <div aria-hidden="true" className="sticky z-20 min-h-[59px] border-b border-line bg-paper/95 md:min-h-[101px]" />
+      )}
 
 
       {/* One composed block: the shop's own cover sits inside the palette instead of beside it,
