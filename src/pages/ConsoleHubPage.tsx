@@ -69,6 +69,9 @@ export default function ConsoleHubPage() {
   const [userId, setUserId] = useState<string | null>(null)
   // Who is signed in, so the settings door can name the account it opens on.
   const [me, setMe] = useState<string | null>(null)
+  // The shop's own account, which is not always the one looking at this screen: the
+  // platform owner can open any shop, and the door used to name him as the shop owner.
+  const [shopOwnerEmail, setShopOwnerEmail] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   // The days left on the plan, on the settings door: moving the subscription off this list
   // must not put the countdown out of sight.
@@ -147,7 +150,11 @@ export default function ConsoleHubPage() {
         }),
         listOrderArchive({}, 0, 1).then((result) => result.total),
         listOpenTables().then((rows) => rows.length),
-        staffList(shop.id).then((rows) => rows.length),
+        staffList(shop.id).then((rows) => {
+          const owner = rows.find((member) => member.role === 'owner')
+          if (owner?.email) setShopOwnerEmail(owner.email)
+          return rows.length
+        }),
       ])
       window.clearTimeout(deadline)
       if (cancelled) return
@@ -308,7 +315,11 @@ export default function ConsoleHubPage() {
               )}
             </span>
             <span className="mt-0.5 block text-[12px] leading-5 text-[#9fb8a8]">
-              الموظفين والاشتراك والإشعارات وحساب صاحب المحل{me ? ` · ${me}` : ''}
+              {admin && role !== 'owner'
+                // The platform owner is a guest inside someone else's shop: the door says
+                // so, and names the account the shop actually belongs to.
+                ? `داخل كمدير المنصة${me ? ` · ${me}` : ''}${shopOwnerEmail ? ` · صاحب المحل ${shopOwnerEmail}` : ''}`
+                : `الموظفين والاشتراك والإشعارات وحساب صاحب المحل${shopOwnerEmail || me ? ` · ${shopOwnerEmail || me}` : ''}`}
             </span>
           </span>
           <ChevronLeft className="h-4 w-4 shrink-0 text-[#9fb8a8]" aria-hidden="true" />
