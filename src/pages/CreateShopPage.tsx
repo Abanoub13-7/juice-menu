@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Check, Copy, KeyRound } from 'lucide-react'
+import { Check, Copy, KeyRound } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin, createShop, friendlyStaffError, myShops, type CreateShopResult, type MyShop } from '../lib/staff'
 import { isSupabaseConfigured } from '../lib/supabase'
+import PlatformNav from '../components/PlatformNav'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle } from '../components/console'
 
 const empty = { shop_id: '', name_ar: '', name_en: '', phone: '', address: '', copy_from: 'alharam', owner_email: '' }
 
@@ -134,10 +136,13 @@ export default function CreateShopPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fbfaf6] px-4 py-8 text-[#20352a]">
-      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-md">
-        <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-bold text-[#667367]"><ArrowRight className="h-4 w-4" aria-hidden="true" /> رجوع</Link>
-        <h1 className="mt-3 font-display text-2xl font-bold">محل جديد</h1>
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
+      <ConsoleStyle />
+      <ConsoleGlow />
+      <PlatformNav />
+      <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-md rounded-2xl bg-[#fbfaf6] px-4 py-5 text-[#20352a]">
+        <h1 className="font-display text-2xl font-bold">محل جديد</h1>
         <p className="mt-1 text-sm text-[#687268]">المحل + حساب صاحب المحل + نسخة من المنيو، كله مرة واحدة.</p>
 
         <div className="mt-5 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white p-4">
@@ -184,6 +189,7 @@ export default function CreateShopPage() {
           لو الإيميل ده ليه حساب بالفعل، العملية بتقف ومابتغيّرش حاجة. في الحالة دي ضيف الإيميل من صفحة الموظفين جوه المحل.
         </p>
       </form>
+      </div>
     </div>
   )
 }
