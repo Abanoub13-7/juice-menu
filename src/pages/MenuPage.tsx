@@ -27,6 +27,7 @@ import { nextDeliveryOpening } from '../lib/deliveryHours'
 import { useLocation } from 'react-router-dom'
 import {
   forgetTableSession,
+  currentPosition,
   openTableSessionByToken,
   tableTokenFromSearch,
   rememberTableSession,
@@ -82,6 +83,9 @@ export default function MenuPage() {
   /** The number of the table a scan found closed, when the server told us which one. */
   const [closedTableNumber, setClosedTableNumber] = useState<number | null>(null)
   const [tableRefused, setTableRefused] = useState(false)
+  // The visit ran out of its hour and the phone is not at the shop: the card alone cannot
+  // open a new one, so the guest is told why and sent to the cashier.
+  const [tableExpired, setTableExpired] = useState<string | null>(null)
   /** An old card carried the table number. The number stopped being a key. */
   const [legacyCode, setLegacyCode] = useState(false)
   // The shop's delivery settings, read once per shop. A shop that does not deliver,
@@ -158,12 +162,25 @@ export default function MenuPage() {
         // same card is back on his own picks, and another table's card never shows them.
         setStorageTableScope(token)
         try {
-          const session = await openTableSessionByToken(token)
+          let session: TableSession
+          try {
+            session = await openTableSessionByToken(token)
+          } catch (err) {
+            // Only a renewal needs the position, and only after the hour: a first scan is
+            // never asked for it. One retry with the phone's own fix, then the refusal
+            // stands and the guest is sent to the cashier.
+            if (!(err instanceof TableError && err.code === 'table-expired') || typeof navigator === 'undefined' || !navigator.geolocation) {
+              throw err
+            }
+            const position = await currentPosition()
+            session = await openTableSessionByToken(token, position)
+          }
           if (cancelled) return
           rememberTableSession({ ...session, token })
           setTableSession(session)
           setTableClosed(false)
           setTableRefused(false)
+          setTableExpired(null)
         } catch (err) {
           if (cancelled) return
           // A phone with no connection cannot ask whether the table is open. That is not
@@ -184,6 +201,7 @@ export default function MenuPage() {
             : null
           setClosedTableNumber(named ? Number(named[1]) : null)
           setTableRefused(err instanceof TableError && err.code === 'table-closed')
+          setTableExpired(err instanceof TableError && err.code === 'table-expired' ? err.userMessage : null)
         }
         return
       }
@@ -235,13 +253,14 @@ export default function MenuPage() {
   // A table staff closed is not a menu with a note on it: it is a closed table. The guest
   // gets one clear screen with the number in front of him and nothing to order, because a
   // scan cannot open a table by itself. The row, the code and the history all stay.
-  if (tableMenu && !tableSession && (tableRefused || tableClosed)) {
+  if (tableMenu && !tableSession && (tableRefused || tableClosed || tableExpired)) {
     return (
       <TableClosed
         nameAr={shop?.name_ar ?? ''}
         nameEn={shop?.name_en ?? null}
         phone={shop?.phone ?? null}
         tableNumber={closedTableNumber ?? tableFromSearch(location.search)}
+        expired={tableExpired}
       />
     )
   }

@@ -148,18 +148,63 @@ export async function closeTable(tableNumber: number, shopId = getActiveShopId()
  * and it can only join: a table nobody opened refuses here, which is what makes
  * closing a table actually stop the code from taking orders.
  */
-export async function openTableSessionByToken(token: string): Promise<TableSession> {
-  const { data, error } = await requireClient().rpc('open_table_session_by_token', { p_token: token })
+export async function openTableSessionByToken(
+  token: string,
+  position?: { lat: number; lng: number } | null,
+): Promise<TableSession> {
+  const { data, error } = await requireClient().rpc('open_table_session_by_token', {
+    p_token: token,
+    p_lat: position?.lat ?? null,
+    p_lng: position?.lng ?? null,
+  })
   if (error || !data) {
     if (error?.message?.includes('Table is closed')) {
       throw new TableError('الطاولة مقفولة، كلّم الكاشير من فضلك', error.message, 'table-closed')
     }
     if (error?.message?.includes('Table session expired')) {
-      throw new TableError('جلسة الطاولة خلصت، امسح كود الطاولة تاني', error.message, 'table-expired')
+      // The hour is over and the phone is not at the shop: the card alone cannot start a
+      // new visit, and the cashier is the way back in.
+      const why = error.message.includes('outside the shop')
+        ? 'انت بعيد عن المحل دلوقتي.'
+        : error.message.includes('no position')
+          ? 'مش قادرين نتأكد إنك في المحل.'
+          : 'المحل مش متسجل عليه مكان، فمش قادرين نتأكد.'
+      throw new TableError(
+        `جلسة الطاولة خلصت بعد ساعة. ${why} كلّم الكاشير يفتحلك الطاولة، وبعدها امسح الكود تاني.`,
+        error.message,
+        'table-expired',
+      )
     }
     throw new TableError('الكود مش مقروء، كلّم الكاشير من فضلك', error?.message)
   }
   return data as TableSession
+}
+
+/**
+ * The phone's own position, for the one case that needs it: renewing a visit that ran out
+ * of its hour. It is never asked for on a first scan, and a guest who refuses simply gets
+ * the refusal - the card alone cannot open a new visit.
+ */
+export function currentPosition(timeoutMs = 8000): Promise<{ lat: number; lng: number } | null> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null)
+      let done = false
+      const finish = (value: { lat: number; lng: number } | null) => {
+        if (done) return
+        done = true
+        resolve(value)
+      }
+      window.setTimeout(() => finish(null), timeoutMs)
+      navigator.geolocation.getCurrentPosition(
+        (pos) => finish({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => finish(null),
+        { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30000 },
+      )
+    } catch {
+      resolve(null)
+    }
+  })
 }
 
 /** Each table's own code token, for printing the cards. Staff only. */

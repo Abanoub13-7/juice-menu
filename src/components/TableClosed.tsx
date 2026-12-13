@@ -14,11 +14,14 @@ export default function TableClosed({
   nameEn,
   phone,
   tableNumber,
+  expired,
 }: {
   nameAr: string
   nameEn?: string | null
   phone?: string | null
   tableNumber?: number | null
+  /** Set when the visit ran out of its hour instead of being closed by staff. */
+  expired?: string | null
 }) {
   const { lang, pick } = useLanguage()
   return (
@@ -28,14 +31,16 @@ export default function TableClosed({
           <Lock className="h-7 w-7" aria-hidden="true" />
         </span>
         <h1 className="font-display text-xl font-bold">
-          {pick('Table closed', 'الطاولة مقفولة')}
+          {expired ? pick('Table session ended', 'جلسة الطاولة خلصت') : pick('Table closed', 'الطاولة مقفولة')}
           {tableNumber ? ` · ${pick(`Table ${tableNumber}`, `طاولة ${tableNumber}`)}` : ''}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          {pick(
-            `This table is closed right now at ${pick(nameEn, nameAr)}. Ask the cashier to open it, then scan the code again.`,
-            `${tableNumber ? `الطاولة رقم ${tableNumber}` : 'الطاولة دي'} مقفولة دلوقتي في ${pick(nameEn, nameAr)}. كلّم الكاشير يفتحهالك، وبعدها امسح الكود تاني.`,
-          )}
+          {expired
+            ? expired
+            : pick(
+                `This table is closed right now at ${pick(nameEn, nameAr)}. Ask the cashier to open it, then scan the code again.`,
+                `${tableNumber ? `الطاولة رقم ${tableNumber}` : 'الطاولة دي'} مقفولة دلوقتي في ${pick(nameEn, nameAr)}. كلّم الكاشير يفتحهالك، وبعدها امسح الكود تاني.`,
+              )}
         </p>
         {phone && (
           <a
