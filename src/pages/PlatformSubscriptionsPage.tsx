@@ -499,7 +499,7 @@ export default function PlatformSubscriptionsPage() {
         <ConsoleSection
           icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
           title="مدة التجربة"
-          meta={trialDays ? `${count(Number(trialDays))} يوم` : '—'}
+          meta={trialDays ? `${count(Number(trialDays))} يوم` : 'مش متحددة'}
         >
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[150px] flex-1 flex-col gap-1">
@@ -516,7 +516,11 @@ export default function PlatformSubscriptionsPage() {
               type="button"
               onClick={() => void saveTrial()}
               disabled={trialSaving}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-[13px] font-extrabold text-on-brand disabled:opacity-50"
+              className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-[13px] font-extrabold disabled:opacity-50 ${
+                requests.length > 0
+                  ? 'border border-white/20 text-white/80'
+                  : 'bg-[#8ee035] text-[#07170f]'
+              }`}
             >
               {trialSaving ? 'بيحفظ...' : 'احفظ'}
             </button>
@@ -630,13 +634,16 @@ export default function PlatformSubscriptionsPage() {
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       تأكيد الدفعة
                     </button>
+                    {/* One primary on the row; refusing is real but quiet, and it asks first. */}
                     <button
                       type="button"
                       disabled={busy === `pay-${request.payment_id}`}
-                      onClick={() => void reject(request)}
-                      className="rounded-full border border-[#ff6b6b]/40 px-3 py-1.5 text-[11px] font-bold text-[#ffb4b4] disabled:opacity-40"
+                      onClick={() => {
+                        if (window.confirm(`ترفض طلب ${request.shop_name}؟ المحل هيفضل على حالته الحالية.`)) void reject(request)
+                      }}
+                      className="ms-auto text-[11px] font-bold text-[#ffb4b4]/80 underline disabled:opacity-40"
                     >
-                      رفض
+                      ارفض الطلب
                     </button>
                   </div>
                 </div>
