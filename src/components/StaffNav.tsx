@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Bell, Bike, CreditCard, LayoutDashboard, LayoutGrid, LogOut, Menu, ReceiptText, Settings2, Store, Users, X } from 'lucide-react'
+import { AlertTriangle, Bell, Bike, CreditCard, LayoutDashboard, LayoutGrid, LogOut, Menu, Monitor, ReceiptText, Settings2, Store, Users, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import ConsoleBell from './ConsoleBell'
 import DeviceAlertsButton from './DeviceAlertsButton'
@@ -174,6 +174,9 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
     const items: { to: string; label: string; icon: typeof ReceiptText; also?: string[]; show?: boolean; badge?: string | null }[] = [
       { to: p('admin/overview'), label: 'نظرة عامة', icon: LayoutDashboard },
       { to: p('admin/all-orders'), label: 'الطلبات', icon: ReceiptText, also: ['admin/orders', 'admin/day', 'admin/all-orders'].map((x) => p(x)) },
+      // The live board the barista works from, right under the admin view of the same
+      // orders: one is the work, the other is the record.
+      { to: p('barista'), label: 'لوحة الباريستا', icon: Monitor },
       { to: p('admin/tables'), label: 'الطاولات', icon: LayoutGrid },
       { to: p('admin/delivery'), label: 'التوصيل', icon: Bike },
       { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager },
@@ -300,6 +303,14 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
               )}
               <Link to={p('')} aria-label="منيو المحل للزوار" title="منيو المحل للزوار" className="hidden h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[12px] font-bold text-[#cfe3d3] sm:flex">
                 <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" /> المنيو
+              </Link>
+              <Link
+                to={p('barista')}
+                aria-label="لوحة الباريستا"
+                title="لوحة الباريستا"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3] transition hover:bg-white/[0.06]"
+              >
+                <Monitor className="h-[18px] w-[18px]" aria-hidden="true" />
               </Link>
               <span className="[&>a]:h-11 [&>a]:w-11"><ConsoleBell /></span>
             </div>
