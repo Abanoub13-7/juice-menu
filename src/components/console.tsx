@@ -175,6 +175,40 @@ export function PageHeader({
   )
 }
 
+/**
+ * The head of one block of a console page. It used to be copied into each platform page,
+ * which is how three copies drifted apart; it lives here now so every block on every
+ * console page wears the same head.
+ */
+export function ConsoleSection({
+  icon,
+  title,
+  meta,
+  delay = 0,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  meta?: ReactNode
+  delay?: number
+  children: ReactNode
+}) {
+  return (
+    <section className="pf-rise mb-4" style={{ animationDelay: `${delay}ms` }}>
+      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+        <h2 className="flex min-w-0 items-center gap-2 font-display text-[15px] font-bold text-white">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[#8ee035]">
+            {icon}
+          </span>
+          <span className="truncate">{title}</span>
+        </h2>
+        {meta && <span className="shrink-0 text-[11px] text-white/45">{meta}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
 /** A small pill for a count or a state that belongs in a page header. */
 export function HeaderBadge({ children, tone = 'lime' }: { children: ReactNode; tone?: 'lime' | 'orange' | 'quiet' }) {
   const tones = {

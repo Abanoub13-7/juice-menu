@@ -39,7 +39,7 @@ import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { looksOffline } from '../lib/adminQueue'
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, Num, PANEL, count } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleSection, ConsoleStyle, Num, PANEL, count } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
 import { dayMonth, type Tone } from '../lib/platformBoard'
 
@@ -67,34 +67,6 @@ function Chip({ tone = 'quiet', children }: { tone?: Tone; children: ReactNode }
   )
 }
 
-function Section({
-  icon,
-  title,
-  meta,
-  delay = 0,
-  children,
-}: {
-  icon: ReactNode
-  title: string
-  meta?: ReactNode
-  delay?: number
-  children: ReactNode
-}) {
-  return (
-    <section className="pf-rise mb-4" style={{ animationDelay: `${delay}ms` }}>
-      <div className="mb-2 flex items-center justify-between gap-3 px-1">
-        <h2 className="flex min-w-0 items-center gap-2 font-display text-[15px] font-bold text-white">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[#8ee035]">
-            {icon}
-          </span>
-          <span className="truncate">{title}</span>
-        </h2>
-        {meta && <span className="shrink-0 text-[11px] text-white/45">{meta}</span>}
-      </div>
-      {children}
-    </section>
-  )
-}
 
 function Tile({ label, value, hint, tone = 'quiet' }: { label: string; value: number; hint: string; tone?: Tone }) {
   const accent =
@@ -513,7 +485,7 @@ export default function PlatformSubscriptionsPage() {
         </div>
 
         {/* The trial length: one number he owns, saved on the server. */}
-        <Section
+        <ConsoleSection
           icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
           title="مدة التجربة"
           meta={trialDays ? `${count(Number(trialDays))} يوم` : '—'}
@@ -543,10 +515,10 @@ export default function PlatformSubscriptionsPage() {
             المحل اللي دفع مش بيتغير، والتجربة اللي خلصت مش بترجع.
           </p>
           {trialError && <p className="mt-2 text-[12px] font-bold text-clay-500">{trialError}</p>}
-        </Section>
+        </ConsoleSection>
 
         {/* The shops, filtered by where they stand. */}
-        <Section
+        <ConsoleSection
           icon={<Store className="h-4 w-4" aria-hidden="true" />}
           title="حالة كل محل"
           meta={`${count(shown.length)} من ${count(shops.length)}`}
@@ -581,10 +553,10 @@ export default function PlatformSubscriptionsPage() {
               </p>
             )}
           </div>
-        </Section>
+        </ConsoleSection>
 
         {/* What is waiting on him, with the transfer confirmation that came with it. */}
-        <Section
+        <ConsoleSection
           icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
           title="طلبات مستنية قرارك"
           meta={requests.length > 0 ? `${count(requests.length)} طلب` : undefined}
@@ -660,10 +632,10 @@ export default function PlatformSubscriptionsPage() {
               ))}
             </div>
           )}
-        </Section>
+        </ConsoleSection>
 
         {/* What was decided, so the list does not disappear without a trace. */}
-        <Section
+        <ConsoleSection
           icon={<ClipboardList className="h-4 w-4" aria-hidden="true" />}
           title="آخر الطلبات اللي اتحسمت"
           meta={decided.length > 0 ? `${count(decided.length)}` : undefined}
@@ -677,10 +649,10 @@ export default function PlatformSubscriptionsPage() {
               <DecidedRow key={request.payment_id} request={request} />
             ))}
           </div>
-        </Section>
+        </ConsoleSection>
 
         {/* The plans themselves. Editing them stays on the billing page. */}
-        <Section
+        <ConsoleSection
           icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
           title="الباقات وشروطها"
           meta={<Link to="/platform/billing" className="text-[#8ee035]">تعديل الباقات</Link>}
@@ -694,7 +666,7 @@ export default function PlatformSubscriptionsPage() {
               <PlanCard key={plan.code} plan={plan} />
             ))}
           </div>
-        </Section>
+        </ConsoleSection>
 
         <div className="mb-2 mt-5 flex flex-wrap gap-2">
           <Link

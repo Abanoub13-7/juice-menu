@@ -30,7 +30,7 @@ import {
   type Tone,
 } from '../lib/platformBoard'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, Num, PANEL, count } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleSection, ConsoleStyle, Num, PANEL, count } from '../components/console'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { looksOffline } from '../lib/adminQueue'
@@ -67,34 +67,6 @@ function Chip({ tone = 'quiet', children }: { tone?: Tone; children: ReactNode }
 }
 
 /** One titled block. Every section on the page wears the same head so the page reads as a list of jobs. */
-function Section({
-  icon,
-  title,
-  meta,
-  delay = 0,
-  children,
-}: {
-  icon: ReactNode
-  title: string
-  meta?: ReactNode
-  delay?: number
-  children: ReactNode
-}) {
-  return (
-    <section className="pf-rise mb-4" style={{ animationDelay: `${delay}ms` }}>
-      <div className="mb-2 flex items-center justify-between gap-3 px-1">
-        <h2 className="flex min-w-0 items-center gap-2 font-display text-[15px] font-bold text-white">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[#8ee035]">
-            {icon}
-          </span>
-          <span className="truncate">{title}</span>
-        </h2>
-        {meta && <span className="shrink-0 text-[11px] text-white/45">{meta}</span>}
-      </div>
-      {children}
-    </section>
-  )
-}
 
 function Tile({
   label,
@@ -431,7 +403,7 @@ export default function PlatformPage() {
         </div>
 
         {/* 3. Each shop and how much it uses the platform. */}
-        <Section
+        <ConsoleSection
           icon={<Activity className="h-4 w-4" aria-hidden="true" />}
           title="نشاط المحلات"
           meta={shops.length > 0 ? `${count(shops.length)} محل` : undefined}
@@ -445,10 +417,10 @@ export default function PlatformPage() {
               <p className={`${PANEL} text-center text-[13px] text-white/50`}>لسه مفيش محلات على المنصة</p>
             )}
           </div>
-        </Section>
+        </ConsoleSection>
 
         {/* 4. Subscriptions, one line per shop. The block opens the subscriptions page. */}
-        <Section
+        <ConsoleSection
           icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
           title="الاشتراكات"
           meta={<span className="font-bold text-[#8ee035]">كل الاشتراكات</span>}
@@ -476,10 +448,10 @@ export default function PlatformPage() {
               <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </div>
           </Link>
-        </Section>
+        </ConsoleSection>
 
         {/* 5. What needs fixing on each shop, and the security scan. */}
-        <Section
+        <ConsoleSection
           icon={<BadgeCheck className="h-4 w-4" aria-hidden="true" />}
           title="صحة المحلات"
           meta={lowIssues.length > 0 ? `${count(lowIssues.length)} ملاحظة` : 'كلها مظبوطة'}
@@ -518,10 +490,10 @@ export default function PlatformPage() {
               </p>
             )}
           </div>
-        </Section>
+        </ConsoleSection>
 
         {/* 6. Tables. */}
-        <Section
+        <ConsoleSection
           icon={<Table2 className="h-4 w-4" aria-hidden="true" />}
           title="الطاولات"
           meta={`${count(totals?.open_tables ?? 0)} مفتوحة الآن`}
@@ -545,17 +517,17 @@ export default function PlatformPage() {
             })}
             {shops.length === 0 && <p className="px-3.5 py-4 text-center text-[12.5px] text-white/45">مفيش محلات</p>}
           </div>
-        </Section>
+        </ConsoleSection>
 
         {/* 7. Security: what the scan found, then the switches. */}
-        <Section
+        <ConsoleSection
           icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
           title="الأمان"
           meta={undefined}
           delay={380}
         >
           <SecurityPanel />
-        </Section>
+        </ConsoleSection>
 
         {/* 8. His own account. */}
         {me && (
