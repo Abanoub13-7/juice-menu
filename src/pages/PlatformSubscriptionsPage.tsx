@@ -9,12 +9,10 @@ import {
   CreditCard,
   History,
   Receipt,
-  RefreshCw,
   Sparkles,
   Store,
   Wallet,
 } from 'lucide-react'
-import ThemeToggle from '../components/ThemeToggle'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { saveTrialDays, trialSettings } from '../lib/platformSubscriptions'
@@ -405,6 +403,9 @@ export default function PlatformSubscriptionsPage() {
   const requests = board?.requests ?? []
   const decided = board?.decided ?? []
   const plans = board?.plans ?? []
+  // A failed read paints no numbers at all: a card reading 0 is a claim, and this page
+  // never made the read that would support it.
+  const loaded = Boolean(board)
 
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console${offline ? ' pf-not-live' : ''}`}>
@@ -426,24 +427,6 @@ export default function PlatformSubscriptionsPage() {
             onDropFailed={() => undefined}
           />
         )}
-        <div className="pf-rise mb-3 flex items-center justify-between gap-3">
-          <Link to="/platform" className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#8ee035]">
-            <ArrowLeft className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
-            لوحة المنصة
-          </Link>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ThemeToggle className="h-9 w-9" />
-            <button
-              type="button"
-              onClick={() => void load()}
-              aria-label="تحديث"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#cfe3d3] active:scale-95"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
         <header className="pf-rise mb-4">
           <h1 className="font-display text-[23px] font-extrabold leading-tight text-white">الاشتراكات</h1>
           <p className="mt-1 max-w-[46ch] text-[12.5px] leading-6 text-white/50">
@@ -451,14 +434,19 @@ export default function PlatformSubscriptionsPage() {
           </p>
         </header>
 
+        {/* Never the raw failure: a person reads one sentence, not a code. */}
         {error && (
-          <p className="mb-3 rounded-2xl border border-[#ff6b6b]/35 bg-[#ff6b6b]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#ffb4b4]">{error}</p>
+          <p className="mb-3 rounded-2xl border border-[#ff6b6b]/35 bg-[#ff6b6b]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#ffb4b4]">
+            {error.includes('two_step') ? 'لوحة المنصة محتاجة التحقق بخطوتين. فعّلها من حسابي وبعدها ارجع هنا.' : 'تعذر تحميل بيانات الاشتراكات دلوقتي. جرّب تحديث الصفحة.'}
+          </p>
         )}
         {notice && (
           <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f08a]">{notice}</p>
         )}
 
-        {/* The four numbers he opens the page for. */}
+        {/* The four numbers he opens the page for - and none of them when the read failed,
+            because a card reading 0 is a claim this page never checked. */}
+        {loaded && (
         <div className="pf-rise mb-4 grid grid-cols-2 gap-2.5" style={{ animationDelay: '40ms' }}>
           <Tile
             label="محلات نشطة"
@@ -485,6 +473,7 @@ export default function PlatformSubscriptionsPage() {
             tone={(totals?.requests_pending ?? 0) > 0 ? 'orange' : 'quiet'}
           />
         </div>
+        )}
 
         {/* The trial length: one number he owns, saved on the server. */}
         <ConsoleSection

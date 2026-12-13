@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, RefreshCw, Wallet, X } from 'lucide-react'
-import ThemeToggle from '../components/ThemeToggle'
+import { Check, Wallet, X } from 'lucide-react'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
@@ -309,31 +308,17 @@ export default function PlatformBillingPage() {
             onDropFailed={() => undefined}
           />
         )}
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#8ee035]">
-            ← لوحة المنصة
-          </Link>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-2.5 text-[11.5px] font-bold text-[#cfe3d3]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              تحديث
-            </button>
-            <ThemeToggle className="h-9 w-9" />
-          </div>
-        </div>
-
         <PageHeader
           bell={false}
           title="الاشتراكات والدفع"
           subtitle="الباقات وأسعارها، والرقم اللي المحلات بتحوّل عليه، والدفعات المستنية منك."
         />
 
+        {/* Never the raw failure: a person reads one sentence, not a code. */}
         {error && (
-          <p className="mb-3 rounded-2xl border border-[#ff6b6b]/35 bg-[#ff6b6b]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#ffb4b4]">{error}</p>
+          <p className="mb-3 rounded-2xl border border-[#ff6b6b]/35 bg-[#ff6b6b]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#ffb4b4]">
+            {error.includes('two_step') ? 'لوحة المنصة محتاجة التحقق بخطوتين. فعّلها من حسابي وبعدها ارجع هنا.' : 'تعذر تحميل بيانات الاشتراكات والدفع دلوقتي. جرّب تحديث الصفحة.'}
+          </p>
         )}
         {notice && (
           <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f08a]">{notice}</p>
