@@ -141,7 +141,7 @@ export default function CreateShopPage() {
       <ConsoleGlow />
       <PlatformNav />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
-      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-md rounded-2xl bg-[#fbfaf6] px-4 py-5 text-[#20352a]">
+      <form onSubmit={handleSubmit} className="paper-card mx-auto w-full max-w-md rounded-2xl bg-[#fbfaf6] px-4 py-5 text-[#20352a]">
         <h1 className="font-display text-2xl font-bold">محل جديد</h1>
         <p className="mt-1 text-sm text-[#687268]">المحل + حساب صاحب المحل + نسخة من المنيو، كله مرة واحدة.</p>
 

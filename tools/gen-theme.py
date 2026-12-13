@@ -68,5 +68,21 @@ html[data-console-theme="light"] .pf-console select,
 html[data-console-theme="light"] .pf-console textarea{background-color:#fff;color:#10281a;border-color:rgba(16,40,26,.28)}
 html[data-console-theme="light"] .pf-console input::placeholder,
 html[data-console-theme="light"] .pf-console textarea::placeholder{color:rgba(16,40,26,.5)}
+/* A light card that sits inside the console (the new-shop form) keeps its own ink in both
+   themes: the console's own text colour would paint near-white on paper. */
+html[data-console-theme] .pf-console .paper-card,
+html[data-console-theme] .pf-console .paper-card h1,
+html[data-console-theme] .pf-console .paper-card p,
+html[data-console-theme] .pf-console .paper-card span,
+html[data-console-theme] .pf-console .paper-card label{color:#20352a}
+/* ConsoleStyle's own field rule (.pf-console input:not(...) x3) outranks a plain
+   descendant selector, so this one carries the same :not() chain and wins. */
+html[data-console-theme] .pf-console .paper-card input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html[data-console-theme] .pf-console .paper-card select,
+html[data-console-theme] .pf-console .paper-card textarea{background-color:#fff;color:#20352a;border-color:rgba(32,53,42,.28)}
+html[data-console-theme] .pf-console .paper-card input::placeholder,
+html[data-console-theme] .pf-console .paper-card textarea::placeholder{color:rgba(32,53,42,.55)}
+html[data-console-theme] .pf-console .paper-card select option{background-color:#fff;color:#20352a}
+html[data-console-theme] .pf-console .paper-card .paper-muted{color:#687268}
 '''
 open('src/console-theme.css','w').write(head+'\n'.join(rules)+'\n'+'html[data-console-theme="light"] .pf-console select option{background-color:#fff;color:#10281a}\n')
