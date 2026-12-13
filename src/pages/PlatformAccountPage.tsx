@@ -6,6 +6,7 @@ import SecurityPanel from '../components/SecurityPanel'
 import TwoStepNotice from '../components/TwoStepNotice'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleSection, ConsoleStyle, PageHeader } from '../components/console'
 import { getBaristaSession } from '../lib/baristaAuth'
+import { amIPlatformAdmin } from '../lib/staff'
 import { resetAccountPassword, type ResetResult } from '../lib/platform'
 
 /**
@@ -17,6 +18,8 @@ import { resetAccountPassword, type ResetResult } from '../lib/platform'
 export default function PlatformAccountPage() {
   const navigate = useNavigate()
   const [me, setMe] = useState<string | null>(null)
+  // What this login is, said plainly: the page is the platform owner's own account.
+  const [platformAdmin, setPlatformAdmin] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [reset, setReset] = useState<ResetResult | null>(null)
   const [copied, setCopied] = useState(false)
@@ -27,6 +30,7 @@ export default function PlatformAccountPage() {
       const session = await getBaristaSession()
       if (!session) { navigate('/login', { replace: true }); return }
       setMe(session.user?.email ?? null)
+      setPlatformAdmin(await amIPlatformAdmin().catch(() => false))
     })()
   }, [navigate])
 
@@ -75,6 +79,7 @@ export default function PlatformAccountPage() {
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span dir="ltr" className="truncate rounded-lg border border-white/15 bg-black/25 px-2.5 py-1.5 text-[12px] text-white/80">{me ?? '...'}</span>
+              {platformAdmin && <span className="rounded-full border border-[#8ee035]/35 bg-[#8ee035]/10 px-2 py-0.5 text-[10.5px] font-bold text-[#c8f08a]">صاحب المنصة</span>}
               <button
                 type="button"
                 onClick={() => void newPassword()}
