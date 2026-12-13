@@ -755,9 +755,9 @@ function WaitingForApproval({ state, shopName, onRetry, onSignOut }: {
           <Clock className="h-5 w-5 shrink-0 text-[#8ee035]" aria-hidden="true" />
           <h1 className="text-[17px] font-bold leading-7">{said.title}</h1>
         </div>
-        <p className="text-[13px] leading-6 text-[#eef6ea]/75">{said.body}</p>
+        <p className="text-[13.5px] leading-6 text-[#cfe3d3]">{said.body}</p>
         {state.state === 'waiting' && (
-          <p className="mt-3 text-[12px] leading-5 text-[#eef6ea]/50">الصفحة بتتحقق لوحدها كل شوية — مش محتاج تعمل حاجة.</p>
+          <p className="mt-3 text-[12.5px] leading-5 text-[#9db3a4]">الصفحة بتتحقق لوحدها كل شوية — مش محتاج تعمل حاجة.</p>
         )}
         <div className="mt-5 flex items-center gap-3">
           <button
