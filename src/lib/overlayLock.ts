@@ -72,8 +72,14 @@ export function lockPageScroll(): () => void {
     body.style.overflow = s.overflow
     body.style.paddingRight = s.padding
     html.style.overscrollBehavior = s.htmlOverscroll
-    // Whatever happened while it was locked, the page is exactly where it was.
+    // Whatever happened while it was locked, the page is exactly where it was. The
+    // second pass is not belt-and-braces for its own sake: a tap on the scrim finishes
+    // after this runs, and the browser puts a body it has just unfixed back at the top
+    // when it does. One frame later nothing else is going to move it.
     window.scrollTo(0, s.y)
+    requestAnimationFrame(() => {
+      if (Math.abs(window.scrollY - s.y) > 1) window.scrollTo(0, s.y)
+    })
   }
 }
 
