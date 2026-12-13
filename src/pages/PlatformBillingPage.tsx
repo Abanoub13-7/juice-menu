@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, Wallet, X } from 'lucide-react'
+import { Check, CreditCard, RefreshCw, Wallet, X } from 'lucide-react'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
@@ -27,7 +27,7 @@ import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { looksOffline } from '../lib/adminQueue'
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { CONSOLE_PAGE, ConsoleFailedRead, ConsoleGlow, ConsoleStyle, PageHeader, PANEL } from '../components/console'
+import { CONSOLE_PAGE, ConsoleFailedRead, ConsoleGlow, ConsoleSection, ConsoleStyle, PageHeader } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
 import PlatformNav from '../components/PlatformNav'
 import { TwoStepError } from '../lib/security'
@@ -92,6 +92,10 @@ export default function PlatformBillingPage() {
   const [pending, setPending] = useState<PendingPayment[]>([])
   const [plans, setPlans] = useState<PlanDraft[]>([])
   const [channels, setChannels] = useState<ChannelDraft[]>([])
+  // The row as the server last returned it, keyed by code/method: a save button is only the
+  // page's primary action when there is actually something to save.
+  const [storedPlans, setStoredPlans] = useState<Record<string, string>>({})
+  const [storedChannels, setStoredChannels] = useState<Record<string, string>>({})
   const [windowDays, setWindowDays] = useState('14')
   const [savedWindowDays, setSavedWindowDays] = useState('14')
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -116,6 +120,8 @@ export default function PlatformBillingPage() {
       setPending(waiting)
       setPlans(storedPlans.map(toPlanDraft))
       setChannels(storedChannels.map(toChannelDraft))
+      setStoredPlans(Object.fromEntries(storedPlans.map((plan) => [plan.code, JSON.stringify(toPlanDraft(plan))])))
+      setStoredChannels(Object.fromEntries(storedChannels.map((channel) => [channel.method, JSON.stringify(toChannelDraft(channel))])))
       setWindowDays(String(settings.renewal_window_days))
       setSavedWindowDays(String(settings.renewal_window_days))
       setOffline(false)
@@ -281,6 +287,9 @@ export default function PlatformBillingPage() {
     }
   }
 
+  const planIsDirty = (draft: PlanDraft) => JSON.stringify(draft) !== (storedPlans[draft.code] ?? '')
+  const channelIsDirty = (draft: ChannelDraft) => JSON.stringify(draft) !== (storedChannels[draft.method] ?? '')
+
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-sm text-[#9fb8a8]">جارِ التحميل...</div>
   }
@@ -336,7 +345,7 @@ export default function PlatformBillingPage() {
         )}
         <PageHeader
           bell={false}
-          title="الاشتراكات والدفع"
+          title="الباقات والدفع"
           subtitle="الباقات وأسعارها، والرقم اللي المحلات بتحوّل عليه، والدفعات المستنية منك."
         />
 
@@ -350,10 +359,11 @@ export default function PlatformBillingPage() {
           <p className="mb-3 rounded-2xl border border-[#8ee035]/35 bg-[#8ee035]/10 px-3.5 py-2.5 text-[12.5px] font-bold text-[#c8f08a]">{notice}</p>
         )}
 
-        <section className={`${PANEL} mb-3`}>
-          <p className="mb-2 text-[13px] font-bold text-[#eef6ea]">
-            دفعات مستنية التأكيد {pending.length > 0 ? `· ${pending.length}` : ''}
-          </p>
+        <ConsoleSection
+          icon={<Check className="h-4 w-4" aria-hidden="true" />}
+          title="دفعات مستنية التأكيد"
+          meta={pending.length > 0 ? `${pending.length} مستنية` : 'مفيش حاجة مستنية'}
+        >
           {pending.length === 0 && (
             <p className="text-[11.5px] text-[#9fb8a8]">مفيش دفعات مستنية. أول ما محل يبعت طلب تجديد هيظهر هنا.</p>
           )}
@@ -417,10 +427,14 @@ export default function PlatformBillingPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </ConsoleSection>
 
-        <section className={`${PANEL} mb-3`}>
-          <p className="mb-1 text-[13px] font-bold text-[#eef6ea]">إعدادات التجديد</p>
+        <ConsoleSection
+          icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+          title="إعدادات التجديد"
+          meta={`${savedWindowDays} يوم`}
+          delay={40}
+        >
           <p className="mb-2 text-[11px] leading-relaxed text-[#9fb8a8]">
             المحل بيقدر يجدّد قبل ما باقته تخلص بالأيام دي. قبل كده بتظهرله الباقة الحالية من غير زرار تجديد.
           </p>
@@ -446,17 +460,26 @@ export default function PlatformBillingPage() {
             </button>
             <span className="text-[11px] text-[#7f9a88]">دلوقتي: {savedWindowDays} يوم</span>
           </div>
-        </section>
+        </ConsoleSection>
 
-        <section className={`${PANEL} mb-3`}>
-          <p className="mb-1 text-[13px] font-bold text-[#eef6ea]">الباقات</p>
+        <ConsoleSection
+          icon={<CreditCard className="h-4 w-4" aria-hidden="true" />}
+          title="الباقات"
+          meta={`${plans.filter((plan) => plan.is_active).length} من ${plans.length} متاحة`}
+          delay={80}
+        >
           <p className="mb-2 text-[11px] leading-relaxed text-[#9fb8a8]">
             السعر القديم بيظهر مشطوب جانب السعر الجديد. أي تعديل هنا بيظهر للمحلات على طول، من غير نشر جديد.
           </p>
           <div className="space-y-2">
             {plans.map((draft, index) => (
               <div key={draft.code} className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-                <div className="flex items-center justify-between gap-2">
+                {/* What the shop actually pays, before the fields that change it. */}
+                <p className="mb-1 flex flex-wrap items-baseline gap-x-2 text-[11.5px] text-[#9fb8a8]">
+                  <span className="font-display text-[17px] font-extrabold leading-none text-[#c8f08a]">{draft.price_egp || '—'} ج.م</span>
+                  {draft.list_price_egp && <s className="text-[#7f9a88]">{draft.list_price_egp} ج.م</s>}
+                </p>
+                <div className="flex max-w-2xl items-center justify-between gap-2">
                   <input
                     value={draft.name_ar}
                     onChange={(event) => {
@@ -479,7 +502,7 @@ export default function PlatformBillingPage() {
                     متاحة
                   </label>
                 </div>
-                <div className="mt-2 grid grid-cols-3 gap-2">
+                <div className="mt-2 grid max-w-2xl grid-cols-3 gap-2">
                   <label className="block text-[10.5px] font-bold text-[#7f9a88]">
                     السعر
                     <input
@@ -531,9 +554,9 @@ export default function PlatformBillingPage() {
                     setPlans(next)
                   }}
                   placeholder="سطر العرض اللي يظهر للمحل"
-                  className="mt-2 w-full rounded-lg border border-white/15 bg-transparent px-2 py-1.5 text-[11.5px] text-[#cfe3d3] placeholder:text-[#5f7a6a]"
+                  className="mt-2 w-full max-w-2xl rounded-lg border border-white/15 bg-transparent px-2 py-1.5 text-[11.5px] text-[#cfe3d3] placeholder:text-[#5f7a6a]"
                 />
-                <label className="mt-2 block text-[10.5px] font-bold text-[#7f9a88]">
+                <label className="mt-2 block max-w-2xl text-[10.5px] font-bold text-[#7f9a88]">
                   اللي داخل في الباقة (سطر لكل حاجة)
                   <textarea
                     value={draft.features}
@@ -542,25 +565,33 @@ export default function PlatformBillingPage() {
                       next[index] = { ...draft, features: event.target.value }
                       setPlans(next)
                     }}
-                    rows={4}
-                    className="mt-0.5 w-full rounded-lg border border-white/15 bg-transparent px-2 py-1.5 text-[11.5px] leading-relaxed text-[#cfe3d3]"
+                    rows={Math.max(3, draft.features.split('\n').length)}
+                    className="mt-0.5 w-full max-w-2xl rounded-lg border border-white/15 bg-transparent px-2 py-1.5 text-[11.5px] leading-relaxed text-[#cfe3d3]"
                   />
                 </label>
                 <button
                   type="button"
-                  disabled={busyId === `plan-${draft.code}`}
+                  disabled={busyId === `plan-${draft.code}` || !planIsDirty(draft)}
                   onClick={() => void savePlan(draft)}
-                  className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full border border-[#8ee035]/50 px-3 text-[11.5px] font-bold text-[#c8f08a] disabled:opacity-50"
+                  className={`mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full px-3 text-[11.5px] font-extrabold disabled:opacity-40 ${
+                    planIsDirty(draft)
+                      ? 'bg-[#8ee035] text-[#07170f]'
+                      : 'border border-white/15 text-[#9fb8a8]'
+                  }`}
                 >
-                  {busyId === `plan-${draft.code}` ? 'بيتحفظ...' : 'حفظ الباقة'}
+                  {busyId === `plan-${draft.code}` ? 'بيتحفظ...' : planIsDirty(draft) ? 'احفظ التعديل' : 'محفوظة'}
                 </button>
               </div>
             ))}
           </div>
-        </section>
+        </ConsoleSection>
 
-        <section className={PANEL}>
-          <p className="mb-1 text-[13px] font-bold text-[#eef6ea]">طرق الدفع</p>
+        <ConsoleSection
+          icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
+          title="طرق الدفع"
+          meta={`${channels.filter((channel) => channel.is_active).length} متاحة`}
+          delay={120}
+        >
           <p className="mb-2 text-[11px] leading-relaxed text-[#9fb8a8]">
             الرقم اللي بيظهر لصاحب المحل. طريقة من غير رقم متظهرش ليه، فمش ممكن حد يحوّل على حاجة فاضية.
           </p>
@@ -593,6 +624,11 @@ export default function PlatformBillingPage() {
                     متاحة
                   </label>
                 </div>
+                <p className="mt-1 text-[10.5px] font-bold">
+                  {draft.is_active && draft.account
+                    ? <span className="rounded-full bg-[#8ee035]/15 px-2 py-0.5 text-[#c8f08a]">ده الرقم اللي المحلات بتحوّل عليه</span>
+                    : <span className="text-[#7f9a88]">{draft.account ? 'مقفولة - مش بتظهر للمحلات' : 'من غير رقم - مش بتظهر للمحلات'}</span>}
+                </p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <label className="block text-[10.5px] font-bold text-[#7f9a88]">
                     الرقم أو الحساب
@@ -633,16 +669,20 @@ export default function PlatformBillingPage() {
                 />
                 <button
                   type="button"
-                  disabled={busyId === `channel-${draft.method}`}
+                  disabled={busyId === `channel-${draft.method}` || !channelIsDirty(draft)}
                   onClick={() => void saveChannel(draft)}
-                  className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full border border-[#8ee035]/50 px-3 text-[11.5px] font-bold text-[#c8f08a] disabled:opacity-50"
+                  className={`mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full px-3 text-[11.5px] font-extrabold disabled:opacity-40 ${
+                    channelIsDirty(draft)
+                      ? 'bg-[#8ee035] text-[#07170f]'
+                      : 'border border-white/15 text-[#9fb8a8]'
+                  }`}
                 >
-                  {busyId === `channel-${draft.method}` ? 'بيتحفظ...' : 'حفظ طريقة الدفع'}
+                  {busyId === `channel-${draft.method}` ? 'بيتحفظ...' : channelIsDirty(draft) ? 'احفظ التعديل' : 'محفوظة'}
                 </button>
               </div>
             ))}
           </div>
-        </section>
+        </ConsoleSection>
       </div>
       {/* The same three pages the shop owner reads before he transfers, here for the
           platform side, in the same quiet one-line row. */}
