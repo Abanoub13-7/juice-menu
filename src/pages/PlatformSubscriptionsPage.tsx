@@ -37,7 +37,7 @@ import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { looksOffline } from '../lib/adminQueue'
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleSection, ConsoleStyle, Num, PANEL, count } from '../components/console'
+import { CONSOLE_PAGE, ConsoleFailedRead, ConsoleGlow, ConsoleSection, ConsoleStyle, Num, PANEL, count } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
 import { dayMonth, type Tone } from '../lib/platformBoard'
 import PlatformNav from '../components/PlatformNav'
@@ -408,6 +408,27 @@ export default function PlatformSubscriptionsPage() {
   // never made the read that would support it.
   const loaded = Boolean(board)
 
+  // A read that failed is the whole page: no numbers, no chips, no empty list, no editable
+  // field with a save beside it. Each of those would be a claim about data we do not have.
+  if (!loaded && error) {
+    return (
+      <div dir="rtl" className={`${CONSOLE_PAGE} pf-console${offline ? ' pf-not-live' : ''}`}>
+        <ConsoleStyle />
+        <ConsoleGlow />
+        <PlatformNav />
+        <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+          <TwoStepNotice />
+          <ConsoleFailedRead
+            message={error.includes('two_step')
+              ? 'لوحة المنصة محتاجة التحقق بخطوتين. فعّلها من حسابي وبعدها ارجع هنا.'
+              : 'تعذر تحميل بيانات الاشتراكات دلوقتي.'}
+            onRetry={() => void load()}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
@@ -447,7 +468,6 @@ export default function PlatformSubscriptionsPage() {
 
         {/* The four numbers he opens the page for - and none of them when the read failed,
             because a card reading 0 is a claim this page never checked. */}
-        {loaded && (
         <div className="pf-rise mb-4 grid grid-cols-2 gap-2.5" style={{ animationDelay: '40ms' }}>
           <Tile
             label="محلات نشطة"
@@ -474,7 +494,6 @@ export default function PlatformSubscriptionsPage() {
             tone={(totals?.requests_pending ?? 0) > 0 ? 'orange' : 'quiet'}
           />
         </div>
-        )}
 
         {/* The trial length: one number he owns, saved on the server. */}
         <ConsoleSection

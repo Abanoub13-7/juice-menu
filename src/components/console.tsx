@@ -209,6 +209,26 @@ export function ConsoleSection({
   )
 }
 
+/**
+ * What a console page shows when its read failed: one sentence and a retry, and nothing
+ * else. Every figure, list, filter and editable field on the page is a claim about data
+ * the page does not have, so none of them render.
+ */
+export function ConsoleFailedRead({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 p-4">
+      <p className="text-[13px] font-bold leading-6 text-[#ffb4b4]">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 inline-flex min-h-10 items-center rounded-full border border-white/20 px-4 text-[12.5px] font-bold text-white/80"
+      >
+        إعادة المحاولة
+      </button>
+    </div>
+  )
+}
+
 /** A small pill for a count or a state that belongs in a page header. */
 export function HeaderBadge({ children, tone = 'lime' }: { children: ReactNode; tone?: 'lime' | 'orange' | 'quiet' }) {
   const tones = {

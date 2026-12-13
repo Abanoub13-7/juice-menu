@@ -27,7 +27,7 @@ import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { looksOffline } from '../lib/adminQueue'
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, PANEL } from '../components/console'
+import { CONSOLE_PAGE, ConsoleFailedRead, ConsoleGlow, ConsoleStyle, PageHeader, PANEL } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
 import PlatformNav from '../components/PlatformNav'
 import { TwoStepError } from '../lib/security'
@@ -101,6 +101,8 @@ export default function PlatformBillingPage() {
   const [offline, setOffline] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
+  // Whether the page has ever been filled from a real read. Nothing renders until it has.
+  const [loaded, setLoaded] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -118,6 +120,7 @@ export default function PlatformBillingPage() {
       setSavedWindowDays(String(settings.renewal_window_days))
       setOffline(false)
       setSavedAt(null)
+      setLoaded(true)
       if (userId) saveAdminSnapshot('platform-billing', 'platform', userId, { waiting, plans: storedPlans, channels: storedChannels, settings })
     } catch (failure) {
       const saved = userId
@@ -127,6 +130,7 @@ export default function PlatformBillingPage() {
         setOffline(true)
         setSavedAt(saved.at)
         setError(null)
+        setLoaded(true)
         return
       }
       setError(failure instanceof TwoStepError ? failure.message : 'تعذر تحميل البيانات')
@@ -286,6 +290,27 @@ export default function PlatformBillingPage() {
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#07170f] px-6 text-center">
         <p className="text-sm text-[#9fb8a8]">الصفحة دي لصاحب المنصة بس</p>
         <Link to="/shops" className="text-sm font-bold text-[#8ee035]">كل المحلات</Link>
+      </div>
+    )
+  }
+
+  // A failed read is the whole page: one sentence and a retry, nothing that could be read
+  // as a figure or an empty state.
+  if (!loaded && error) {
+    return (
+      <div dir="rtl" className={`${CONSOLE_PAGE}${offline ? ' pf-not-live' : ''}`}>
+        <ConsoleStyle />
+        <ConsoleGlow />
+        <PlatformNav />
+        <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
+          <TwoStepNotice />
+          <ConsoleFailedRead
+            message={error.includes('two_step')
+              ? 'لوحة المنصة محتاجة التحقق بخطوتين. فعّلها من حسابي وبعدها ارجع هنا.'
+              : 'تعذر تحميل بيانات الاشتراكات والدفع دلوقتي.'}
+            onRetry={() => void load()}
+          />
+        </div>
       </div>
     )
   }
