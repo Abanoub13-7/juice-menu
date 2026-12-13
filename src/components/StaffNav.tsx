@@ -8,6 +8,7 @@ import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
 import { useShopLogo, useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
 import { addDays, cairoToday, dayMonth, duePhase, shopBilling, type ShopBilling } from '../lib/platform'
+import { daysInArabic, useRenewal } from '../lib/renewal'
 import type { ShopRole } from '../lib/staff'
 
 type Props = {
@@ -149,6 +150,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   // A folded rail keeps its names: the label floats beside the icon it belongs to. It is
   // fixed, not absolute, because the rail's own list scrolls and would clip it.
   const [railTip, setRailTip] = useState<{ label: string; top: number } | null>(null)
+  const renewal = useRenewal()
   const [railCollapsed, setRailCollapsed] = useState(() => {
     try { return window.localStorage.getItem('jm-console-rail') === 'collapsed' } catch { return false }
   })
@@ -169,14 +171,14 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
 
   if (shell) {
-    const items: { to: string; label: string; icon: typeof ReceiptText; also?: string[]; show?: boolean }[] = [
+    const items: { to: string; label: string; icon: typeof ReceiptText; also?: string[]; show?: boolean; badge?: string | null }[] = [
       { to: p('admin/overview'), label: 'نظرة عامة', icon: LayoutDashboard },
       { to: p('admin/all-orders'), label: 'الطلبات', icon: ReceiptText, also: ['admin/orders', 'admin/day', 'admin/all-orders'].map((x) => p(x)) },
       { to: p('admin/tables'), label: 'الطاولات', icon: LayoutGrid },
       { to: p('admin/delivery'), label: 'التوصيل', icon: Bike },
       { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager },
       { to: p('admin/notifications'), label: 'الإشعارات', icon: Bell },
-      { to: p('admin/subscription'), label: 'الاشتراك', icon: CreditCard },
+      { to: p('admin/subscription'), label: 'الاشتراك', icon: CreditCard, badge: renewal.days === null ? null : renewal.state === 'expired' ? 'انتهى' : `متبقي ${daysInArabic(renewal.days)}` },
       { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, also: [p('admin/prices')] },
     ].filter((item) => item.show !== false)
 
@@ -205,6 +207,9 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
             >
               <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               {!rail && <span className="truncate">{item.label}</span>}
+              {!rail && item.badge && (
+                <span className={`ms-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${active ? 'bg-[#07170f]/15 text-[#07170f]' : 'bg-[#ff9f1c]/15 text-[#ffcf8a]'}`}>{item.badge}</span>
+              )}
             </Link>
           )
         })}

@@ -7,6 +7,7 @@ import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL
 import { SubscriptionCountdownBanner } from '../components/SubscriptionCountdown'
 import { useShop, useShopSubscription } from '../context/ShopContext'
 import { getBaristaSession } from '../lib/baristaAuth'
+import { shopOwnerEmail as readShopOwnerEmail } from '../lib/staff'
 import { daysWord } from '../lib/renewal'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
@@ -74,6 +75,17 @@ export default function ShopSubscriptionPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const shop = useShop()
+  // The two account addresses the old doors page carried: the shop's own account and the
+  // login reading this page.
+  const [shopOwnerEmail, setShopOwnerEmail] = useState<string | null>(null)
+  const [myEmail, setMyEmail] = useState<string | null>(null)
+  useEffect(() => {
+    void getBaristaSession().then((session) => setMyEmail(session?.user.email ?? null)).catch(() => undefined)
+  }, [])
+  useEffect(() => {
+    if (!shop?.id) return
+    void readShopOwnerEmail(shop.id).then((email: string | null) => { if (email) setShopOwnerEmail(email) }).catch(() => undefined)
+  }, [shop?.id])
   const subscription = useShopSubscription()
   // The same snapshot the header's countdown reads, kept from the last good read so the
   // status pill can still say «تجريبي · ٤ يوم» with no connection. Without it the page
@@ -330,6 +342,16 @@ export default function ShopSubscriptionPage() {
             <HeaderBadge tone={!hasPlan ? 'quiet' : status === 'active' ? 'lime' : status === 'expired' ? 'orange' : 'quiet'}>{statusText}</HeaderBadge>
           }
         />
+
+        <section className="mb-4 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3">
+          <p className="text-[13px] font-extrabold text-c-on-night">حساب المحل</p>
+          <p className="mt-1 text-[12.5px] leading-6 text-c-faint">
+            حساب صاحب المحل: <bdi dir="ltr">{shopOwnerEmail || '—'}</bdi>
+          </p>
+          <p className="text-[12.5px] leading-6 text-c-faint">
+            الحساب اللي انت داخل بيه: <bdi dir="ltr">{myEmail || '—'}</bdi>
+          </p>
+        </section>
 
         {copy.offline && (
           <OfflineBanner
