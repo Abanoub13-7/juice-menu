@@ -46,9 +46,6 @@ export default function StaffPage() {
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState<ShopRole | null>(null)
   const [canManage, setCanManage] = useState(false)
-  // A platform admin opens this page to read a shop's team, not to change it: the writes
-  // stay with the shop's own owner, so the page shows him no control that would refuse him.
-  const [platformOnly, setPlatformOnly] = useState(false)
   const [members, setMembers] = useState<StaffMember[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -124,7 +121,6 @@ export default function StaffPage() {
       const mayManage = Boolean(access?.canManage) || Boolean(saved?.data.canManage)
       // A platform admin manages every shop, so it gets the owner view of this page.
       const effective: ShopRole | null = access?.role ?? saved?.data.role ?? (access?.platformAdmin ? 'owner' : null)
-      setPlatformOnly(Boolean(access?.platformAdmin) && !access?.role)
       setUserId(session.user.id)
       setRole(effective)
       setChecking(false)
@@ -244,7 +240,6 @@ export default function StaffPage() {
   }
 
   const canChange = role === 'owner'
-  const canWrite = canChange && !platformOnly
 
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
@@ -388,7 +383,7 @@ export default function StaffPage() {
               <p className="px-1 text-[11.5px] font-bold text-white/45">شغالة دلوقتي</p>
               <div className="mt-1.5 grid gap-2 lg:grid-cols-2">
                 {liveInvites.map((row) => (
-                  <InviteCard key={row.id} row={row} busy={busy} canManage={canWrite} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
+                  <InviteCard key={row.id} row={row} busy={busy} canManage={canChange} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
                 ))}
               </div>
             </div>
@@ -400,7 +395,7 @@ export default function StaffPage() {
               <p className="px-1 text-[11.5px] font-bold text-white/45">السجل</p>
               <div className="mt-1.5 grid gap-2 lg:grid-cols-2">
                 {historyInvites.map((row) => (
-                  <InviteCard key={row.id} row={row} busy={busy} canManage={canWrite} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
+                  <InviteCard key={row.id} row={row} busy={busy} canManage={canChange} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
                 ))}
               </div>
             </div>
