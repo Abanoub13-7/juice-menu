@@ -391,8 +391,11 @@ export default function BaristaDashboardPage() {
       </div>
 
       {/* Offline with nothing saved on this phone: never four empty lanes. An empty board
-          reads as «مفيش شغل», and a barista would stop looking. */}
-      {!online && orders.length === 0 && (
+          reads as «مفيش شغل», and a barista would stop looking. A board that DID open from
+          its copy says nothing here: the strip above already says the screen is the last
+          read, and telling him there is no copy next to it was two answers to one question,
+          one of them false. */}
+      {!online && orders.length === 0 && !fromCopy && (
         <div role="status" className="mb-3 rounded-2xl border border-[#ff9f1c]/40 bg-[#ff9f1c]/10 p-4 text-[13px] font-bold leading-6 text-[#ffcf8a]">
           مفيش نت، ومفيش نسخة محفوظة على التليفون ده. الشاشة فاضية عشان مفيش اتصال — مش عشان مفيش طلبات.
           افتح الصفحة تاني أول ما الشبكة ترجع.
