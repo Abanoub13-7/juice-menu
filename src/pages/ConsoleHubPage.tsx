@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
+  Bell,
   Bike,
   ChevronLeft,
   ClipboardList,
@@ -8,9 +9,10 @@ import {
   LayoutDashboard,
   QrCode,
   Settings2,
+  ShieldCheck,
   Users,
-  Volume2,
   Wallet,
+  X,
 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, count } from '../components/console'
@@ -24,16 +26,22 @@ import { getDeliveryOrderInfo } from '../lib/delivery'
 import { listOrders, listOrderArchive } from '../lib/orders'
 import { listOpenTables } from '../lib/tables'
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
-import { previewAlertChime } from '../lib/alertSound'
+import { daysInArabic, useRenewal } from '../lib/renewal'
 import InstallApp from '../components/InstallApp'
 
 /**
  * /s/<slug>/admin/dashboard: the door to the console's own section.
  *
- * The top bar carries three things only - the board, this section, and the menu
- * settings - so the shop's phone header stops overflowing. Everything else lives
- * here, one row each: what the page is for, and the one number that page is opened
- * for. It is a page rather than a dropdown, so it behaves the same on a phone.
+ * Two kinds of thing, kept apart on purpose:
+ *  - the day's work, which is what this page is for: the overview, the online queue, the
+ *    whole order log, the tables and delivery, in the order a shift uses them;
+ *  - the shop's own settings, which are not daily work and do not belong between the
+ *    orders: staff, the subscription, the notifications and the owner's account. They sit
+ *    behind one door on the side, with the days left on the subscription shown on the door
+ *    itself so moving the subscription does not hide the countdown.
+ *
+ * The menu settings are not here at all: they have their own tab in the header. The alert
+ * sound is the speaker in that header, and nothing else.
  */
 
 type HubRow = {
@@ -59,6 +67,12 @@ export default function ConsoleHubPage() {
   const [allowed, setAllowed] = useState(false)
   const [counts, setCounts] = useState<{ online?: number; all?: number; tables?: number; staff?: number }>({})
   const [userId, setUserId] = useState<string | null>(null)
+  // Who is signed in, so the settings door can name the account it opens on.
+  const [me, setMe] = useState<string | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  // The days left on the plan, on the settings door: moving the subscription off this list
+  // must not put the countdown out of sight.
+  const renewal = useRenewal()
   // The counts this phone last read, so the hub opens on them with no connection.
   const copy = useAdminCopy<HubCopy>('hub', shop.id, userId)
   // The hub is the first screen the owner opens, so it is the one that most needs to read
@@ -80,6 +94,7 @@ export default function ConsoleHubPage() {
       if (cancelled) return
       const saved = access?.canManage ? null : loadAdminSnapshot<HubCopy>('hub', shop.id, session.user.id)
       setUserId(session.user.id)
+      setMe(session.user.email ?? null)
       setRole(access?.role ?? saved?.data.role ?? null)
       setAdmin(platformAdmin)
       setAllowed(Boolean(access?.canManage) || platformAdmin || Boolean(saved?.data.canManage))
@@ -176,13 +191,18 @@ export default function ConsoleHubPage() {
       note: 'مواعيد التوصيل، المناطق وأجرتها، والحد الأدنى للطلب.',
       icon: Bike,
     },
+  ]
+
+  // The shop's own settings, in the one door on the side. Each row is the page that
+  // already exists, so every deep link still lands where it did.
+  const settingsRows: { key: string; path: string; label: string; note: string; icon: typeof LayoutDashboard; badge?: string }[] = [
     {
       key: 'staff',
       path: 'admin/staff',
       label: 'الموظفين',
       note: 'مين شغّال في المحل وبأي صلاحية، وإضافة حد جديد.',
       icon: Users,
-      badge: counts.staff !== undefined ? { text: `${count(counts.staff)} حساب`, tone: 'quiet' } : undefined,
+      badge: counts.staff !== undefined ? `${count(counts.staff)} حساب` : undefined,
     },
     {
       key: 'subscription',
@@ -190,6 +210,20 @@ export default function ConsoleHubPage() {
       label: 'الاشتراك',
       note: 'الباقة اللي المحل عليها، والباقات المتاحة، والرقم اللي بتحوّل عليه.',
       icon: Wallet,
+    },
+    {
+      key: 'notifications',
+      path: 'admin/notifications',
+      label: 'الإشعارات',
+      note: 'كل اللي وصلك من الموقع، وكل تنبيه اتبعت للتليفون.',
+      icon: Bell,
+    },
+    {
+      key: 'account',
+      path: '/account/security',
+      label: 'حساب صاحب المحل',
+      note: me ? me : 'كلمة المرور والأمان، والجهاز اللي داخل بيه.',
+      icon: ShieldCheck,
     },
   ]
 
@@ -219,7 +253,37 @@ export default function ConsoleHubPage() {
           subtitle={`كل أقسام ${shop.name_ar} في مكان واحد. اختار القسم اللي محتاجه.`}
         />
 
-        <div className="grid gap-2 lg:grid-cols-2">
+        {/* Two columns from the tablet up: the day's work, and the shop's own settings
+            on the side of it. On a phone the door sits above the list, one row, so it
+            never eats the width the sections need. The days left ride on the door. */}
+        <div className="md:grid md:grid-cols-[minmax(0,1fr)_280px] md:items-start md:gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="order-1 md:order-2">
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-3.5 py-3 text-start transition hover:bg-white/[0.075] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">
+            <Settings2 className="h-[18px] w-[18px]" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-[14.5px] font-extrabold text-[#eef6ea]">إعدادات المحل</span>
+              {renewal.days !== null && (
+                <HeaderBadge tone={renewal.state === 'expired' ? 'orange' : renewal.state === 'warning' || renewal.state === 'today' ? 'orange' : 'quiet'}>
+                  {renewal.state === 'expired' ? 'انتهى الاشتراك' : `متبقي ${daysInArabic(renewal.days)}`}
+                </HeaderBadge>
+              )}
+            </span>
+            <span className="mt-0.5 block text-[12px] leading-5 text-[#9fb8a8]">
+              الموظفين والاشتراك والإشعارات وحساب صاحب المحل{me ? ` · ${me}` : ''}
+            </span>
+          </span>
+          <ChevronLeft className="h-4 w-4 shrink-0 text-[#9fb8a8]" aria-hidden="true" />
+        </button>
+        </div>
+
+        <div className="order-2 mt-2 grid gap-2 md:order-1 md:mt-0 lg:grid-cols-2">
           {rows.map((row) => {
             const Icon = row.icon
             return (
@@ -244,38 +308,90 @@ export default function ConsoleHubPage() {
           })}
         </div>
 
-        <Link
-          to={p('admin/menu')}
-          className="mt-3 flex min-h-[68px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-3.5 py-3 transition hover:bg-white/[0.05]"
-        >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#9fb8a8]">
-            <Settings2 className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14.5px] font-extrabold text-[#eef6ea]">إعدادات المنيو</span>
-            <span className="mt-0.5 block text-[12px] leading-5 text-[#9fb8a8]">الأصناف والأسعار والصور. ليها تبويب في الشريط فوق.</span>
-          </span>
-          <ChevronLeft className="h-4 w-4 shrink-0 text-[#9fb8a8]" aria-hidden="true" />
-        </Link>
+        </div>
 
-        <div className="mt-3 flex min-h-[68px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-3.5 py-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">
-            <Volume2 className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14.5px] font-extrabold text-[#eef6ea]">صوت التنبيه</span>
-            <span className="mt-0.5 block text-[12px] leading-5 text-[#9fb8a8]">ده نفس الصوت اللي بيشتغل مع كل طلب جديد. دوس جرّبه تسمعه من غير ما تعمل طلب.</span>
-            <span className="mt-0.5 block text-[11.5px] leading-5 text-[#7f9a89]">الصوت نفسه من الموقع، ومستواه من زرار الصوت في الموبايل.</span>
-          </span>
+        {settingsOpen && (
+          <SettingsSheet
+            rows={settingsRows.map((row) => ({ ...row, to: row.path.startsWith('/') ? row.path : p(row.path) }))}
+            me={me}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The shop's own settings, in one surface that comes in from the side of the screen.
+ *
+ * Every row is a page that already exists - staff, subscription, notifications, the owner's
+ * account - so a deep link to any of them still lands where it did, and the console keeps
+ * one place to find them instead of five rows between the orders.
+ */
+function SettingsSheet({ rows, me, onClose }: {
+  rows: { key: string; to: string; label: string; note: string; icon: typeof LayoutDashboard; badge?: string }[]
+  me: string | null
+  onClose: () => void
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-[120]" dir="rtl" role="dialog" aria-modal="true" aria-label="إعدادات المحل">
+      <button type="button" aria-label="اقفل الإعدادات" onClick={onClose} className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" />
+      <div className="settings-sheet-enter absolute inset-y-0 start-0 flex w-[87%] max-w-sm flex-col border-e border-white/10 bg-[#07170f] shadow-2xl shadow-black/50">
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-[10.5px] font-bold tracking-wide text-[#8ee035]">إعدادات المحل</p>
+            <p className="mt-0.5 truncate text-[13px] font-bold text-[#eef6ea]">{me ?? 'حساب صاحب المحل'}</p>
+          </div>
           <button
             type="button"
-            onClick={() => previewAlertChime()}
-            className="shrink-0 rounded-xl border border-[#8ee035]/50 bg-[#8ee035]/15 px-3 py-2 text-[12.5px] font-extrabold text-[#c8f08a] transition hover:bg-[#8ee035]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
+            onClick={onClose}
+            aria-label="اقفل"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3] transition hover:bg-white/[0.07]"
           >
-            جرّبه
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+
+        <div className="flex-1 space-y-2 overflow-y-auto p-3">
+          {rows.map((row) => {
+            const Icon = row.icon
+            return (
+              <Link
+                key={row.key}
+                to={row.to}
+                onClick={onClose}
+                className="flex min-h-[62px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-2.5 transition hover:bg-white/[0.075] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[14px] font-extrabold text-[#eef6ea]">{row.label}</span>
+                    {row.badge && <HeaderBadge tone="quiet">{row.badge}</HeaderBadge>}
+                  </span>
+                  <span className="mt-0.5 block text-[11.5px] leading-5 text-[#9fb8a8]">{row.note}</span>
+                </span>
+                <ChevronLeft className="h-4 w-4 shrink-0 text-[#9fb8a8]" aria-hidden="true" />
+              </Link>
+            )
+          })}
+        </div>
+
+        <p className="border-t border-white/10 px-4 py-3 text-[11px] leading-5 text-[#7f9a89]">
+          إعدادات المنيو ليها تبويبها في الشريط فوق، وصوت التنبيه من أيقونة السماعة هناك.
+        </p>
       </div>
+      <style>{`@keyframes settings-sheet-enter{from{opacity:0;transform:translate3d(-18px,0,0)}to{opacity:1;transform:none}} .settings-sheet-enter{animation:settings-sheet-enter 220ms cubic-bezier(.22,1,.36,1) both} @media (prefers-reduced-motion: reduce){.settings-sheet-enter{animation:none}}`}</style>
     </div>
   )
 }
