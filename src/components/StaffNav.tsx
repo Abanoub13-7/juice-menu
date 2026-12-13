@@ -148,6 +148,8 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   // The console shell: a drawer on a phone, a rail from sm up, and one list of sections
   // shared by both. The four controls that used to sit in the header live at its bottom.
   const [drawerOpen, setDrawerOpen] = useState(false)
+  /** Where the page stood when the drawer opened, so closing it can put it back there. */
+  const openScrollRef = useRef(0)
   // While the drawer is open the page behind it is held still: it does not scroll, it
   // does not take a drag, and the drawer's own list is the only thing that moves. The
   // lock is counted and released on close, whichever way it was closed.
@@ -156,7 +158,10 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   // focus back to the body, and the browser scrolls the body into view - which is the top
   // of the page. The focus is dropped before the drawer goes, and the scrim never takes it.
   const closeDrawer = useCallback(() => {
-    const y = window.scrollY
+    // The position the page was at when the drawer opened: by the time a tap on the scrim
+    // reaches this handler the browser has already moved the page, so reading it here
+    // would only read back the wrong place.
+    const y = openScrollRef.current
     const active = document.activeElement as HTMLElement | null
     if (active && typeof active.blur === 'function') active.blur()
     setDrawerOpen(false)
@@ -188,6 +193,9 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [drawerOpen, closeDrawer])
+  useEffect(() => {
+    if (drawerOpen) openScrollRef.current = window.scrollY
+  }, [drawerOpen])
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
 
   if (shell) {
