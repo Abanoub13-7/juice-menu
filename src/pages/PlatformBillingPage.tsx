@@ -473,11 +473,12 @@ export default function PlatformBillingPage() {
           </p>
           <div className="space-y-2">
             {plans.map((draft, index) => (
-              <div key={draft.code} className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+              <div key={draft.code} className="max-w-2xl rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
                 {/* What the shop actually pays, before the fields that change it. */}
                 <p className="mb-1 flex flex-wrap items-baseline gap-x-2 text-[11.5px] text-[#9fb8a8]">
                   <span className="font-display text-[17px] font-extrabold leading-none text-[#c8f08a]">{draft.price_egp || '—'} ج.م</span>
                   {draft.list_price_egp && <s className="text-[#7f9a88]">{draft.list_price_egp} ج.م</s>}
+                  {!planIsDirty(draft) && <span className="text-[10.5px] text-[#7f9a88]">· محفوظة</span>}
                 </p>
                 <div className="flex max-w-2xl items-center justify-between gap-2">
                   <input
@@ -569,18 +570,17 @@ export default function PlatformBillingPage() {
                     className="mt-0.5 w-full max-w-2xl rounded-lg border border-white/15 bg-transparent px-2 py-1.5 text-[11.5px] leading-relaxed text-[#cfe3d3]"
                   />
                 </label>
-                <button
-                  type="button"
-                  disabled={busyId === `plan-${draft.code}` || !planIsDirty(draft)}
-                  onClick={() => void savePlan(draft)}
-                  className={`mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full px-3 text-[11.5px] font-extrabold disabled:opacity-40 ${
-                    planIsDirty(draft)
-                      ? 'bg-[#8ee035] text-[#07170f]'
-                      : 'border border-white/15 text-[#9fb8a8]'
-                  }`}
-                >
-                  {busyId === `plan-${draft.code}` ? 'بيتحفظ...' : planIsDirty(draft) ? 'احفظ التعديل' : 'محفوظة'}
-                </button>
+                {/* Nothing to save: no button, just the word. The primary appears with the edit. */}
+                {planIsDirty(draft) && (
+                  <button
+                    type="button"
+                    disabled={busyId === `plan-${draft.code}`}
+                    onClick={() => void savePlan(draft)}
+                    className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full bg-[#8ee035] px-3 text-[11.5px] font-extrabold text-[#07170f] disabled:opacity-40"
+                  >
+                    {busyId === `plan-${draft.code}` ? 'بيتحفظ...' : 'احفظ التعديل'}
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -597,7 +597,7 @@ export default function PlatformBillingPage() {
           </p>
           <div className="space-y-2">
             {channels.map((draft, index) => (
-              <div key={draft.method} className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+              <div key={draft.method} className="max-w-2xl rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-bold text-[#eef6ea]">
                     <Wallet className="h-3.5 w-3.5 shrink-0 text-[#8ee035]" aria-hidden="true" />
@@ -628,6 +628,7 @@ export default function PlatformBillingPage() {
                   {draft.is_active && draft.account
                     ? <span className="rounded-full bg-[#8ee035]/15 px-2 py-0.5 text-[#c8f08a]">ده الرقم اللي المحلات بتحوّل عليه</span>
                     : <span className="text-[#7f9a88]">{draft.account ? 'مقفولة - مش بتظهر للمحلات' : 'من غير رقم - مش بتظهر للمحلات'}</span>}
+                  {!channelIsDirty(draft) && <span className="ms-1.5 text-[10.5px] font-normal text-[#7f9a88]">· محفوظة</span>}
                 </p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <label className="block text-[10.5px] font-bold text-[#7f9a88]">
@@ -667,18 +668,16 @@ export default function PlatformBillingPage() {
                   placeholder="سطر توضيحي يظهر تحت الرقم"
                   className="mt-2 w-full rounded-lg border border-white/15 bg-transparent px-2 py-1.5 text-[11.5px] text-[#cfe3d3] placeholder:text-[#5f7a6a]"
                 />
-                <button
-                  type="button"
-                  disabled={busyId === `channel-${draft.method}` || !channelIsDirty(draft)}
-                  onClick={() => void saveChannel(draft)}
-                  className={`mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full px-3 text-[11.5px] font-extrabold disabled:opacity-40 ${
-                    channelIsDirty(draft)
-                      ? 'bg-[#8ee035] text-[#07170f]'
-                      : 'border border-white/15 text-[#9fb8a8]'
-                  }`}
-                >
-                  {busyId === `channel-${draft.method}` ? 'بيتحفظ...' : channelIsDirty(draft) ? 'احفظ التعديل' : 'محفوظة'}
-                </button>
+                {channelIsDirty(draft) && (
+                  <button
+                    type="button"
+                    disabled={busyId === `channel-${draft.method}`}
+                    onClick={() => void saveChannel(draft)}
+                    className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full bg-[#8ee035] px-3 text-[11.5px] font-extrabold text-[#07170f] disabled:opacity-40"
+                  >
+                    {busyId === `channel-${draft.method}` ? 'بيتحفظ...' : 'احفظ التعديل'}
+                  </button>
+                )}
               </div>
             ))}
           </div>
