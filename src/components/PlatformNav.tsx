@@ -73,10 +73,14 @@ export default function PlatformNav({ onRefresh }: { onRefresh?: () => void }) {
     { to: '/platform/billing', label: 'الباقات والدفع', icon: CreditCard, also: [] as string[] },
     { to: '/platform/account', label: 'حسابي', icon: UserRound, also: [] as string[] },
   ]
-  const isActive = (item: { to: string; also: string[] }) =>
-    location.pathname === item.to
-    || location.pathname.startsWith(`${item.to}/`)
-    || item.also.some((x) => location.pathname === x || location.pathname.startsWith(`${x}/`))
+  // One item is active at a time. The overview is the exact root only: every other screen
+  // lives under /platform/, so a prefix match would light the overview on all of them.
+  const isActive = (item: { to: string; also: string[] }) => {
+    if (item.to === '/platform') return location.pathname === '/platform'
+    return location.pathname === item.to
+      || location.pathname.startsWith(`${item.to}/`)
+      || item.also.some((x) => location.pathname === x || location.pathname.startsWith(`${x}/`))
+  }
 
   const list = (rail: boolean) => (
     <nav aria-label="أقسام لوحة المنصة" className="flex flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2">

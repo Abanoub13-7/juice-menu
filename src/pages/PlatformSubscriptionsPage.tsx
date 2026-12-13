@@ -468,7 +468,7 @@ export default function PlatformSubscriptionsPage() {
 
         {/* The four numbers he opens the page for - and none of them when the read failed,
             because a card reading 0 is a claim this page never checked. */}
-        <div className="pf-rise mb-4 grid grid-cols-2 gap-2.5" style={{ animationDelay: '40ms' }}>
+        <div className="pf-rise mb-4 grid max-w-2xl grid-cols-2 gap-2.5 sm:grid-cols-4" style={{ animationDelay: '40ms' }}>
           <Tile
             label="محلات نشطة"
             value={totals?.active ?? 0}
@@ -501,8 +501,8 @@ export default function PlatformSubscriptionsPage() {
           title="مدة التجربة"
           meta={trialDays ? `${count(Number(trialDays))} يوم` : 'مش متحددة'}
         >
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex min-w-[150px] flex-1 flex-col gap-1">
+          <div className="flex max-w-md flex-wrap items-end gap-2">
+            <label className="flex w-[140px] flex-col gap-1">
               <span className="text-[11.5px] font-bold text-muted-55">عدد أيام التجربة للمحل الجديد</span>
               <input
                 value={trialDays}
