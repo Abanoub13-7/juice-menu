@@ -206,11 +206,11 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
       <div className="border-t border-white/10 p-2">
         <div className={`flex items-center gap-2 rounded-xl px-1 py-1 ${rail ? 'flex-col' : 'justify-between'}`}>
           {!rail && <span className="ps-2 text-[12.5px] font-bold text-[#9fb8a8]">الثيم</span>}
-          <ThemeToggle className="h-11 w-11" />
+          <span className="[&>button]:h-11 [&>button]:w-11"><ThemeToggle /></span>
         </div>
         <div className={`mt-0.5 flex items-center gap-2 rounded-xl px-1 py-1 ${rail ? 'flex-col' : 'justify-between'}`}>
           {!rail && <span className="ps-2 text-[12.5px] font-bold text-[#9fb8a8]">الصوت</span>}
-          <DeviceAlertsButton className="h-11 w-11" />
+          <span className="[&>button]:h-11 [&>button]:w-11"><DeviceAlertsButton /></span>
         </div>
         <button
           type="button"
