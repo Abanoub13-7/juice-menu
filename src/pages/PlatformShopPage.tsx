@@ -1,14 +1,12 @@
-import ThemeToggle from '../components/ThemeToggle'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   Activity,
   AlertTriangle,
   Check,
   CheckCircle2,
-  ChevronDown,
   Copy,
   ExternalLink,
   FileDown,
@@ -68,6 +66,7 @@ import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { looksOffline } from '../lib/adminQueue'
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, LIME, Num, ORANGE, PANEL, count, money, tablePhrase } from '../components/console'
+import PlatformNav from '../components/PlatformNav'
 
 function cairoDayOf(iso: string) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -115,40 +114,6 @@ function reasonText(reason: SubscriptionReason | null, status: SubscriptionStatu
   return status === 'suspended' ? 'إيقاف يدوي' : 'تفعيل يدوي'
 }
 
-/** One collapsed row per area: the title, a one-line summary of what is inside, and a chevron. */
-function Accordion({
-  title,
-  summary,
-  defaultOpen = false,
-  children,
-}: {
-  title: string
-  summary?: string
-  defaultOpen?: boolean
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  return (
-    <section className="mb-2.5 overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.045]">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-3 px-4 py-3.5 text-right active:bg-white/[0.08]"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-[15px] font-bold leading-tight text-[#eef6ea]">{title}</span>
-          {summary && !open && <span className="mt-1 block truncate text-[11px] leading-tight text-[#7f9a88]">{summary}</span>}
-        </span>
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#7f9a88] transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          aria-hidden="true"
-        />
-      </button>
-      {open && <div className="border-t border-white/10 px-4 py-3.5">{children}</div>}
-    </section>
-  )
-}
 
 /**
  * The most tables this shop may have, set from the platform side.
@@ -257,6 +222,19 @@ export default function PlatformShopPage() {
   const [error, setError] = useState<string | null>(null)
   const [live, setLive] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
+  // The tab lives in the URL, so a refresh, a back press or a shared link lands on the same
+  // one. Each tab is a plain render of the same page - no route, no reload.
+  const [params, setParams] = useSearchParams()
+  const TABS = [
+    { key: 'overview', label: 'نظرة عامة' },
+    { key: 'numbers', label: 'الأرقام والتحليلات' },
+    { key: 'subscription', label: 'الاشتراك' },
+    { key: 'tables', label: 'الطاولات' },
+    { key: 'data', label: 'البيانات والدخول' },
+    { key: 'look', label: 'الشكل والطباعة' },
+    { key: 'manage', label: 'إدارة المحل' },
+  ] as const
+  const tab = (TABS.find((t) => t.key === params.get('tab'))?.key ?? 'overview') as typeof TABS[number]['key']
   const [resetting, setResetting] = useState<string | null>(null)
   const [reset, setReset] = useState<ResetResult | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -779,6 +757,7 @@ export default function PlatformShopPage() {
     <div dir="rtl" className={`${CONSOLE_PAGE}${offline ? ' pf-not-live' : ''}`}>
       <ConsoleStyle />
       <ConsoleGlow />
+      <PlatformNav />
 
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {offline && (
@@ -793,39 +772,55 @@ export default function PlatformShopPage() {
             onDropFailed={() => undefined}
           />
         )}
-        <div className="flex items-center justify-between gap-3">
-          <Link to="/platform" className="inline-flex items-center gap-1 text-[12px] font-bold text-[#8ee035]">
-            ← كل المحلات
-          </Link>
-          <ThemeToggle className="h-9 w-9" />
-        </div>
-
-        <header className="pf-rise mb-4 mt-3 flex items-center gap-3">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1">
+        {/* Who this shop is, and the three things he does from here, above the tabs. */}
+        <header className="pf-rise mb-3 mt-2 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] p-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1">
             {theme?.logo_url
               ? <img src={theme.logo_url} alt="" className="h-full w-full object-contain" />
               : <span className="font-display text-lg text-[#5c6b60]">{row.name_ar.slice(0, 1)}</span>}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="break-words font-display text-xl font-extrabold leading-tight">{row.name_ar}</h1>
-            <p dir="ltr" className="truncate text-right text-[11px] text-[#7f9a88]">{row.name_en} · {row.shop_id}</p>
+            <h1 className="break-words font-display text-[17px] font-extrabold leading-tight text-white">{row.name_ar}</h1>
+            <p dir="ltr" className="truncate text-right text-[10.5px] text-white/45">{row.name_en} · {row.shop_id}</p>
+            <p dir="ltr" className="truncate text-right text-[10.5px] text-white/35">{row.owner_emails as string}</p>
           </div>
-          {subsReady && (
-            <span
-              className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-                suspended
-                  ? 'border-[#ff6b6b]/40 bg-[#ff6b6b]/15 text-[#ffb4b4]'
-                  : expired
-                    ? 'border-[#ff9f1c]/45 bg-[#ff9f1c]/15 text-[#ffd7a1]'
-                    : late
-                      ? 'border-[#ff9f1c]/40 bg-[#ff9f1c]/15 text-[#ffd7a1]'
-                      : 'border-[#8ee035]/40 bg-[#8ee035]/15 text-[#c8f08a]'
-              }`}
-            >
-              {suspended ? 'موقوف' : expired ? 'منتهي' : late ? 'متأخر' : 'نشط'}
-            </span>
-          )}
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            {subsReady && (
+              <span className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${
+                suspended ? 'border-[#ff6b6b]/40 bg-[#ff6b6b]/15 text-[#ffb4b4]'
+                  : expired || late ? 'border-[#ff9f1c]/45 bg-[#ff9f1c]/15 text-[#ffd7a1]'
+                    : 'border-[#8ee035]/40 bg-[#8ee035]/15 text-[#c8f08a]'
+              }`}>
+                {suspended ? 'موقوف' : expired ? 'منتهي' : late ? 'متأخر' : 'نشط'}
+              </span>
+            )}
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+            <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75">افتح المنيو</a>
+            <button type="button" onClick={() => void copy(signupUrl, 'reg-strip')} className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75">
+              {copied === 'reg-strip' ? 'اتنسخ' : 'انسخ رابط التسجيل'}
+            </button>
+          </div>
         </header>
+
+        {/* The tabs. Horizontal scroll on a phone rather than two wrapped lines. */}
+        <nav aria-label="أقسام المحل" className="pf-rise -mx-4 mb-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex w-max items-center gap-1.5">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setParams(t.key === 'overview' ? {} : { tab: t.key }, { replace: true })}
+                aria-current={tab === t.key ? 'page' : undefined}
+                className={`min-h-10 shrink-0 rounded-full px-3.5 text-[12.5px] font-bold transition ${
+                  tab === t.key ? 'bg-[#8ee035] text-[#07170f]' : 'border border-white/10 text-white/60'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </nav>
 
         {deleted && (
           <div className="mb-4 rounded-2xl border border-[#8ee035]/30 bg-[#8ee035]/10 px-4 py-3">
@@ -834,6 +829,46 @@ export default function PlatformShopPage() {
           </div>
         )}
         {error && <p className="mb-4 rounded-2xl bg-[#3b1616] px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
+
+        {tab === 'overview' && (
+          <>
+        {/* 4. Anything wrong, early, in the order it hurts. */}
+        <section className="pf-rise mb-3" style={{ animationDelay: '120ms' }}>
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
+              <AlertTriangle
+                className={`h-4 w-4 ${redFaults > 0 ? 'text-[#ff6b6b]' : faults.length > 0 ? 'text-[#ff9f1c]' : 'text-[#8ee035]'}`}
+                aria-hidden="true"
+              />
+              مشاكل ومحتاجة نظرة
+            </h2>
+            {faults.length > 0 && (
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[#cfe3d3]">{count(faults.length)}</span>
+            )}
+          </div>
+
+          {faults.length === 0 ? (
+            <p className={`${PANEL} !rounded-[20px] flex items-start gap-2 text-[11.5px] leading-6 text-[#9fb8a8]`}>
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#8ee035]" aria-hidden="true" />
+              مفيش حاجة بايظة دلوقتي: المنيو موجود، والتوصيل شغال، والإشعارات واصلة.
+            </p>
+          ) : (
+            <ul className={`${PANEL} !rounded-[20px] !p-0 overflow-hidden`}>
+              {faults.map((fault) => (
+                <li key={fault.key} className="flex items-start gap-2 border-b border-white/10 px-3.5 py-2.5 last:border-b-0">
+                  <span
+                    className={`mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full ${fault.tone === 'red' ? 'bg-[#ff6b6b]' : 'bg-[#ff9f1c]'}`}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[12px] font-bold text-white">{fault.title}</span>
+                    <span className="mt-0.5 block text-[10.5px] leading-5 text-white/50">{fault.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         {/* 1. What the shop is doing right now: the tables, the orders, the last one, who is there. */}
         <section className="pf-rise mb-3" style={{ animationDelay: '40ms' }}>
@@ -916,312 +951,12 @@ export default function PlatformShopPage() {
           )}
         </section>
 
-        {/* 2. Where the subscription stands, and the one button that answers it. */}
-        <section className="pf-rise mb-3" style={{ animationDelay: '70ms' }}>
-          <div className="mb-2 flex items-center justify-between gap-3 px-1">
-            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
-              <Wallet className="h-4 w-4 text-[#8ee035]" aria-hidden="true" />
-              الاشتراك
-            </h2>
-            <Link to="/platform/subscriptions" className="text-[10.5px] font-bold text-[#8ee035]">كل الاشتراكات</Link>
-          </div>
+          </>
+        )}
 
-          <div
-            className={`rounded-[20px] border px-3.5 py-3 ${
-              suspended
-                ? 'border-[#ff6b6b]/35 bg-[#ff6b6b]/10'
-                : expired || late
-                  ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10'
-                  : 'border-[#8ee035]/30 bg-[#8ee035]/10'
-            }`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-display text-[15px] font-extrabold text-white">
-                  {suspended ? 'موقوف' : expired ? 'منتهي' : late ? 'متأخر' : 'نشط'}
-                  {state?.plan_name_ar ? ` · ${state.plan_name_ar}` : ''}
-                  {state?.amount_egp !== null && state?.amount_egp !== undefined ? ` · ${planPrice(state.amount_egp)} ج.م` : ''}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-5 text-[#cfe3d3]">{dueLine}</p>
-                {suspended && state?.changed_at && (
-                  <p className="mt-0.5 text-[10px] leading-5 text-[#ffb4b4]">
-                    {reasonText(state.last_reason ?? null, status)}
-                    {state.last_reason === 'auto_due'
-                      ? ` · الاستحقاق كان ${state.due_on ? dayMonth(state.due_on) : '—'}`
-                      : ` · ${stamp(state.changed_at)}${state.note ? ` · ${state.note}` : ''}`}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={busySub}
-                onClick={() => void toggleSubscription(row)}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold disabled:opacity-50 ${suspended ? 'border-[#8ee035]/50 text-[#8ee035]' : 'border-[#ff6b6b]/50 text-[#ffb4b4]'}`}
-              >
-                {busySub ? 'بيتغيّر...' : suspended ? 'فعّله' : 'إيقاف مؤقت'}
-              </button>
-            </div>
+        {tab === 'numbers' && (
+          <>
 
-            {state?.pending_payment_id && (
-              <div className="mt-2 rounded-xl border border-[#ff9f1c]/35 bg-black/20 px-2.5 py-2">
-                <p className="text-[11px] font-bold text-[#ffd7a1]">
-                  طلب من المحل · {plans.find((plan) => plan.code === state.pending_plan_code)?.name_ar ?? state.pending_plan_code}
-                  {state.pending_amount_egp !== null ? ` · ${planPrice(state.pending_amount_egp)} ج.م` : ''}
-                </p>
-                <div className="mt-1.5 flex gap-1.5">
-                  <button
-                    type="button"
-                    disabled={requestBusy}
-                    onClick={() => void confirmRequest()}
-                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-full bg-[#8ee035] px-2.5 text-[11px] font-extrabold text-[#07170f] disabled:opacity-50"
-                  >
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    تأكيد الدفعة
-                  </button>
-                  <button
-                    type="button"
-                    disabled={requestBusy}
-                    onClick={() => void rejectRequest()}
-                    className="inline-flex min-h-9 items-center justify-center rounded-full border border-[#ff6b6b]/45 px-3 text-[11px] font-bold text-[#ffb4b4] disabled:opacity-50"
-                  >
-                    رفض
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <details className="mt-2 border-t border-white/10 pt-2">
-              <summary className="cursor-pointer text-[11px] font-bold text-[#cfe3d3]">سجّل دفعة بإيدك</summary>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                <select
-                  value={payPlan}
-                  onChange={(event) => setPayPlan(event.target.value)}
-                  aria-label="الباقة"
-                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
-                >
-                  <option value="">الباقة (حسب الطلب)</option>
-                  {plans.map((plan) => (
-                    <option key={plan.code} value={plan.code}>
-                      {plan.name_ar} · {planPrice(plan.price_egp)} ج.م
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="date"
-                  value={payDay}
-                  onChange={(event) => setPayDay(event.target.value)}
-                  aria-label="يوم الدفع"
-                  dir="ltr"
-                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
-                />
-              </div>
-              <button
-                type="button"
-                disabled={payBusy}
-                onClick={() => void markPaid(row)}
-                className="mt-1.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-extrabold text-[#07170f] disabled:opacity-50"
-              >
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                {payBusy ? 'بنسجّل الدفعة...' : 'تم الدفع'}
-              </button>
-              <p className="mt-1 text-[10px] leading-5 text-[#9fb8a8]">الاستحقاق بيتحسب من يوم الدفع: شهر للشهرية، وسنة كاملة للسنوية.</p>
-              {payNotice && <p className="mt-1 text-[10px] font-bold text-[#8ee035]">اتسجّلت · {payNotice}</p>}
-            </details>
-
-            <button type="button" onClick={() => void openHistory(row)} className="mt-1.5 text-[10px] font-bold text-[#9fb8a8] underline">
-              {historyOpen ? 'إخفاء السجل' : 'سجل الاشتراك'}
-            </button>
-            {historyOpen && (
-              <ul className="mt-1 space-y-0.5">
-                {history.length === 0 && <li className="text-[10px] text-[#9fb8a8]">مفيش تغييرات مسجّلة</li>}
-                {history.map((event, index) => (
-                  <li key={`${event.changed_at}-${index}`} className="text-[10px] leading-5 text-[#9fb8a8]">
-                    {reasonText(event.reason, event.status)} · {stamp(event.changed_at)}
-                    {event.plan_name_ar ? ` · ${event.plan_name_ar}` : ''}
-                    {event.amount_egp !== null && event.amount_egp !== undefined ? ` · ${planPrice(event.amount_egp)} ج.م` : ''}
-                    {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
-                    {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
-                    {event.note ? ` · ${event.note}` : ''}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <p className="mt-1.5 px-1 text-[10px] text-[#7f9a88]">{subSummary}</p>
-        </section>
-
-        {/* 3. The link he hands a shop: the code to scan, the link to copy, and the login it goes with. */}
-        <section className="pf-rise mb-3" style={{ animationDelay: '95ms' }}>
-          <div className="mb-2 flex items-center justify-between gap-3 px-1">
-            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
-              <Link2 className="h-4 w-4 text-[#8ee035]" aria-hidden="true" />
-              لينك التسجيل
-            </h2>
-            <span className="truncate text-[10px] text-[#7f9a88]">{accountSummary}</span>
-          </div>
-
-          <div className={`${PANEL} !rounded-[20px]`}>
-            <div className="flex items-start gap-3">
-              <div className="shrink-0 rounded-xl bg-white p-1.5">
-                <QRCodeSVG value={signupUrl} size={84} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] leading-5 text-[#9fb8a8]">ابعته للمحل مع الإيميل وكلمة المرور، وهو يسجّل ويدخل من هنا</p>
-                <p dir="ltr" className="mt-1 truncate rounded-lg border border-white/15 bg-black/25 px-2 py-1.5 text-[11px] text-[#cfe3d3]">{signupUrl}</p>
-                <div className="mt-2 grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void copy(signupUrl, 'signup')}
-                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl bg-[#8ee035] px-2 text-[11px] font-extrabold text-[#07170f]"
-                  >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    {copied === 'signup' ? 'اتنسخ' : 'انسخ اللينك'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void share(signupUrl, row.name_ar)}
-                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[11px] font-bold text-[#cfe3d3]"
-                  >
-                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    إرسال
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-2.5 border-t border-white/10 pt-2.5">
-              <p className="text-[11px] text-[#9fb8a8]">إيميل صاحب المحل</p>
-              <div className="mt-1 flex items-center gap-2">
-                <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-[11px] text-[#cfe3d3]">
-                  {row.owner_emails ?? 'مفيش صاحب محل مسجّل'}
-                </span>
-                {row.owner_emails && (
-                  <button
-                    type="button"
-                    onClick={() => void copy(row.owner_emails as string, 'mail')}
-                    className="shrink-0 rounded-lg border border-white/15 px-2 py-1.5 text-[11px] font-bold text-[#8ee035]"
-                  >
-                    {copied === 'mail' ? 'اتنسخ' : 'نسخ'}
-                  </button>
-                )}
-              </div>
-              {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).map((email) => (
-                    <button
-                      key={email}
-                      type="button"
-                      disabled={resetting === email}
-                      onClick={() => void newPassword(email)}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[10.5px] font-bold text-[#8ee035] disabled:opacity-50"
-                    >
-                      <KeyRound className="h-3 w-3" aria-hidden="true" />
-                      كلمة مرور جديدة
-                    </button>
-                  ))}
-                </div>
-              )}
-              {reset && (
-                <div className="mt-2 rounded-xl border border-[#8ee035]/30 bg-[#12391f] px-2.5 py-2">
-                  <p className="mb-1 text-[11px] font-bold">كلمة المرور الجديدة لـ {reset.email}</p>
-                  <div className="flex items-center gap-2">
-                    <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-[11px]">
-                      {reset.password}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => void copy(reset.password, 'new-pass')}
-                      className="rounded-lg border border-[#8ee035]/40 px-2 py-1.5 text-[10.5px] font-bold text-[#8ee035]"
-                    >
-                      {copied === 'new-pass' ? 'اتنسخ' : 'انسخ'}
-                    </button>
-                  </div>
-                  <p className="mt-1.5 text-[10px] leading-5 text-[#9fb8a8]">{reset.password_notice}</p>
-                  {reset.sessions_warning && <p className="mt-1 text-[10px] text-[#ffb4b4]">{reset.sessions_warning}</p>}
-                  <button type="button" onClick={() => setReset(null)} className="mt-1.5 text-[10px] font-bold text-[#8ee035]">
-                    تمام، قفلتها
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-2.5">
-              <button
-                type="button"
-                onClick={() => void copy(menuUrl, 'link')}
-                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
-              >
-                <Copy className="h-3 w-3" aria-hidden="true" />
-                {copied === 'link' ? 'اتنسخ' : 'نسخ رابط المنيو'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void copy(loginUrl, 'login')}
-                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
-              >
-                <KeyRound className="h-3 w-3" aria-hidden="true" />
-                {copied === 'login' ? 'اتنسخ' : 'نسخ رابط الموظفين'}
-              </button>
-              <a
-                href={menuUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
-              >
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                افتح المنيو
-              </a>
-              <Link
-                to={`/s/${row.shop_id}/barista`}
-                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
-              >
-                <LogIn className="h-3 w-3" aria-hidden="true" />
-                افتح المحل
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. Anything wrong, early, in the order it hurts. */}
-        <section className="pf-rise mb-3" style={{ animationDelay: '120ms' }}>
-          <div className="mb-2 flex items-center justify-between gap-3 px-1">
-            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
-              <AlertTriangle
-                className={`h-4 w-4 ${redFaults > 0 ? 'text-[#ff6b6b]' : faults.length > 0 ? 'text-[#ff9f1c]' : 'text-[#8ee035]'}`}
-                aria-hidden="true"
-              />
-              مشاكل ومحتاجة نظرة
-            </h2>
-            {faults.length > 0 && (
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[#cfe3d3]">{count(faults.length)}</span>
-            )}
-          </div>
-
-          {faults.length === 0 ? (
-            <p className={`${PANEL} !rounded-[20px] flex items-start gap-2 text-[11.5px] leading-6 text-[#9fb8a8]`}>
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#8ee035]" aria-hidden="true" />
-              مفيش حاجة بايظة دلوقتي: المنيو موجود، والتوصيل شغال، والإشعارات واصلة.
-            </p>
-          ) : (
-            <ul className={`${PANEL} !rounded-[20px] !p-0 overflow-hidden`}>
-              {faults.map((fault) => (
-                <li key={fault.key} className="flex items-start gap-2 border-b border-white/10 px-3.5 py-2.5 last:border-b-0">
-                  <span
-                    className={`mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full ${fault.tone === 'red' ? 'bg-[#ff6b6b]' : 'bg-[#ff9f1c]'}`}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[12px] font-bold text-white">{fault.title}</span>
-                    <span className="mt-0.5 block text-[10.5px] leading-5 text-white/50">{fault.detail}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {/* 5. The numbers he did not ask for, folded away: revenue, averages, the best sellers. */}
-        <Accordion title="الأرقام والتحليلات" summary="الإيراد والمتوسط والأكثر طلبًا وآخر 14 يوم">
         <section
           className="pf-rise relative mb-4 overflow-hidden rounded-[32px] border border-[#8ee035]/25 bg-gradient-to-br from-[#12391f] via-[#0d2b18] to-[#0a2013] p-5"
           style={{ animationDelay: '60ms' }}
@@ -1369,18 +1104,297 @@ export default function PlatformShopPage() {
             الأرقام التفصيلية (الإجمالي، آخر 30 يوم، الأكثر طلبًا) بتظهر أول ما دالة الإحصائيات تتطبق على قاعدة البيانات.
           </p>
         )}
-        </Accordion>
+                  </>
+        )}
 
-        <Accordion title="بيانات المحل" summary="الاسم والوصف والعنوان والموبايل والعملة">
-          <ShopDetailsForm shopId={shopId} onSaved={() => void load()} />
-        </Accordion>
+        {tab === 'subscription' && (
+          <>
+        {/* 2. Where the subscription stands, and the one button that answers it. */}
+        <section className="pf-rise mb-3" style={{ animationDelay: '70ms' }}>
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
+              <Wallet className="h-4 w-4 text-[#8ee035]" aria-hidden="true" />
+              الاشتراك
+            </h2>
+            <Link to="/platform/subscriptions" className="text-[10.5px] font-bold text-[#8ee035]">كل الاشتراكات</Link>
+          </div>
 
-        <Accordion title="الطاولات" summary="الحد الأقصى للطاولات وأكواد الـQR">
+          <div
+            className={`rounded-[20px] border px-3.5 py-3 ${
+              suspended
+                ? 'border-[#ff6b6b]/35 bg-[#ff6b6b]/10'
+                : expired || late
+                  ? 'border-[#ff9f1c]/35 bg-[#ff9f1c]/10'
+                  : 'border-[#8ee035]/30 bg-[#8ee035]/10'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-display text-[15px] font-extrabold text-white">
+                  {suspended ? 'موقوف' : expired ? 'منتهي' : late ? 'متأخر' : 'نشط'}
+                  {state?.plan_name_ar ? ` · ${state.plan_name_ar}` : ''}
+                  {state?.amount_egp !== null && state?.amount_egp !== undefined ? ` · ${planPrice(state.amount_egp)} ج.م` : ''}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-5 text-[#cfe3d3]">{dueLine}</p>
+                {suspended && state?.changed_at && (
+                  <p className="mt-0.5 text-[10px] leading-5 text-[#ffb4b4]">
+                    {reasonText(state.last_reason ?? null, status)}
+                    {state.last_reason === 'auto_due'
+                      ? ` · الاستحقاق كان ${state.due_on ? dayMonth(state.due_on) : '—'}`
+                      : ` · ${stamp(state.changed_at)}${state.note ? ` · ${state.note}` : ''}`}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={busySub}
+                onClick={() => void toggleSubscription(row)}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold disabled:opacity-50 ${suspended ? 'border-[#8ee035]/50 text-[#8ee035]' : 'border-[#ff6b6b]/50 text-[#ffb4b4]'}`}
+              >
+                {busySub ? 'بيتغيّر...' : suspended ? 'فعّله' : 'إيقاف مؤقت'}
+              </button>
+            </div>
+
+            {state?.pending_payment_id && (
+              <div className="mt-2 rounded-xl border border-[#ff9f1c]/35 bg-black/20 px-2.5 py-2">
+                <p className="text-[11px] font-bold text-[#ffd7a1]">
+                  طلب من المحل · {plans.find((plan) => plan.code === state.pending_plan_code)?.name_ar ?? state.pending_plan_code}
+                  {state.pending_amount_egp !== null ? ` · ${planPrice(state.pending_amount_egp)} ج.م` : ''}
+                </p>
+                <div className="mt-1.5 flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={requestBusy}
+                    onClick={() => void confirmRequest()}
+                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-full bg-[#8ee035] px-2.5 text-[11px] font-extrabold text-[#07170f] disabled:opacity-50"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    تأكيد الدفعة
+                  </button>
+                  <button
+                    type="button"
+                    disabled={requestBusy}
+                    onClick={() => void rejectRequest()}
+                    className="inline-flex min-h-9 items-center justify-center rounded-full border border-[#ff6b6b]/45 px-3 text-[11px] font-bold text-[#ffb4b4] disabled:opacity-50"
+                  >
+                    رفض
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <details className="mt-2 border-t border-white/10 pt-2">
+              <summary className="cursor-pointer text-[11px] font-bold text-[#cfe3d3]">سجّل دفعة بإيدك</summary>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <select
+                  value={payPlan}
+                  onChange={(event) => setPayPlan(event.target.value)}
+                  aria-label="الباقة"
+                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
+                >
+                  <option value="">الباقة (حسب الطلب)</option>
+                  {plans.map((plan) => (
+                    <option key={plan.code} value={plan.code}>
+                      {plan.name_ar} · {planPrice(plan.price_egp)} ج.م
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={payDay}
+                  onChange={(event) => setPayDay(event.target.value)}
+                  aria-label="يوم الدفع"
+                  dir="ltr"
+                  className="min-h-9 rounded-lg border border-white/15 bg-[#07170f] px-2 text-[11px] font-bold text-[#eef6ea]"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={payBusy}
+                onClick={() => void markPaid(row)}
+                className="mt-1.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#8ee035] px-3 text-[11px] font-extrabold text-[#07170f] disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                {payBusy ? 'بنسجّل الدفعة...' : 'تم الدفع'}
+              </button>
+              <p className="mt-1 text-[10px] leading-5 text-[#9fb8a8]">الاستحقاق بيتحسب من يوم الدفع: شهر للشهرية، وسنة كاملة للسنوية.</p>
+              {payNotice && <p className="mt-1 text-[10px] font-bold text-[#8ee035]">اتسجّلت · {payNotice}</p>}
+            </details>
+
+            <button type="button" onClick={() => void openHistory(row)} className="mt-1.5 text-[10px] font-bold text-[#9fb8a8] underline">
+              {historyOpen ? 'إخفاء السجل' : 'سجل الاشتراك'}
+            </button>
+            {historyOpen && (
+              <ul className="mt-1 space-y-0.5">
+                {history.length === 0 && <li className="text-[10px] text-[#9fb8a8]">مفيش تغييرات مسجّلة</li>}
+                {history.map((event, index) => (
+                  <li key={`${event.changed_at}-${index}`} className="text-[10px] leading-5 text-[#9fb8a8]">
+                    {reasonText(event.reason, event.status)} · {stamp(event.changed_at)}
+                    {event.plan_name_ar ? ` · ${event.plan_name_ar}` : ''}
+                    {event.amount_egp !== null && event.amount_egp !== undefined ? ` · ${planPrice(event.amount_egp)} ج.م` : ''}
+                    {event.due_on ? ` · استحقاق ${dayMonth(event.due_on)}` : ''}
+                    {event.changed_by_email ? ` · ${event.changed_by_email}` : ''}
+                    {event.note ? ` · ${event.note}` : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <p className="mt-1.5 px-1 text-[10px] text-[#7f9a88]">{subSummary}</p>
+        </section>
+
+          </>
+        )}
+
+        {tab === 'tables' && (
+          <>
+
           <PlatformTablesCard shopId={shopId} />
-        </Accordion>
+                  </>
+        )}
+
+        {tab === 'data' && (
+          <>
+        {/* 3. The link he hands a shop: the code to scan, the link to copy, and the login it goes with. */}
+        <section className="pf-rise mb-3" style={{ animationDelay: '95ms' }}>
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <h2 className="flex items-center gap-1.5 font-display text-base font-bold">
+              <Link2 className="h-4 w-4 text-[#8ee035]" aria-hidden="true" />
+              لينك التسجيل
+            </h2>
+            <span className="truncate text-[10px] text-[#7f9a88]">{accountSummary}</span>
+          </div>
+
+          <div className={`${PANEL} !rounded-[20px]`}>
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 rounded-xl bg-white p-1.5">
+                <QRCodeSVG value={signupUrl} size={84} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] leading-5 text-[#9fb8a8]">ابعته للمحل مع الإيميل وكلمة المرور، وهو يسجّل ويدخل من هنا</p>
+                <p dir="ltr" className="mt-1 truncate rounded-lg border border-white/15 bg-black/25 px-2 py-1.5 text-[11px] text-[#cfe3d3]">{signupUrl}</p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void copy(signupUrl, 'signup')}
+                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl bg-[#8ee035] px-2 text-[11px] font-extrabold text-[#07170f]"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    {copied === 'signup' ? 'اتنسخ' : 'انسخ اللينك'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void share(signupUrl, row.name_ar)}
+                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[11px] font-bold text-[#cfe3d3]"
+                  >
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    إرسال
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-2.5 border-t border-white/10 pt-2.5">
+              <p className="text-[11px] text-[#9fb8a8]">إيميل صاحب المحل</p>
+              <div className="mt-1 flex items-center gap-2">
+                <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-[11px] text-[#cfe3d3]">
+                  {row.owner_emails ?? 'مفيش صاحب محل مسجّل'}
+                </span>
+                {row.owner_emails && (
+                  <button
+                    type="button"
+                    onClick={() => void copy(row.owner_emails as string, 'mail')}
+                    className="shrink-0 rounded-lg border border-white/15 px-2 py-1.5 text-[11px] font-bold text-[#8ee035]"
+                  >
+                    {copied === 'mail' ? 'اتنسخ' : 'نسخ'}
+                  </button>
+                )}
+              </div>
+              {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {(row.owner_emails ?? '').split(',').map((email) => email.trim()).filter(Boolean).map((email) => (
+                    <button
+                      key={email}
+                      type="button"
+                      disabled={resetting === email}
+                      onClick={() => void newPassword(email)}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[10.5px] font-bold text-[#8ee035] disabled:opacity-50"
+                    >
+                      <KeyRound className="h-3 w-3" aria-hidden="true" />
+                      كلمة مرور جديدة
+                    </button>
+                  ))}
+                </div>
+              )}
+              {reset && (
+                <div className="mt-2 rounded-xl border border-[#8ee035]/30 bg-[#12391f] px-2.5 py-2">
+                  <p className="mb-1 text-[11px] font-bold">كلمة المرور الجديدة لـ {reset.email}</p>
+                  <div className="flex items-center gap-2">
+                    <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-[11px]">
+                      {reset.password}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void copy(reset.password, 'new-pass')}
+                      className="rounded-lg border border-[#8ee035]/40 px-2 py-1.5 text-[10.5px] font-bold text-[#8ee035]"
+                    >
+                      {copied === 'new-pass' ? 'اتنسخ' : 'انسخ'}
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-[10px] leading-5 text-[#9fb8a8]">{reset.password_notice}</p>
+                  {reset.sessions_warning && <p className="mt-1 text-[10px] text-[#ffb4b4]">{reset.sessions_warning}</p>}
+                  <button type="button" onClick={() => setReset(null)} className="mt-1.5 text-[10px] font-bold text-[#8ee035]">
+                    تمام، قفلتها
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-2.5">
+              <button
+                type="button"
+                onClick={() => void copy(menuUrl, 'link')}
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
+              >
+                <Copy className="h-3 w-3" aria-hidden="true" />
+                {copied === 'link' ? 'اتنسخ' : 'نسخ رابط المنيو'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void copy(loginUrl, 'login')}
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
+              >
+                <KeyRound className="h-3 w-3" aria-hidden="true" />
+                {copied === 'login' ? 'اتنسخ' : 'نسخ رابط الموظفين'}
+              </button>
+              <a
+                href={menuUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
+              >
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                افتح المنيو
+              </a>
+              <Link
+                to={`/s/${row.shop_id}/barista`}
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 text-[10.5px] font-bold text-[#cfe3d3]"
+              >
+                <LogIn className="h-3 w-3" aria-hidden="true" />
+                افتح المحل
+              </Link>
+            </div>
+          </div>
+        </section>
 
 
-        <Accordion title="الشكل والتصميم" summary="الشعار والغلاف والألوان وبوستر الـ QR ومنيو المطبوع">
+          <ShopDetailsForm shopId={shopId} onSaved={() => void load()} />
+                  </>
+        )}
+
+        {tab === 'look' && (
+          <>
+
           <button
             type="button"
             onClick={() => void exportMenu()}
@@ -1417,9 +1431,12 @@ export default function PlatformShopPage() {
             theme={theme}
             onSaved={(saved) => setTheme(saved)}
           />
-        </Accordion>
+                  </>
+        )}
 
-        <Accordion title="إدارة المحل" summary="حذف المحل">
+        {tab === 'manage' && (
+          <>
+
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
@@ -1428,7 +1445,8 @@ export default function PlatformShopPage() {
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             حذف المحل
           </button>
-        </Accordion>
+                  </>
+        )}
       </div>
 
       {qrOpen && qrSvg && row && (
