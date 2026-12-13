@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Bell, Bike, CreditCard, LayoutDashboard, LayoutGrid, LogOut, Menu, ReceiptText, Settings2, Store, Users, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
+import ConsoleBell from './ConsoleBell'
 import DeviceAlertsButton from './DeviceAlertsButton'
 import { signOutBarista } from '../lib/baristaAuth'
 import { amIPlatformAdmin } from '../lib/staff'
@@ -189,13 +190,18 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
               key={item.to}
               to={item.to}
               aria-current={active ? 'page' : undefined}
+              aria-label={item.label}
               title={item.label}
               className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-bold transition ${
                 active ? 'bg-[#8ee035] text-[#07170f]' : 'text-[#9fb8a8] hover:bg-white/[0.06] hover:text-[#eef6ea]'
-              } ${rail ? 'justify-center px-0' : ''}`}
+              } ${rail ? 'group relative justify-center px-0' : ''}`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              {!rail && <span className="truncate">{item.label}</span>}
+              {!rail ? <span className="truncate">{item.label}</span> : (
+                <span className="pointer-events-none absolute start-full z-10 ms-2 hidden whitespace-nowrap rounded-lg bg-[#07170f] px-2.5 py-1 text-[12px] font-bold text-[#eef6ea] shadow-lg group-hover:block group-focus-visible:block">
+                  {item.label}
+                </span>
+              )}
             </Link>
           )
         })}
@@ -204,13 +210,13 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
 
     const bottom = (rail: boolean) => (
       <div className="border-t border-white/10 p-2">
-        <div className={`flex items-center gap-2 rounded-xl px-1 py-1 ${rail ? 'flex-col' : 'justify-between'}`}>
-          {!rail && <span className="ps-2 text-[12.5px] font-bold text-[#9fb8a8]">الثيم</span>}
-          <span className="[&>button]:h-11 [&>button]:w-11"><ThemeToggle /></span>
+        <div className={`flex items-center gap-2 rounded-xl px-2 py-1 ${rail ? 'flex-col' : 'justify-between'}`}>
+          {!rail && <span className="text-[13px] font-bold text-[#eef6ea]">الثيم</span>}
+          <ThemeToggle asSwitch={!rail} className={rail ? 'h-11 w-11' : ''} />
         </div>
-        <div className={`mt-0.5 flex items-center gap-2 rounded-xl px-1 py-1 ${rail ? 'flex-col' : 'justify-between'}`}>
-          {!rail && <span className="ps-2 text-[12.5px] font-bold text-[#9fb8a8]">الصوت</span>}
-          <span className="[&>button]:h-11 [&>button]:w-11"><DeviceAlertsButton /></span>
+        <div className={`mt-0.5 flex items-center gap-2 rounded-xl px-2 py-1 ${rail ? 'flex-col' : 'justify-between'}`}>
+          {!rail && <span className="text-[13px] font-bold text-[#eef6ea]">الصوت</span>}
+          <DeviceAlertsButton asSwitch={!rail} className={rail ? 'h-11 w-11' : ''} />
         </div>
         <button
           type="button"
@@ -270,14 +276,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
               <Link to={p('')} aria-label="منيو المحل للزوار" title="منيو المحل للزوار" className="hidden h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[12px] font-bold text-[#cfe3d3] sm:flex">
                 <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" /> المنيو
               </Link>
-              <Link
-                to={p('admin/notifications')}
-                aria-label="الإشعارات"
-                title="الإشعارات"
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3] transition hover:bg-white/[0.06]"
-              >
-                <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
-              </Link>
+              <ConsoleBell />
             </div>
           </div>
           {warning && noticeRead && (

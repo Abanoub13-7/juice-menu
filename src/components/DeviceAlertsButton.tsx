@@ -16,7 +16,7 @@ import { alertSoundOn, onAlertSoundChange, setAlertSound, unlockAlertSound } fro
  * spoken label carry the short version, and a tap on a blocked device answers with the
  * one fix in a small notice. There is no card anywhere for it.
  */
-export default function DeviceAlertsButton({ className = '' }: { className?: string }) {
+export default function DeviceAlertsButton({ className = '', asSwitch = false }: { className?: string; asSwitch?: boolean }) {
   const [push, setPush] = useState<PushState>('checking')
   const [sound, setSound] = useState(alertSoundOn)
   const [busy, setBusy] = useState(false)
@@ -68,8 +68,26 @@ export default function DeviceAlertsButton({ className = '' }: { className?: str
             ? 'الصوت شغّال، والتنبيهات مقفولة — اضغط للتفعيل'
             : 'التنبيهات مقفولة على الجهاز ده — اضغط للتفعيل'
 
+  const stateWord = busy || push === 'checking' ? '...' : fullyOn ? 'مفعّل' : 'مكتوم'
+
   return (
     <>
+      {asSwitch && (
+        <button
+          type="button"
+          onClick={() => void toggle()}
+          disabled={busy}
+          role="switch"
+          aria-checked={fullyOn}
+          aria-label={label}
+          className="flex min-h-11 items-center gap-3 rounded-xl px-1"
+        >
+          <span className="text-[12.5px] font-bold text-[#9fb8a8]">{stateWord}</span>
+          <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${fullyOn ? 'bg-[#8ee035]' : 'bg-white/20'}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${fullyOn ? 'start-0.5' : 'start-[22px]'}`} />
+          </span>
+        </button>
+      )}
       <button
         type="button"
         onClick={() => void toggle()}
@@ -77,7 +95,7 @@ export default function DeviceAlertsButton({ className = '' }: { className?: str
         aria-pressed={fullyOn}
         aria-label={label}
         title={label}
-        className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition sm:h-9 sm:w-9 ${
+        className={`${asSwitch ? 'hidden' : 'relative flex'} h-8 w-8 shrink-0 items-center justify-center rounded-full border transition sm:h-9 sm:w-9 ${
           fullyOn ? 'border-[#8ee035]/60 text-[#c8f08a]' : 'border-white/15 text-[#cfe3d3]'
         } ${className}`}
       >

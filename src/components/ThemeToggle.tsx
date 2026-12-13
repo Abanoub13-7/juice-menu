@@ -5,7 +5,7 @@ import { CONSOLE_THEME_EVENT, getThemeChoice, setThemeChoice, type ConsoleThemeC
 const NEXT: Record<ConsoleThemeChoice, ConsoleThemeChoice> = { auto: 'light', light: 'dark', dark: 'auto' }
 const LABEL: Record<ConsoleThemeChoice, string> = { auto: 'المظهر: حسب الجهاز', light: 'المظهر: فاتح', dark: 'المظهر: داكن' }
 
-export default function ThemeToggle({ className = '' }: { className?: string }) {
+export default function ThemeToggle({ className = '', asSwitch = false }: { className?: string; asSwitch?: boolean }) {
   const [choice, setChoice] = useState<ConsoleThemeChoice>(getThemeChoice)
   useEffect(() => {
     const sync = () => setChoice(getThemeChoice())
@@ -13,6 +13,26 @@ export default function ThemeToggle({ className = '' }: { className?: string }) 
     return () => window.removeEventListener(CONSOLE_THEME_EVENT, sync)
   }, [])
   const Icon = choice === 'light' ? Sun : choice === 'dark' ? Moon : Monitor
+  // As a switch it says what the theme is right now instead of making him tap to find out.
+  const deviceDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+  const dark = choice === 'auto' ? deviceDark : choice === 'dark'
+  if (asSwitch) {
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={dark}
+        aria-label={dark ? 'الثيم غامق' : 'الثيم فاتح'}
+        onClick={() => setThemeChoice(dark ? 'light' : 'dark')}
+        className="flex min-h-11 items-center gap-3 rounded-xl px-1"
+      >
+        <span className="text-[12.5px] font-bold text-[#9fb8a8]">{dark ? 'غامق' : 'فاتح'}</span>
+        <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${dark ? 'bg-[#8ee035]' : 'bg-white/20'}`}>
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${dark ? 'start-0.5' : 'start-[22px]'}`} />
+        </span>
+      </button>
+    )
+  }
   return (
     <button
       type="button"

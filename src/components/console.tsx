@@ -140,7 +140,7 @@ export function PageHeader({
   badge,
   action,
   icon,
-  bell = true,
+  bell = false,
   countdown = true,
 }: {
   title: string
@@ -148,7 +148,8 @@ export function PageHeader({
   badge?: ReactNode
   action?: ReactNode
   icon?: ReactNode
-  /** The notifications bell, on every console page. Platform pages turn it off: it
+  /** The notifications bell. Off by default now that the console shell's header carries
+   *  one on every page; a page that wants its own passes bell. Platform pages turn it off: it
    *  belongs to a shop, and a platform page is not inside one. */
   bell?: boolean
   /** The days left on the plan, beside the bell. On the hub it is turned off because the
