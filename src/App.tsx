@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { ShopProvider } from './context/ShopContext'
 import ShopLayout from './components/ShopLayout'
@@ -49,9 +49,34 @@ const RefundsPage = lazy(() => import('./pages/LegalPages').then((module) => ({ 
 function PageFallback() {
   // The shop's own mark while a page's code arrives, on the splash's own background, so
   // the first load does not turn into a line of text on a blank page halfway through.
+  //
+  // A request that never settles is not a failure React can see: nothing throws, the
+  // fallback simply stays. So the mark has a ceiling of its own, and after it the screen
+  // says what is happening and gives the one action that helps - a reload onto the
+  // current build. Without this, a phone whose chunk request hung sat on this screen for
+  // ever with no way out and nothing to tap.
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLate(true), 9000)
+    return () => window.clearTimeout(timer)
+  }, [])
   return (
     <div dir="rtl" className="brand-splash__fallback" role="status" aria-label="جارٍ تجهيز المنيو">
       <ShopMark />
+      {late && (
+        <div style={{ marginTop: 18, textAlign: 'center', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+          <p style={{ fontSize: 13, fontWeight: 700, opacity: 0.75, margin: '0 0 10px' }}>
+            الصفحة واخدة وقت أكتر من المعتاد.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{ minHeight: 40, padding: '0 18px', borderRadius: 999, border: '1px solid currentColor', background: 'transparent', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}
+          >
+            حدّث الصفحة
+          </button>
+        </div>
+      )}
     </div>
   )
 }

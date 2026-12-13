@@ -308,6 +308,9 @@ function isHtml(response) {
   return (response.headers.get('content-type') || '').indexOf('text/html') === 0
 }
 
+/** How long a script or stylesheet waits on the network before the saved copy answers. */
+const CODE_DEADLINE_MS = 8000
+
 async function keepAsset(request) {
   const cache = await caches.open(SHELL_CACHE)
   const isCode = /\.(js|css)$/.test(new URL(request.url).pathname)
@@ -319,7 +322,14 @@ async function keepAsset(request) {
   // the case that has to keep working.
   if (isCode) {
     try {
-      const fresh = await fetch(request)
+      // A request that hangs is worse than one that fails: nothing throws, the page waits
+      // on a script for ever, and the screen it draws meanwhile is the loading mark. So the
+      // network gets a deadline; after it the copy on the phone answers, and a phone with
+      // no copy gets a real error the page can show.
+      const fresh = await Promise.race([
+        fetch(request),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('asset timeout')), CODE_DEADLINE_MS)),
+      ])
       if (fresh.ok && !isHtml(fresh)) {
         cache.put(request, fresh.clone()).catch(() => {})
         return fresh
