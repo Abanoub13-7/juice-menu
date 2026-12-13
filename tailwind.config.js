@@ -16,6 +16,27 @@ export default {
   theme: {
     extend: {
       colors: {
+        // The console's own scale: one green, one gold, one semantic set, one surface set.
+        // New work uses these; the older per-screen tokens above stay for the screens the
+        // system has not reached yet.
+        c: {
+          ink: '#0a3d33',
+          body: '#20352a',
+          muted: '#687268',
+          faint: '#9fb8a8',
+          paper: '#f6f3e9',
+          card: '#ffffff',
+          sunken: '#f3f7ee',
+          line: '#e5ded1',
+          'line-strong': '#cfe3d3',
+          live: '#8ee035',
+          gold: '#fbbf24',
+          warn: '#ff9f1c',
+          danger: '#c0392b',
+          night: '#07170f',
+          'night-2': '#0d2118',
+          'on-night': '#eef6ea',
+        },
         'accent': v('accent'),
         'accent-51': v('accent-51'),
         'accent-67': v('accent-67'),

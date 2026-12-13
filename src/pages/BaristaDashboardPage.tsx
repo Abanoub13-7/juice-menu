@@ -393,7 +393,7 @@ export default function BaristaDashboardPage() {
               onClick={() => { setPhoneTab(status); if (status === 'completed' || status === 'delivered') setClosedOpen(true) }}
               aria-pressed={active}
               className={
-                'relative flex min-h-[40px] flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-extrabold transition ' +
+                'relative flex min-h-[44px] flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-extrabold transition ' +
                 (active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.06] text-white/75')
               }
             >
@@ -449,7 +449,7 @@ export default function BaristaDashboardPage() {
                   onClick={() => closedLane && setClosedOpen((open) => !open)}
                   aria-expanded={closedLane ? closedOpen : undefined}
                   aria-controls={`board-lane-body-${status}`}
-                  className="flex items-center gap-1 text-[11px] text-[#eef6ea]/40"
+                  className="hidden items-center gap-1 text-[11px] text-[#eef6ea]/40 sm:flex"
                 >
                   {inColumn.length}
                   {closedLane && <span className="sm:hidden">{closedOpen ? '▲' : '▼'}</span>}
@@ -562,8 +562,8 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
         {order.items.map((item) => (
           <div key={item.id} className="text-[13px] text-[#eef6ea]/90">
             <p>{item.product_name_snapshot} <span className="text-[#eef6ea]/50">({item.size})</span> × {item.quantity}</p>
-            {item.addons?.length > 0 && <p className="mt-1 rounded-md bg-emerald-300/10 px-2 py-1 text-[11px] leading-5 text-[#c8f08a]"><span className="font-bold">الإضافات: </span>{item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</p>}
-            {item.notes && <p className="mt-1 rounded-md bg-[#ff9f1c]/10 px-2 py-1 text-[11px] leading-5 text-[#c8f08a]"><span className="font-bold">ملاحظات: </span>{item.notes}</p>}
+            {item.addons?.length > 0 && <p className="mt-1 rounded-md bg-emerald-300/10 px-2 py-1 text-[12px] leading-5 text-[#c8f08a]"><span className="font-bold">الإضافات: </span>{item.addons.map((addon) => addon.name + ' (+' + addon.price + ' ج.م)').join('، ')}</p>}
+            {item.notes && <p className="mt-1 rounded-md bg-[#ff9f1c]/10 px-2 py-1 text-[12px] leading-5 text-[#c8f08a]"><span className="font-bold">ملاحظات: </span>{item.notes}</p>}
           </div>
         ))}
       </div>
@@ -603,7 +603,7 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
 
       <div className="flex items-center justify-between mb-2">
         <StatusBadge status={order.status} />
-        <span className="font-bold text-sm text-[#c8f08a]">{order.total_amount} ج.م</span>
+        <span className="text-[16px] font-extrabold leading-6 text-[#c8f08a]">{order.total_amount} ج.م</span>
       </div>
 
       <div className="flex gap-1.5">
@@ -612,7 +612,7 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
             type="button"
             onClick={onConfirm}
             disabled={readOnly}
-            className="flex-1 rounded-full bg-emerald-400 py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95 disabled:opacity-40"
+            className="flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-[#8ee035] px-3 text-[13px] font-extrabold text-[#07170f] active:scale-95 disabled:opacity-40"
           >
             تأكيد الطلب
           </button>
@@ -622,7 +622,7 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
             type="button"
             onClick={onAdvance}
             disabled={readOnly}
-            className="flex-1 rounded-full bg-[#8ee035] py-1.5 text-xs font-extrabold text-[#07170f] active:scale-95 disabled:opacity-40"
+            className="flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-[#8ee035] px-3 text-[13px] font-extrabold text-[#07170f] active:scale-95 disabled:opacity-40"
           >
             {advanceLabel}
           </button>
@@ -631,7 +631,7 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
           <button
             type="button"
             onClick={onCancel}
-            className="shrink-0 rounded-full border border-[#ff9f1c]/40 px-2.5 py-1.5 text-[11px] font-extrabold text-[#ffcf8a] active:scale-95"
+            className="flex min-h-[44px] shrink-0 items-center justify-center rounded-full border border-[#ff9f1c]/40 px-3 text-[12px] font-extrabold text-[#ffcf8a] active:scale-95"
           >
             إلغاء
           </button>
@@ -640,7 +640,7 @@ function OrderCard({ order, delivery, wallet, readOnly, onConfirm, onAdvance, on
           type="button"
           onClick={onPrint}
           aria-label="تحميل الفاتورة PDF" title="تحميل الفاتورة PDF"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#07170f]/60 border border-white/10 text-[#eef6ea]/70 active:scale-95"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#07170f]/60 text-[#eef6ea]/70 active:scale-95"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

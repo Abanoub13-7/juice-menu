@@ -304,21 +304,21 @@ export default function ConsoleHubPage() {
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-3.5 py-3 text-start transition hover:bg-white/[0.075] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
+          className="mb-2 flex min-h-[76px] w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-start transition hover:bg-white/[0.075] focus-visible:outline focus-visible:outline-2 focus-visible:outline-c-live"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">
             <Settings2 className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-[14.5px] font-extrabold text-[#eef6ea]">إعدادات المحل</span>
+              <span className="text-[15px] font-extrabold leading-6 text-c-on-night">إعدادات المحل</span>
               {renewal.days !== null && (
                 <HeaderBadge tone={renewal.state === 'expired' ? 'orange' : renewal.state === 'warning' || renewal.state === 'today' ? 'orange' : 'quiet'}>
                   {renewal.state === 'expired' ? 'انتهى الاشتراك' : `متبقي ${daysInArabic(renewal.days)}`}
                 </HeaderBadge>
               )}
             </span>
-            <span className="mt-0.5 block text-[12px] leading-5 text-[#9fb8a8]">
+            <span className="mt-0.5 block text-[13px] leading-5 text-c-faint">
               {admin && role !== 'owner'
                 // The platform owner is a guest inside someone else's shop: the door says
                 // so, and names the account the shop actually belongs to.
@@ -326,7 +326,7 @@ export default function ConsoleHubPage() {
                 : `الموظفين والاشتراك والإشعارات وحساب صاحب المحل${shopOwnerEmail || me ? ` · ${shopOwnerEmail || me}` : ''}`}
             </span>
           </span>
-          <ChevronLeft className="h-4 w-4 shrink-0 text-[#9fb8a8]" aria-hidden="true" />
+          <ChevronLeft className="h-4 w-4 shrink-0 text-c-faint" aria-hidden="true" />
         </button>
         </div>
 
@@ -342,19 +342,19 @@ export default function ConsoleHubPage() {
               <Link
                 key={row.key}
                 to={p(row.path)}
-                className="flex min-h-[68px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-3.5 py-3 transition hover:bg-white/[0.075] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8ee035]"
+                className="flex min-h-[76px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 transition hover:bg-white/[0.075] focus-visible:outline focus-visible:outline-2 focus-visible:outline-c-live"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[#8ee035]">
                   <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-[14.5px] font-extrabold text-[#eef6ea]">{row.label}</span>
+                    <span className="text-[15px] font-extrabold leading-6 text-c-on-night">{row.label}</span>
                     {row.badge && <HeaderBadge tone={row.badge.tone}>{row.badge.text}</HeaderBadge>}
                   </span>
-                  <span className="mt-0.5 block text-[12px] leading-5 text-[#9fb8a8]">{row.note}</span>
+                  <span className="mt-0.5 block text-[13px] leading-5 text-c-faint">{row.note}</span>
                 </span>
-                <ChevronLeft className="h-4 w-4 shrink-0 text-[#9fb8a8]" aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4 shrink-0 text-c-faint" aria-hidden="true" />
               </Link>
             )
           })}
@@ -400,14 +400,14 @@ function SettingsSheet({ rows, me, onClose }: {
       <div className="settings-sheet-enter absolute inset-y-0 start-0 flex w-[87%] max-w-sm flex-col border-e border-white/10 bg-[#07170f] shadow-2xl shadow-black/50">
         <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-bold tracking-wide text-[#8ee035]">إعدادات المحل</p>
-            <p className="mt-0.5 truncate text-[13px] font-bold text-[#eef6ea]">{me ?? 'حساب صاحب المحل'}</p>
+            <p className="text-[11px] font-bold tracking-wide text-c-live">إعدادات المحل</p>
+            <p className="mt-0.5 truncate text-[13px] font-bold text-c-on-night">{me ?? 'حساب صاحب المحل'}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="اقفل"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#cfe3d3] transition hover:bg-white/[0.07]"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-c-on-night transition hover:bg-white/[0.07]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -428,12 +428,12 @@ function SettingsSheet({ rows, me, onClose }: {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-[14px] font-extrabold text-[#eef6ea]">{row.label}</span>
+                    <span className="text-[15px] font-extrabold text-c-on-night">{row.label}</span>
                     {row.badge && <HeaderBadge tone="quiet">{row.badge}</HeaderBadge>}
                   </span>
-                  <span className="mt-0.5 block text-[11.5px] leading-5 text-[#9fb8a8]">{row.note}</span>
+                  <span className="mt-0.5 block text-[13px] leading-5 text-c-faint">{row.note}</span>
                 </span>
-                <ChevronLeft className="h-4 w-4 shrink-0 text-[#9fb8a8]" aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4 shrink-0 text-c-faint" aria-hidden="true" />
               </Link>
             )
           })}
