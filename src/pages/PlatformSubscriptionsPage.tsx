@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -224,6 +224,13 @@ function ShopRow({ shop, windowDays }: { shop: SubShop; windowDays: number }) {
   )
 }
 
+/** What this screen saves: the board it drew, and the trial length it last read.
+ *
+ * The trial length is a separate server setting rather than part of the board, so it used
+ * to be left out of the copy - and an offline open showed an empty box with a dash over it,
+ * which reads as "no value set" instead of "the last number I knew". */
+type SubscriptionsCopy = { board: SubscriptionsBoardData; trialDays: number | null }
+
 export default function PlatformSubscriptionsPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
@@ -241,35 +248,44 @@ export default function PlatformSubscriptionsPage() {
   // The trial length he edits here. It is a server setting, so it survives deploys and
   // every new shop starts on it; saving it also moves the shops that are on a trial now.
   const [trialDays, setTrialDays] = useState<string>('')
+  // The last trial length this phone read, so the copy can carry it.
+  const trialRef = useRef<number | null>(null)
   const [trialSaving, setTrialSaving] = useState(false)
   const [trialError, setTrialError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
+    // The trial length is read first, so the copy saved below carries it: a board saved
+    // before the number was known left an offline open with an empty box.
+    try {
+      const days = await trialSettings()
+      trialRef.current = days
+      setTrialDays(String(days))
+    } catch {
+      // the field keeps whatever it had; the board below says what failed
+    }
     try {
       const fresh = await subscriptionsBoard()
       setBoard(fresh)
       setError(null)
       setOffline(false)
       setSavedAt(null)
-      if (userId) saveAdminSnapshot('platform-subscriptions', 'platform', userId, fresh)
+      if (userId) saveAdminSnapshot<SubscriptionsCopy>('platform-subscriptions', 'platform', userId, { board: fresh, trialDays: trialRef.current })
     } catch (failure) {
       const saved = userId
-        ? loadAdminSnapshot<Awaited<ReturnType<typeof subscriptionsBoard>>>('platform-subscriptions', 'platform', userId)
+        ? loadAdminSnapshot<SubscriptionsCopy | SubscriptionsBoardData>('platform-subscriptions', 'platform', userId)
         : null
       if (saved && looksOffline(failure)) {
-        setBoard(saved.data)
+        // A copy saved before this change holds the bare board; both shapes open.
+        const held = saved.data as Partial<SubscriptionsCopy>
+        const copyBoard = (held && 'board' in held ? held.board : (saved.data as SubscriptionsBoardData)) ?? null
+        setBoard(copyBoard)
+        if (held && typeof held.trialDays === 'number') setTrialDays(String(held.trialDays))
         setOffline(true)
         setSavedAt(saved.at)
         setError(null)
       } else {
         setError('تعذر تحميل بيانات الاشتراكات')
       }
-    }
-    try {
-      const days = await trialSettings()
-      setTrialDays(String(days))
-    } catch {
-      // the field keeps whatever it had; the board above already said what failed
     }
   }, [userId])
 
@@ -286,6 +302,7 @@ export default function PlatformSubscriptionsPage() {
     setTrialSaving(true)
     try {
       const saved = await saveTrialDays(days)
+      trialRef.current = saved.trial_days
       setTrialDays(String(saved.trial_days))
       setNotice(
         saved.trials_moved > 0
