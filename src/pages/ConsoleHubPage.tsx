@@ -89,12 +89,29 @@ export default function ConsoleHubPage() {
         if (!cancelled) { setChecking(false); setAllowed(false); navigate('/login', { replace: true, state: { from: location.pathname } }) }
         return
       }
-      const access = await shopAccess(shop.id).catch(() => null)
-      const platformAdmin = await amIPlatformAdmin().catch(() => false)
-      if (cancelled) return
-      const saved = access?.canManage ? null : loadAdminSnapshot<HubCopy>('hub', shop.id, session.user.id)
       setUserId(session.user.id)
       setMe(session.user.email ?? null)
+      // The copy this phone already has answers first: it is the same answer the two reads
+      // below would give, and with no connection it is the only one there is. The hub used
+      // to sit on «جارِ التحقق من الدخول...» while those reads waited for an answer that
+      // was never coming.
+      const savedCopy = loadAdminSnapshot<HubCopy>('hub', shop.id, session.user.id)
+      if (savedCopy?.data) {
+        setRole(savedCopy.data.role ?? null)
+        setAllowed(Boolean(savedCopy.data.canManage))
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setChecking(false)
+        return
+      }
+      // No read on this path may hold the screen for good: whatever has not answered in
+      // five seconds is answered by the copy above.
+      const [access, platformAdmin] = await Promise.race([
+        Promise.all([shopAccess(shop.id).catch(() => null), amIPlatformAdmin().catch(() => false)]),
+        new Promise<[null, false]>((resolve) => { window.setTimeout(() => resolve([null, false]), 5000) }),
+      ])
+      if (cancelled) return
+      const saved = access?.canManage ? null : savedCopy
       setRole(access?.role ?? saved?.data.role ?? null)
       setAdmin(platformAdmin)
       setAllowed(Boolean(access?.canManage) || platformAdmin || Boolean(saved?.data.canManage))
