@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import StaffNav from '../components/StaffNav'
+import { useStoreConfig } from '../context/ShopContext'
 import { listOrders } from '../lib/orders'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { getDeliveryOrderInfo } from '../lib/delivery'
@@ -28,6 +29,7 @@ export default function OrdersPage({ initialTab = 'online' }: { initialTab?: Ord
   const [params, setParams] = useSearchParams()
   const fromQuery = params.get('tab') as OrdersTab | null
   const tab: OrdersTab = fromQuery && ['online', 'day', 'history'].includes(fromQuery) ? fromQuery : initialTab
+  const storeConfig = useStoreConfig()
   const [visited, setVisited] = useState<Set<OrdersTab>>(() => new Set([tab]))
   const [waiting, setWaiting] = useState(0)
 
@@ -57,6 +59,12 @@ export default function OrdersPage({ initialTab = 'online' }: { initialTab?: Ord
   }, [])
 
   const label = TABS.find((t) => t.key === tab)?.label ?? ''
+
+  // Every tab's page sets the document title when it mounts, and all three stay mounted, so
+  // the last one to mount would name the browser tab. The open tab names it instead.
+  useEffect(() => {
+    document.title = `${label} · ${storeConfig.nameAr}`
+  }, [label, storeConfig.nameAr])
 
   return (
     <div>
