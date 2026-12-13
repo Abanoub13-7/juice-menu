@@ -77,7 +77,11 @@ function refreshOnce(): Promise<string | null> {
       if (isRefusal(error)) await signOutAfterRefusal()
       return null
     } catch {
-      // No connection: keep the session and let the next attempt try again.
+      // A refresh that threw is either a dead connection or a token the server would not
+      // take, and the two need opposite answers. The SDK knows which: if it still holds a
+      // session, keep it and try again later; if it holds nothing, this device is out.
+      const live = await client.auth.getSession().catch(() => null)
+      if (!live?.data.session) await signOutAfterRefusal()
       return null
     }
   })()
@@ -106,7 +110,13 @@ const retryingFetch: typeof fetch = async (input, init) => {
   const body = init?.body
   if (body && typeof body !== 'string') return response
   const token = await refreshOnce()
-  if (!token) return response
+  if (!token) {
+    // Nothing to retry with: if the SDK is holding no session either, this device is
+    // signed out and the screen has to say so instead of reporting a connection problem.
+    const live = await client.auth.getSession().catch(() => null)
+    if (!live?.data.session) await signOutAfterRefusal()
+    return response
+  }
   const headers = new Headers(init?.headers ?? undefined)
   headers.set('Authorization', `Bearer ${token}`)
   return fetch(target, { ...init, headers })
