@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Store } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Plus, Store } from 'lucide-react'
 import PlatformNav from '../components/PlatformNav'
 import PlatformShopRows from '../components/PlatformShopRows'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, count } from '../components/console'
@@ -57,6 +57,12 @@ export default function PlatformShopsPage() {
           icon={<Store className="h-4 w-4" aria-hidden="true" />}
           title="المحلات"
           subtitle={`${count(shops.length)} محل على المنصة، وحالة كل واحد منهم في سطر.`}
+          action={
+            <Link to="/shops/new" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#8ee035] px-4 text-[12.5px] font-extrabold text-[#07170f]">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              إضافة محل جديد
+            </Link>
+          }
         />
         {error && <p className="mb-3 rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
         <PlatformShopRows shops={shops} />

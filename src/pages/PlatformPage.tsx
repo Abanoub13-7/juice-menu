@@ -201,7 +201,7 @@ export default function PlatformPage() {
         {error && <p className="mb-3 rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
         {/* 1. How the platform is doing, in two numbers and a live line. */}
-        <section className="pf-rise mb-3 rounded-2xl border border-white/10 bg-white/[0.045] p-4" style={{ animationDelay: '40ms' }}>
+        <section className="pf-rise mb-3 w-full rounded-2xl border border-white/10 bg-white/[0.045] p-4 sm:w-fit" style={{ animationDelay: '40ms' }}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-end gap-6 sm:gap-10">
               {[
