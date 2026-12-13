@@ -313,7 +313,7 @@ export default function BaristaDashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#07170f] px-3 pb-3 pt-5 text-[#eef6ea] sm:px-4 sm:pb-4 sm:pt-6">
-      <StaffNav admin={admin} role={role} />
+      <StaffNav admin={admin} role={role} shell />
       <OrderNotificationCenter orders={orders} />
 
       {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} delivery={printJob.delivery} onDone={() => setPrintJob(null)} />}
@@ -381,7 +381,7 @@ export default function BaristaDashboardPage() {
           lane. A tab holding new orders carries a dot and a count in the warning colour, so
           an order cannot wait unseen in a lane he is not looking at. From sm up nothing
           changes: the same lanes side by side as before. */}
-      <div className="sticky top-0 z-30 -mx-3 mb-2 flex gap-1.5 border-b border-white/10 bg-[#07170f]/95 px-3 py-2 backdrop-blur sm:hidden">
+      <div className="sticky top-[57px] z-20 -mx-3 mb-2 flex gap-1.5 border-b border-white/10 bg-[#07170f]/95 px-3 py-2 backdrop-blur sm:hidden">
         {columns.map((status) => {
           const count = orders.filter((order) => order.status === status).length
           const active = phoneTab === status

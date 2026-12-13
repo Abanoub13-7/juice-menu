@@ -183,7 +183,13 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
       { to: p('admin/notifications'), label: 'الإشعارات', icon: Bell },
       { to: p('admin/subscription'), label: 'الاشتراك', icon: CreditCard, badge: renewal.days === null ? null : renewal.state === 'expired' ? 'انتهى' : `متبقي ${daysInArabic(renewal.days)}` },
       { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, also: [p('admin/prices')] },
-    ].filter((item) => item.show !== false)
+    ].filter((item) => {
+      if (item.show === false) return false
+      // A barista works the board and reads their own notifications; the management
+      // entries are the ones the routes already refuse them, so they are not offered.
+      if (role === 'barista' && !manager) return item.label === 'لوحة الباريستا' || item.label === 'الإشعارات'
+      return true
+    })
 
     const isActive = (item: { to: string; also?: string[] }) =>
       location.pathname === item.to || location.pathname.startsWith(`${item.to}/`) || (item.also ?? []).some((x) => location.pathname === x || location.pathname.startsWith(`${x}/`))
