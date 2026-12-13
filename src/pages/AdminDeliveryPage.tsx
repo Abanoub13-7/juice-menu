@@ -546,7 +546,7 @@ export default function AdminDeliveryPage() {
                     type="button"
                     onClick={() => removeArea(area.id)}
                     aria-label={`حذف ${area.name || 'المنطقة'}`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#c5683e] active:scale-90"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#c5683e] active:scale-90"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -562,7 +562,7 @@ export default function AdminDeliveryPage() {
                       value={area.fee}
                       onChange={(event) => updateArea(area.id, { fee: Number(event.target.value) })}
                       aria-label={`أجرة ${area.name || 'المنطقة'}`}
-                      className="h-9 w-full min-w-0 bg-transparent text-[16px] md:text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
+                      className="h-11 w-full min-w-0 bg-transparent text-[16px] md:text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
                     />
                   </label>
                   <label className="flex flex-col gap-0.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
@@ -576,7 +576,7 @@ export default function AdminDeliveryPage() {
                       onChange={(event) => updateArea(area.id, { radius_km: event.target.value === '' ? null : Number(event.target.value) })}
                       placeholder="—"
                       aria-label={`بعد ${area.name || 'المنطقة'} بالكيلومتر`}
-                      className="h-9 w-full min-w-0 bg-transparent text-[16px] md:text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
+                      className="h-11 w-full min-w-0 bg-transparent text-[16px] md:text-[15px] font-extrabold outline-none focus:text-[#8ee035]"
                     />
                   </label>
                 </div>
@@ -668,9 +668,11 @@ function SwitchRow({ label, hint, checked, onChange }: { label: string; hint?: s
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`h-8 w-14 shrink-0 rounded-full border p-0.5 transition ${checked ? 'border-[rgba(142,224,53,0.25)] bg-[#8ee035]' : 'border-white/20 bg-white/15'}`}
+        className="flex min-h-11 w-12 shrink-0 items-center justify-center"
       >
-        <span className={`block h-7 w-7 rounded-full bg-white shadow-sm transition ${checked ? '-translate-x-6' : 'translate-x-0'}`} />
+        <span className={`relative block h-6 w-11 rounded-full border transition ${checked ? 'border-[#5aa61e] bg-[#8ee035]' : 'border-[#9fb8a8] bg-[#dbe4da]'}`}>
+          <span className={`absolute top-[1px] h-5 w-5 rounded-full bg-white shadow-sm transition-all ${checked ? 'start-0.5' : 'start-[22px]'}`} />
+        </span>
       </button>
     </div>
   )

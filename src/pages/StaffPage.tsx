@@ -283,10 +283,10 @@ export default function StaffPage() {
           <p className="flex items-center gap-2 font-bold"><UserPlus className="h-4 w-4" aria-hidden="true" /> دعوة موظف</p>
           <p className="text-xs">الدعوة صالحة ٢٤ ساعة. الموظف مش هيقدر يدخل المحل غير لما تأكد هويته.</p>
           <div className="grid gap-2 sm:grid-cols-3">
-            <label className="grid gap-1 text-sm">الاسم<input required minLength={2} maxLength={80} value={inviteName} onChange={e => setInviteName(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
-            <label className="grid gap-1 text-sm">رقم الموبايل<input required dir="ltr" type="tel" maxLength={22} value={phone} onChange={e => setPhone(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
-            <label className="grid gap-1 text-sm sm:col-span-3">إيميل الموظف (هو اللي هيدخل بيه)<input required dir="ltr" type="email" autoComplete="off" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2" /></label>
-            <label className="grid gap-1 text-sm">الدور<select value={newRole} onChange={e => setNewRole(e.target.value as InviteRole)} className="rounded-lg border border-white/20 bg-transparent p-2"><option value="barista">باريستا</option><option value="admin">مدير</option></select></label>
+            <label className="grid gap-1 text-sm">الاسم<input required minLength={2} maxLength={80} value={inviteName} onChange={e => setInviteName(e.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2" /></label>
+            <label className="grid gap-1 text-sm">رقم الموبايل<input required dir="ltr" type="tel" maxLength={22} value={phone} onChange={e => setPhone(e.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2" /></label>
+            <label className="grid gap-1 text-sm sm:col-span-3">إيميل الموظف (هو اللي هيدخل بيه)<input required dir="ltr" type="email" autoComplete="off" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2" /></label>
+            <label className="grid gap-1 text-sm">الدور<select value={newRole} onChange={e => setNewRole(e.target.value as InviteRole)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2"><option value="barista">باريستا</option><option value="admin">مدير</option></select></label>
           </div>
           <button type="submit" disabled={busy || copy.offline} className="min-h-11 rounded-full bg-[#8ee035] px-5 text-[14px] font-bold text-[#07170f] disabled:opacity-40">{busy ? 'لحظة...' : 'اعمل دعوة'}</button>
         </form>
