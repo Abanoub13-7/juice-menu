@@ -394,7 +394,7 @@ export default function BaristaDashboardPage() {
               aria-pressed={active}
               className={
                 'relative flex min-h-[44px] flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-extrabold transition ' +
-                (active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.06] text-white/75')
+                (active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.06] text-white/70')
               }
             >
               {waiting && !active && (
