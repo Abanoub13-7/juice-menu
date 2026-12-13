@@ -46,6 +46,9 @@ export default function StaffPage() {
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState<ShopRole | null>(null)
   const [canManage, setCanManage] = useState(false)
+  // A platform admin opens this page to read a shop's team, not to change it: the writes
+  // stay with the shop's own owner, so the page shows him no control that would refuse him.
+  const [platformOnly, setPlatformOnly] = useState(false)
   const [members, setMembers] = useState<StaffMember[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -121,6 +124,7 @@ export default function StaffPage() {
       const mayManage = Boolean(access?.canManage) || Boolean(saved?.data.canManage)
       // A platform admin manages every shop, so it gets the owner view of this page.
       const effective: ShopRole | null = access?.role ?? saved?.data.role ?? (access?.platformAdmin ? 'owner' : null)
+      setPlatformOnly(Boolean(access?.platformAdmin) && !access?.role)
       setUserId(session.user.id)
       setRole(effective)
       setChecking(false)
@@ -240,6 +244,7 @@ export default function StaffPage() {
   }
 
   const canChange = role === 'owner'
+  const canWrite = canChange && !platformOnly
 
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
@@ -280,7 +285,7 @@ export default function StaffPage() {
               <p dir="ltr" className="truncate text-sm font-bold">{member.email ?? member.user_id}</p>
               {!canChange && <p className="mt-0.5 text-xs text-[rgba(238,246,234,0.6)]">{ROLE_AR[member.role] ?? member.role}</p>}
             </div>
-            {canChange ? (
+            {canWrite ? (
               <div className="flex items-center gap-2">
                 <select
                   value={member.role}
@@ -310,7 +315,7 @@ export default function StaffPage() {
       </ul>
 
       {canChange && <>
-        <form onSubmit={handleAdd} autoComplete="off" className="mt-6 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
+        {canWrite && <form onSubmit={handleAdd} autoComplete="off" className="mt-6 space-y-3 rounded-2xl border border-[#e8e0d2] bg-white/[0.045] p-4">
           <p className="flex items-center gap-2 font-bold"><UserPlus className="h-4 w-4" aria-hidden="true" /> دعوة موظف</p>
           <p className="text-xs">الدعوة صالحة ٢٤ ساعة. الموظف مش هيقدر يدخل المحل غير لما تأكد هويته.</p>
           <div className="grid gap-2 sm:grid-cols-3">
@@ -320,8 +325,8 @@ export default function StaffPage() {
             <label className="grid gap-1 text-sm">الدور<select value={newRole} onChange={e => setNewRole(e.target.value as InviteRole)} className="min-h-11 rounded-lg border border-white/20 bg-transparent px-2 py-2"><option value="barista">باريستا</option><option value="admin">مدير</option></select></label>
           </div>
           <button type="submit" disabled={busy || copy.offline} className="min-h-11 rounded-full bg-[#8ee035] px-5 text-[14px] font-bold text-[#07170f] disabled:opacity-40">{busy ? 'لحظة...' : 'اعمل دعوة'}</button>
-        </form>
-        {draft && <section className="mt-3 space-y-2.5">
+        </form>}
+        {canWrite && draft && <section className="mt-3 space-y-2.5">
           <p className="px-1 text-[12.5px] font-bold text-white/70">
             ابعته للرقم ده بس: <bdi dir="ltr" className="font-extrabold text-white">{draft.phone}</bdi>
             {shop.whatsapp && draft.phone === shop.whatsapp.replace(/[^0-9]/g, '').slice(-11) && (
@@ -383,7 +388,7 @@ export default function StaffPage() {
               <p className="px-1 text-[11.5px] font-bold text-white/45">شغالة دلوقتي</p>
               <div className="mt-1.5 grid gap-2 lg:grid-cols-2">
                 {liveInvites.map((row) => (
-                  <InviteCard key={row.id} row={row} busy={busy} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
+                  <InviteCard key={row.id} row={row} busy={busy} canManage={canWrite} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
                 ))}
               </div>
             </div>
@@ -395,7 +400,7 @@ export default function StaffPage() {
               <p className="px-1 text-[11.5px] font-bold text-white/45">السجل</p>
               <div className="mt-1.5 grid gap-2 lg:grid-cols-2">
                 {historyInvites.map((row) => (
-                  <InviteCard key={row.id} row={row} busy={busy} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
+                  <InviteCard key={row.id} row={row} busy={busy} canManage={canWrite} showPhone={phoneIsTheirs(row)} onDecide={decideInvite} onDelete={deleteInvite} />
                 ))}
               </div>
             </div>
@@ -410,9 +415,10 @@ export default function StaffPage() {
 
 /** One line of the invitation log: who, what role, which number, where it stands, and the
  *  one action that applies. A history row keeps its delete. */
-function InviteCard({ row, busy, showPhone, onDecide, onDelete }: {
+function InviteCard({ row, busy, canManage, showPhone, onDecide, onDelete }: {
   row: Invite
   busy: boolean
+  canManage: boolean
   showPhone: boolean
   onDecide: (row: Invite, approve: boolean) => Promise<void>
   onDelete: (row: Invite) => Promise<void>
@@ -441,17 +447,19 @@ function InviteCard({ row, busy, showPhone, onDecide, onDelete }: {
             {row.email && <span dir="ltr" className="truncate">{row.email}</span>}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => void onDelete(row)}
-          disabled={busy}
-          aria-label={`شيل ${row.name} من السجل`}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/45 disabled:opacity-40"
-        >
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => void onDelete(row)}
+            disabled={busy}
+            aria-label={`شيل ${row.name} من السجل`}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/45 disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
-      {(row.status === 'waiting' || row.status === 'invited') && (
+      {canManage && (row.status === 'waiting' || row.status === 'invited') && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           {row.status === 'waiting' && (
             <button type="button" disabled={busy} onClick={() => void onDecide(row, true)} className="min-h-9 rounded-full bg-[#8ee035] px-3.5 text-[11.5px] font-extrabold text-[#07170f] disabled:opacity-40">
