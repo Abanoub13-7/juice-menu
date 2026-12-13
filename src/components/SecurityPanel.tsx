@@ -72,6 +72,8 @@ interface AlertRow {
   userAgent: string | null
   times: string[]
   details: string[]
+  /** Every alert id behind this row, so a scoped "seen" can name exactly these. */
+  ids: string[]
 }
 
 /**
@@ -91,6 +93,7 @@ export function alertRows(alerts: SecurityAlert[]): AlertRow[] {
     if (existing) {
       existing.count += 1
       existing.unseen = existing.unseen || !alert.seen
+      existing.ids.push(alert.id)
       existing.times.push(alert.created_at)
       if (alert.detail) existing.details.push(alert.detail)
       if (Date.parse(alert.created_at) > Date.parse(existing.latest)) existing.latest = alert.created_at
@@ -110,6 +113,7 @@ export function alertRows(alerts: SecurityAlert[]): AlertRow[] {
       userAgent: alert.user_agent ?? null,
       times: [alert.created_at],
       details: alert.detail ? [alert.detail] : [],
+      ids: [alert.id],
     })
   }
   return [...rows.values()].sort((a, b) => Date.parse(b.latest) - Date.parse(a.latest))
@@ -126,7 +130,7 @@ const rowClass = 'flex items-center gap-2.5 border-b border-white/10 px-3.5 py-2
  * the panel simply shows nothing. Test accounts never reach this list any more - the
  * scan skips them - so a line here is a real account doing something real.
  */
-export default function SecurityPanel() {
+export default function SecurityPanel({ onlyAccount = null }: { onlyAccount?: string | null } = {}) {
   const [digest, setDigest] = useState<SecurityDigest | null>(null)
   const [cap, setCap] = useState<DeliveryCap | null>(null)
   const [capDraft, setCapDraft] = useState('')
@@ -170,7 +174,9 @@ export default function SecurityPanel() {
 
   async function seen() {
     try {
-      await markAlertsSeen()
+      // Scoped to the rows on screen: on a page about one account, the button must not
+      // clear the unread mark on other accounts' lines.
+      await markAlertsSeen(onlyAccount ? deviceRows.filter((row) => row.unseen).flatMap((row) => row.ids) : undefined)
       await load()
     } catch {
       setNote('مقدرتش أعلّمهم')
@@ -182,7 +188,12 @@ export default function SecurityPanel() {
   const rows = useMemo(() => alertRows(alerts), [alerts])
   // Two lists, because they answer two different questions: who is signed in on this
   // platform, and what the scan found that is not a device.
-  const deviceRows = useMemo(() => rows.filter((row) => row.device), [rows])
+  // On a page that says «حسابي», the devices are the ones on this account. The platform-wide
+  // feed stays platform-wide where that is what the screen is for.
+  const deviceRows = useMemo(
+    () => rows.filter((row) => row.device && (!onlyAccount || (row.account ?? '').toLowerCase() === onlyAccount.toLowerCase())),
+    [rows, onlyAccount],
+  )
   const findingRows = useMemo(() => rows.filter((row) => !row.device), [rows])
 
   /** Saves both halves of «حماية الطلبات» with the one button that group owns. */
@@ -253,17 +264,27 @@ export default function SecurityPanel() {
       <ConsoleSection
         icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />}
         title="الأجهزة والجلسات"
-        meta={deviceRows.length > 0 ? `${count(deviceRows.length)} أجهزة` : 'مفيش جديد'}
+        meta={
+          deviceRows.length === 0
+            ? (onlyAccount ? 'مفيش أجهزة' : 'مفيش جديد')
+            : deviceRows.length === 1
+              ? 'جهاز واحد'
+              : deviceRows.length === 2
+                ? 'جهازين'
+                : `${count(deviceRows.length)} أجهزة`
+        }
       >
         <p className="mb-2 px-1 text-[11.5px] leading-6 text-white/50">
-          كل جهاز دخل على حساب من حسابات المنصة لأول مرة. لو شفت جهاز مش بتاعك، غيّر كلمة المرور بتاعة الحساب ده من صفحة المحل.
+          {onlyAccount
+            ? 'الأجهزة اللي دخلت على حسابك انت. لو شفت جهاز مش بتاعك، غيّر كلمة المرور من فوق.'
+            : 'كل جهاز دخل على حساب من حسابات المنصة لأول مرة. لو شفت جهاز مش بتاعك، غيّر كلمة المرور بتاعة الحساب ده من صفحة المحل.'}
         </p>
-        {list(deviceRows, 'مفيش جهاز جديد دخل على أي حساب.')}
+        {list(deviceRows, onlyAccount ? 'مفيش جهاز جديد دخل على حسابك.' : 'مفيش جهاز جديد دخل على أي حساب.')}
         <div className="mt-2 flex items-center gap-2">
           <button type="button" onClick={() => void load()} className="min-h-9 rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75">تحديث</button>
-          {unseen > 0 && (
+          {(onlyAccount ? deviceRows.filter((row) => row.unseen).length : unseen) > 0 && (
             <button type="button" onClick={() => void seen()} className="min-h-9 rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75">
-              تم الاطلاع ({count(unseen)})
+              تم الاطلاع ({count(onlyAccount ? deviceRows.filter((row) => row.unseen).length : unseen)})
             </button>
           )}
         </div>

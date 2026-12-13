@@ -108,7 +108,7 @@ export default function PlatformAccountPage() {
         </ConsoleSection>
 
         <ConsoleSection icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />} title="الأمان" delay={80}>
-          <SecurityPanel />
+          <SecurityPanel onlyAccount={me} />
         </ConsoleSection>
       </div>
     </div>
