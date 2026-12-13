@@ -399,6 +399,9 @@ export function trialDaysLeft(snapshot: ShopSubscriptionSnapshot | null): number
 export async function shopSubscriptionBySlug(slug: string): Promise<ShopSubscriptionSnapshot | null> {
   const sb = supabase
   if (!sb) return null
+  // No connection: do not queue a read that cannot answer. The caller keeps the last
+  // answer it had, which is the whole point of keeping one.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null
   const { data, error } = await sb.rpc('get_shop_state_by_slug', { p_slug: slug })
   if (error) return null
   const row = (Array.isArray(data) ? data[0] : data) as ShopSubscriptionSnapshot | null

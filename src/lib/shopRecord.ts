@@ -110,6 +110,16 @@ export async function loadShop(slug: string): Promise<ShopLookup> {
   if (hit) return { status: 'found', shop: hit }
   // No database configured (local preview): only the built-in shop exists.
   if (!supabase) return slug === DEFAULT_SHOP_ID ? { status: 'found', shop: fallbackShop() } : { status: 'missing' }
+  // With no connection there is nothing to ask: the copy on this phone is the answer,
+  // and going to the network first only makes the screen wait for a request that cannot
+  // succeed. That wait is what left the console on «جارٍ التحميل...» offline.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const offlineCopy = loadMenuSnapshot(slug)?.shop
+    if (offlineCopy) {
+      cache.set(slug, offlineCopy)
+      return { status: 'found', shop: offlineCopy }
+    }
+  }
   // A read that never answers and a read that rejects are the same thing to the page
   // waiting for a shop: nothing. Offline, supabase-js can hand the rejection straight up
   // instead of an error result, and that used to leave the console on «جارٍ التحميل...»
