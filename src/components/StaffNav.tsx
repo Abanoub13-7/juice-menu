@@ -146,6 +146,9 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   // The console shell: a drawer on a phone, a rail from sm up, and one list of sections
   // shared by both. The four controls that used to sit in the header live at its bottom.
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // A folded rail keeps its names: the label floats beside the icon it belongs to. It is
+  // fixed, not absolute, because the rail's own list scrolls and would clip it.
+  const [railTip, setRailTip] = useState<{ label: string; top: number } | null>(null)
   const [railCollapsed, setRailCollapsed] = useState(() => {
     try { return window.localStorage.getItem('jm-console-rail') === 'collapsed' } catch { return false }
   })
@@ -192,16 +195,16 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
               aria-current={active ? 'page' : undefined}
               aria-label={item.label}
               title={item.label}
+              onMouseEnter={(e) => { if (rail) { const b = e.currentTarget.getBoundingClientRect(); setRailTip({ label: item.label, top: b.top + b.height / 2 }) } }}
+              onMouseLeave={() => setRailTip(null)}
+              onFocus={(e) => { if (rail) { const b = e.currentTarget.getBoundingClientRect(); setRailTip({ label: item.label, top: b.top + b.height / 2 }) } }}
+              onBlur={() => setRailTip(null)}
               className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-bold transition ${
                 active ? 'bg-[#8ee035] text-[#07170f]' : 'text-[#9fb8a8] hover:bg-white/[0.06] hover:text-[#eef6ea]'
               } ${rail ? 'group relative justify-center px-0' : ''}`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              {!rail ? <span className="truncate">{item.label}</span> : (
-                <span className="pointer-events-none absolute start-full z-10 ms-2 hidden whitespace-nowrap rounded-lg bg-[#07170f] px-2.5 py-1 text-[12px] font-bold text-[#eef6ea] shadow-lg group-hover:block group-focus-visible:block">
-                  {item.label}
-                </span>
-              )}
+              {!rail && <span className="truncate">{item.label}</span>}
             </Link>
           )
         })}
@@ -293,6 +296,14 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
         </header>
 
         {/* From sm up: the rail is simply there. */}
+        {railCollapsed && railTip && (
+          <span
+            className="pointer-events-none fixed z-[45] hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#07170f] px-2.5 py-1 text-[12px] font-bold text-[#eef6ea] shadow-lg sm:block"
+            style={{ top: railTip.top, insetInlineStart: 80 }}
+          >
+            {railTip.label}
+          </span>
+        )}
         <aside className={`fixed inset-y-0 start-0 z-30 hidden flex-col border-e border-white/10 bg-[#07170f] pt-2 transition-[width] duration-200 sm:flex ${railCollapsed ? 'w-[72px]' : 'w-[236px]'}`}>
           {list(railCollapsed)}
           {bottom(railCollapsed)}
