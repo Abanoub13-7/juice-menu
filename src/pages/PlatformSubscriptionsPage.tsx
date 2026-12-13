@@ -41,6 +41,7 @@ import { CONSOLE_PAGE, ConsoleGlow, ConsoleSection, ConsoleStyle, Num, PANEL, co
 import TwoStepNotice from '../components/TwoStepNotice'
 import { dayMonth, type Tone } from '../lib/platformBoard'
 import PlatformNav from '../components/PlatformNav'
+import { TwoStepError } from '../lib/security'
 
 /**
  * /platform/subscriptions: every shop's subscription in one place.
@@ -282,7 +283,7 @@ export default function PlatformSubscriptionsPage() {
       )
       await load()
     } catch (err) {
-      setTrialError(err instanceof Error ? err.message : 'تعذر حفظ مدة التجربة')
+      setTrialError(err instanceof TwoStepError ? err.message : 'تعذر حفظ مدة التجربة')
     } finally {
       setTrialSaving(false)
     }

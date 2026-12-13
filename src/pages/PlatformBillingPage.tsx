@@ -30,6 +30,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, PANEL } from '../components/console'
 import TwoStepNotice from '../components/TwoStepNotice'
 import PlatformNav from '../components/PlatformNav'
+import { TwoStepError } from '../lib/security'
 
 type PlanDraft = {
   code: string
@@ -128,7 +129,7 @@ export default function PlatformBillingPage() {
         setError(null)
         return
       }
-      setError(failure instanceof Error ? failure.message : 'تعذر تحميل البيانات')
+      setError(failure instanceof TwoStepError ? failure.message : 'تعذر تحميل البيانات')
     } finally {
       setLoading(false)
     }
@@ -248,7 +249,7 @@ export default function PlatformBillingPage() {
       setNotice(`الباقة ${draft.name_ar} اتسجلت.`)
       await load()
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'تعذر حفظ الباقة')
+      setError(failure instanceof TwoStepError ? failure.message : 'تعذر حفظ الباقة')
     } finally {
       setBusyId(null)
     }
@@ -270,7 +271,7 @@ export default function PlatformBillingPage() {
       setNotice(`طريقة الدفع ${draft.label_ar} اتسجلت.`)
       await load()
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'تعذر حفظ طريقة الدفع')
+      setError(failure instanceof TwoStepError ? failure.message : 'تعذر حفظ طريقة الدفع')
     } finally {
       setBusyId(null)
     }
