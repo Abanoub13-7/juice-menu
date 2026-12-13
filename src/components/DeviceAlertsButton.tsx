@@ -83,8 +83,8 @@ export default function DeviceAlertsButton({ className = '', asSwitch = false }:
           className="flex min-h-11 items-center gap-3 rounded-xl px-1"
         >
           <span className="text-[12.5px] font-bold text-[#9fb8a8]">{stateWord}</span>
-          <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${fullyOn ? 'bg-[#8ee035]' : 'bg-white/20'}`}>
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${fullyOn ? 'start-0.5' : 'start-[22px]'}`} />
+          <span className={`relative h-6 w-11 shrink-0 rounded-full border transition ${fullyOn ? 'border-[#5aa61e] bg-[#8ee035]' : 'border-[#9fb8a8] bg-[#dbe4da]'}`}>
+            <span className={`absolute top-[1px] h-5 w-5 rounded-full bg-white shadow-sm transition-all ${fullyOn ? 'start-0.5' : 'start-[22px]'}`} />
           </span>
         </button>
       )}
