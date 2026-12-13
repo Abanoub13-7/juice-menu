@@ -13,7 +13,7 @@ import { count } from './console'
  */
 export default function PlatformShopRows({ shops }: { shops: BoardShop[] }) {
   if (shops.length === 0) {
-    return <p className="rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-6 text-center text-[12.5px] text-white/50">لسه مفيش محلات على المنصة</p>
+    return <p className="px-1 py-2 text-[12px] leading-6 text-white/45">لسه مفيش محلات على المنصة.</p>
   }
   return (
     <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045]">

@@ -201,24 +201,23 @@ export default function PlatformPage() {
         {error && <p className="mb-3 rounded-2xl border border-[#ff6b6b]/30 bg-[#ff6b6b]/10 px-4 py-3 text-sm text-[#ffb4b4]">{error}</p>}
 
         {/* 1. How the platform is doing, in two numbers and a live line. */}
-        <section className="pf-rise mb-3 rounded-2xl border border-white/10 bg-white/[0.045] p-4" style={{ animationDelay: '40ms' }}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11.5px] text-white/50">محلات على المنصة</p>
-              <p className="mt-1 font-display text-[40px] font-extrabold leading-none text-white">
-                <Num value={totals?.shops ?? shops.length} format={count} />
+        <section className="pf-rise mb-3 grid grid-cols-3 gap-2" style={{ animationDelay: '40ms' }}>
+          {[
+            { label: 'محلات على المنصة', value: totals?.shops ?? shops.length, tone: 'plain' },
+            { label: 'بيشتغلوا النهارده', value: totals?.shops_using_today ?? 0, tone: 'live' },
+            { label: 'جداد آخر ٣٠ يوم', value: totals?.shops_new_30d ?? 0, tone: 'plain' },
+          ].map((item) => (
+            <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-3">
+              <p className={`font-display text-[26px] font-extrabold leading-none ${item.tone === 'live' ? 'text-[#8ee035]' : 'text-white'}`}>
+                <Num value={item.value} format={count} />
               </p>
-              <p className="mt-1.5 text-[11.5px] text-white/50">
-                <span className="font-bold text-[#8ee035]">{count(totals?.shops_using_today ?? 0)}</span> بيشتغلوا النهارده
-                {' · '}
-                {count(totals?.shops_using_7d ?? 0)} آخر ٧ أيام
-              </p>
+              <p className="mt-1.5 text-[10.5px] leading-4 text-white/50">{item.label}</p>
             </div>
-            <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-white/60">
-              <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-white/30'}`} aria-hidden="true" />
-              {live ? 'بيتحدّث لوحده' : 'التحديث التلقائي مش شغال'}
-            </span>
-          </div>
+          ))}
+          <p className="col-span-3 flex items-center gap-1.5 px-1 text-[10.5px] text-white/40">
+            <span className={`h-2 w-2 rounded-full ${live ? 'pf-live bg-[#8ee035]' : 'bg-white/30'}`} aria-hidden="true" />
+            {live ? 'بيتحدّث لوحده مع كل طلب' : 'التحديث التلقائي مش شغال'}
+          </p>
         </section>
 
         {/* 2. Everything waiting on a decision, with the decision itself on the line. */}
@@ -230,8 +229,8 @@ export default function PlatformPage() {
         >
           {decisionError && <p className="mb-2 rounded-xl border border-[#ff9f1c]/30 bg-[#ff9f1c]/10 px-3 py-2 text-[12px] font-bold text-[#ffd7a1]">{decisionError}</p>}
           {decisions.length === 0 ? (
-            <p className="rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-5 text-center text-[12.5px] text-white/50">
-              كل حاجة متجاوبة. مفيش دفعة مستنية ولا اشتراك واقف.
+            <p className="px-1 py-2 text-[12px] leading-6 text-white/45">
+              كل حاجة متجاوبة. مفيش دفعة مستنية من أي محل.
             </p>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045]">
