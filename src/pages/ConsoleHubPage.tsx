@@ -300,7 +300,7 @@ export default function ConsoleHubPage() {
             on the side of it. On a phone the door sits above the list, one row, so it
             never eats the width the sections need. The days left ride on the door. */}
         <div className="md:grid md:grid-cols-[minmax(0,1fr)_280px] md:items-start md:gap-3 lg:grid-cols-3">
-        <div className="order-1 md:order-2">
+        <div className="order-1 md:order-2 lg:order-1">
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
