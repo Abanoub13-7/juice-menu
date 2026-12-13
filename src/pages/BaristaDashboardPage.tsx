@@ -87,6 +87,8 @@ export default function BaristaDashboardPage() {
   /** On a phone the finished lane starts folded, so it never sits between the barista and
    *  the work. From sm up the lane is always open and this is ignored. */
   const [closedOpen, setClosedOpen] = useState(false)
+  /** On a phone one lane is on screen at a time; this is which one. Wide screens ignore it. */
+  const [phoneTab, setPhoneTab] = useState<OrderStatus>('new')
   const focusHandled = useRef<string | null>(null)
 
   useEffect(() => {
@@ -97,6 +99,9 @@ export default function BaristaDashboardPage() {
       return
     }
     focusHandled.current = focusId
+    // On a phone the lane may not be the one on screen: bring its tab forward, or the tap
+    // lands on a lane the barista cannot see.
+    setPhoneTab(target.status)
     window.dispatchEvent(new CustomEvent('order-alert-opened', { detail: { orderId: focusId } }))
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const timer = window.setTimeout(() => {
@@ -372,25 +377,31 @@ export default function BaristaDashboardPage() {
         </div>
       )}
 
-      {/* Phone: the lanes are a swipe strip, one lane per screen, so «مكتمل» never sits
-          below the work; the chips above it jump straight to a lane. From sm up this is
-          the same grid it always was, with the finished lane open as before. */}
-      <div className="no-scrollbar -mx-3 mb-2 flex gap-2 overflow-x-auto px-3 pb-1 sm:hidden">
+      {/* Phone: one lane at a time behind a tab row that stays put while he scrolls a long
+          lane. A tab holding new orders carries a dot and a count in the warning colour, so
+          an order cannot wait unseen in a lane he is not looking at. From sm up nothing
+          changes: the same lanes side by side as before. */}
+      <div className="sticky top-0 z-30 -mx-3 mb-2 flex gap-1.5 border-b border-white/10 bg-[#07170f]/95 px-3 py-2 backdrop-blur sm:hidden">
         {columns.map((status) => {
           const count = orders.filter((order) => order.status === status).length
-          const closedLane = status === 'completed' || status === 'delivered'
+          const active = phoneTab === status
+          const waiting = status === 'new' && count > 0
           return (
             <button
               key={status}
               type="button"
-              onClick={() => {
-                if (closedLane) setClosedOpen(true)
-                document.getElementById(`board-lane-${status}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })
-              }}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[12px] font-bold text-white/80"
+              onClick={() => { setPhoneTab(status); if (status === 'completed' || status === 'delivered') setClosedOpen(true) }}
+              aria-pressed={active}
+              className={
+                'relative flex min-h-[40px] flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-extrabold transition ' +
+                (active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.06] text-white/75')
+              }
             >
-              {closedLane ? 'مكتمل' : ORDER_STATUS_LABELS_AR[status]}
-              <span className={count > 0 ? 'text-[#c8f08a]' : 'text-[#eef6ea]/40'}>{count}</span>
+              {waiting && !active && (
+                <span className="absolute -top-0.5 end-1.5 h-2 w-2 rounded-full bg-[#ff9f1c]" aria-hidden="true" />
+              )}
+              {status === 'completed' || status === 'delivered' ? 'مكتمل' : ORDER_STATUS_LABELS_AR[status]}
+              <span className={active ? 'text-[#07170f]' : waiting ? 'text-[#ffcf8a]' : 'text-[#eef6ea]/40'}>{count}</span>
             </button>
           )
         })}
@@ -408,13 +419,21 @@ export default function BaristaDashboardPage() {
         </div>
       )}
 
-      <div className="no-scrollbar -mx-3 flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
+      <div className="flex flex-col gap-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {columns.map((status) => {
           const inColumn = orders.filter((o) => o.status === status)
           const closedLane = status === 'completed' || status === 'delivered'
           const laneOpen = closedLane ? closedOpen : true
           return (
-            <div key={status} id={`board-lane-${status}`} className="w-[87%] shrink-0 snap-start rounded-xl bg-white/[0.045] border border-white/5 p-3 sm:w-auto sm:shrink">
+            <div
+              key={status}
+              id={`board-lane-${status}`}
+              className={
+                'rounded-xl border border-white/5 bg-white/[0.045] p-3 ' +
+                (phoneTab === status ? '' : 'hidden ') +
+                'sm:block'
+              }
+            >
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-bold text-sm">
                   {/* The last column holds what is finished, whether it was handed over or
