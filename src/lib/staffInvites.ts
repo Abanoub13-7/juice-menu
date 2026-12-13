@@ -91,6 +91,7 @@ export type InvitationState =
   | 'none'
   | 'no_email'
   | 'no_shop'
+  | 'unknown'
 
 export interface MyInvitationState {
   state: InvitationState
@@ -106,5 +107,5 @@ export interface MyInvitationState {
 export async function myInvitationState(shopId: string): Promise<MyInvitationState> {
   const { data, error } = await client().rpc('my_invitation_state', { p_shop: shopId })
   if (error) throw error
-  return (data ?? { state: 'none' }) as MyInvitationState
+  return (data ?? { state: 'unknown' }) as MyInvitationState
 }

@@ -233,7 +233,7 @@ export default function BaristaDashboardPage() {
         // says that, so an invitation the owner has not confirmed never reads as a broken
         // screen. Nobody should meet a load error because of a permission they do not have.
         const waiting = await myInvitationState(shop.id).catch(() => null)
-        setPending(waiting ?? { state: 'none' })
+        setPending(waiting ?? { state: 'unknown' })
         return
       }
       setPending(null)
@@ -733,6 +733,10 @@ function WaitingForApproval({ state, shopName, onRetry, onSignOut }: {
     no_email: {
       title: 'أكد إيميلك الأول',
       body: `عشان نعرف دعوتك، لازم الإيميل بتاع الحساب ده يكون متأكد.`,
+    },
+    unknown: {
+      title: 'مش قادرين نتأكد من حالة الدعوة',
+      body: `النت أو السيرفر مش راضي يرد. جرّب «إعادة المحاولة»، ولو فضلت كده كلّم صاحب المحل يتأكد من دعوتك.`,
     },
     no_shop: {
       title: 'المحل مش موجود',

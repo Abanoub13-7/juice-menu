@@ -10,7 +10,7 @@ language plpgsql security definer set search_path = pg_catalog, public, auth as 
 declare
   v_uid uuid := auth.uid();
   v_email text;
-  v_shop uuid;
+  v_shop text;
   r record;
 begin
   if v_uid is null then raise exception 'Sign in required'; end if;
@@ -22,7 +22,7 @@ begin
   end if;
   select s.id into v_shop
     from public.shops s
-   where s.id::text = p_shop
+   where s.id = p_shop
    limit 1;
   if v_shop is null then
     return jsonb_build_object('state', 'no_shop');
