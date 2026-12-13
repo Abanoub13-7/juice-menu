@@ -185,9 +185,9 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
       { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, also: [p('admin/prices')] },
     ].filter((item) => {
       if (item.show === false) return false
-      // A barista works the board and reads their own notifications; the management
-      // entries are the ones the routes already refuse them, so they are not offered.
-      if (role === 'barista' && !manager) return item.label === 'لوحة الباريستا' || item.label === 'الإشعارات'
+      // A barista gets the board and nothing else: new orders reach it with sound, and the
+      // shop's notifications screen refuses the role, so offering it was a dead end.
+      if (role === 'barista' && !manager) return item.label === 'لوحة الباريستا'
       return true
     })
 
