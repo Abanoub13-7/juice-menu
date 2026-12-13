@@ -187,6 +187,23 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
 
     const list = (rail: boolean) => (
       <nav aria-label="أقسام لوحة التحكم" className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+        {/* The way back out of a shop, for the platform owner only. It is not a section of
+            this shop, so it sits above a divider and reads as leaving rather than as one
+            more page. */}
+        {platformAdmin && (
+          <>
+            <Link
+              to="/platform"
+              aria-label="إدارة المنصة"
+              title="إدارة المنصة"
+              className={`mb-1 flex min-h-11 items-center gap-2.5 rounded-xl border border-white/10 px-3 text-[13.5px] font-extrabold text-[#eef6ea] transition hover:bg-white/[0.06] ${rail ? 'justify-center px-0' : ''}`}
+            >
+              <LayoutDashboard className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              {!rail && <span className="truncate">إدارة المنصة</span>}
+            </Link>
+            <span className="mb-1 block h-px bg-white/10" aria-hidden="true" />
+          </>
+        )}
         {items.map((item) => {
           const Icon = item.icon
           const active = isActive(item)
