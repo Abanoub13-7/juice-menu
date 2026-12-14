@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Bell, Bike, CreditCard, LayoutDashboard, LayoutGrid, LogOut, Menu, Monitor, ReceiptText, Settings2, Store, Users, X } from 'lucide-react'
+import { AlertTriangle, Bell, Bike, CreditCard, Eye, LayoutDashboard, LayoutGrid, LogOut, Menu, Monitor, ReceiptText, Settings2, Store, Users, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import ConsoleBell from './ConsoleBell'
 import DeviceAlertsButton from './DeviceAlertsButton'
@@ -206,7 +206,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
 
   if (shell) {
-    const items: { to: string; label: string; icon: typeof ReceiptText; also?: string[]; show?: boolean; badge?: string | null }[] = [
+    const items: { to: string; label: string; icon: typeof ReceiptText; also?: string[]; show?: boolean; badge?: string | null; external?: boolean; hint?: string }[] = [
       { to: p('admin/overview'), label: 'نظرة عامة', icon: LayoutDashboard },
       { to: p('admin/all-orders'), label: 'الطلبات', icon: ReceiptText, also: ['admin/orders', 'admin/day', 'admin/all-orders'].map((x) => p(x)) },
       // The live board the barista works from, right under the admin view of the same
@@ -218,6 +218,9 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
       { to: p('admin/notifications'), label: 'الإشعارات', icon: Bell },
       { to: p('admin/subscription'), label: 'الاشتراك', icon: CreditCard, badge: renewal.days === null ? null : renewal.state === 'expired' ? 'انتهى' : renewal.state === 'today' ? 'ينتهي اليوم' : `متبقي ${daysInArabic(renewal.days)}` },
       { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, also: [p('admin/prices')] },
+      // What the customer actually gets, next to the page that edits it. It is not a section
+      // of the console, so it opens in its own tab and leaves the console where it was.
+      { to: p(''), label: 'منيو العميل', icon: Eye, external: true, hint: 'المنيو زي ما العميل بيشوفه — يفتح في تاب جديد' },
     ].filter((item) => {
       if (item.show === false) return false
       // A barista gets the board and nothing else: new orders reach it with sound, and the
@@ -250,7 +253,33 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
         )}
         {items.map((item) => {
           const Icon = item.icon
-          const active = isActive(item)
+          // An outward link is never the page you are on: its address is the shop's root,
+          // which every console address starts with.
+          const active = !item.external && isActive(item)
+          const rowClass = `flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-bold transition ${
+            active ? 'border border-white/60 bg-white/20 text-white' : 'text-[#9fb8a8] hover:bg-white/[0.06] hover:text-[#eef6ea]'
+          } ${rail ? 'group relative justify-center px-0' : ''}`
+          if (item.external) {
+            return (
+              <a
+                key={item.to}
+                href={item.to}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={item.hint ?? item.label}
+                title={item.hint ?? item.label}
+                onMouseEnter={(e) => { if (rail) { const b = e.currentTarget.getBoundingClientRect(); setRailTip({ label: item.label, top: b.top + b.height / 2 }) } }}
+                onMouseLeave={() => setRailTip(null)}
+                onFocus={(e) => { if (rail) { const b = e.currentTarget.getBoundingClientRect(); setRailTip({ label: item.label, top: b.top + b.height / 2 }) } }}
+                onBlur={() => setRailTip(null)}
+                className={rowClass}
+              >
+                <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                {!rail && <span className="truncate">{item.label}</span>}
+                {!rail && <span className="ms-auto shrink-0 text-[11px] text-[#9fb8a8]" aria-hidden="true">↗</span>}
+              </a>
+            )
+          }
           return (
             <Link
               key={item.to}
@@ -262,9 +291,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
               onMouseLeave={() => setRailTip(null)}
               onFocus={(e) => { if (rail) { const b = e.currentTarget.getBoundingClientRect(); setRailTip({ label: item.label, top: b.top + b.height / 2 }) } }}
               onBlur={() => setRailTip(null)}
-              className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-bold transition ${
-                active ? 'border border-white/60 bg-white/20 text-white' : 'text-[#9fb8a8] hover:bg-white/[0.06] hover:text-[#eef6ea]'
-              } ${rail ? 'group relative justify-center px-0' : ''}`}
+              className={rowClass}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               {!rail && <span className="truncate">{item.label}</span>}
