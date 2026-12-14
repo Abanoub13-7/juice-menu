@@ -6,6 +6,7 @@ import { isValidSlug, shopPath } from '../lib/shopPath'
 import { getPageTitle } from '../lib/pageTitle'
 import { loadShop, shopToConfig, type Shop, type ShopLookup } from '../lib/shopRecord'
 import { loadMenuSnapshot } from '../lib/menuSnapshot'
+import { savedShopAccess } from '../lib/staff'
 import { shopSubscriptionBySlug, type ShopSubscriptionSnapshot } from '../lib/platform'
 import type { StoreConfig } from '../config/store'
 import { useLanguage } from '../lib/language'
@@ -80,8 +81,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     // The copy on this phone opens the shop at once. The read carries on behind it and
     // replaces the state when it lands; this only decides what the person sees while it
     // is in flight, and it never invents a shop the phone has not seen before.
+    // The copy is keyed by shop, not by account, so on a console route it may only open
+    // the shell for a login this phone knows is a member of that shop. Without that check
+    // a signed-in person opening someone else's shop address saw that shop's name and
+    // chrome with «مفيش نت» under it, which reads as a network problem instead of the
+    // truth: this account has no access here.
+    const consoleRoute = /\/(admin|barista)(\/|$)/.test(window.location.pathname)
+    const mayOpenFromCopy = !consoleRoute || Boolean(savedShopAccess(slug))
     const quick = window.setTimeout(() => {
-      if (settled || cancelled) return
+      if (settled || cancelled || !mayOpenFromCopy) return
       const saved = loadMenuSnapshot(slug)?.shop
       if (!saved) return
       settled = true
