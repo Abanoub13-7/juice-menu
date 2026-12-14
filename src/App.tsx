@@ -9,6 +9,7 @@ import RouteGuard from './components/RouteBoundary'
 import LiveAgainNotice from './components/LiveAgainNotice'
 import ConsoleThemeSync from './components/ConsoleThemeSync'
 import ConsoleLanguageLock from './components/ConsoleLanguageLock'
+import StallWatchdog from './components/StallWatchdog'
 import MenuPage from './pages/MenuPage'
 // A walk-in customer only ever opens the menu, so the menu ships in the main bundle.
 // The shop board, the platform dashboard and the account pages are fetched when their
@@ -92,6 +93,7 @@ export default function App() {
         <ConsoleThemeSync />
         <ConsoleLanguageLock />
         <Suspense fallback={<PageFallback />}>
+        <StallWatchdog />
         <Routes>
           {/* One shop per address: /s/<slug>/... */}
           <Route path="/s/:slug" element={<ShopLayout />}>

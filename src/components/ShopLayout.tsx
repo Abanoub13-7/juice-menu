@@ -35,6 +35,12 @@ export default function ShopLayout() {
   // console's alert button, which a guest never presses.
   useEffect(() => { ensureShellWorker() }, [])
 
+  // What the app is doing, for the stall watchdog and for boot.js: a loading screen that
+  // never ends looks exactly like a working one, so the app has to say which it is.
+  useEffect(() => {
+    document.documentElement.dataset.app = state.status === 'loading' ? 'loading' : 'ready'
+  }, [state.status])
+
   // This shop's own manifest, so an install from this menu opens this menu and carries
   // the shop's name and colour on the home screen. The platform's manifest comes back
   // when the page leaves the shop.

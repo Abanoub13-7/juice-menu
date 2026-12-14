@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react'
+
+/**
+ * The app's own last line of defence against a splash that never ends.
+ *
+ * Every read the app makes before it can draw - the session, the shop, the serving answer,
+ * the role - has a deadline of its own now. This is the backstop for what those deadlines
+ * still miss: a phone that was asleep with a request in flight, a resume that leaves a
+ * promise pending for ever, a screen that is simply still waiting.
+ *
+ * boot.js in index.html can only recover a page whose root is empty. Once the app has drawn
+ * its own loading screen the root has children, so boot.js stands down - and the person is
+ * left looking at a logo on cream with nothing to tap. So the app says what it is doing, on
+ * the root element, and this watches that:
+ *
+ *   data-app="loading"  a screen is up and waiting on something
+ *   data-app="ready"    the real screen is drawn
+ *   data-app="stalled"  this watchdog has taken over
+ *
+ * Past the deadline the logo is replaced by the truth and one button, in Arabic.
+ */
+const LIMIT_MS = 9000
+
+export default function StallWatchdog() {
+  const [stalled, setStalled] = useState(false)
+
+  useEffect(() => {
+    const started = Date.now()
+    const timer = window.setInterval(() => {
+      const root = document.documentElement
+      const state = root.dataset.app
+      if (state === 'ready') {
+        setStalled((was) => (was ? false : was))
+        return
+      }
+      if (state === 'loading' && Date.now() - started > LIMIT_MS) {
+        root.dataset.app = 'stalled'
+        setStalled(true)
+      }
+    }, 1000)
+    // The connection coming back is the moment this screen can finish: it tries again on
+    // its own rather than waiting for the person to notice a button.
+    const onOnline = () => window.location.reload()
+    window.addEventListener('online', onOnline)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [])
+
+  if (!stalled) return null
+
+  return (
+    <div
+      dir="rtl"
+      role="alert"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 2147483000,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+        background: '#f6f3e9',
+        color: '#0a3d33',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        padding: 24,
+        textAlign: 'center',
+      }}
+    >
+      <img src="/abn-code-logo.png" alt="" style={{ width: 64, height: 64, objectFit: 'contain' }} />
+      <p style={{ fontSize: 17, fontWeight: 800, margin: '10px 0 0' }}>الصفحة واقفة مش بتفتح</p>
+      <p style={{ fontSize: 13, margin: 0, opacity: 0.75, maxWidth: 280, lineHeight: 1.8 }}>
+        البيانات اللي على التليفون لسه موجودة. جرّب تاني، ولو وقفت تاني اقفل التطبيق وافتحه من جديد.
+      </p>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        style={{ marginTop: 12, padding: '11px 22px', borderRadius: 999, background: '#0a3d33', color: '#f6f3e9', fontWeight: 800, fontSize: 14, border: 0 }}
+      >
+        جرّب تاني
+      </button>
+    </div>
+  )
+}
