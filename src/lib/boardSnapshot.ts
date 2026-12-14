@@ -1,5 +1,6 @@
 import type { OrderWithItems } from '../types/order'
-import { clearEverything, getSnapshot, putSnapshot } from './offlineStore'
+import { clearEverything, deleteSnapshot, getSnapshot, putSnapshot } from './offlineStore'
+import { isSnapshotExpired } from './snapshotRetention'
 import type { ShopTable } from './tables'
 import type { DeliveryOrderInfo } from './delivery'
 import type { ShopRole } from './staff'
@@ -44,6 +45,12 @@ export function saveBoardSnapshot(
 export async function preloadBoardSnapshot(shopId: string, userId: string): Promise<BoardSnapshot | null> {
   const copy = await getSnapshot<BoardSnapshot>(userId, shopId, 'board')
   if (!copy) return null
+  if (isSnapshotExpired('board', copy.at)) {
+    // A week of orders is the longest a board can be shown as the shop's work.
+    await deleteSnapshot(userId, shopId, 'board')
+    held = null
+    return null
+  }
   const parsed = copy.data
   if (!parsed || !Array.isArray(parsed.orders)) return null
   held = {

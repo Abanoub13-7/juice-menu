@@ -2,7 +2,8 @@ import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from '
 import { useLocation } from 'react-router-dom'
 import { CONSOLE_PAGE, ConsoleStyle, PANEL } from './console'
 import OfflineBanner from './OfflineBanner'
-import { getLatestSnapshot } from '../lib/offlineStore'
+import { deleteSnapshot, getLatestSnapshot } from '../lib/offlineStore'
+import { isSnapshotExpired } from '../lib/snapshotRetention'
 
 /**
  * A console screen whose own code did not arrive.
@@ -144,6 +145,14 @@ function SavedCopyScreen({ screen }: { screen: Screen }) {
     }
     void getLatestSnapshot<unknown>(userId, screen.kind).then((copy) => {
       if (cancelled) return
+      // A copy past its life is not the shop's state any more: this screen shows the honest
+      // no-connection answer instead of figures nobody can date.
+      if (copy && isSnapshotExpired(screen.kind, copy.at)) {
+        void deleteSnapshot(userId, copy.shopId, screen.kind)
+        setSaved(null)
+        setLooked(true)
+        return
+      }
       setSaved(copy ? { at: copy.at, data: copy.data } : null)
       setLooked(true)
     })

@@ -106,6 +106,23 @@ export async function getSnapshot<T>(userId: string, shopId: string, kind: Snaps
   return held ? { at: held.at, data: held.data as T } : null
 }
 
+/** Deletes one saved copy: what an expired record gets on the next open. */
+export async function deleteSnapshot(userId: string, shopId: string, kind: SnapshotKind): Promise<void> {
+  const key = keyFor(userId, shopId, kind)
+  memory.delete(key)
+  const db = await openDb()
+  if (!db) return
+  try {
+    await new Promise<void>((resolve) => {
+      const request = tx(db, 'readwrite').delete(key)
+      request.onsuccess = () => resolve()
+      request.onerror = () => resolve()
+    })
+  } catch {
+    /* the memory copy is already gone */
+  }
+}
+
 /** Every record this account left on the phone. */
 export async function clearAccount(userId: string): Promise<void> {
   for (const key of Array.from(memory.keys())) if (key.startsWith(`${userId}::`)) memory.delete(key)

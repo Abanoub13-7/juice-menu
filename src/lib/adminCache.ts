@@ -11,7 +11,8 @@
  *    copy can never pass for the live one.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { clearEverything, getSnapshot, putSnapshot } from './offlineStore'
+import { clearEverything, deleteSnapshot, getSnapshot, putSnapshot } from './offlineStore'
+import { isSnapshotExpired } from './snapshotRetention'
 
 export type AdminSnapshotKind = 'menu' | 'review' | 'overview' | 'day' | 'archive' | 'tables' | 'delivery' | 'staff' | 'orders-access' | 'hub' | 'notifications' | 'subscription' | 'platform' | 'platform-shop' | 'platform-billing' | 'platform-subscriptions'
 
@@ -30,7 +31,24 @@ function mirrorKey(kind: AdminSnapshotKind, shopId: string, userId: string): str
 /** Called once per page: fills the mirror from IndexedDB before the screen asks for it. */
 export async function preloadAdminSnapshot(kind: AdminSnapshotKind, shopId: string, userId: string): Promise<void> {
   const copy = await getSnapshot<unknown>(userId, shopId, kind)
-  if (copy) mirror.set(mirrorKey(kind, shopId, userId), { at: copy.at, data: copy.data })
+  if (!copy) return
+  if (isSnapshotExpired(kind, copy.at)) {
+    // Too old to be the shop's state: deleted rather than kept in the hope it comes true.
+    await deleteSnapshot(userId, shopId, kind)
+    return
+  }
+  mirror.set(mirrorKey(kind, shopId, userId), { at: copy.at, data: copy.data })
+}
+
+/** Drops one record everywhere it lives: the mirror, the fast copy and IndexedDB. */
+function forget(kind: AdminSnapshotKind, shopId: string, userId: string): void {
+  mirror.delete(mirrorKey(kind, shopId, userId))
+  try {
+    window.localStorage.removeItem(`jm-admin:${kind}:${shopId}:${userId}`)
+  } catch {
+    /* nothing stored, nothing to clear */
+  }
+  void deleteSnapshot(userId, shopId, kind)
 }
 
 export function saveAdminSnapshot<T>(kind: AdminSnapshotKind, shopId: string, userId: string, data: T): void {
@@ -50,12 +68,22 @@ export function saveAdminSnapshot<T>(kind: AdminSnapshotKind, shopId: string, us
 
 export function loadAdminSnapshot<T>(kind: AdminSnapshotKind, shopId: string, userId: string): AdminSnapshot<T> | null {
   const held = mirror.get(mirrorKey(kind, shopId, userId))
-  if (held && held.data !== undefined && held.data !== null) return held as AdminSnapshot<T>
+  if (held && held.data !== undefined && held.data !== null) {
+    if (isSnapshotExpired(kind, held.at)) {
+      forget(kind, shopId, userId)
+      return null
+    }
+    return held as AdminSnapshot<T>
+  }
   try {
     const raw = window.localStorage.getItem(`jm-admin:${kind}:${shopId}:${userId}`)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AdminSnapshot<T>
     if (!parsed || typeof parsed.at !== 'number' || parsed.data === undefined || parsed.data === null) return null
+    if (isSnapshotExpired(kind, parsed.at)) {
+      forget(kind, shopId, userId)
+      return null
+    }
     mirror.set(mirrorKey(kind, shopId, userId), parsed as AdminSnapshot<unknown>)
     return parsed
   } catch {
