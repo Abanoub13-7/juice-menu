@@ -132,3 +132,6 @@ html[data-console-theme="light"] .pf-console select option{background-color:#fff
    pill disappears into the paper, so the same neutral is drawn as a tint of the ink. */
 html[data-console-theme="light"] nav[aria-label] button[class*="bg-white/20"],
 html[data-console-theme="light"] button[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
+/* The drawer's active item follows the surface it sits in: neutral in the shop console,
+   where the shop's colour is the only colour on the page. */
+html[data-console-theme="light"] a[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}

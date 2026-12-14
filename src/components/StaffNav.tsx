@@ -256,7 +256,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
               onFocus={(e) => { if (rail) { const b = e.currentTarget.getBoundingClientRect(); setRailTip({ label: item.label, top: b.top + b.height / 2 }) } }}
               onBlur={() => setRailTip(null)}
               className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] font-bold transition ${
-                active ? 'bg-[#8ee035] text-[#07170f]' : 'text-[#9fb8a8] hover:bg-white/[0.06] hover:text-[#eef6ea]'
+                active ? 'border border-white/60 bg-white/20 text-white' : 'text-[#9fb8a8] hover:bg-white/[0.06] hover:text-[#eef6ea]'
               } ${rail ? 'group relative justify-center px-0' : ''}`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
@@ -480,7 +480,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
                 ref={active ? activeRef : undefined}
                 aria-current={active ? 'page' : undefined}
                 className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 text-[12.5px] font-bold transition sm:gap-1.5 sm:px-3 ${
-                  active ? 'bg-[#8ee035] text-[#07170f]' : 'text-[#9fb8a8] hover:bg-white/[0.06]'
+                  active ? 'border border-white/60 bg-white/20 text-white' : 'text-[#9fb8a8] hover:bg-white/[0.06]'
                 }`}
               >
                 {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />} {section.label}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { ConsoleSection } from './console'
+import { ArrowDown, ArrowUp, Layers, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 import { CatalogError, deleteMenuCategory, moveMenuCategory, saveCategoryEnglish, saveMenuCategory, type MenuCategory } from '../lib/catalog'
 import { uploadCategoryImage } from '../lib/platform'
 import { getActiveShopId } from '../lib/shop'
@@ -61,10 +62,15 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
   }
 
   return (
-    <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.045] p-4">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div><h2 className="font-display text-xl font-bold">إدارة الفئات</h2><p className="text-xs text-white/50">الاسم والصورة والترتيب والحالة تظهر فورًا في المنيو الحي.</p></div>
-        <button type="button" onClick={() => { setError(null); setDraft(blankCategory(categories.length + 1)) }} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-[#ff9f1c] px-3 text-xs font-bold text-white"><Plus className="h-4 w-4" aria-hidden="true" />إضافة فئة</button>
+    <ConsoleSection
+      icon={<Layers className="h-4 w-4" aria-hidden="true" />}
+      title="إدارة الفئات"
+      meta={`${categories.length} فئة`}
+    >
+    <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-white/50">الاسم والصورة والترتيب والحالة تظهر فورًا في المنيو الحي.</p>
+        <button type="button" onClick={() => { setError(null); setDraft(blankCategory(categories.length + 1)) }} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-white px-3 text-xs font-extrabold text-[#07170f]"><Plus className="h-4 w-4" aria-hidden="true" />إضافة فئة</button>
       </div>
       {error && <p className="mb-3 rounded-xl bg-[#ff9f1c]/15 px-3 py-2 text-xs font-bold text-[#ff9f1c]">{error}</p>}
       {categories.length === 0 ? <p className="rounded-xl bg-white/[0.03] p-3 text-sm text-white/50">لا توجد فئات بعد.</p> : <div className="grid gap-2 sm:grid-cols-2">
@@ -135,6 +141,7 @@ export default function CategoryManager({ categories, onRefresh, onNotice }: Pro
           </div>
         </div>
       )}
-    </section>
+    </div>
+    </ConsoleSection>
   )
 }

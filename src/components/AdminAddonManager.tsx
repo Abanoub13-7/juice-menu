@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, ChevronDown, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { ConsoleSection } from './console'
+import { Check, ChevronDown, ListChecks, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { createMenuAddon, deleteMenuAddon, getAddonSettingsAdmin, getAdminMenuAddons, saveAddonEnglish, setAddonBlockedSizes, updateMenuAddon, type AdminMenuAddon } from '../lib/addons'
 
 /**
@@ -115,13 +116,15 @@ export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (mess
   const live = addons.filter((addon) => addon.is_active).length
 
   return (
-    <section dir="rtl" className="mb-5 rounded-2xl border border-white/10 bg-white/[0.045] p-3 shadow-sm sm:p-4">
+    <ConsoleSection
+      icon={<ListChecks className="h-4 w-4" aria-hidden="true" />}
+      title="إضافات المنتجات"
+      meta={loading ? 'بنحمّل' : `${addons.length} ${addons.length === 1 ? 'إضافة' : 'إضافات'} · ${live} ظاهرة`}
+    >
+    <div dir="rtl" className="rounded-2xl border border-white/10 bg-white/[0.045] p-3 shadow-sm sm:p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-bold text-white">إدارة إضافات المنتجات</h2>
-          <p className="mt-0.5 text-[11px] leading-4 text-white/50">
-            {loading ? 'بنحمّل الإضافات...' : `${addons.length} ${addons.length === 1 ? 'إضافة' : 'إضافات'} · ${live} ظاهرة للزوار`} · دوس على أي إضافة تفتح تفاصيلها
-          </p>
+          <p className="text-[11px] leading-4 text-white/50">دوس على أي إضافة تفتح تفاصيلها.</p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث الإضافات" className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[11px] font-bold text-white/70 disabled:opacity-50">
           <RefreshCw className={'h-4 w-4 ' + (loading ? 'animate-spin' : '')} />
@@ -212,7 +215,8 @@ export default function AdminAddonManager({ onNotice, sizes }: { onNotice: (mess
           ))}
         </div>
       )}
-    </section>
+    </div>
+    </ConsoleSection>
   )
 }
 
