@@ -45,16 +45,18 @@ html[data-console-theme] .pf-console .pf-head-icon[data-surface="shop"]{color:in
    the shop's colour: lime on orange was 1.9:1. Inside the band everything reads in its ink. */
 /* The console's lime accents (status chips, stat-card icons) are the platform's colour.
    On a shop surface they go neutral with everything else, in both themes. */
-html[data-surface="shop"] [class*="bg-[#8ee035]/15"]{background-color:rgba(16,40,26,.08)!important}
-html[data-surface="shop"][data-console-theme="dark"] [class*="bg-[#8ee035]/15"]{background-color:rgba(238,246,234,.10)!important}
-html[data-surface="shop"] [class*="text-[#b9ef7a]"]{color:#2c660e!important}
-html[data-surface="shop"][data-console-theme="dark"] [class*="text-[#b9ef7a]"]{color:#eef6ea!important}
+/* ~= and not *= on purpose: a substring match also caught «active:bg-[#8ee035]/15», which
+   painted two of the overview's stat cards grey for good. Only the bare token is a fill. */
+html[data-surface="shop"] [class~="bg-[#8ee035]/15"]{background-color:rgba(16,40,26,.08)!important}
+html[data-surface="shop"][data-console-theme="dark"] [class~="bg-[#8ee035]/15"]{background-color:rgba(238,246,234,.10)!important}
+html[data-surface="shop"] [class~="text-[#b9ef7a]"]{color:#2c660e!important}
+html[data-surface="shop"][data-console-theme="dark"] [class~="text-[#b9ef7a]"]{color:#eef6ea!important}
 /* A status chip carried into the band (a plan that is «نشط») keeps its lime classes, and
    lime text on the shop's colour is 1.5:1. In the band the chip reads in the band's ink on
    a white veil, in both themes. */
-html[data-surface="shop"] .pf-brand-head [class*="text-[#8ee035]"],html[data-surface="shop"] .pf-brand-head [class*="text-[#b9ef7a]"],html[data-surface="shop"] .pf-brand-head [class*="text-[#c8f08a]"],html[data-surface="shop"] .pf-brand-head [class*="text-[#ff9f1c]"],html[data-surface="shop"] .pf-brand-head [class*="text-[#ffcf8a]"]{color:var(--pf-brand-ink,#fff)!important}
-html[data-surface="shop"] .pf-brand-head [class*="bg-[#8ee035]/15"],html[data-surface="shop"] .pf-brand-head [class*="bg-[#ff9f1c]/15"]{background-color:rgba(255,255,255,.22)!important}
-.pf-brand-head [class*="text-[#8ee035]"],.pf-brand-head [class*="text-[#c8f08a]"],.pf-brand-head [class*="text-[#ff9f1c]"],.pf-brand-head [class*="text-[#ffcf8a]"],.pf-brand-head [class*="text-[#b9ef7a]"]{color:var(--pf-brand-ink,#fff)!important}
+html[data-surface="shop"] .pf-brand-head [class~="text-[#8ee035]"],html[data-surface="shop"] .pf-brand-head [class~="text-[#b9ef7a]"],html[data-surface="shop"] .pf-brand-head [class~="text-[#c8f08a]"],html[data-surface="shop"] .pf-brand-head [class~="text-[#ff9f1c]"],html[data-surface="shop"] .pf-brand-head [class~="text-[#ffcf8a]"]{color:var(--pf-brand-ink,#fff)!important}
+html[data-surface="shop"] .pf-brand-head [class~="bg-[#8ee035]/15"],html[data-surface="shop"] .pf-brand-head [class~="bg-[#ff9f1c]/15"]{background-color:rgba(255,255,255,.22)!important}
+.pf-brand-head [class~="text-[#8ee035]"],.pf-brand-head [class~="text-[#c8f08a]"],.pf-brand-head [class~="text-[#ff9f1c]"],.pf-brand-head [class~="text-[#ffcf8a]"],.pf-brand-head [class~="text-[#b9ef7a]"]{color:var(--pf-brand-ink,#fff)!important}
 html[data-console-theme="light"] nav[aria-label] button[class*="bg-white/20"],
 html[data-console-theme="light"] button[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
 html[data-console-theme="light"] a[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
