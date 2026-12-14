@@ -88,5 +88,13 @@ html[data-console-theme] .pf-console .paper-card .paper-muted{color:#687268}
    of the frame, and the platform console keeps the logo's lime. `inherit` is what makes one
    rule hold in both themes - the glyph takes the ink the page already uses. */
 html[data-console-theme] .pf-console .pf-head-icon[data-surface="shop"]{color:inherit;opacity:.72}
+/* The selected control and the selected drawer item are neutral in the shop console: on the
+   light paper a translucent white fill disappears, so the active state is an ink tint. These
+   three rules live here, in the generator, because a hand edit to console-theme.css is wiped
+   the next time the theme is regenerated - which is exactly what happened once. */
+.pf-brand-head button[class*="bg-white/[0.06]"]{background:rgba(255,255,255,0.18)!important;border-color:rgba(255,255,255,0.45)!important;color:var(--pf-brand-ink,#fff)!important}
+html[data-console-theme="light"] nav[aria-label] button[class*="bg-white/20"],
+html[data-console-theme="light"] button[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
+html[data-console-theme="light"] a[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
 '''
 open('src/console-theme.css','w').write(head+'\n'.join(rules)+'\n'+'html[data-console-theme="light"] .pf-console select option{background-color:#fff;color:#10281a}\n')
