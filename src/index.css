@@ -124,7 +124,9 @@
   --muted-43bb: 100 118 107;
   --muted-47: 113 129 118;
   --muted-50: 124 132 123;
-  --muted-55: 138 145 135;
+  /* 138 145 135 was 2.99:1 on the paper panel: too light for a label someone reads while
+     setting a trial. 104 114 104 is 4.61:1 on paper and 5.01:1 on white. */
+  --muted-55: 104 114 104;
   --muted-55b: 138 144 136;
   --muted-61: 154 161 152;
   --muted-64: 160 166 158;
