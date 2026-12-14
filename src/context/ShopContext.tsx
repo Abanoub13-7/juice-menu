@@ -91,16 +91,24 @@ export function ShopProvider({ children }: { children: ReactNode }) {
           setState({ status: result.status, slug })
         }
       })
+    // The console waits for this answer before it draws anything, so it may not wait
+    // forever: a serving read that never comes back would leave the page on «جارٍ التحميل...»
+    // with no end. Past this point the page opens on the last answer it had.
+    const readiness = window.setTimeout(() => {
+      if (!cancelled) setSubscriptionReady(true)
+    }, 5000)
     void shopSubscriptionBySlug(slug)
       .catch(() => null)
       .then((sub) => {
         if (cancelled) return
+        window.clearTimeout(readiness)
         setSubscription(sub)
         setSubscriptionReady(true)
       })
     return () => {
       cancelled = true
       window.clearTimeout(deadline)
+      window.clearTimeout(readiness)
     }
   }, [slug, attempt])
 
