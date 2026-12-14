@@ -123,7 +123,9 @@
   --muted-43b: 100 117 106;
   --muted-43bb: 100 118 107;
   --muted-47: 113 129 118;
-  --muted-50: 124 132 123;
+  /* 124 132 123 was 3.69:1 on the login panel; the security line under the sign-in form
+     uses it. 104 114 104 is 4.79:1 there. */
+  --muted-50: 104 114 104;
   /* 138 145 135 was 2.99:1 on the paper panel: too light for a label someone reads while
      setting a trial. 104 114 104 is 4.61:1 on paper and 5.01:1 on white. */
   --muted-55: 104 114 104;
