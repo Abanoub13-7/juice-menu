@@ -16,20 +16,15 @@
  */
 const LETTER_RANK: Record<string, number> = { J: 3, XL: 2, M: 2, L: 1, S: 1 }
 
-const WORDS = {
-  ar: ['صغير', 'وسط', 'كبير', 'كبير أوي'],
-  en: ['Small', 'Medium', 'Large', 'Extra large'],
-}
-
 /** The words for a ladder of n sizes, smallest first. */
 function wordsFor(n: number, lang: 'ar' | 'en'): string[] {
-  const w = WORDS[lang]
+  const w = lang === 'ar' ? ['صغير', 'وسط', 'كبير', 'كبير أوي'] : ['Small', 'Medium', 'Large', 'Extra large']
   if (n <= 1) return [lang === 'ar' ? 'الحجم' : 'Size']
   if (n === 2) return [w[0], w[2]]
-  // Three or more: the ends are the ends, and everything between them is the middle. A
-  // ladder longer than four keeps one middle word for each step, which reads sensibly and
-  // never puts the biggest word on a size that is not the biggest.
-  return [w[0], ...new Array(Math.max(n - 3, 0)).fill(w[1]), w[2], w[3]]
+  if (n === 3) return [w[0], w[1], w[2]]
+  // Four or more: the smallest is the smallest, the two biggest keep their own words, and
+  // every step in between is the middle. Nothing lands on a word that claims more than it is.
+  return [w[0], ...new Array(n - 3).fill(w[1]), w[2], w[3]]
 }
 
 function isLetter(label: string): boolean {
@@ -50,20 +45,23 @@ export function sizeWord(sizes: { label: string; price: number }[], label: strin
   const ordered = [...ladder].sort(
     (a, b) => b.price - a.price || (LETTER_RANK[b.label.trim().toUpperCase()] ?? 0) - (LETTER_RANK[a.label.trim().toUpperCase()] ?? 0),
   )
-  const index = ordered.findIndex((s) => s.label.trim().toUpperCase() === key)
-  if (index < 0) return label
-  return wordsFor(ordered.length, lang)[index] ?? label
+  const fromTop = ordered.findIndex((s) => s.label.trim().toUpperCase() === key)
+  if (fromTop < 0) return label
+  // The words are listed smallest first, the ladder is sorted biggest first.
+  return wordsFor(ordered.length, lang)[ordered.length - 1 - fromTop] ?? label
 }
 
-/** The same answer when the ladder is not at hand, ranked by the letters alone. */
+/** The same words when the ladder is not at hand: ranked by the letters alone. */
+const ALONE: Record<string, { ar: string; en: string }> = {
+  J: { ar: 'كبير', en: 'Large' },
+  XL: { ar: 'وسط', en: 'Medium' },
+  M: { ar: 'وسط', en: 'Medium' },
+  L: { ar: 'صغير', en: 'Small' },
+  S: { ar: 'صغير', en: 'Small' },
+}
+
 export function sizeWordAlone(label: string, lang: 'ar' | 'en'): string {
-  const key = label.trim().toUpperCase()
-  if (!isLetter(label)) return label
-  const ladder = Object.keys(LETTER_RANK)
-    .filter((letter) => LETTER_RANK[letter] <= LETTER_RANK[key])
-    .sort((a, b) => LETTER_RANK[b] - LETTER_RANK[a])
-  const index = ladder.indexOf(key)
-  return wordsFor(ladder.length, lang)[index] ?? label
+  return ALONE[label.trim().toUpperCase()]?.[lang] ?? label
 }
 
 /** Kept for callers that only have the label: the Arabic word by the letters' own rank. */
