@@ -125,3 +125,10 @@ html[data-console-theme="light"] .pf-console select option{background-color:#fff
    of thing that makes a console look assembled rather than designed. */
 .pf-brand-head button[class*="8ee035"]{background:var(--pf-brand-ink,#fff)!important;color:var(--pf-brand-tint,#10281a)!important;border-color:transparent!important}
 .pf-brand-head a[class*="8ee035"]{color:var(--pf-brand-ink,#fff)!important}
+/* A secondary action sitting on the shop's band is a lighter surface of that band, not a
+   dark fill over it: a dark chip on a warm colour reads as a hole in the header. */
+.pf-brand-head button[class*="bg-white/[0.06]"]{background:rgba(255,255,255,0.18)!important;border-color:rgba(255,255,255,0.45)!important;color:var(--pf-brand-ink,#fff)!important}
+/* The selected control is neutral in both themes: on the light console a translucent white
+   pill disappears into the paper, so the same neutral is drawn as a tint of the ink. */
+html[data-console-theme="light"] nav[aria-label] button[class*="bg-white/20"],
+html[data-console-theme="light"] button[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}

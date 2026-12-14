@@ -26,7 +26,7 @@ function Chip({ active, dimmed, onClick, children }: { active: boolean; dimmed?:
       onClick={onClick}
       aria-pressed={active}
       className={`min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-bold ${
-        active ? 'border-[#8ee035] bg-[#8ee035] text-[#07170f]' : `border-white/15 bg-white/[0.045] text-white/70 ${dimmed ? 'opacity-50' : ''}`
+        active ? 'border-white/70 bg-white/20 text-white' : `border-white/15 bg-white/[0.045] text-white/70 ${dimmed ? 'opacity-50' : ''}`
       }`}
     >
       {children}
@@ -59,7 +59,7 @@ export default function AdminCatalogToolbar(props: Props) {
         )}
       </div>
 
-      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="تصفية حسب الفئة">
+      <div className="-mx-1 flex flex-wrap gap-2 px-1 pb-1" role="group" aria-label="تصفية حسب الفئة">
         <Chip active={categoryId === ALL} onClick={() => onCategoryChange(ALL)}>كل المنتجات ({searchTotal})</Chip>
         {categories.map((category) => {
           const count = searchCounts[category.id] ?? 0
@@ -72,7 +72,7 @@ export default function AdminCatalogToolbar(props: Props) {
       </div>
 
       {selected && (selected.subcategories.length > 0) && (
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="تصفية حسب التصنيف الفرعي">
+        <div className="-mx-1 flex flex-wrap gap-2 px-1 pb-1" role="group" aria-label="تصفية حسب التصنيف الفرعي">
           <Chip active={subcategoryId === ALL} onClick={() => onSubcategoryChange(ALL)}>كل التصنيفات الفرعية</Chip>
           {selected.subcategories.map((sub) => (
             <Chip key={sub.id} active={subcategoryId === sub.id} dimmed={hasQuery && (subcategoryCounts[sub.id] ?? 0) === 0} onClick={() => onSubcategoryChange(sub.id)}>
