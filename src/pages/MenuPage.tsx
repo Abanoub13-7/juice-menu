@@ -463,7 +463,7 @@ export default function MenuPage() {
 
       <main className="flex-1 pb-32">
         {categories.length === 0 && loading
-          ? <div className="mx-auto max-w-6xl px-4 py-24 text-center text-sm font-bold text-muted">{t('loadingMenu')}</div>
+          ? <div className="mx-auto flex min-h-[60vh] max-w-6xl items-start justify-center px-4 pt-24 text-center text-sm font-bold text-muted">{t('loadingMenu')}</div>
           : <ProductGrid categories={categories} registerSection={registerSection} />}
 
         <StoreInfo />
