@@ -105,7 +105,10 @@ export default function OrdersPage({ initialTab = 'online' }: { initialTab?: Ord
   }
 
   return (
-    <div>
+    // The console surface under the tabs as well as under the pages: without it the shop's
+    // frame colour showed in the gap around the sticky tab row as a band that did not
+    // belong to anything. bg-[#07170f] is the console surface in both themes.
+    <div className="min-h-screen bg-[#07170f]">
       <StaffNav admin shell />
       <div className="sticky top-0 z-20 mb-3 flex gap-1.5 border-b border-white/10 bg-[#07170f]/95 px-3 py-2 backdrop-blur sm:px-6" role="tablist" aria-label="الطلبات">
         {TABS.map((entry) => {
