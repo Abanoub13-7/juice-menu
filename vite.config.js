@@ -31,6 +31,19 @@ var PRECACHE_SKIP = [
     /^icon-192\.png$/,
     /^icon-512\.png$/,
     /^apple-touch-icon\.png$/,
+    /^icon-maskable-512\.png$/,
+    // The map stack is 1.8MB and it is created only when someone scrolls to the shop's
+    // location, so precaching it put it on every phone that ever opened a menu. The runtime
+    // cache keeps it the moment it is actually drawn, which is the same offline result for a
+    // guest who scrolled there and no cost for one who did not.
+    /^assets\/StoreMap-/,
+    /^assets\/maplibre-gl-csp-worker-/,
+    /^assets\/mapbox-gl-rtl-text/,
+    /^assets\/mapTiles-/,
+    // Platform branding and the QR poster artwork: 860KB of pictures the first screen never
+    // draws. Both are kept by the runtime cache when they are used.
+    /^platform-logo\.(png|webp)$/,
+    /^qr-poster\.jpg$/,
 ];
 function walk(dir, base, out) {
     if (base === void 0) { base = dir; }

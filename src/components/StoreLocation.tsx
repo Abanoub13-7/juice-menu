@@ -32,7 +32,11 @@ export default function StoreLocation() {
         setShowMap(true)
         observer.disconnect()
       }
-    }, { rootMargin: '300px 0px' })
+      // Not 300px early: on a phone the product pictures below the fold have no height until
+      // they load, so the location box sits inside a 300px margin at first paint and the map
+      // (1.3MB with its worker and stylesheet) came down before the guest had scrolled at all.
+      // It is created when the box actually reaches the screen.
+    }, { rootMargin: '0px' })
     observer.observe(box)
     return () => observer.disconnect()
   }, [showMap])
