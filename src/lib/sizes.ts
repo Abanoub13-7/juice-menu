@@ -1,20 +1,77 @@
 /**
- * Size labels in Arabic.
+ * Size labels in the customer's language.
  *
- * The catalog keeps the shop's own letters (J, L, XL) because that is how the shop
- * wrote them. An Arabic menu that suddenly says "XL" reads as a half-translated page,
- * so the letters get their Arabic words here, in one place, and every screen that
- * shows a size reads from it.
+ * The catalog keeps the shop's own letters (J, L, XL) because that is how the shop wrote
+ * them, and the console is where he edits them: nothing here touches the stored value. The
+ * customer's menu shows words instead of letters, because "J 25" tells a customer nothing.
+ *
+ * The words follow the rank of the ladder, not the letters: the most expensive size is the
+ * largest, which is what his own data says (J is dearer than XL, XL dearer than L) and what
+ * his Arabic menu has always shown (كبير / وسط / صغير). The rename log has the origin: his
+ * «ك» became J and his «ص» became L, so كبير and صغير are his own words coming back.
+ *
+ * A label that is not one of these letters - «لتر», «2 لتر», «السعر» - is left exactly as it
+ * is, in both languages. Those are already the shop's own words and there is nothing to
+ * translate.
  */
-const AR: Record<string, string> = {
-  // The shop's own letters, in the order he set them: صغير is L, الوسط is XL,
-  // والكبير is J. Reading them the other way round put the wrong price under the
-  // wrong word on every sheet.
-  J: 'كبير',
-  L: 'صغير',
-  XL: 'وسط',
+const LETTER_RANK: Record<string, number> = { J: 3, XL: 2, M: 2, L: 1, S: 1 }
+
+const WORDS = {
+  ar: ['صغير', 'وسط', 'كبير', 'كبير أوي'],
+  en: ['Small', 'Medium', 'Large', 'Extra large'],
 }
 
+/** The words for a ladder of n sizes, smallest first. */
+function wordsFor(n: number, lang: 'ar' | 'en'): string[] {
+  const w = WORDS[lang]
+  if (n <= 1) return [lang === 'ar' ? 'الحجم' : 'Size']
+  if (n === 2) return [w[0], w[2]]
+  // Three or more: the ends are the ends, and everything between them is the middle. A
+  // ladder longer than four keeps one middle word for each step, which reads sensibly and
+  // never puts the biggest word on a size that is not the biggest.
+  return [w[0], ...new Array(Math.max(n - 3, 0)).fill(w[1]), w[2], w[3]]
+}
+
+function isLetter(label: string): boolean {
+  return label.trim().toUpperCase() in LETTER_RANK
+}
+
+/**
+ * The word for one size, ranked inside the product's own ladder.
+ *
+ * Price decides the order, because that is the shop's own ranking and it survives a shop
+ * that writes its ladder in any order. Two sizes get Small and Large; four get Small,
+ * Medium, Large, Extra large; equal prices fall back to the letters themselves.
+ */
+export function sizeWord(sizes: { label: string; price: number }[], label: string, lang: 'ar' | 'en'): string {
+  const key = label.trim().toUpperCase()
+  if (!isLetter(label)) return label
+  const ladder = sizes.filter((s) => isLetter(s.label))
+  const ordered = [...ladder].sort(
+    (a, b) => b.price - a.price || (LETTER_RANK[b.label.trim().toUpperCase()] ?? 0) - (LETTER_RANK[a.label.trim().toUpperCase()] ?? 0),
+  )
+  const index = ordered.findIndex((s) => s.label.trim().toUpperCase() === key)
+  if (index < 0) return label
+  return wordsFor(ordered.length, lang)[index] ?? label
+}
+
+/** The same answer when the ladder is not at hand, ranked by the letters alone. */
+export function sizeWordAlone(label: string, lang: 'ar' | 'en'): string {
+  const key = label.trim().toUpperCase()
+  if (!isLetter(label)) return label
+  const ladder = Object.keys(LETTER_RANK)
+    .filter((letter) => LETTER_RANK[letter] <= LETTER_RANK[key])
+    .sort((a, b) => LETTER_RANK[b] - LETTER_RANK[a])
+  const index = ladder.indexOf(key)
+  return wordsFor(ladder.length, lang)[index] ?? label
+}
+
+/** Kept for callers that only have the label: the Arabic word by the letters' own rank. */
 export function sizeLabelAr(label: string): string {
-  return AR[label.trim().toUpperCase()] ?? label
+  return sizeWordAlone(label, 'ar')
+}
+
+/** The English word by the letters' own rank: J reads Large, not J. */
+export function sizeLabelEn(label: string): string {
+  return sizeWordAlone(label, 'en')
 }

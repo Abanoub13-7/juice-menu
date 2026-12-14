@@ -10,7 +10,7 @@ import { rememberCustomerOrder } from '../lib/customerOrderStorage'
 import { clearDeliveryDraft, readDeliveryDraft, writeDeliveryDraft } from '../lib/deliveryDraft'
 import TurnstileWidget from './TurnstileWidget'
 import { useLanguage } from '../lib/language'
-import { sizeLabelAr } from '../lib/sizes'
+import { sizeWordAlone } from '../lib/sizes'
 import { deliverySlots, nextDeliveryOpening } from '../lib/deliveryHours'
 import { useOnline } from '../hooks/useOnline'
 
@@ -48,7 +48,7 @@ function summaryOf(order: { display_code: string; total_amount: number; created_
 export default function CartDrawer({ onClose, tableSession, delivery, tableMenu }: CartDrawerProps) {
   // The page behind does not scroll or take a drag while this is open.
   useOverlayLock()
-  const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames, sizeLabelsEn } = useCart()
+  const { lines, subtotal, incrementLine, decrementLine, removeLine, clearCart, availableAddons, catalogNames } = useCart()
   const [submitting, setSubmitting] = useState(false)
   // The quick check the platform can switch on for delivery orders. Empty site key
   // means it is off and the form looks and behaves exactly as it did.
@@ -344,7 +344,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
               // stays as the fallback for a product that has since left the menu.
               const live = catalogNames.get(line.productId + '__' + line.sizeLabel)
               const name = pick(live?.nameEn, live?.name ?? line.productName)
-              const sizeText = lang === 'en' ? (sizeLabelsEn[line.sizeLabel] ?? line.sizeLabel) : sizeLabelAr(line.sizeLabel)
+              // The customer's word, not the shop's letter: the cart is a customer screen.
+              const sizeText = sizeWordAlone(line.sizeLabel, lang)
               const addonName = (addon: { id: string; name: string }) => {
                 const current = availableAddons.find((item) => item.id === addon.id)
                 return pick(current?.nameEn, current?.name ?? addon.name)
