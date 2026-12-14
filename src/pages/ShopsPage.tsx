@@ -17,6 +17,19 @@ function clockOf(at: number): string {
   }
 }
 
+/** A promise that gives up after ms. A request that never settles - the shape a dead
+ *  network takes, because the client keeps retrying its token in the background - would
+ *  otherwise hold the page on «جارٍ التحميل...» for as long as the retries last. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms)
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error) => { clearTimeout(timer); reject(error) },
+    )
+  })
+}
+
 /** /shops: the shops this login belongs to. The owner switcher. */
 export default function ShopsPage() {
   const navigate = useNavigate()
@@ -43,7 +56,7 @@ export default function ShopsPage() {
       }
       const cacheKey = `jm-my-shops:${session.user.id}`
       try {
-        const [list, isAdmin] = await Promise.all([myShops(), amIPlatformAdmin()])
+        const [list, isAdmin] = await withTimeout(Promise.all([myShops(), amIPlatformAdmin()]), 4000)
         if (cancelled) return
         // The platform admin works from the dashboard, so this list is for shop logins only.
         if (isAdmin) {
