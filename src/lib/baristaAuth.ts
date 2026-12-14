@@ -162,6 +162,22 @@ function refusedRefresh(error: unknown): boolean {
  * the one that lost.
  */
 export async function getBaristaSession(): Promise<Session | null> {
+  // A read that never answers is not a signed-out device, and it must not hold the page
+  // either: a dead network leaves supabase-js retrying its refresh in the background for
+  // as long as it takes. The session this phone already stored is the answer, and the
+  // next load asks again.
+  let timer: number | undefined
+  const deadline = new Promise<Session | null>((resolve) => {
+    timer = window.setTimeout(() => resolve(storedSession()), 4000)
+  })
+  try {
+    return await Promise.race([resolveBaristaSession(), deadline])
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer)
+  }
+}
+
+async function resolveBaristaSession(): Promise<Session | null> {
   if (!supabase) return null
   // With no connection there is nothing to refresh against, and asking anyway holds the
   // console on «جارِ التحقق من الدخول...» while the request times out: the session this
