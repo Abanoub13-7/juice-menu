@@ -204,7 +204,7 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
         // page disagreeing with itself.
         if (order.status !== 'cancelled') current.quantity += Number(item.quantity || 0)
         if (settled) current.revenue += Number(item.subtotal || 0)
-        current.orders += 1
+        if (order.status !== 'cancelled') { current.quantity += Number(item.quantity || 0); current.orders += 1 }
         totals.set(key, current)
       })
     })
