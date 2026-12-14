@@ -126,7 +126,7 @@ export default function DriverLinkButton({ orderId, status }: { orderId: string;
           type="button"
           onClick={() => void mint()}
           disabled={busy}
-          className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-[#8ee035]/40 bg-[#8ee035]/15 text-[12px] font-bold text-[#c8f08a] disabled:opacity-50"
+          className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-white/20 bg-white/[0.06] text-[12px] font-bold text-white/80 disabled:opacity-50"
         >
           {state?.active ? 'لينك جديد' : 'اعمل لينك للسواق'}
         </button>

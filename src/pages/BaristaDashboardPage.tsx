@@ -141,8 +141,11 @@ export default function BaristaDashboardPage() {
       // came from outside. An online order waits at the cashier: the board reads only
       // what the cashier confirmed, and a cancelled order is not work either.
       const allInfo = await getDeliveryOrderInfo(fresh.map((order) => order.id))
-      const isDelivery = (order: OrderWithItems) => (allInfo[order.id]?.channel ?? order.channel) === 'delivery'
-      const board = fresh.filter((order) => !(isDelivery(order) && order.status === 'new') && order.status !== 'cancelled')
+      // Delivery and pickup are both ordered from outside the shop, and both wait at the
+      // cashier before the kitchen sees them. Reading only «delivery» here left a pickup
+      // order sitting on the board and in the review queue at the same time.
+      const isOnline = (order: OrderWithItems) => ['delivery', 'pickup'].includes(allInfo[order.id]?.channel ?? order.channel ?? '')
+      const board = fresh.filter((order) => !(isOnline(order) && order.status === 'new') && order.status !== 'cancelled')
       setOrders(board)
       const kept: Record<string, DeliveryOrderInfo> = {}
       for (const order of board) if (allInfo[order.id]) kept[order.id] = allInfo[order.id]

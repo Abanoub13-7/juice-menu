@@ -177,12 +177,16 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
     const settled = sold.filter((row) => isOrderSettled(row.order))
     const revenue = settled.reduce((sum, row) => sum + Number(row.order.total_amount || 0), 0)
     const completed = settled.length
-    // Units wait for completion too: a tray still on the counter is not a sale yet.
-    const units = settled.reduce(
+    // This page is a record of the day, not a record of what got finished. The order count
+    // and the units are every order the day had, whatever state it is in; only the money
+    // waits for an order to settle, because that is what «إيراد مكتمل» says it is. A
+    // cancelled order was created, so it counts as an order, but nothing left the fridge
+    // for it, so its units do not count.
+    const units = sold.reduce(
       (sum, row) => sum + row.order.items.reduce((line, item) => line + Number(item.quantity || 0), 0),
       0,
     )
-    return { orders: settled.length, revenue, completed, live: sold.length - completed, units, cancelled: cancelled.length, days: groups.length }
+    return { orders: orders.length, revenue, completed, live: sold.length - completed, units, cancelled: cancelled.length, days: groups.length }
   }, [orders, groups.length, cancelled.length])
 
   // The stock record: one line per product and size, biggest quantity first.
@@ -402,7 +406,7 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
                 {/* The orders themselves, day by day, in the order they came in. */}
                 <section className="mt-3">
                   <h2 className="px-1 text-sm font-extrabold text-[#eef6ea]">الطلبات</h2>
-                  {summary.orders === 0 ? (
+                  {orders.length === 0 ? (
                     <p className="mt-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-[12px] font-bold text-[#9fb8a8]">مفيش طلبات في الفترة دي.</p>
                   ) : (
                     <div className="mt-2 space-y-3">
