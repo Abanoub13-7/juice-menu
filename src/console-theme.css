@@ -55,6 +55,7 @@ html[data-surface="shop"][data-console-theme="dark"] a[class~="bg-[#8ee035]"],
 html[data-surface="shop"][data-console-theme="dark"] [role="switch"] span[class~="bg-[#8ee035]"]{background-color:#eef6ea!important;border-color:#eef6ea!important;color:#07170f!important}
 html[data-surface="shop"][data-console-theme="light"] [role="tablist"]{background-color:rgba(243,247,238,.95)!important;border-color:rgba(16,40,26,.16)!important}
 html[data-console-theme="light"] .bg-\[\#07170f\]{background-color:#f3f7ee}
+html[data-surface="shop"][data-console-theme="light"] body{background-color:#f3f7ee!important}
 html[data-console-theme="light"] .bg-white\/\[0\.045\]{background-color:#fff}
 html[data-console-theme="light"] .bg-white\/5{background-color:#fff}
 html[data-console-theme="light"] .bg-white\/\[0\.05\]{background-color:#fff}

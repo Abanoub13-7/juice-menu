@@ -16,7 +16,7 @@ type Props = {
   admin?: boolean
   role?: ShopRole | null
   /** The shop console's shell: a drawer on a phone, a rail from sm up. The barista board
-   *  keeps the plain header, because its own lane tabs are the navigation there. */
+   *  wears the same shell and the same head band; its own lane tabs stay its navigation. */
   shell?: boolean
 }
 
@@ -216,7 +216,7 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
       { to: p('admin/delivery'), label: 'التوصيل', icon: Bike },
       { to: p('admin/staff'), label: 'الموظفين', icon: Users, show: manager },
       { to: p('admin/notifications'), label: 'الإشعارات', icon: Bell },
-      { to: p('admin/subscription'), label: 'الاشتراك', icon: CreditCard, badge: renewal.days === null ? null : renewal.state === 'expired' ? 'انتهى' : `متبقي ${daysInArabic(renewal.days)}` },
+      { to: p('admin/subscription'), label: 'الاشتراك', icon: CreditCard, badge: renewal.days === null ? null : renewal.state === 'expired' ? 'انتهى' : renewal.state === 'today' ? 'ينتهي اليوم' : `متبقي ${daysInArabic(renewal.days)}` },
       { to: p('admin/menu'), label: 'إعدادات المنيو', icon: Settings2, also: [p('admin/prices')] },
     ].filter((item) => {
       if (item.show === false) return false

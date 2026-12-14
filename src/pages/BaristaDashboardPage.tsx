@@ -11,6 +11,7 @@ import { ORDER_STATUS_LABELS_AR, nextOrderStatus } from '../types/order'
 import StatusBadge from '../components/StatusBadge'
 import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
+import { PageHeader } from '../components/console'
 import OrderInvoicePrint from '../components/OrderInvoicePrint'
 import OrderNotificationCenter from '../components/OrderNotificationCenter'
 import ConfirmOrderDeleteDialog from '../components/ConfirmOrderDeleteDialog'
@@ -359,6 +360,13 @@ export default function BaristaDashboardPage() {
     <div className="min-h-screen bg-[#07170f] px-3 pb-3 pt-5 text-[#eef6ea] sm:px-4 sm:pb-4 sm:pt-6">
       <StaffNav admin={admin} role={role} shell />
       <OrderNotificationCenter orders={orders} />
+      {/* Every page in the console wears the same head, the board included: the shop's band
+          above the lane tabs, which stay the navigation here. */}
+      <PageHeader
+        brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
+        title="لوحة الباريستا"
+        subtitle="الطلبات اللي محتاجة شغل دلوقتي، الأحدث الأول."
+      />
 
       {printJob && <OrderInvoicePrint key={printJob.nonce} order={printJob.order} delivery={printJob.delivery} onDone={() => setPrintJob(null)} />}
 

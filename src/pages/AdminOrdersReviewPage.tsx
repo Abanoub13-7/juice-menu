@@ -7,7 +7,7 @@ import DriverLinkButton from '../components/DriverLinkButton'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { looksOffline } from '../lib/adminQueue'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PANEL } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PANEL, PageHeader } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import { shopAccess, type ShopRole } from '../lib/staff'
@@ -301,17 +301,24 @@ export default function AdminOrdersReviewPage({ embedded = false }: { embedded?:
       <ConsoleGlow />
       {!embedded && <StaffNav admin role={role} shell />}
       <main className="relative z-10 mx-auto max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
-        {/* One thin row: what the page is, how many orders are waiting, and the way back to
-            the hub. Nothing here grows with the page; it only takes colour when orders are
-            actually waiting, so a quiet day costs a single line. */}
-        <div
-          className={`mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 ${
-            orders.length ? 'rounded-xl border border-[#ff9f1c]/25 bg-[#ff9f1c]/10 px-2.5 py-1.5' : 'py-0.5'
-          }`}
-        >
-          <h1 className="font-display text-[18px] font-bold leading-tight text-white">مراجعة طلبات الأونلاين</h1>
-          <HeaderBadge tone={orders.length ? 'orange' : 'quiet'}>{orders.length} بانتظار</HeaderBadge>
-        </div>
+        {/* The same head every console page wears: the shop's band, its mark and name, then
+            this page's title. The waiting count rides in the band's badge, and it is the only
+            thing here that takes colour, so a quiet day costs a single line. */}
+        <PageHeader
+          brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
+          title="مراجعة طلبات الأونلاين"
+          subtitle="كل طلب أونلاين بيوصلك هنا قبل المطبخ: راجعه، أكده، أو ارفضه."
+          badge={
+            /* The count sits on the shop's colour now, so it takes the band's own ink instead
+               of the page's orange: a solid pill while orders wait, a faint one when none do. */
+            <span
+              className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+              style={{ background: orders.length ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.22)', color: 'var(--pf-brand-ink, #fff)' }}
+            >
+              {orders.length} بانتظار
+            </span>
+          }
+        />
         <ConsoleSectionNav current="online" />
         {Object.entries(refunds).filter(([, row]) => !row.refunded).length > 0 && (
           <section className="my-3 space-y-2 rounded-xl border border-[#ff6b6b]/40 p-3 text-white">

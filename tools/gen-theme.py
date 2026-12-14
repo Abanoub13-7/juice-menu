@@ -7,6 +7,11 @@ def r(cls, decl, pseudo=''):
     rules.append(f'{L}.{esc(cls)}{pseudo}{{{decl}}}')
 INK='#10281a'; MUT='#3d5646'; SUB='#56705f'; BG='#f3f7ee'; LINE='rgba(16,40,26,.16)'
 for c in ['bg-[#07170f]']: r(c,f'background-color:{BG}')
+# The page behind everything is the shop's frame colour. In the console's light theme that
+# dark green showed through every gap between a sticky row and the page under it, as a dark
+# strip across a light page, so the body follows the theme on a shop surface. The important
+# is for index.html's own inline body colour, which is there to paint before the CSS lands.
+rules.append('html[data-surface="shop"][data-console-theme="light"] body{background-color:#f3f7ee!important}')
 for c in ['bg-white/[0.045]','bg-white/5','bg-white/[0.05]','bg-white/[0.04]','bg-white/[0.03]']: r(c,'background-color:#fff')
 for c in ['bg-white/[0.06]','bg-white/[0.07]','bg-white/10','bg-white/15','bg-white/[0.16]']: r(c,'background-color:rgba(16,40,26,.07)')
 for c in ['border-white/10','border-white/15','border-white/20','border-white/5','divide-white/10']:
