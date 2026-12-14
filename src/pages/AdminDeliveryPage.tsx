@@ -462,8 +462,11 @@ export default function AdminDeliveryPage() {
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={closed}
-                      aria-label={`${dayName(day)} مقفول`}
+                      // The switch is on when the shop is open, so its state has to read
+                      // that way too: it used to announce «مقفول» and off while sitting
+                      // there green and open, which is a lie to anyone using a screen reader.
+                      aria-checked={!closed}
+                      aria-label={`${dayName(day)} — ${closed ? 'مقفول' : 'مفتوح'}`}
                       onClick={() => setDay(day, { closed: !closed })}
                       className="flex min-h-11 w-12 shrink-0 items-center justify-center"
                     >
@@ -476,6 +479,7 @@ export default function AdminDeliveryPage() {
                     <div className="mt-1.5 flex items-center gap-1.5" dir="ltr">
                       <input
                         type="time"
+                        lang="ar-EG"
                         aria-label={`فتح ${dayName(day)}`}
                         value={row.open ?? DEFAULT_OPEN}
                         onChange={(event) => setDay(day, { open: event.target.value })}
@@ -484,6 +488,7 @@ export default function AdminDeliveryPage() {
                       <span className="shrink-0 text-[12px] text-[#9aa39a]">→</span>
                       <input
                         type="time"
+                        lang="ar-EG"
                         aria-label={`قفل ${dayName(day)}`}
                         value={row.close ?? DEFAULT_CLOSE}
                         onChange={(event) => setDay(day, { close: event.target.value })}
