@@ -4,10 +4,10 @@ import { CalendarDays, Package } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
-import { getBaristaSession } from '../lib/baristaAuth'
+import { getBaristaSession, lastUserId } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
-import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { shopAccessWithin, type ShopRole } from '../lib/staff'
+import { loadAdminSnapshot, preloadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
+import { savedShopAccess, shopAccessWithin, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
@@ -79,22 +79,48 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
   const p = useShopPath()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [checking, setChecking] = useState(true)
-  const [role, setRole] = useState<ShopRole | null>(null)
-  const [admin, setAdmin] = useState(false)
-  const [canManage, setCanManage] = useState(false)
-  const [groups, setGroups] = useState<DayGroup[]>([])
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [loading, setLoading] = useState(true)
+  // The phone's copy first: the role it last got here and the days it last read. Nothing
+  // on the first paint waits for a session, so اليوم opens on his own numbers.
+  const seedUser = lastUserId()
+  const seedCopy = seedUser ? loadAdminSnapshot<DayCopy>('day', shop.id, seedUser) : null
+  const seedAccess = savedShopAccess(shop.id)
+  const [checking, setChecking] = useState(!seedCopy && !seedAccess)
+  const [role, setRole] = useState<ShopRole | null>(seedAccess?.role ?? seedCopy?.data.role ?? null)
+  const [admin, setAdmin] = useState(Boolean(seedAccess?.platformAdmin))
+  const [canManage, setCanManage] = useState(
+    Boolean(seedAccess?.canManage) || Boolean(seedCopy?.data.canManage),
+  )
+  const [groups, setGroups] = useState<DayGroup[]>(seedCopy?.data.groups ?? [])
+  const [from, setFrom] = useState(seedCopy?.data.from ?? '')
+  const [to, setTo] = useState(seedCopy?.data.to ?? '')
+  const [loading, setLoading] = useState(!seedCopy)
   const [error, setError] = useState<string | null>(null)
   // Which control is open: the chips pick a preset, the inputs open on demand.
   const [picking, setPicking] = useState<'none' | 'day' | 'range'>('none')
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(seedUser)
   // The days this phone last read, so the report opens on them with no connection.
   const copy = useAdminCopy<DayCopy>('day', shop.id, userId)
 
   const today = todayInBusinessZone()
+
+  // IndexedDB holds the whole copy; reading it is local and costs milliseconds.
+  useEffect(() => {
+    if (seedCopy || !seedUser) return
+    let cancelled = false
+    void preloadAdminSnapshot('day', shop.id, seedUser).then(() => {
+      if (cancelled) return
+      const copy = loadAdminSnapshot<DayCopy>('day', shop.id, seedUser)
+      if (!copy) return
+      setGroups(copy.data.groups)
+      setFrom((current) => current || copy.data.from)
+      setTo((current) => current || copy.data.to)
+      setRole((current) => current ?? copy.data.role)
+      setCanManage((current) => current || copy.data.canManage)
+      setChecking(false)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [seedCopy, seedUser, shop.id])
 
   const load = useCallback(async (start: string, end: string) => {
     setLoading(true)
@@ -338,11 +364,13 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
               <p className="mt-3 rounded-2xl border border-[#ff6b6b]/35 bg-white/[0.05] px-4 py-3 text-sm font-bold text-[#ffb4b4]">{error}</p>
             )}
 
-            {loading && (
+            {/* A read in flight does not blank out the days this phone already has: the
+                saved report stays on screen until the live one replaces it. */}
+            {loading && groups.length === 0 && (
               <p className="mt-8 text-center text-sm font-bold text-[#9fb8a8]">بنجهّز الطلبات...</p>
             )}
 
-            {!loading && (
+            {(!loading || groups.length > 0) && (
               <>
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-3 text-center">
