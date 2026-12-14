@@ -9,11 +9,11 @@ import ConsoleSectionNav from '../components/ConsoleSectionNav'
 // until the owner asks to see the map, so the whole thing is fetched on the tap.
 const ShopCoverageMap = lazy(() => import('../components/ShopCoverageMap'))
 import { useShop, useShopPath } from '../context/ShopContext'
-import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
+import { getBaristaSession, lastUserId, isAdminSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
-import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
+import { loadAdminSnapshot, preloadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { looksOffline, useAdminQueue } from '../lib/adminQueue'
-import { amIPlatformAdmin, shopAccessWithin, type ShopRole } from '../lib/staff'
+import { amIPlatformAdmin, savedShopAccess, shopAccessWithin, type ShopRole } from '../lib/staff'
 import {
   dayName,
   getDeliverySettings,
@@ -55,14 +55,20 @@ export default function AdminDeliveryPage() {
   const p = useShopPath()
   const shop = useShop()
   const navigate = useNavigate()
-  const [role, setRole] = useState<ShopRole | null>(null)
-  const [manager, setManager] = useState(false)
-  const [checking, setChecking] = useState(true)
-  const [settings, setSettings] = useState<DeliverySettings | null>(null)
+  // The phone's own copy first: the delivery settings it last read and the role it got here.
+  const seedUser = lastUserId()
+  const seedCopy = seedUser ? loadAdminSnapshot<DeliveryCopy>('delivery', shop.id, seedUser) : null
+  const seedAccess = savedShopAccess(shop.id)
+  const [role, setRole] = useState<ShopRole | null>(seedAccess?.role ?? seedCopy?.data.role ?? null)
+  const [manager, setManager] = useState(
+    Boolean(seedAccess?.canManage) || Boolean(seedCopy?.data.canManage),
+  )
+  const [checking, setChecking] = useState(!seedCopy && !seedAccess)
+  const [settings, setSettings] = useState<DeliverySettings | null>(seedCopy?.data.settings ?? null)
   const [showMap, setShowMap] = useState(false)
   const [hours, setHours] = useState<DeliveryHours>({})
   const [areas, setAreas] = useState<DeliveryArea[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!seedCopy)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -73,11 +79,28 @@ export default function AdminDeliveryPage() {
   const [pinAccuracy, setPinAccuracy] = useState<number | null>(null)
   /** The pin the shop had when this screen opened, to measure a move against. */
   const [loadedPin, setLoadedPin] = useState<{ lat: number; lng: number } | null>(null)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(seedUser)
   // What the database last confirmed, so the save can send only what he changed.
   const baselineRef = useRef<DeliverySettings | null>(null)
   // The settings this phone last read, so the page opens on them with no connection.
   const copy = useAdminCopy<DeliveryCopy>('delivery', shop.id, userId)
+  // IndexedDB holds the whole copy; reading it is local and costs milliseconds.
+  useEffect(() => {
+    if (seedCopy || !seedUser) return
+    let cancelled = false
+    void preloadAdminSnapshot('delivery', shop.id, seedUser).then(() => {
+      if (cancelled) return
+      const copy = loadAdminSnapshot<DeliveryCopy>('delivery', shop.id, seedUser)
+      if (!copy) return
+      setSettings(copy.data.settings)
+      setRole((current) => current ?? copy.data.role)
+      setManager((current) => current || copy.data.canManage)
+      setChecking(false)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [seedCopy, seedUser, shop.id])
+
   // Settings that could not reach the database wait on the phone and go by themselves.
   const queue = useAdminQueue(shop.id, userId)
   const [pinMoveConfirm, setPinMoveConfirm] = useState(false)

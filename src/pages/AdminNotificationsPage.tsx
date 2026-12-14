@@ -5,9 +5,9 @@ import StaffNav from '../components/StaffNav'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, counted, count } from '../components/console'
 import OfflineBanner from '../components/OfflineBanner'
-import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { getBaristaSession } from '../lib/baristaAuth'
-import { amIPlatformAdmin, shopAccessWithin, type ShopRole } from '../lib/staff'
+import { loadAdminSnapshot, preloadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
+import { getBaristaSession, lastUserId } from '../lib/baristaAuth'
+import { amIPlatformAdmin, savedShopAccess, shopAccessWithin, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
@@ -144,18 +144,42 @@ export default function AdminNotificationsPage() {
   const p = useShopPath()
   const navigate = useNavigate()
   const shop = useShop()
-  const [role, setRole] = useState<ShopRole | null>(null)
-  const [admin, setAdmin] = useState(false)
-  const [checking, setChecking] = useState(true)
-  const [allowed, setAllowed] = useState(false)
-  const [userId, setUserId] = useState<string | null>(null)
+  // The phone's own copy first: the notifications it last read and the seat it got here.
+  const seedUser = lastUserId()
+  const seedCopy = seedUser ? loadAdminSnapshot<NotificationsCopy>('notifications', shop.id, seedUser) : null
+  const seedAccess = savedShopAccess(shop.id)
+  const [role, setRole] = useState<ShopRole | null>(seedAccess?.role ?? seedCopy?.data.role ?? null)
+  const [admin, setAdmin] = useState(Boolean(seedAccess?.platformAdmin))
+  const [checking, setChecking] = useState(!seedCopy && !seedAccess)
+  const [allowed, setAllowed] = useState(
+    Boolean(seedAccess?.canManage) || Boolean(seedCopy?.data.canManage),
+  )
+  const [userId, setUserId] = useState<string | null>(seedUser)
   // What this phone last saw here, so the list opens with no connection instead of the
   // owner being told the screen is not his. The seat travels with the copy, and nothing is
   // saved while the seat is refused.
   const copy = useAdminCopy<NotificationsCopy>('notifications', shop.id, userId)
-  const [items, setItems] = useState<OwnerNotification[]>([])
-  const [unread, setUnread] = useState(0)
-  const [loading, setLoading] = useState(true)
+  // IndexedDB holds the whole copy; reading it is local and costs milliseconds.
+  useEffect(() => {
+    if (seedCopy || !seedUser) return
+    let cancelled = false
+    void preloadAdminSnapshot('notifications', shop.id, seedUser).then(() => {
+      if (cancelled) return
+      const copy = loadAdminSnapshot<NotificationsCopy>('notifications', shop.id, seedUser)
+      if (!copy) return
+      setItems(copy.data.items)
+      setUnread(copy.data.unread)
+      setRole((current) => current ?? copy.data.role)
+      setAllowed((current) => current || copy.data.canManage)
+      setChecking(false)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [seedCopy, seedUser, shop.id])
+
+  const [items, setItems] = useState<OwnerNotification[]>(seedCopy?.data.items ?? [])
+  const [unread, setUnread] = useState(seedCopy?.data.unread ?? 0)
+  const [loading, setLoading] = useState(!seedCopy)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 

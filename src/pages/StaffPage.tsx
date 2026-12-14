@@ -2,10 +2,10 @@ import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Copy, RefreshCw, Trash2, UserPlus } from 'lucide-react'
-import { getBaristaSession } from '../lib/baristaAuth'
+import { getBaristaSession, lastUserId } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
-import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { friendlyStaffError, shopAccessWithin, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
+import { loadAdminSnapshot, preloadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
+import { friendlyStaffError, savedShopAccess, shopAccessWithin, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
@@ -43,11 +43,17 @@ export default function StaffPage() {
   const location = useLocation()
   const shop = useShop()
   const navigate = useNavigate()
-  const [checking, setChecking] = useState(true)
-  const [role, setRole] = useState<ShopRole | null>(null)
-  const [canManage, setCanManage] = useState(false)
-  const [members, setMembers] = useState<StaffMember[]>([])
-  const [loading, setLoading] = useState(true)
+  // The phone's own copy first: the team it last read and the role it last got here.
+  const seedUser = lastUserId()
+  const seedCopy = seedUser ? loadAdminSnapshot<StaffCopy>('staff', shop.id, seedUser) : null
+  const seedAccess = savedShopAccess(shop.id)
+  const [checking, setChecking] = useState(!seedCopy && !seedAccess)
+  const [role, setRole] = useState<ShopRole | null>(seedAccess?.role ?? seedCopy?.data.role ?? null)
+  const [canManage, setCanManage] = useState(
+    Boolean(seedAccess?.canManage) || Boolean(seedCopy?.data.canManage),
+  )
+  const [members, setMembers] = useState<StaffMember[]>(seedCopy?.data.members ?? [])
+  const [loading, setLoading] = useState(!seedCopy)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [inviteName, setInviteName] = useState('')
@@ -70,9 +76,26 @@ export default function StaffPage() {
   const phoneIsTheirs = (row: Invite) => Boolean(row.phone) && !shopNumbers.includes(row.phone) && (phoneUse.get(row.phone) ?? 0) === 1
   const [draft, setDraft] = useState<{ invitationUrl: string; activationUrl: string | null; phone: string; existingAccount: boolean; activationFailed: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(seedUser)
   // The team this phone last read, so the page opens on it with no connection.
   const copy = useAdminCopy<StaffCopy>('staff', shop.id, userId)
+  // IndexedDB holds the whole copy; reading it is local and costs milliseconds.
+  useEffect(() => {
+    if (seedCopy || !seedUser) return
+    let cancelled = false
+    void preloadAdminSnapshot('staff', shop.id, seedUser).then(() => {
+      if (cancelled) return
+      const copy = loadAdminSnapshot<StaffCopy>('staff', shop.id, seedUser)
+      if (!copy) return
+      setMembers(copy.data.members)
+      setRole((current) => current ?? copy.data.role)
+      setCanManage((current) => current || copy.data.canManage)
+      setChecking(false)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [seedCopy, seedUser, shop.id])
+
 
   const refresh = useCallback(async () => {
     setLoading(true)
