@@ -460,7 +460,7 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
                   type="text"
                   inputMode="numeric"
                   dir="ltr"
-                  placeholder="يوم/شهر/سنة"
+                  placeholder="التاريخ"
                   aria-label="من يوم، بالشكل يوم/شهر/سنة"
                   value={fromText}
                   onChange={(event) => {
@@ -470,7 +470,7 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
                     setDateProblem(null)
                   }}
                   onBlur={() => setDateProblem(fromText.trim() && fromConsoleDate(fromText) === null ? 'اكتب التاريخ بالشكل يوم/شهر/سنة' : null)}
-                  className={`${field} pe-11`}
+                  className={`${field} pl-12`}
                 />
                 <input
                   ref={fromPicker}
@@ -493,7 +493,7 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
                   type="text"
                   inputMode="numeric"
                   dir="ltr"
-                  placeholder="يوم/شهر/سنة"
+                  placeholder="التاريخ"
                   aria-label="لـ يوم، بالشكل يوم/شهر/سنة"
                   value={toText}
                   onChange={(event) => {
@@ -503,7 +503,7 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
                     setDateProblem(null)
                   }}
                   onBlur={() => setDateProblem(toText.trim() && fromConsoleDate(toText) === null ? 'اكتب التاريخ بالشكل يوم/شهر/سنة' : null)}
-                  className={`${field} pe-11`}
+                  className={`${field} pl-12`}
                 />
                 <input
                   ref={toPicker}
