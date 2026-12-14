@@ -503,7 +503,7 @@ export default function PlatformSubscriptionsPage() {
         >
           <div className="flex max-w-md flex-wrap items-end gap-2">
             <label className="flex w-[140px] flex-col gap-1">
-              <span className="text-[11.5px] font-bold text-muted-55">عدد أيام التجربة للمحل الجديد</span>
+              <span className="text-[11.5px] font-bold text-white/50">عدد أيام التجربة للمحل الجديد</span>
               <input
                 value={trialDays}
                 onChange={(event) => setTrialDays(event.target.value)}
