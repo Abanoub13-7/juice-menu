@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Search, X } from 'lucide-react'
 import { ALL, NO_SUBCATEGORY, type CategoryOption } from '../lib/catalogFilter'
+import ChipRow from './ChipRow'
 
 type Props = {
   query: string
@@ -25,6 +26,7 @@ function Chip({ active, dimmed, onClick, children }: { active: boolean; dimmed?:
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      data-chip-active={active ? 'true' : 'false'}
       className={`min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-bold ${
         active ? 'border-white/70 bg-white/20 text-white' : `border-white/15 bg-white/[0.045] text-white/70 ${dimmed ? 'opacity-50' : ''}`
       }`}
@@ -59,7 +61,7 @@ export default function AdminCatalogToolbar(props: Props) {
         )}
       </div>
 
-      <div className="-mx-1 flex flex-wrap gap-2 px-1 pb-1" role="group" aria-label="تصفية حسب الفئة">
+      <ChipRow label="تصفية حسب الفئة" moreLabel="فئات أكتر" activeKey={categoryId}>
         <Chip active={categoryId === ALL} onClick={() => onCategoryChange(ALL)}>كل المنتجات ({searchTotal})</Chip>
         {categories.map((category) => {
           const count = searchCounts[category.id] ?? 0
@@ -69,10 +71,10 @@ export default function AdminCatalogToolbar(props: Props) {
             </Chip>
           )
         })}
-      </div>
+      </ChipRow>
 
       {selected && (selected.subcategories.length > 0) && (
-        <div className="-mx-1 flex flex-wrap gap-2 px-1 pb-1" role="group" aria-label="تصفية حسب التصنيف الفرعي">
+        <ChipRow label="تصفية حسب التصنيف الفرعي" moreLabel="تصنيفات أكتر" activeKey={subcategoryId}>
           <Chip active={subcategoryId === ALL} onClick={() => onSubcategoryChange(ALL)}>كل التصنيفات الفرعية</Chip>
           {selected.subcategories.map((sub) => (
             <Chip key={sub.id} active={subcategoryId === sub.id} dimmed={hasQuery && (subcategoryCounts[sub.id] ?? 0) === 0} onClick={() => onSubcategoryChange(sub.id)}>
@@ -82,7 +84,7 @@ export default function AdminCatalogToolbar(props: Props) {
           {selected.hasUnsubcategorized && (
             <Chip active={subcategoryId === NO_SUBCATEGORY} onClick={() => onSubcategoryChange(NO_SUBCATEGORY)}>بدون تصنيف فرعي ({subcategoryCounts[NO_SUBCATEGORY] ?? 0})</Chip>
           )}
-        </div>
+        </ChipRow>
       )}
 
       <p className="text-xs text-white/50" aria-live="polite">عرض {shown} من {total} منتج</p>
