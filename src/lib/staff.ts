@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { OrderError } from './orders'
 
@@ -164,6 +165,54 @@ export function savedShopAccess(shopId: string): ShopAccess | null {
 /** The last answer this visit reached for the shop, or null when none was asked. */
 export function lastShopAccess(shopId: string): ShopAccess | null {
   return lastAnswers.get(shopId) ?? null
+}
+
+/** True when this phone holds a real role in the shop, or that the login is a platform
+ *  admin. An answer of «no role» is a real answer and is saved too, so the saved record
+ *  alone does not make someone a member: the role has to be there. */
+export function isSavedMember(shopId: string): boolean {
+  const saved = readSavedAccess(shopId)
+  return Boolean(saved && (saved.role !== null || saved.platformAdmin))
+}
+
+/**
+ * Whether this login belongs to the shop, for the shell to decide what it may draw.
+ *
+ * `null` means nobody has answered yet, and until someone does the shell draws no shop
+ * name: a shop's name and chrome belong to the people who work in it. A signed-in login
+ * opening another shop's console address used to be shown that shop's name and its whole
+ * header over «مفيش نت», which read as a network problem instead of the truth.
+ *
+ * A member offline keeps the header from the copy on the phone, which is the point of the
+ * copy: the answer is only asked for when the phone does not already know.
+ */
+export function useShopMembership(shopId: string | null | undefined): boolean | null {
+  const [member, setMember] = useState<boolean | null>(() => {
+    if (!shopId) return null
+    if (isSavedMember(shopId)) return true
+    const live = lastAnswers.get(shopId)
+    if (live?.reachable) return Boolean(live.role !== null || live.platformAdmin)
+    return null
+  })
+  useEffect(() => {
+    if (!shopId) {
+      setMember(null)
+      return
+    }
+    if (isSavedMember(shopId)) {
+      setMember(true)
+      return
+    }
+    let alive = true
+    void shopAccessWithin(shopId).then((access) => {
+      if (!alive) return
+      setMember(Boolean(access.reachable && (access.role !== null || access.platformAdmin)))
+    })
+    return () => {
+      alive = false
+    }
+  }, [shopId])
+  return member
 }
 
 /** «May I manage this shop?» read off one answer, with the reachability kept separate. */

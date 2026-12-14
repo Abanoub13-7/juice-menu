@@ -5,7 +5,7 @@ import ThemeToggle from './ThemeToggle'
 import ConsoleBell from './ConsoleBell'
 import DeviceAlertsButton from './DeviceAlertsButton'
 import { signOutBarista } from '../lib/baristaAuth'
-import { amIPlatformAdmin } from '../lib/staff'
+import { amIPlatformAdmin, useShopMembership } from '../lib/staff'
 import { useShopLogo, useShopPath, useShopIfReady, useShopSubscription, useStoreConfig } from '../context/ShopContext'
 import { addDays, cairoToday, dayMonth, duePhase, shopBilling, type ShopBilling } from '../lib/platform'
 import { daysInArabic, useRenewal } from '../lib/renewal'
@@ -38,6 +38,11 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
   const expired = subscription?.subscription_status === 'expired'
   const shop = useShopIfReady()
   const shopId = shop?.id
+  // The shell is the shop's chrome: its name, its mark, its bell, the drawer that lists its
+  // sections. None of that belongs to a login that is not a member of this shop, so the
+  // shell draws nothing at all until the phone knows this login is one. A member keeps the
+  // header from the copy on the phone with no round trip.
+  const member = useShopMembership(shopId)
   const [billing, setBilling] = useState<ShopBilling | null>(null)
   const logo = useShopLogo()
   const [logoBroken, setLogoBroken] = useState(false)
@@ -204,6 +209,8 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
     if (drawerOpen) openScrollRef.current = window.scrollY
   }, [drawerOpen])
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
+
+  if (member !== true) return null
 
   if (shell) {
     const items: { to: string; label: string; icon: typeof ReceiptText; also?: string[]; show?: boolean; badge?: string | null; external?: boolean; hint?: string }[] = [

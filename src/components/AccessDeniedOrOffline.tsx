@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { WifiOff } from 'lucide-react'
-import { lastShopAccess, savedShopAccess } from '../lib/staff'
+import { isSavedMember, lastShopAccess } from '../lib/staff'
 
 /**
  * The one place the console decides between «the server said no» and «we could not ask».
@@ -55,9 +55,11 @@ export default function AccessDeniedOrOffline({ shopId, className, tone = 'conso
 
   // A shop this login was never given a role in gets the refusal, not the offline panel:
   // «مفيش نت» would tell him to fix his connection when the truth is that the shop is not
-  // his. The offline panel is only for a login this phone knows is a member here.
-  const knownMember = Boolean(savedShopAccess(shopId))
-  if (access ? access.reachable : online() || !knownMember) {
+  // his. The offline panel is only for a login this phone knows is a member here, so the
+  // member test comes first and on its own: an answer that never arrived, or no answer at
+  // all, is not evidence of membership and may not be shown as one.
+  const knownMember = isSavedMember(shopId)
+  if (access?.reachable || !knownMember) {
     return <p className={className}>الشاشة دي لصاحب المحل أو المدير.</p>
   }
 

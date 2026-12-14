@@ -8,6 +8,8 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import ConsoleBell from './ConsoleBell'
+import { useShopIfReady } from '../context/ShopContext'
+import { useShopMembership } from '../lib/staff'
 import SubscriptionCountdown from './SubscriptionCountdown'
 
 /** Two surfaces share this frame: a shop's board at /s/<slug>/... and the platform's own
@@ -228,17 +230,23 @@ export function PageHeader({
    *  platform pages pass nothing and keep the plain head. */
   brand?: HeaderBrand
 }) {
-  const surface = brandSurface(brand?.color)
+  // The shop's colour, its mark and its name belong to the people who work in the shop.
+  // A login that is not a member of it gets the plain head: another shop's identity is not
+  // something to paint for a visitor to its console address, however briefly.
+  const shop = useShopIfReady()
+  const member = useShopMembership(shop?.id ?? null)
+  const shown = member === true ? brand : undefined
+  const surface = brandSurface(shown?.color)
   const frame = useConsoleSurface()
-  if (brand && surface) {
+  if (shown && surface) {
     return (
       <div className="pf-brand-head mb-4 overflow-hidden rounded-2xl px-4 py-3" style={{ background: surface.tint, color: surface.ink, ['--pf-brand-ink' as string]: surface.ink, ['--pf-brand-tint' as string]: surface.tint }}>
         <div className="flex items-center gap-2.5">
-          {brand.logo
-            ? <img src={brand.logo} alt="" className="h-9 w-9 shrink-0 rounded-xl object-contain" />
-            : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[15px] font-extrabold" style={{ background: surface.muted, color: surface.tint }}>{(brand.name ?? ' ').trim().charAt(0)}</span>}
+          {shown.logo
+            ? <img src={shown.logo} alt="" className="h-9 w-9 shrink-0 rounded-xl object-contain" />
+            : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[15px] font-extrabold" style={{ background: surface.muted, color: surface.tint }}>{(shown.name ?? ' ').trim().charAt(0)}</span>}
           <div className="min-w-0 flex-1">
-            {brand.name && <p className="truncate text-[12px] font-bold" style={{ color: surface.muted }}>{brand.name}</p>}
+            {shown.name && <p className="truncate text-[12px] font-bold" style={{ color: surface.muted }}>{shown.name}</p>}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h1 className="font-display text-[21px] font-bold leading-tight">{title}</h1>
               {badge}
