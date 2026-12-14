@@ -171,7 +171,11 @@ export async function getBaristaSession(): Promise<Session | null> {
     timer = window.setTimeout(() => resolve(storedSession()), 4000)
   })
   try {
-    return await Promise.race([resolveBaristaSession(), deadline])
+    // A read that rejects is the same answer as one that never comes back: the session
+    // this phone stored. Nothing on this path signs anyone out.
+    return await Promise.race([resolveBaristaSession().catch(() => storedSession()), deadline])
+  } catch {
+    return storedSession()
   } finally {
     if (timer !== undefined) window.clearTimeout(timer)
   }

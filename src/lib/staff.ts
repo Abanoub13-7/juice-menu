@@ -267,6 +267,17 @@ async function askShopAccess(shopId: string): Promise<{ role: ShopRole | null; p
 }
 
 export async function shopAccessWithin(shopId: string, ms?: number): Promise<ShopAccess> {
+  // Whatever happens below, this function answers: a page waiting for it is a page that
+  // draws nothing, and a spinner with no end is the failure this whole path exists to end.
+  try {
+    return await shopAccessWithinInner(shopId, ms)
+  } catch {
+    const fallback = readSavedAccess(shopId)
+    return accessFrom(shopId, fallback ?? { role: null, platformAdmin: false }, false)
+  }
+}
+
+async function shopAccessWithinInner(shopId: string, ms?: number): Promise<ShopAccess> {
   const saved = readSavedAccess(shopId)
   // A phone that knows it has no connection does not need four seconds to say so. One that
   // thinks it is online (the shop's wifi dropped, the bars are there) gets long enough for a
