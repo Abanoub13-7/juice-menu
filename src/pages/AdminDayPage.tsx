@@ -197,11 +197,11 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
       order.items.forEach((item) => {
         const key = `${item.product_name_snapshot}::${item.size}`
         const current = totals.get(key) ?? { name: item.product_name_snapshot, size: item.size, quantity: 0, revenue: 0, orders: 0 }
-        // Units and money both wait for the order to finish.
-        if (settled) {
-          current.quantity += Number(item.quantity || 0)
-          current.revenue += Number(item.subtotal || 0)
-        }
+        // The same rule as the stats above: the quantity is every order the day had, the
+        // money only what settled. A row that said 0 next to a «وحدات» stat of 2 was the
+        // page disagreeing with itself.
+        if (!cancelled) current.quantity += Number(item.quantity || 0)
+        if (settled) current.revenue += Number(item.subtotal || 0)
         current.orders += 1
         totals.set(key, current)
       })
