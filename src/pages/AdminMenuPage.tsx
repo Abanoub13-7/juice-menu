@@ -31,13 +31,13 @@ import {
 import { canonicalSize, getAddonSettingsAdmin, getAdminMenuAddons, getAdminProductAddons, saveProductAddons, setProductAddonsOff, type AdminMenuAddon, type ProductAddonRule } from '../lib/addons'
 import { translateMenuName } from '../lib/menuTranslate'
 import { ALL, buildCategoryOptions, buildSearchIndex, matchesCategory, NO_SUBCATEGORY, searchProducts } from '../lib/catalogFilter'
-import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
+import { getBaristaSession, lastUserId, isAdminSession, onBaristaAuthChange } from '../lib/baristaAuth'
 import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { applyQueuedOps, looksOffline, useAdminQueue, type AdminOp } from '../lib/adminQueue'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { shopAccessWithin, type ShopRole } from '../lib/staff'
+import { savedShopAccess, shopAccessWithin, type ShopRole } from '../lib/staff'
 import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 type SizeDraft = { id: number; size: string; price: string }
@@ -69,27 +69,32 @@ function friendlyCatalogError(error: unknown, fallback: string) {
 export default function AdminMenuPage() {
   const p = useShopPath()
   const shop = useShop()
-  const [role, setRole] = useState<ShopRole | null>(null)
-  const [rows, setRows] = useState<CatalogRow[]>([])
-  const [loading, setLoading] = useState(true)
+  // The phone's own copy first: the catalog it last read and the role it last got here.
+  // Nothing on the first paint waits for a session, so the menu opens on his products.
+  const seedUser = lastUserId()
+  const seedCopy = seedUser ? loadAdminSnapshot<MenuCache>('menu', shop.id, seedUser) : null
+  const seedAccess = savedShopAccess(shop.id)
+  const [role, setRole] = useState<ShopRole | null>(seedAccess?.role ?? seedCopy?.data.role ?? null)
+  const [rows, setRows] = useState<CatalogRow[]>(seedCopy?.data.rows ?? [])
+  const [loading, setLoading] = useState(!seedCopy)
   const [refreshing, setRefreshing] = useState(false)
-  const [ready, setReady] = useState(false)
-  const [admin, setAdmin] = useState(false)
+  const [ready, setReady] = useState(Boolean(seedCopy) || Boolean(seedAccess))
+  const [admin, setAdmin] = useState(Boolean(seedAccess?.canManage) || Boolean(seedCopy?.data.canManage))
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [managedCategories, setManagedCategories] = useState<MenuCategory[]>([])
-  const [addons, setAddons] = useState<AdminMenuAddon[]>([])
-  const [addonRules, setAddonRules] = useState<ProductAddonRule[]>([])
-  const [productsAddonsOff, setProductsAddonsOff] = useState<string[]>([])
-  const [blockedSizes, setBlockedSizes] = useState<string[]>([])
+  const [managedCategories, setManagedCategories] = useState<MenuCategory[]>(seedCopy?.data.categories ?? [])
+  const [addons, setAddons] = useState<AdminMenuAddon[]>(seedCopy?.data.addons ?? [])
+  const [addonRules, setAddonRules] = useState<ProductAddonRule[]>(seedCopy?.data.addonRules ?? [])
+  const [productsAddonsOff, setProductsAddonsOff] = useState<string[]>(seedCopy?.data.productsAddonsOff ?? [])
+  const [blockedSizes, setBlockedSizes] = useState<string[]>(seedCopy?.data.blockedSizes ?? [])
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState(ALL)
   const [subcategoryId, setSubcategoryId] = useState(ALL)
   const [activeSection, setActiveSection] = useState<'categories' | 'products' | 'addons'>('products')
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(seedUser)
   // True while the screen is showing the copy the phone saved instead of a live read.
-  const [offline, setOffline] = useState(false)
-  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [offline, setOffline] = useState(Boolean(seedCopy))
+  const [savedAt, setSavedAt] = useState<number | null>(seedCopy?.at ?? null)
   const navigate = useNavigate()
   // The owner's unsent changes: kept on the phone, laid over the saved catalog, and
   // sent by themselves the moment the network is back.
