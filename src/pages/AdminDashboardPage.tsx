@@ -8,7 +8,7 @@ import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { shopAccess, type ShopRole } from '../lib/staff'
+import { shopAccessWithin, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { addDaysToDateString, listOrdersForDay, todayInBusinessZone } from '../lib/dailyReport'
@@ -81,7 +81,7 @@ export default function AdminDashboardPage() {
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState<ShopRole | null>(null)
   const [admin, setAdmin] = useState(false)
-  // One answer for every page: shopAccess().canManage already counts a platform admin.
+  // One answer for every page: shopAccessWithin().canManage already counts a platform admin.
   const [canManage, setCanManage] = useState(false)
   const [days, setDays] = useState<DaySlice[]>([])
   const [openTables, setOpenTables] = useState<ShopTable[]>([])
@@ -134,7 +134,7 @@ export default function AdminDashboardPage() {
       }
       // With no connection shopAccess answers «no role» instead of failing, so the
       // saved copy is consulted whenever the live answer does not grant the console.
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       if (cancelled) return
       const saved = access?.canManage ? null : loadAdminSnapshot<OverviewCopy>('overview', shop.id, session.user.id)
       const mayManage = Boolean(access?.canManage) || Boolean(saved?.data.canManage)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { shopAccess } from '../lib/staff'
+import { shopAccessWithin } from '../lib/staff'
 import { loadAdminSnapshot, saveAdminSnapshot } from '../lib/adminCache'
 import { useShop } from '../context/ShopContext'
 import { useSearchParams } from 'react-router-dom'
@@ -48,7 +48,7 @@ export default function OrdersPage({ initialTab = 'online' }: { initialTab?: Ord
     let alive = true
     void (async () => {
       const session = await getBaristaSession().catch(() => null)
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       if (access?.canManage) {
         // Remembered so the queue opens with the network off: the role cannot be asked for
         // without a connection, and a refusal screen for the owner's own orders is worse

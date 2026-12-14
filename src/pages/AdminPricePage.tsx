@@ -8,7 +8,7 @@ import { getBaristaSession, isAdminSession, onBaristaAuthChange } from '../lib/b
 import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { shopAccess } from '../lib/staff'
+import { shopAccessWithin } from '../lib/staff'
 
 export default function AdminPricePage() {
   const p = useShopPath()
@@ -45,7 +45,7 @@ export default function AdminPricePage() {
         setLoading(false)
         return
       }
-      const access = await shopAccess(shop.id)
+      const access = await shopAccessWithin(shop.id)
       if (!mounted) return
       const allowed = isAdminSession(current) || access.canManage
       setIsAdmin(allowed)

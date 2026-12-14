@@ -11,7 +11,7 @@ import { shopOwnerEmail as readShopOwnerEmail } from '../lib/staff'
 import { daysWord } from '../lib/renewal'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { shopAccess } from '../lib/staff'
+import { shopAccessWithin } from '../lib/staff'
 import {
   cancelSubscriptionRequest,
   dayMonth,
@@ -156,7 +156,7 @@ export default function ShopSubscriptionPage() {
         setLoading(false)
         return
       }
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       if (!mounted) return
       setUserId(session.user.id)
       const saved = access?.canManage ? null : loadAdminSnapshot<SubscriptionCopy>('subscription', shop.id, session.user.id)

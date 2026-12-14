@@ -10,7 +10,7 @@ import { looksOffline } from '../lib/adminQueue'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PANEL, PageHeader } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
-import { shopAccess, type ShopRole } from '../lib/staff'
+import { shopAccessWithin, type ShopRole } from '../lib/staff'
 import { cancelLiveOrder, listOrderRefunds, listOrders, markOrderRefunded, reviewOrder, OrderError } from '../lib/orders'
 import { getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -140,7 +140,7 @@ export default function AdminOrdersReviewPage({ embedded = false }: { embedded?:
       // phone saved the last time it asked. A saved answer only decides what the
       // screen shows; confirming or cancelling an order is still refused by the
       // database on its own, and is never queued.
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       if (cancelled) return
       setUserId(session.user.id)
       // With no connection shopAccess answers «no role» instead of failing, so the

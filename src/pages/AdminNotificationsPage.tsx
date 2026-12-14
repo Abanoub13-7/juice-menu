@@ -7,7 +7,7 @@ import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, counted, count } f
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { getBaristaSession } from '../lib/baristaAuth'
-import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
+import { amIPlatformAdmin, shopAccessWithin, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
@@ -167,7 +167,7 @@ export default function AdminNotificationsPage() {
         if (!cancelled) { setChecking(false); setAllowed(false); navigate('/login', { replace: true, state: { from: location.pathname } }) }
         return
       }
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       const platformAdmin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
       setRole(access?.role ?? null)

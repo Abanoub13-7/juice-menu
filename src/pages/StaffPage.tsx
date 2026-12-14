@@ -5,7 +5,7 @@ import { Copy, RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { friendlyStaffError, shopAccess, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
+import { friendlyStaffError, shopAccessWithin, staffList, staffRemove, staffSetRole, type ShopRole, type StaffMember } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
@@ -115,7 +115,7 @@ export default function StaffPage() {
         navigate('/login', { replace: true, state: { from: location.pathname } })
         return
       }
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       if (cancelled) return
       const saved = access?.canManage ? null : loadAdminSnapshot<StaffCopy>('staff', shop.id, session.user.id)
       const mayManage = Boolean(access?.canManage) || Boolean(saved?.data.canManage)

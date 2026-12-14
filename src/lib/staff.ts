@@ -141,6 +141,37 @@ export async function shopAccess(shopId: string): Promise<ShopAccess> {
   return { role, platformAdmin, canManage: platformAdmin || role === 'owner' || role === 'admin' }
 }
 
+/**
+ * The same answer, but never longer than a few seconds.
+ *
+ * Offline, the role cannot be asked for at all, and the request does not fail: the client
+ * will not send a query until it has an access token, and with no network that token
+ * acquisition keeps retrying in the background. The promise then never settles, and every
+ * console screen that waits for it sits on «جارِ التحقق من الدخول...» for as long as the
+ * retries last, which is exactly the moment the saved copy was meant to appear.
+ *
+ * A timeout here is not a refusal. It answers «no role for now», which is what an offline
+ * phone knows, and every caller already has a saved copy for that answer. Nothing is signed
+ * out: only the server saying the session is bad does that, and that is getBaristaSession's
+ * job, not this one's.
+ */
+export async function shopAccessWithin(shopId: string, ms?: number): Promise<ShopAccess> {
+  const empty: ShopAccess = { role: null, platformAdmin: false, canManage: false }
+  // A phone that knows it has no connection does not need four seconds to say so. One that
+  // thinks it is online (the shop's wifi dropped, the bars are there) gets long enough for a
+  // slow answer and no longer: past that the copy is a better answer than a spinner.
+  const budget = ms ?? (typeof navigator !== 'undefined' && navigator.onLine === false ? 300 : 2500)
+  let timer: number | undefined
+  const timeout = new Promise<ShopAccess>((resolve) => {
+    timer = window.setTimeout(() => resolve(empty), budget)
+  })
+  try {
+    return await Promise.race([shopAccess(shopId).catch(() => empty), timeout])
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer)
+  }
+}
+
 /** The shop's own account: its owner's email. Readable by the shop's owner/admin and by
  *  a platform admin, without the second step the platform board needs. */
 export async function shopOwnerEmail(shopId: string): Promise<string | null> {

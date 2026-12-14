@@ -8,7 +8,7 @@ import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { looksOffline, useAdminQueue } from '../lib/adminQueue'
-import { shopAccess, type ShopRole } from '../lib/staff'
+import { shopAccessWithin, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
@@ -97,7 +97,7 @@ export default function AdminTablesPage() {
         navigate('/login', { replace: true, state: { from: location.pathname } })
         return
       }
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       if (cancelled) return
       const saved = access?.canManage ? null : loadAdminSnapshot<TablesCopy>('tables', shop.id, session.user.id)
       const mayManage = Boolean(access?.canManage) || Boolean(saved?.data.canManage)

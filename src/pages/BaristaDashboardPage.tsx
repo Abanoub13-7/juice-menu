@@ -18,7 +18,7 @@ import ConfirmOrderDeleteDialog from '../components/ConfirmOrderDeleteDialog'
 import { useOnlineStatus, useTick } from '../hooks/useOnlineStatus'
 import { loadBoardSnapshot, preloadBoardSnapshot, saveBoardSnapshot } from '../lib/boardSnapshot'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
+import { amIPlatformAdmin, shopAccessWithin, type ShopRole } from '../lib/staff'
 import { myInvitationState, type InvitationState, type MyInvitationState } from '../lib/staffInvites'
 import { listOpenTables, type ShopTable } from '../lib/tables'
 import { confirmDeliveryOrder, getDeliveryOrderInfo, type DeliveryOrderInfo } from '../lib/delivery'
@@ -209,7 +209,7 @@ export default function BaristaDashboardPage() {
       }
       // The offline copy belongs to this login, so it is keyed by it as well as the shop.
       userIdRef.current = session.user.id
-      const access = await shopAccess(shop.id)
+      const access = await shopAccessWithin(shop.id)
       // With no connection the role cannot be asked for, and it comes back empty rather
       // than as an error. The copy remembers what this login could do last time, so the
       // navigation does not shrink to nothing offline.

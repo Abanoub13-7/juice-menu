@@ -37,7 +37,7 @@ import { useOnlineRefresh } from '../hooks/useOnlineRefresh'
 import { applyQueuedOps, looksOffline, useAdminQueue, type AdminOp } from '../lib/adminQueue'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
-import { shopAccess, type ShopRole } from '../lib/staff'
+import { shopAccessWithin, type ShopRole } from '../lib/staff'
 
 type SizeDraft = { id: number; size: string; price: string }
 /** What the menu screen saves so it can open on a phone with no connection. */
@@ -181,7 +181,7 @@ export default function AdminMenuPage() {
       // The role comes from the database, and with no connection from the copy this
       // phone saved the last time it asked. A saved answer only decides what the
       // screen shows; every write is still refused by the database on its own.
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       if (!mounted) return
       // With no connection shopAccess answers «no role» instead of failing, so the
       // saved copy is consulted whenever the live answer does not grant the console.

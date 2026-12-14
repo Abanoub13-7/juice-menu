@@ -7,7 +7,7 @@ import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../componen
 import { getBaristaSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
+import { amIPlatformAdmin, shopAccessWithin, type ShopRole } from '../lib/staff'
 import { useShop } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
@@ -186,7 +186,7 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
         if (!cancelled) { setChecking(false); setAllowed(false); navigate('/login', { replace: true, state: { from: location.pathname } }) }
         return
       }
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       const platformAdmin = await amIPlatformAdmin().catch(() => false)
       if (cancelled) return
       const saved = access?.canManage ? null : loadAdminSnapshot<ArchiveCopy>('archive', shop.id, session.user.id)

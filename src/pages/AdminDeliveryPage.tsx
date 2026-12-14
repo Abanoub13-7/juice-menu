@@ -13,7 +13,7 @@ import { getBaristaSession, isAdminSession } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
 import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { looksOffline, useAdminQueue } from '../lib/adminQueue'
-import { amIPlatformAdmin, shopAccess, type ShopRole } from '../lib/staff'
+import { amIPlatformAdmin, shopAccessWithin, type ShopRole } from '../lib/staff'
 import {
   dayName,
   getDeliverySettings,
@@ -89,7 +89,7 @@ export default function AdminDeliveryPage() {
         navigate('/login', { replace: true, state: { from: location.pathname } })
         return
       }
-      const access = await shopAccess(shop.id).catch(() => null)
+      const access = await shopAccessWithin(shop.id).catch(() => null)
       const platformAdmin = await amIPlatformAdmin().catch(() => false)
       const saved = access?.canManage ? null : loadAdminSnapshot<DeliveryCopy>('delivery', shop.id, session.user.id)
       const isManager = isAdminSession(session) || access?.canManage || platformAdmin || Boolean(saved?.data.canManage)
