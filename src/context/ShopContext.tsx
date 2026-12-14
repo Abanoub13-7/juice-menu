@@ -83,6 +83,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setSubscriptionReady(true)
       if (result.status === 'found') {
         setActiveShopId(result.shop.id)
+        // Kept for the next load's first frame and icon: see rememberShopMark below.
+        rememberShopMark(result.shop.logo_url)
         setState({ status: 'ready', slug, shop: result.shop, config: shopToConfig(result.shop) })
       } else {
         setState({ status: result.status, slug })
@@ -197,6 +199,19 @@ export function useStoreConfig(): StoreConfig {
   const { state } = useShopContext()
   if (state.status !== 'ready') throw new Error('useStoreConfig called before the shop was loaded')
   return state.config
+}
+
+/**
+ * The shop's mark is kept where the document can read it before React runs: index.html's boot
+ * script draws it on the first frame and uses it for the icon, so a shop with a logo never
+ * makes the browser fetch the platform's marks. A shop without one clears the key, which
+ * leaves the platform path exactly as it was.
+ */
+export function rememberShopMark(logoUrl: string | null | undefined): void {
+  try {
+    if (logoUrl) localStorage.setItem('jm-shop-mark', logoUrl)
+    else localStorage.removeItem('jm-shop-mark')
+  } catch { /* storage is optional */ }
 }
 
 /** The logo to draw for the current shop: its own, or the built-in one. */

@@ -2,10 +2,15 @@
 <html dir="rtl" lang="ar">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <!-- The mark is decided before anything is fetched. A browser that has already seen a
+         shop keeps that shop's logo (written by the app when it knows the shop has one), and
+         draws it here instead of the platform's marks: the same picture the console header
+         draws, already in the cache. Without one, the platform marks are used exactly as
+         before. data: is a placeholder so the browser fetches nothing before the script. -->
+    <link rel="icon" type="image/png" sizes="512x512" href="data:," data-fallback="/icon-512.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="data:," data-fallback="/icon-192.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="data:," data-fallback="/apple-touch-icon.png" />
     <!-- Installed on a phone, this is how customers open the shop. The manifest gives
          Android a real splash: the cream the site actually uses, and the artwork at its
          own resolution instead of a shortcut's stretched favicon. -->
@@ -17,7 +22,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Juice Menu" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="data:," data-fallback="/apple-touch-icon.png" />
     <link rel="apple-touch-startup-image" href="/splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" />
     <link rel="apple-touch-startup-image" href="/splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" />
     <link rel="apple-touch-startup-image" href="/splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
@@ -49,7 +54,23 @@
          cream rectangle is the best case, and a navigation that never arrives leaves the
          splash on the screen for good. This is drawn by the document itself, needs no
          script, and is taken out the moment the app mounts. -->
-    <div id="root"><div id="jm-boot-splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#f6f3e9;color:#0a3d33;font-family:system-ui,-apple-system,'Segoe UI',sans-serif"><img src="/splash-mark.png" alt="" width="104" height="104" style="border-radius:24px;display:block"><p style="margin:0;font-size:14px;font-weight:700;opacity:.7">جارٍ التحميل…</p></div></div>
+    <div id="root"><div id="jm-boot-splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#f6f3e9;color:#0a3d33;font-family:system-ui,-apple-system,'Segoe UI',sans-serif"><img id="jm-boot-mark" alt="" width="104" height="104" style="border-radius:24px;display:block"><p style="margin:0;font-size:14px;font-weight:700;opacity:.7">جارٍ التحميل…</p></div></div>
+    <!-- The shop's own mark, if this browser has seen the shop. Runs before the bundle, so
+         the first frame is the shop rather than the platform, and no platform mark is
+         fetched for a shop that has a logo. -->
+    <script>
+      (function () {
+        var mark = null
+        try { mark = localStorage.getItem('jm-shop-mark') } catch (e) { mark = null }
+        var img = document.getElementById('jm-boot-mark')
+        if (img) img.src = mark || '/splash-mark.png'
+        var links = document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')
+        for (var i = 0; i < links.length; i++) {
+          var fallback = links[i].getAttribute('data-fallback')
+          if (fallback) links[i].href = mark || fallback
+        }
+      })()
+    </script>
     <!-- Loaded before the app, unversioned, so a stale or missing bundle cannot leave a
          blank page with nothing to click. See public/boot.js. -->
     <script src="/boot.js"></script>

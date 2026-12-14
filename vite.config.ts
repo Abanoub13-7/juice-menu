@@ -18,7 +18,21 @@ import { join, relative, sep } from 'node:path'
  * share image.
  */
 const PRECACHE_EXTENSIONS = /\.(js|mjs|css|html|woff2?|ttf|otf|png|jpe?g|webp|avif|svg|ico|json|webmanifest|mp3|wav|ogg)$/i
-const PRECACHE_SKIP = [/^sw\.js$/, /^og-image\.(png|jpe?g)$/, /^splash\//, /^_redirects$/, /^manifest\.json$/]
+const PRECACHE_SKIP = [
+  /^sw\.js$/,
+  /^og-image\.(png|jpe?g)$/,
+  /^splash\//,
+  /^_redirects$/,
+  /^manifest\.json$/,
+  // The platform's icon set: a browser asks for these only as a tab or home-screen mark, and
+  // a shop with a logo draws its own there. Precaching them put 456KB of marks on every phone
+  // on the first visit, for a picture the page never draws. They still load on demand for a
+  // shop without a logo. splash-mark and store-logo stay: the document draws one and the
+  // no-logo header draws the other, so they belong in a cold offline open.
+  /^icon-192\.png$/,
+  /^icon-512\.png$/,
+  /^apple-touch-icon\.png$/,
+]
 
 function walk(dir: string, base = dir, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
