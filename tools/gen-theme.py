@@ -101,6 +101,9 @@ html[data-console-theme] .pf-console .pf-head-icon[data-surface="shop"]{color:in
 /* Anything clickable inside the brand band takes the band's own ink, or the light theme's
    dark grey lands on an orange band and the control disappears. */
 .pf-brand-head button,.pf-brand-head a{color:var(--pf-brand-ink,#fff)!important;border-color:rgba(255,255,255,0.45)!important}
+/* A chip inside the band (a status pill, a count) keeps its own accent colour and lands on
+   the shop's colour: lime on orange was 1.9:1. Inside the band everything reads in its ink. */
+.pf-brand-head [class*="text-[#8ee035]"],.pf-brand-head [class*="text-[#c8f08a]"],.pf-brand-head [class*="text-[#ff9f1c]"],.pf-brand-head [class*="text-[#ffcf8a]"],.pf-brand-head [class*="text-[#b9ef7a]"]{color:var(--pf-brand-ink,#fff)!important}
 html[data-console-theme="light"] nav[aria-label] button[class*="bg-white/20"],
 html[data-console-theme="light"] button[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
 html[data-console-theme="light"] a[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}

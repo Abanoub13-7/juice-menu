@@ -154,10 +154,29 @@ export function brandSurface(color: string | null | undefined): { tint: string; 
   const luminance = 0.2126 * channel((value >> 16) & 255) + 0.7152 * channel((value >> 8) & 255) + 0.0722 * channel(value & 255)
   // Too light or too dark to carry a band: the neutral header is the safe answer.
   if (luminance > 0.78 || luminance < 0.02) return null
+  // The band carries the shop's own colour, so the text on it has to clear 4.5:1 against
+  // that colour and not against a convenient one: white on a mid orange is 3.6, which reads
+  // as a washed-out subtitle on every page. White stays the first choice and a near-black
+  // ink is the fallback, and the muted line only keeps its transparency when it still clears.
+  const rgb = [(value >> 16) & 255, (value >> 8) & 255, value & 255]
+  const ratio = (a: number[], b: number[]) => {
+    const lum = (c: number[]) => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2])
+    const l1 = lum(a), l2 = lum(b)
+    const hi = Math.max(l1, l2), lo = Math.min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+  const blend = (ink: number[], alpha: number) => ink.map((c, i) => Math.round(c * alpha + rgb[i] * (1 - alpha)))
+  const inks: number[][] = [[255, 255, 255], [12, 12, 12]]
+  const chosen = inks.find((candidate) => ratio(candidate, rgb) >= 4.5) ?? (ratio(inks[0], rgb) > ratio(inks[1], rgb) ? inks[0] : inks[1])
+  const inkHex = '#' + chosen.map((c) => c.toString(16).padStart(2, '0')).join('')
+  const muted = [0.9, 0.8, 0.72]
+    .map((alpha) => ({ alpha, rgb: blend(chosen, alpha) }))
+    .find((option) => ratio(option.rgb, rgb) >= 4.5)
+  const mutedCss = muted ? `rgba(${chosen.join(',')},${muted.alpha})` : inkHex
   return {
     tint: `#${match[1]}`,
-    ink: luminance > 0.4 ? '#10281a' : '#ffffff',
-    muted: luminance > 0.4 ? 'rgba(16,40,26,0.72)' : 'rgba(255,255,255,0.78)',
+    ink: inkHex,
+    muted: mutedCss,
   }
 }
 

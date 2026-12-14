@@ -269,7 +269,10 @@ export default function StaffNav({ admin, role, shell = false }: Props) {
               <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               {!rail && <span className="truncate">{item.label}</span>}
               {!rail && item.badge && (
-                <span className={`ms-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${active ? 'bg-[#07170f]/15 text-[#07170f]' : 'bg-[#ff9f1c]/15 text-[#ffcf8a]'}`}>{item.badge}</span>
+                /* One tone in both themes and in both states. The active row's own ink on a
+                   tint of itself was invisible on the dark theme, and a countdown is not the
+                   thing to hide on the page he opened to read it. */
+                <span className="ms-auto shrink-0 rounded-full bg-[#ff9f1c]/15 px-2 py-0.5 text-[11px] font-bold text-[#ffcf8a]">{item.badge}</span>
               )}
             </Link>
           )
