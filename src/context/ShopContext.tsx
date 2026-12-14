@@ -5,6 +5,7 @@ import { DEFAULT_SHOP_ID, setActiveShopId } from '../lib/shop'
 import { isValidSlug, shopPath } from '../lib/shopPath'
 import { getPageTitle } from '../lib/pageTitle'
 import { loadShop, shopToConfig, type Shop, type ShopLookup } from '../lib/shopRecord'
+import { loadMenuSnapshot } from '../lib/menuSnapshot'
 import { shopSubscriptionBySlug, type ShopSubscriptionSnapshot } from '../lib/platform'
 import type { StoreConfig } from '../config/store'
 import { useLanguage } from '../lib/language'
@@ -76,10 +77,33 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     // is needed to draw a page. Waiting for both used to hold the console on the deadline
     // when the subscription read could not answer at all, so a phone with the shop's own
     // record already saved showed «تعذر تحميل بيانات المحل» instead of the page it had.
+    // The copy on this phone opens the shop at once. The read carries on behind it and
+    // replaces the state when it lands; this only decides what the person sees while it
+    // is in flight, and it never invents a shop the phone has not seen before.
+    const quick = window.setTimeout(() => {
+      if (settled || cancelled) return
+      const saved = loadMenuSnapshot(slug)?.shop
+      if (!saved) return
+      settled = true
+      window.clearTimeout(deadline)
+      setActiveShopId(saved.id)
+      rememberShopMark(saved.logo_url)
+      setState({ status: 'ready', slug, shop: saved, config: shopToConfig(saved) })
+    }, 1200)
     void loadShop(slug)
       .catch((): ShopLookup => ({ status: 'error' }))
       .then((result) => {
-        if (cancelled || settled) return
+        window.clearTimeout(quick)
+        if (cancelled) return
+        if (settled) {
+          // The copy opened the page; the live record takes over as soon as it lands, so a
+          // renamed shop or a new logo is not left on the old copy for the whole visit.
+          if (result.status === 'found') {
+            setActiveShopId(result.shop.id)
+            setState({ status: 'ready', slug, shop: result.shop, config: shopToConfig(result.shop) })
+          }
+          return
+        }
         settled = true
         window.clearTimeout(deadline)
         if (result.status === 'found') {
@@ -108,6 +132,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
       window.clearTimeout(deadline)
+      window.clearTimeout(quick)
       window.clearTimeout(readiness)
     }
   }, [slug, attempt])

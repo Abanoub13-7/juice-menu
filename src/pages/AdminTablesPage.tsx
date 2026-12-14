@@ -4,11 +4,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Download, QrCode } from 'lucide-react'
 import TableCountDialog from '../components/TableCountDialog'
 import TableStateDialog from '../components/TableStateDialog'
-import { getBaristaSession } from '../lib/baristaAuth'
+import { getBaristaSession, lastUserId } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
-import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
+import { loadAdminSnapshot, preloadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
 import { looksOffline, useAdminQueue } from '../lib/adminQueue'
-import { shopAccessWithin, type ShopRole } from '../lib/staff'
+import { savedShopAccess, shopAccessWithin, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
@@ -33,27 +33,53 @@ export default function AdminTablesPage() {
   const shop = useShop()
   const p = useShopPath()
   const navigate = useNavigate()
-  const [checking, setChecking] = useState(true)
-  const [role, setRole] = useState<ShopRole | null>(null)
-  const [canManage, setCanManage] = useState(false)
-  const [tables, setTables] = useState<ShopTable[]>([])
+  // The phone's own copy first: the role it last got for this shop and the tables it last
+  // read. Nothing on this first paint waits for a session, so the screen opens on his shop
+  // instead of a splash while the network makes up its mind.
+  const seedUser = lastUserId()
+  const seedCopy = seedUser ? loadAdminSnapshot<TablesCopy>('tables', shop.id, seedUser) : null
+  const seedAccess = savedShopAccess(shop.id)
+  const [checking, setChecking] = useState(!seedCopy && !seedAccess)
+  const [role, setRole] = useState<ShopRole | null>(seedAccess?.role ?? seedCopy?.data.role ?? null)
+  const [canManage, setCanManage] = useState(
+    Boolean(seedAccess?.canManage) || Boolean(seedCopy?.data.canManage),
+  )
+  const [tables, setTables] = useState<ShopTable[]>(seedCopy?.data.tables ?? [])
   /** Each table's own code token, so the printed card carries the token and not the number. */
-  const [tokens, setTokens] = useState<Record<string, string>>({})
+  const [tokens, setTokens] = useState<Record<string, string>>(seedCopy?.data.tokens ?? {})
   const [count, setCount] = useState('')
   /** The platform's ceiling on this shop, or null when it has set none. */
   const [limit, setLimit] = useState<number | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!seedCopy)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<{ table: number; mode: 'open' | 'close' } | null>(null)
   // A lower count deletes tables and their codes, so it asks first and names them.
   const [countConfirm, setCountConfirm] = useState<{ count: number; remove: number[]; kept: number[] } | null>(null)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(seedUser)
   // The tables this phone last read, so the page opens on them with no connection.
   const copy = useAdminCopy<TablesCopy>('tables', shop.id, userId)
   // A table count that could not reach the database waits on the phone.
   const queue = useAdminQueue(shop.id, userId)
+
+  // IndexedDB holds the whole copy; reading it is local and costs milliseconds.
+  useEffect(() => {
+    if (seedCopy || !seedUser) return
+    let cancelled = false
+    void preloadAdminSnapshot('tables', shop.id, seedUser).then(() => {
+      if (cancelled) return
+      const copy = loadAdminSnapshot<TablesCopy>('tables', shop.id, seedUser)
+      if (!copy) return
+      setTables(copy.data.tables)
+      setTokens(copy.data.tokens)
+      setRole((current) => current ?? copy.data.role)
+      setCanManage((current) => current || copy.data.canManage)
+      setChecking(false)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [seedCopy, seedUser, shop.id])
 
   const refresh = useCallback(async () => {
     setLoading(true)
