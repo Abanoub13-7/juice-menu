@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, Search, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarDays, Download, Search, Trash2 } from 'lucide-react'
 import StaffNav from '../components/StaffNav'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader } from '../components/console'
@@ -95,8 +95,17 @@ function toConsoleDate(iso: string): string {
   return match ? `${match[3]}/${match[2]}/${match[1]}` : ''
 }
 
+/** An Arabic keyboard sends ٠١٢٣ where the parser wants 0123. The box shows them as the
+ *  digits they are, so what he typed and what he sees agree. */
+function asciiDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+}
+
 function fromConsoleDate(text: string): string | null {
-  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim())
+  // A dash or a dot instead of a slash is still the date he meant.
+  const match = /^(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4})$/.exec(asciiDigits(text).trim())
   if (!match) return null
   const day = Number(match[1])
   const month = Number(match[2])
@@ -104,6 +113,18 @@ function fromConsoleDate(text: string): string | null {
   const date = new Date(Date.UTC(year, month - 1, day))
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+/** Opens the phone's own calendar. Where the browser has no picker, the field takes the
+ *  focus and the guest types instead - either way it is one control, not a format to learn. */
+function openPicker(input: HTMLInputElement | null) {
+  if (!input) return
+  const picker = input as HTMLInputElement & { showPicker?: () => void }
+  if (typeof picker.showPicker === 'function') {
+    try { picker.showPicker(); return } catch { /* the browser refused; fall back to the field */ }
+  }
+  input.focus()
+  input.click()
 }
 
 export default function AdminAllOrdersPage({ embedded = false }: { embedded?: boolean } = {}) {
@@ -116,6 +137,14 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
   const [allowed, setAllowed] = useState(false)
 
   const [from, setFrom] = useState('')
+  // What is actually in the two boxes. The box cannot show a date it has not finished
+  // parsing: that is what made typing impossible - every keystroke was thrown away and the
+  // box stayed empty. The text is kept as typed, the ISO value follows it when it parses.
+  const [fromText, setFromText] = useState('')
+  const [toText, setToText] = useState('')
+  // The phone's own calendar, one tap away, for whoever would rather pick than type.
+  const fromPicker = useRef<HTMLInputElement>(null)
+  const toPicker = useRef<HTMLInputElement>(null)
   const [dateProblem, setDateProblem] = useState<string | null>(null)
   const [to, setTo] = useState('')
   const [status, setStatus] = useState<'' | OrderStatus>('')
@@ -224,6 +253,14 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
   }, [from, to, status, channel, search])
 
   function applyFilters() {
+    // The dates are checked here, where he asked for the list, not on every keystroke: a
+    // half-typed date is not a mistake, it is a date being typed.
+    const unfinished = [fromText, toText].some((text) => text.trim() !== '' && fromConsoleDate(text) === null)
+    if (unfinished) {
+      setDateProblem('اكتب التاريخ بالشكل يوم/شهر/سنة')
+      return
+    }
+    setDateProblem(null)
     setPage(0)
     setApplied(queryFromState())
     setNotice(null)
@@ -232,6 +269,9 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
   function resetFilters() {
     setFrom('')
     setTo('')
+    setFromText('')
+    setToText('')
+    setDateProblem(null)
     setStatus('')
     setChannel('')
     setSearch('')
@@ -415,37 +455,69 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
               <span className="block text-[11px] font-bold text-[#9fb8a8]">من يوم</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                placeholder="يوم/شهر/سنة"
-                aria-label="من يوم، بالشكل يوم/شهر/سنة"
-                value={toConsoleDate(from)}
-                onChange={(event) => {
-                  const next = fromConsoleDate(event.target.value)
-                  setFrom(next ?? '')
-                  setDateProblem(next === null && event.target.value.trim() !== '' ? 'اكتب التاريخ بالشكل يوم/شهر/سنة' : null)
-                }}
-                className={`mt-1 ${field}`}
-              />
+              <span className="relative mt-1 block">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  dir="ltr"
+                  placeholder="يوم/شهر/سنة"
+                  aria-label="من يوم، بالشكل يوم/شهر/سنة"
+                  value={fromText}
+                  onChange={(event) => {
+                    const raw = asciiDigits(event.target.value)
+                    setFromText(raw)
+                    setFrom(fromConsoleDate(raw) ?? '')
+                    setDateProblem(null)
+                  }}
+                  onBlur={() => setDateProblem(fromText.trim() && fromConsoleDate(fromText) === null ? 'اكتب التاريخ بالشكل يوم/شهر/سنة' : null)}
+                  className={`${field} pe-11`}
+                />
+                <input
+                  ref={fromPicker}
+                  type="date"
+                  value={from}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  onChange={(event) => { setFrom(event.target.value); setFromText(toConsoleDate(event.target.value)); setDateProblem(null) }}
+                  className="pointer-events-none absolute h-0 w-0 opacity-0"
+                />
+                <button type="button" onClick={() => openPicker(fromPicker.current)} aria-label="اختار من يوم من التقويم" className="absolute end-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-[#9fb8a8]">
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </span>
             </label>
             <label className="block">
               <span className="block text-[11px] font-bold text-[#9fb8a8]">لـ يوم</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                placeholder="يوم/شهر/سنة"
-                aria-label="لـ يوم، بالشكل يوم/شهر/سنة"
-                value={toConsoleDate(to)}
-                onChange={(event) => {
-                  const next = fromConsoleDate(event.target.value)
-                  setTo(next ?? '')
-                  setDateProblem(next === null && event.target.value.trim() !== '' ? 'اكتب التاريخ بالشكل يوم/شهر/سنة' : null)
-                }}
-                className={`mt-1 ${field}`}
-              />
+              <span className="relative mt-1 block">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  dir="ltr"
+                  placeholder="يوم/شهر/سنة"
+                  aria-label="لـ يوم، بالشكل يوم/شهر/سنة"
+                  value={toText}
+                  onChange={(event) => {
+                    const raw = asciiDigits(event.target.value)
+                    setToText(raw)
+                    setTo(fromConsoleDate(raw) ?? '')
+                    setDateProblem(null)
+                  }}
+                  onBlur={() => setDateProblem(toText.trim() && fromConsoleDate(toText) === null ? 'اكتب التاريخ بالشكل يوم/شهر/سنة' : null)}
+                  className={`${field} pe-11`}
+                />
+                <input
+                  ref={toPicker}
+                  type="date"
+                  value={to}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  onChange={(event) => { setTo(event.target.value); setToText(toConsoleDate(event.target.value)); setDateProblem(null) }}
+                  className="pointer-events-none absolute h-0 w-0 opacity-0"
+                />
+                <button type="button" onClick={() => openPicker(toPicker.current)} aria-label="اختار لـ يوم من التقويم" className="absolute end-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-[#9fb8a8]">
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </span>
             </label>
             {dateProblem && <p role="alert" className="col-span-2 text-[11.5px] font-bold text-[#ffcf8a]">{dateProblem}</p>}
             <label className="block">
