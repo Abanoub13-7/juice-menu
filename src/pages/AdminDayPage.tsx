@@ -186,7 +186,9 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
       (sum, row) => sum + row.order.items.reduce((line, item) => line + Number(item.quantity || 0), 0),
       0,
     )
-    return { orders: orders.length, revenue, completed, live: sold.length - completed, units, cancelled: cancelled.length, days: groups.length }
+    // A cancelled order is not demand he can act on, so it stays out of the count and
+    // the units. It is still named in its own line below, so nothing disappears.
+    return { orders: sold.length, revenue, completed, live: sold.length - completed, units, cancelled: cancelled.length, days: groups.length }
   }, [orders, groups.length, cancelled.length])
 
   // The stock record: one line per product and size, biggest quantity first.
@@ -353,7 +355,7 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
                 {cancelled.length > 0 && (
                   <details className="mt-3 rounded-2xl border border-[#ff9f1c]/25 bg-[#ff9f1c]/10 p-4">
                     <summary className="cursor-pointer text-sm font-extrabold text-[#ffcf8a]">
-                      ملغي ({count(cancelled.length)}) — مش داخل في الإيراد
+                      ملغي ({count(cancelled.length)}) — مش داخل في الطلبات ولا الوحدات ولا الإيراد
                     </summary>
                     <div className="mt-2 space-y-2">
                       {cancelled.map(({ order }) => (
@@ -387,10 +389,11 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
                             <span className="min-w-0">
                               <span className="block truncate text-[13px] font-bold text-[#eef6ea]">{product.name}</span>
                               <span className="block text-[11px] font-bold text-[#9fb8a8]">
-                                {product.size} · {count(product.orders)} سطر · {money(product.revenue)}
+                                {product.size} · {count(product.orders)} سطر
+                                {product.revenue > 0 ? ` · ${money(product.revenue)} مكتمل` : ''}
                               </span>
                             </span>
-                            <span className="shrink-0 rounded-xl bg-[#8ee035]/12 px-3 py-1 font-display text-base font-bold text-[#8ee035]">
+                            <span className="shrink-0 rounded-xl bg-white/[0.06] px-3 py-1 font-display text-base font-bold text-[#eef6ea]">
                               {count(product.quantity)}
                             </span>
                           </li>
@@ -432,7 +435,7 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
                                   </span>
                                   <span className="flex items-center gap-1.5">
                                     <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-extrabold text-[#9fb8a8]" dir="ltr">{order.display_code}</span>
-                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${order.status === 'completed' ? 'bg-white/[0.06] text-[#9fb8a8]' : 'bg-[#8ee035]/12 text-[#8ee035]'}`}>
+                                    <span className={`rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-extrabold ${order.status === 'completed' ? 'text-[#9fb8a8]' : 'text-[#eef6ea]'}`}>
                                       {ORDER_STATUS_LABELS_AR[order.status]}
                                     </span>
                                   </span>
