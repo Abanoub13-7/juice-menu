@@ -168,7 +168,7 @@ export async function getBaristaSession(): Promise<Session | null> {
   // next load asks again.
   let timer: number | undefined
   const deadline = new Promise<Session | null>((resolve) => {
-    timer = window.setTimeout(() => resolve(storedSession()), 4000)
+    timer = window.setTimeout(() => resolve(storedSession()), 2500)
   })
   try {
     // A read that rejects is the same answer as one that never comes back: the session

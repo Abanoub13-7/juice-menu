@@ -23,7 +23,7 @@ import { useEffect, useState } from 'react'
  *  of these and nothing else has told the person nothing they can act on. */
 const WAITING_WORDS = ['جارٍ التحميل', 'جارِ التحميل', 'جارِ التحقق', 'جارِ تحميل', 'بنجهّز', 'بنحضّر', 'جارٍ تجهيز']
 
-const LIMIT_MS = 9000
+const LIMIT_MS = 12000
 
 export default function StallWatchdog() {
   const [stalled, setStalled] = useState(false)

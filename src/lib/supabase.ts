@@ -67,21 +67,38 @@ async function signOutAfterRefusal(): Promise<void> {
 }
 
 /** Refresh the session once for everyone waiting, and answer with the new token. */
+/** True only when the auth server itself said this device may not refresh. A refresh that
+ *  could not be made - no network, a timeout, a lift - is «not now»: the session, the
+ *  copies and the cached role all stay, and the next call tries again. */
+let refreshRefused = false
+
 function refreshOnce(): Promise<string | null> {
   if (refreshing) return refreshing
   const run = (async (): Promise<string | null> => {
     if (!client) return null
+    refreshRefused = false
     try {
-      const { data, error } = await client.auth.refreshSession()
+      // A refresh that never answers is the shape a dead network takes: the request sits
+      // in the browser until the platform gives up. The wait is cut here, and the session
+      // this phone already has stays where it is.
+      const { data, error } = await withinDeadline(client.auth.refreshSession(), REFRESH_DEADLINE_MS)
       if (data?.session?.access_token) return data.session.access_token
-      if (isRefusal(error)) await signOutAfterRefusal()
+      if (isRefusal(error)) {
+        refreshRefused = true
+        await signOutAfterRefusal()
+      }
       return null
-    } catch {
-      // A refresh that threw is either a dead connection or a token the server would not
-      // take, and the two need opposite answers. The SDK knows which: if it still holds a
-      // session, keep it and try again later; if it holds nothing, this device is out.
-      const live = await client.auth.getSession().catch(() => null)
-      if (!live?.data.session) await signOutAfterRefusal()
+    } catch (error) {
+      // A refresh that threw or timed out is either a dead connection or a token the server
+      // would not take, and the two need opposite answers. Only a refusal may clear
+      // anything: a transport failure keeps the session and every saved copy.
+      if (isRefusal(error)) {
+        refreshRefused = true
+        await signOutAfterRefusal()
+        return null
+      }
+      const live = await withinDeadline(client.auth.getSession(), 2000).catch(() => null)
+      if (live?.data.session) return live.data.session.access_token
       return null
     }
   })()
@@ -109,14 +126,34 @@ function refreshOnce(): Promise<string | null> {
  *  and every console screen already has the copy this phone last read for exactly this
  *  case. Only reads are cut: a write is never abandoned mid-flight, because a write that
  *  failed after the server applied it is worse than one that is slow. */
-const READ_DEADLINE_MS = 5000
+/** The auth refresh is given longer than a data read: it is the one call whose answer the
+ *  whole app waits for, and a request that was rotated on the server but cut here would
+ *  leave this phone holding a refresh token the server has already spent. */
+const REFRESH_DEADLINE_MS = 3000
+
+const AUTH_REFRESH = /\/auth\/v1\/token\?grant_type=refresh_token/
+
+/** A promise that answers within ms, or rejects. Used where waiting for ever is the only
+ *  wrong answer. */
+function withinDeadline<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('deadline')), ms)
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error) => { clearTimeout(timer); reject(error) },
+    )
+  })
+}
+
+const READ_DEADLINE_MS = 3000
 
 function withReadDeadline(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   const method = String(init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET')).toUpperCase()
-  if (method !== 'GET' || !DATA_CALL.test(target)) return fetch(input, init)
+  const bounded = method === 'GET' ? DATA_CALL.test(target) : AUTH_REFRESH.test(target)
+  if (!bounded) return fetch(input, init)
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), READ_DEADLINE_MS)
+  const timer = setTimeout(() => controller.abort(), method === 'GET' ? READ_DEADLINE_MS : REFRESH_DEADLINE_MS)
   let signal: AbortSignal = controller.signal
   const outer = init?.signal
   const anySignal = (AbortSignal as unknown as { any?: (signals: AbortSignal[]) => AbortSignal }).any
@@ -136,6 +173,7 @@ const retryingFetch: typeof fetch = async (input, init) => {
   if (body && typeof body !== 'string') return response
   const token = await refreshOnce()
   if (!token) {
+    if (!refreshRefused) return response
     // The server answered, and it answered 401: the connection is fine, so a refresh that
     // produced no token is a session this device no longer has. The SDK keeps the stale
     // session in memory after a failed refresh, so its own answer cannot decide this.
