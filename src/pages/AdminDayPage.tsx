@@ -95,6 +95,8 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
   const [to, setTo] = useState(seedCopy?.data.to ?? '')
   const [loading, setLoading] = useState(!seedCopy)
   const [error, setError] = useState<string | null>(null)
+  // True while the report on screen is the phone's copy rather than a fresh read.
+  const [fromSaved, setFromSaved] = useState(Boolean(seedCopy))
   // Which control is open: the chips pick a preset, the inputs open on demand.
   const [picking, setPicking] = useState<'none' | 'day' | 'range'>('none')
   const [userId, setUserId] = useState<string | null>(seedUser)
@@ -129,6 +131,7 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
       const slices = await Promise.all(dates.map(async (date) => ({ date, orders: await listOrdersForDay(date) })))
       setGroups(slices)
       setError(null)
+      setFromSaved(false)
       copy.save({ groups: slices, from: start, to: end, role, canManage: true })
     } catch {
       // The report opens on the last days this phone read, and says when.
@@ -266,10 +269,10 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
         {/* The trading-day boundary is stated once, in the subtitle, and the chosen day
             is named once, in the period card below. */}
-        {copy.offline && (
+        {(copy.offline || fromSaved) && (
           <OfflineBanner
             offline
-            savedAt={copy.savedAt}
+            savedAt={copy.savedAt ?? seedCopy?.at ?? null}
             pending={0}
             failed={[]}
             syncing={false}
