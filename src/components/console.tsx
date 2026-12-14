@@ -251,7 +251,10 @@ export function PageHeader({
             </div>
           </div>
         </div>
-        {subtitle && <p className="mt-1.5 max-w-[46ch] text-[12.5px] leading-6" style={{ color: surface.muted }}>{subtitle}</p>}
+        {/* A unitless line height, so the lines grow with the text. A fixed 24px leading
+            with a bigger system font on the phone made the lines run into each other and
+            the last one spill out of the band, under whatever came next. */}
+        {subtitle && <p className="mt-1.5 max-w-[46ch] break-words text-[12.5px] leading-[1.6]" style={{ color: surface.muted }}>{subtitle}</p>}
         {action && <div className="mt-3">{action}</div>}
       </div>
     )
@@ -269,7 +272,7 @@ export function PageHeader({
           </span>
         )}
       </div>
-      {subtitle && <p className="mt-1.5 max-w-[46ch] text-[13px] leading-6 text-white/50">{subtitle}</p>}
+      {subtitle && <p className="mt-1.5 max-w-[46ch] break-words text-[13px] leading-[1.6] text-white/50">{subtitle}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   )
