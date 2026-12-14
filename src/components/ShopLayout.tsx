@@ -39,6 +39,10 @@ export default function ShopLayout() {
   // the shop's name and colour on the home screen. The platform's manifest comes back
   // when the page leaves the shop.
   useEffect(() => {
+    // Nothing to point at until the shop is known. Without this the effect ran on the first
+    // render with an empty slug, and every page load asked for /api/manifest?shop= , which
+    // the function answers with 400.
+    if (!shopSlug) return
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
     if (!link) return
     const original = link.getAttribute('href') ?? '/manifest.webmanifest'

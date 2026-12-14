@@ -29,7 +29,8 @@ function manifestFor(shop: ShopRow) {
   const name = (shop.name_ar || shop.name_en || shop.id).trim()
   const slug = encodeURIComponent(shop.id)
   const colour = /^#[0-9a-f]{6}$/i.test(shop.brand_color || '') ? (shop.brand_color as string) : BRAND
-  const icon = shop.logo_url && /^https?:\/\//.test(shop.logo_url) ? shop.logo_url : '/icon-192.png'
+  const hasOwnMark = Boolean(shop.logo_url && /^https?:\/\//.test(shop.logo_url))
+  const icon = hasOwnMark ? (shop.logo_url as string) : '/icon-192.png'
   return {
     name,
     short_name: name.length > 12 ? name.slice(0, 12) : name,
@@ -46,7 +47,15 @@ function manifestFor(shop: ShopRow) {
     icons: [
       { src: icon, sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: icon, sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      // A shop with its own mark wears it on the home screen in every slot. The platform's
+      // maskable icon stays for a shop that has none, so an install from a shop never lands
+      // with the platform's picture on it.
+      {
+        src: hasOwnMark ? icon : '/icon-maskable-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
     ],
   }
 }
