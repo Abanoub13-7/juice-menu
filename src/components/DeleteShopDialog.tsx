@@ -105,7 +105,7 @@ export default function DeleteShopDialog({ shop, onClose, onDeleted }: Props) {
         >
           <span className="min-w-0">
             <span className="block font-display text-base font-bold">{shop.name_ar}</span>
-            <span dir="ltr" className="mt-0.5 block text-xs text-[#8a9187]">{shop.shop_id}</span>
+            <span dir="ltr" className="mt-0.5 block text-xs text-muted-55">{shop.shop_id}</span>
           </span>
           <span className="flex shrink-0 items-center gap-1 text-[10.5px] font-bold text-[#7a857a]">
             {copyState === 'done' ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}

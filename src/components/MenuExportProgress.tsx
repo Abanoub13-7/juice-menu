@@ -52,10 +52,10 @@ export default function MenuExportProgress({ shopName, failure, onRetry, onClose
           </>
         ) : (
           <>
-            <p className="mt-1 text-xs text-[#8a9187]">بيتجهز ملف PDF بمقاس A3، استنى لحد نص دقيقة</p>
+            <p className="mt-1 text-xs text-muted-55">بيتجهز ملف PDF بمقاس A3، استنى لحد نص دقيقة</p>
             <p className="mt-4 text-5xl font-bold tabular-nums text-[#2f805e]" dir="ltr">
               {seconds}
-              <span className="ms-1 text-base font-bold text-[#8a9187]">ث</span>
+              <span className="ms-1 text-base font-bold text-muted-55">ث</span>
             </p>
             <div className="relative mt-4 h-2.5 overflow-hidden rounded-full bg-[#e3ece6]">
               <div
@@ -64,7 +64,7 @@ export default function MenuExportProgress({ shopName, failure, onRetry, onClose
               />
             </div>
             <p className="mt-4 min-h-[2.5rem] text-xs leading-relaxed text-[#20352a]">{step.text}</p>
-            <p className="text-[10px] text-[#8a9187]">متقفلش الصفحة لحد ما المعاينة تفتح</p>
+            <p className="text-[10px] text-muted-55">متقفلش الصفحة لحد ما المعاينة تفتح</p>
           </>
         )}
       </div>

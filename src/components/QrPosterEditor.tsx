@@ -398,7 +398,7 @@ export default function QrPosterEditor({
       <div className="flex items-center justify-between gap-2 border-b border-[#e5ded1] bg-white px-3 py-2.5">
         <div>
           <p className="font-display text-sm font-bold text-[#20352a]">بوستر الـ QR</p>
-          <p className="text-[10px] text-[#8a9187]">دوس على أي حاجة في البوستر وحرّكها بصبعك</p>
+          <p className="text-[10px] text-muted-55">دوس على أي حاجة في البوستر وحرّكها بصبعك</p>
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -529,7 +529,7 @@ export default function QrPosterEditor({
             </div>
           </div>
 
-          <p className="mt-2 rounded-xl bg-white px-3 py-2 text-[10px] leading-relaxed text-[#8a9187]">
+          <p className="mt-2 rounded-xl bg-white px-3 py-2 text-[10px] leading-relaxed text-muted-55">
             الخط الوردي بيظهر وانت بتحرك لما العنصر يبقى في نص الصفحة، أو على نفس خط اللوجو، أو تحته بالظبط.
           </p>
 

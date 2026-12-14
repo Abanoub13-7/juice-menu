@@ -149,7 +149,7 @@ export default function ColorPicker({ open, title, value, onCancel, onConfirm }:
             }}
           />
         </div>
-        <p className="mt-1 text-center text-[10px] text-[#8a9187]">لف على الدايرة واختار اللون</p>
+        <p className="mt-1 text-center text-[10px] text-muted-55">لف على الدايرة واختار اللون</p>
 
         {/* the run from white, through the chosen colour, to black */}
         <div
@@ -173,7 +173,7 @@ export default function ColorPicker({ open, title, value, onCancel, onConfirm }:
           />
         </div>
         {/* dir=ltr so the labels sit under the end of the ramp they describe */}
-        <div dir="ltr" className="mt-1 flex justify-between text-[10px] text-[#8a9187]">
+        <div dir="ltr" className="mt-1 flex justify-between text-[10px] text-muted-55">
           <span>أبيض</span>
           <span>اللون</span>
           <span>أسود</span>

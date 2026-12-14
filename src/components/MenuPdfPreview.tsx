@@ -22,7 +22,7 @@ export default function MenuPdfPreview({ shopName, pages, busy, error, onDownloa
         <div className="flex items-center gap-3 border-b border-[#e5ded1] px-4 py-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-[#20352a]">منيو {shopName}</p>
-            <p className="mt-0.5 text-[11px] text-[#8a9187]">
+            <p className="mt-0.5 text-[11px] text-muted-55">
               {pages.length === 1 ? 'صفحة واحدة' : `${pages.length} صفحات`} · مقاس A3 بالعرض · ده الملف اللي هينزل بالظبط
             </p>
           </div>

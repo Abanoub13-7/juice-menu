@@ -182,7 +182,7 @@ export default function ShopCoverageMap({
     <div className="flex flex-col gap-1">
       <div ref={holder} className="relative z-0 h-[300px] w-full overflow-hidden rounded-xl bg-[#eef5f1]" />
       {/* Esri's credit, one small line under the map instead of a band over it. */}
-      <span className="text-[10px] leading-4 text-[#8a9187]">{MAP_CREDIT}</span>
+      <span className="text-[10px] leading-4 text-muted-55">{MAP_CREDIT}</span>
     </div>
   )
 }
