@@ -4,13 +4,14 @@ Two environments, one database.
 
 | | branch | project | what it is for |
 | --- | --- | --- | --- |
-| staging | `staging` | `juice-menu-staging` | where the gate runs and where a change is seen first |
+| staging | `staging` | `juice-menu-staging` | where the gate runs and where a change is seen first (each deploy gets its own URL) |
 | production | `main` | `juice-menu` | the shops |
 
 ## The rules
 
-1. **Staging deploys from `staging`, production deploys from `main`.** Nothing else deploys
-   either environment.
+1. **Staging deploys from the `staging` branch, production from `main`.** The staging
+   project is linked to this repository, so a push to `staging` builds it as that project's
+   deployment (its own URL, protected by SSO); nothing else deploys either environment.
 2. **No production deploy until the gate passes on staging.** The gate is
    `npm run gate` (same thing as `npm run predeploy`), and it runs the suite against
    staging. A non-zero exit stops the deploy; do not work around it.
