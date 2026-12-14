@@ -9436,8 +9436,8 @@ var TOKENS = [
   { key: "muted-43b", hex: "#64756a", family: "muted" },
   { key: "muted-43bb", hex: "#64766b", family: "muted" },
   { key: "muted-47", hex: "#718176", family: "muted" },
-  { key: "muted-50", hex: "#7c847b", family: "muted" },
-  { key: "muted-55", hex: "#8a9187", family: "muted" },
+  { key: "muted-50", hex: "#687268", family: "muted" },
+  { key: "muted-55", hex: "#687268", family: "muted" },
   { key: "muted-55b", hex: "#8a9088", family: "muted" },
   { key: "muted-61", hex: "#9aa198", family: "muted" },
   { key: "muted-64", hex: "#a0a69e", family: "muted" },
@@ -9595,6 +9595,18 @@ function paletteFromBrand(hex) {
   vars["brand-strong"] = triple(hslToRgb(h, s, strongLight));
   const heroSurface = hslToRgb(h, Math.min(s, 12), 18);
   vars["on-hero"] = triple(contrastRatio(heroSurface, WHITE) >= 4.5 ? WHITE : hslToRgb(h, clamp(s, 0, 30), 12));
+  const [pr, pg, pb] = (vars.paper ?? "251 250 246").split(" ").map(Number);
+  const paperRgb = [pr, pg, pb];
+  for (const token of TOKENS) {
+    if (token.family !== "muted") continue;
+    const value = vars[token.key];
+    if (!value) continue;
+    const [mr, mg, mb] = value.split(" ").map(Number);
+    const [mh, ms, ml] = rgbToHsl([mr, mg, mb]);
+    let light2 = ml;
+    while (light2 > 4 && contrastRatio(hslToRgb(mh, ms, light2), paperRgb) < 4.5) light2 -= 1.5;
+    vars[token.key] = triple(hslToRgb(mh, ms, light2));
+  }
   vars["on-brand"] = triple(
     contrastRatio(hslToRgb(h, s, l), WHITE) >= 4.5 ? WHITE : hslToRgb(h, clamp(s, 0, 30), 12)
   );
