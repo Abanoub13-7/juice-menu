@@ -84,5 +84,9 @@ html[data-console-theme] .pf-console .paper-card input::placeholder,
 html[data-console-theme] .pf-console .paper-card textarea::placeholder{color:rgba(32,53,42,.55)}
 html[data-console-theme] .pf-console .paper-card select option{background-color:#fff;color:#20352a}
 html[data-console-theme] .pf-console .paper-card .paper-muted{color:#687268}
+/* The section-head glyph follows its surface: on a shop's board it is neutral like the rest
+   of the frame, and the platform console keeps the logo's lime. `inherit` is what makes one
+   rule hold in both themes - the glyph takes the ink the page already uses. */
+html[data-console-theme] .pf-console .pf-head-icon[data-surface="shop"]{color:inherit;opacity:.72}
 '''
 open('src/console-theme.css','w').write(head+'\n'.join(rules)+'\n'+'html[data-console-theme="light"] .pf-console select option{background-color:#fff;color:#10281a}\n')

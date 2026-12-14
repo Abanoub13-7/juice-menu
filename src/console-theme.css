@@ -29,6 +29,10 @@ html[data-console-theme] .pf-console .paper-card input::placeholder,
 html[data-console-theme] .pf-console .paper-card textarea::placeholder{color:rgba(32,53,42,.55)}
 html[data-console-theme] .pf-console .paper-card select option{background-color:#fff;color:#20352a}
 html[data-console-theme] .pf-console .paper-card .paper-muted{color:#687268}
+/* The section-head glyph follows its surface: on a shop's board it is neutral like the rest
+   of the frame, and the platform console keeps the logo's lime. `inherit` is what makes one
+   rule hold in both themes - the glyph takes the ink the page already uses. */
+html[data-console-theme] .pf-console .pf-head-icon[data-surface="shop"]{color:inherit;opacity:.72}
 html[data-console-theme="light"] .bg-\[\#07170f\]{background-color:#f3f7ee}
 html[data-console-theme="light"] .bg-white\/\[0\.045\]{background-color:#fff}
 html[data-console-theme="light"] .bg-white\/5{background-color:#fff}
@@ -119,19 +123,3 @@ html[data-console-theme="light"] .bg-gradient-to-l.from-\[\#07170f\]{background-
 html[data-console-theme="light"] .bg-gradient-to-r.from-\[\#07170f\]{background-image:linear-gradient(to right,#f3f7ee,transparent)}
 html[data-console-theme="light"] .shadow-black\/25{--tw-shadow-color:rgba(16,40,26,.15)}
 html[data-console-theme="light"] .pf-console select option{background-color:#fff;color:#10281a}
-
-/* Inside the shop's own header the primary action wears the header's ink, not the console's
-   lime: two accents on one band fight each other, and lime on a chocolate band is the kind
-   of thing that makes a console look assembled rather than designed. */
-.pf-brand-head button[class*="8ee035"]{background:var(--pf-brand-ink,#fff)!important;color:var(--pf-brand-tint,#10281a)!important;border-color:transparent!important}
-.pf-brand-head a[class*="8ee035"]{color:var(--pf-brand-ink,#fff)!important}
-/* A secondary action sitting on the shop's band is a lighter surface of that band, not a
-   dark fill over it: a dark chip on a warm colour reads as a hole in the header. */
-.pf-brand-head button[class*="bg-white/[0.06]"]{background:rgba(255,255,255,0.18)!important;border-color:rgba(255,255,255,0.45)!important;color:var(--pf-brand-ink,#fff)!important}
-/* The selected control is neutral in both themes: on the light console a translucent white
-   pill disappears into the paper, so the same neutral is drawn as a tint of the ink. */
-html[data-console-theme="light"] nav[aria-label] button[class*="bg-white/20"],
-html[data-console-theme="light"] button[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
-/* The drawer's active item follows the surface it sits in: neutral in the shop console,
-   where the shop's colour is the only colour on the page. */
-html[data-console-theme="light"] a[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
