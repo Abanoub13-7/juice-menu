@@ -31,6 +31,20 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 /** /shops: the shops this login belongs to. The owner switcher. */
+const LAST_LIST_KEY = 'jm-my-shops:last'
+
+/** The last list read on this phone, whatever login read it. Used only when the session
+ *  itself could not be read, and the key it was read under cannot be known. */
+function readLastList(): { at: number; list: MyShop[] } | null {
+  try {
+    const raw = window.localStorage.getItem(LAST_LIST_KEY)
+    const parsed = raw ? (JSON.parse(raw) as { at?: number; list?: MyShop[] }) : null
+    if (parsed && Array.isArray(parsed.list)) return { at: Number(parsed.at) || 0, list: parsed.list }
+  } catch {
+    return null
+  }
+  return null
+}
 export default function ShopsPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
@@ -49,8 +63,30 @@ export default function ShopsPage() {
         setLoading(false)
         return
       }
-      const session = await getBaristaSession()
+      // Reading the session is a round trip of its own, and on a dead network it keeps
+      // retrying. A session that could not be read is not a signed-out device: only the
+      // sign-in form may take that decision, and only from a real answer.
+      let session: Awaited<ReturnType<typeof getBaristaSession>> = null
+      try {
+        session = await withTimeout(getBaristaSession(), 4000)
+      } catch {
+        session = null
+      }
       if (!session) {
+        if (cancelled) return
+        const last = readLastList()
+        if (last) {
+          setShops(last.list)
+          setSavedAt(last.at)
+          setOffline(true)
+          setLoading(false)
+          return
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setOffline(true)
+          setLoading(false)
+          return
+        }
         navigate('/login', { replace: true })
         return
       }
@@ -69,6 +105,7 @@ export default function ShopsPage() {
         setSavedAt(null)
         try {
           window.localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), list }))
+          window.localStorage.setItem(LAST_LIST_KEY, JSON.stringify({ at: Date.now(), list }))
         } catch {
           /* no storage: the list still shows for this visit */
         }
