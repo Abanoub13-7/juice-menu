@@ -19,6 +19,7 @@ import {
 } from '../lib/notifications'
 import { BUSINESS_TIME_ZONE, formatMoney, formatOrderDateTime } from '../utils/format'
 import { renewalState, reminderLines } from '../lib/renewal'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 /**
  * /s/<slug>/admin/notifications: what the shop needs from him, in one list.
@@ -248,7 +249,7 @@ export default function AdminNotificationsPage() {
 
   if (!isSupabaseConfigured) return <Centered>الإشعارات غير متاحة — لم يتم ربط قاعدة البيانات بعد</Centered>
   if (checking) return <Centered>جارِ التحقق من الدخول...</Centered>
-  if (!allowed) return <Centered>الشاشة دي لصاحب المحل أو المدير.</Centered>
+  if (!allowed) return <Centered><AccessDeniedOrOffline shopId={shop.id} /></Centered>
 
   return (
     <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>

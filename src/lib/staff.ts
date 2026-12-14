@@ -90,6 +90,17 @@ function answerOnce<T>(key: string, run: () => Promise<T>): Promise<T> {
 /** Drop the kept answers after a sign-out, or after who may do what changes. */
 export function forgetSessionAnswers(): void {
   sessionAnswers.clear()
+  lastAnswers.clear()
+  // A role that was just changed must not be answered from the phone's memory either:
+  // the next screen asks the server, and if it cannot, the saved copy is gone and the
+  // screen says it is offline instead of showing rights the login may no longer have.
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith('jm-shop-access:')) window.localStorage.removeItem(key)
+    }
+  } catch {
+    /* no storage, nothing kept */
+  }
 }
 
 /** The shops this login belongs to, with its role in each. */
@@ -126,19 +137,33 @@ export interface ShopAccess {
   platformAdmin: boolean
   /** True when the login may use this shop's manager sections. */
   canManage: boolean
+  /**
+   * True only when the server answered this question. False means the question could not
+   * be asked (no connection, a timeout, a dead DNS) and what is here is the last answer
+   * this phone got, or nothing at all.
+   *
+   * The difference is the whole point: a transport failure is not a refusal. Only
+   * `reachable` with `canManage` false is the server saying no, and only that may be shown
+   * as a permission answer. Everything else is «offline».
+   */
+  reachable: boolean
 }
 
-/**
- * The single answer to "what may this login do inside this shop". Every shop page
- * calls this instead of testing the role itself, so a platform admin is treated
- * the same everywhere and no page keeps its own older rule.
- */
-export async function shopAccess(shopId: string): Promise<ShopAccess> {
-  const [role, platformAdmin] = await Promise.all([
-    myRoleForShop(shopId),
-    amIPlatformAdmin().catch(() => false),
-  ])
-  return { role, platformAdmin, canManage: platformAdmin || role === 'owner' || role === 'admin' }
+/** The answer the last call reached for each shop, so a screen can tell an offline
+ *  «no role» from a real one without threading a second value through every page. */
+const lastAnswers = new Map<string, ShopAccess>()
+
+/** The last answer this visit reached for the shop, or null when none was asked. */
+export function lastShopAccess(shopId: string): ShopAccess | null {
+  return lastAnswers.get(shopId) ?? null
+}
+
+/** «May I manage this shop?» read off one answer, with the reachability kept separate. */
+function accessFrom(shopId: string, answer: { role: ShopRole | null; platformAdmin: boolean }, reachable: boolean): ShopAccess {
+  const canManage = answer.platformAdmin || answer.role === 'owner' || answer.role === 'admin'
+  const access: ShopAccess = { role: answer.role, platformAdmin: answer.platformAdmin, canManage, reachable }
+  lastAnswers.set(shopId, access)
+  return access
 }
 
 /**
@@ -155,21 +180,122 @@ export async function shopAccess(shopId: string): Promise<ShopAccess> {
  * out: only the server saying the session is bad does that, and that is getBaristaSession's
  * job, not this one's.
  */
+/** A request that never reached the server, or came back before the server could answer. */
+const TRANSPORT = /failed to fetch|networkerror|network request failed|load failed|fetch failed|timeout|timed out|aborted|offline|enotfound|err_name_not_resolved|econnrefused|socket hang up|connection closed/
+
+/**
+ * Asked and refused, as against never asked.
+ *
+ * A database that says the session is not valid, or that this login may not read these
+ * rows, has answered: the person really has no rights here, and the console must lock.
+ * A request that never arrived says nothing about rights at all.
+ */
+function isRefusal(error: unknown): boolean {
+  const message = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase()
+  if (!message) return false
+  if (TRANSPORT.test(message)) return false
+  return /authentication required|permission denied|not allowed|not a member|jwt|invalid claim|no api key|invalid api key|\b401\b|\b403\b/.test(message)
+}
+
+/** The signed-in login, read straight off the session this phone already keeps. */
+function accessOwner(): string {
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (!/^sb-.*-auth-token$/.test(key)) continue
+      const parsed = JSON.parse(window.localStorage.getItem(key) || 'null') as
+        | { user?: { id?: unknown }; currentSession?: { user?: { id?: unknown } } }
+        | null
+      const id = parsed?.user?.id ?? parsed?.currentSession?.user?.id
+      if (typeof id === 'string' && id) return id
+    }
+  } catch {
+    /* no session to read: the answer is kept under the anonymous key */
+  }
+  return 'anon'
+}
+
+interface SavedAccess {
+  role: ShopRole | null
+  platformAdmin: boolean
+  at: number
+}
+
+function savedAccessKey(shopId: string): string {
+  return `jm-shop-access:${accessOwner()}:${shopId}`
+}
+
+function readSavedAccess(shopId: string): { role: ShopRole | null; platformAdmin: boolean } | null {
+  try {
+    const raw = window.localStorage.getItem(savedAccessKey(shopId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<SavedAccess> | null
+    if (!parsed || typeof parsed !== 'object') return null
+    const role = parsed.role === 'owner' || parsed.role === 'admin' || parsed.role === 'barista' ? parsed.role : null
+    return { role, platformAdmin: Boolean(parsed.platformAdmin) }
+  } catch {
+    return null
+  }
+}
+
+function writeSavedAccess(shopId: string, answer: { role: ShopRole | null; platformAdmin: boolean }): void {
+  try {
+    const record: SavedAccess = { role: answer.role, platformAdmin: answer.platformAdmin, at: Date.now() }
+    window.localStorage.setItem(savedAccessKey(shopId), JSON.stringify(record))
+  } catch {
+    /* no storage: the answer still holds for this visit, through lastAnswers */
+  }
+}
+
+function forgetSavedAccess(shopId: string): void {
+  try {
+    window.localStorage.removeItem(savedAccessKey(shopId))
+  } catch {
+    /* nothing stored, nothing to drop */
+  }
+}
+
+/** The question itself, asked so that failing to ask is not mistaken for «no». */
+async function askShopAccess(shopId: string): Promise<{ role: ShopRole | null; platformAdmin: boolean }> {
+  const shops = await myShops()
+  const role = shops.find((shop) => shop.shop_id === shopId)?.role ?? null
+  const { data, error } = await client().rpc('am_i_platform_admin')
+  if (error) {
+    if (isRefusal(error)) return { role, platformAdmin: false }
+    throw error
+  }
+  return { role, platformAdmin: Boolean(data) }
+}
+
 export async function shopAccessWithin(shopId: string, ms?: number): Promise<ShopAccess> {
-  const empty: ShopAccess = { role: null, platformAdmin: false, canManage: false }
+  const saved = readSavedAccess(shopId)
   // A phone that knows it has no connection does not need four seconds to say so. One that
   // thinks it is online (the shop's wifi dropped, the bars are there) gets long enough for a
   // slow answer and no longer: past that the copy is a better answer than a spinner.
   const budget = ms ?? (typeof navigator !== 'undefined' && navigator.onLine === false ? 300 : 2500)
   let timer: number | undefined
-  const timeout = new Promise<ShopAccess>((resolve) => {
-    timer = window.setTimeout(() => resolve(empty), budget)
+  const timeout = new Promise<null>((resolve) => {
+    timer = window.setTimeout(() => resolve(null), budget)
   })
   try {
-    return await Promise.race([shopAccess(shopId).catch(() => empty), timeout])
+    const answer = await Promise.race([askShopAccess(shopId), timeout])
+    if (answer) {
+      // The server answered: this is the truth for now, and the copy follows it.
+      writeSavedAccess(shopId, answer)
+      return accessFrom(shopId, answer, true)
+    }
+  } catch (error) {
+    if (isRefusal(error)) {
+      // A real «no» from the server: the saved copy may not outlive it, or a person who
+      // lost access would keep the console for as long as the phone remembers.
+      forgetSavedAccess(shopId)
+      return accessFrom(shopId, { role: null, platformAdmin: false }, true)
+    }
+    // Could not ask at all: fall through to the last answer this phone got.
   } finally {
     if (timer !== undefined) window.clearTimeout(timer)
   }
+  if (saved) return accessFrom(shopId, saved, false)
+  return accessFrom(shopId, { role: null, platformAdmin: false }, false)
 }
 
 /** The shop's own account: its owner's email. Readable by the shop's owner/admin and by

@@ -29,6 +29,7 @@ import {
   type SubscriptionPlan,
 } from '../lib/platform'
 import { isSupabaseConfigured } from '../lib/supabase'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 function stamp(iso: string) {
   return new Date(iso).toLocaleString('ar-EG-u-nu-latn', {
@@ -295,7 +296,7 @@ export default function ShopSubscriptionPage() {
     return <Centered>الصفحة دي مش متاحة — قاعدة البيانات مش متوصّلة</Centered>
   }
   if (!ready || loading) return <Centered>جارِ التحميل...</Centered>
-  if (!allowed) return <Centered>الشاشة دي لصاحب المحل أو المدير.</Centered>
+  if (!allowed) return <Centered><AccessDeniedOrOffline shopId={shop.id} /></Centered>
 
   const status = overview?.status ?? 'active'
   const days = overview?.days_left ?? null

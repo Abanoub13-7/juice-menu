@@ -16,6 +16,7 @@ import ConsoleSectionNav from '../components/ConsoleSectionNav'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { closeTable, listTableTokens, listTables, setTableCount, staffOpenTable, tableCountPreview, tableLimit, TableError, type ShopTable } from '../lib/tables'
 import { downloadTableSheet } from '../lib/tableSheet'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 /**
  * /s/<slug>/admin/tables: how many tables the shop has, which of them are open
@@ -235,7 +236,7 @@ export default function AdminTablesPage() {
     return (
       <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#07170f] px-6 text-center text-sm font-bold text-white/60">
         <div>
-          <p>الشاشة دي لصاحب المحل أو المدير.</p>
+          <AccessDeniedOrOffline shopId={shop.id} />
           <a href={`/s/${shop.id}/barista`} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-[#07170f]">العودة للطلبات</a>
         </div>
       </div>
@@ -266,7 +267,7 @@ export default function AdminTablesPage() {
         {manager && <ConsoleSectionNav current="tables" />}
 
         {!manager && (
-          <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-sm font-bold text-white/50">الشاشة دي لصاحب المحل أو المدير.</p>
+          <AccessDeniedOrOffline shopId={shop.id} />
         )}
 
         {manager && (

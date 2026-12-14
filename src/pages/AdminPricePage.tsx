@@ -9,6 +9,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import StaffNav from '../components/StaffNav'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { shopAccessWithin } from '../lib/staff'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 export default function AdminPricePage() {
   const p = useShopPath()
@@ -80,7 +81,7 @@ export default function AdminPricePage() {
     return (
       <Message>
         <ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" />
-        <p>الشاشة دي لصاحب المحل أو المدير.</p>
+        <AccessDeniedOrOffline shopId={shop.id} />
         <Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#2f805e] px-4 py-2 font-bold text-white">
           العودة للوحة الطلبات
         </Link>

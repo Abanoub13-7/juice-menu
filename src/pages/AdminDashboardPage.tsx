@@ -17,6 +17,7 @@ import { listOpenTables, type ShopTable } from '../lib/tables'
 import { BUSINESS_TIME_ZONE, formatMoney } from '../utils/format'
 import type { OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR, ORDER_STATUS_SEQUENCE } from '../types/order'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 /**
  * /s/<slug>/admin/dashboard: what the shop did, for the person who owns it.
@@ -267,7 +268,7 @@ export default function AdminDashboardPage() {
         <ConsoleSectionNav current="overview" />
 
         {!manager && (
-          <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-sm font-bold text-white/50">الشاشة دي لصاحب المحل أو المدير.</p>
+          <AccessDeniedOrOffline shopId={shop.id} />
         )}
 
         {manager && error && (

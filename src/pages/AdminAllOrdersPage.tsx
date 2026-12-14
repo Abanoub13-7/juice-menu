@@ -22,6 +22,7 @@ import {
 import { addDaysToDateString, isValidDateString, startOfBusinessDay, todayInBusinessZone } from '../lib/dailyReport'
 import { BUSINESS_TIME_ZONE, formatMoney, formatOrderTime } from '../utils/format'
 import { ORDER_STATUS_LABELS_AR, type OrderStatus } from '../types/order'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 /**
  * /s/<slug>/admin/all-orders: every order the shop ever took, in one read-only table.
@@ -421,7 +422,7 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
     return <Centered>السجل غير متاح — لم يتم ربط قاعدة البيانات بعد</Centered>
   }
   if (checking) return <Centered>جارِ التحقق من الدخول...</Centered>
-  if (!allowed) return <Centered>الشاشة دي لصاحب المحل أو المدير.</Centered>
+  if (!allowed) return <Centered><AccessDeniedOrOffline shopId={shop.id} /></Centered>
 
   const field = 'min-h-11 w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[16px] md:text-[13px] font-bold text-[#eef6ea]'
 

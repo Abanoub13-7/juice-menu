@@ -8,12 +8,25 @@ import { isSupabaseConfigured } from '../lib/supabase'
 
 const ROLE_AR: Record<string, string> = { owner: 'صاحب المحل', admin: 'مدير', barista: 'باريستا' }
 
+/** The clock a saved list was read at, so the copy can never pass for the live one. */
+function clockOf(at: number): string {
+  try {
+    return new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit' }).format(new Date(at))
+  } catch {
+    return ''
+  }
+}
+
 /** /shops: the shops this login belongs to. The owner switcher. */
 export default function ShopsPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [shops, setShops] = useState<MyShop[]>([])
   const [error, setError] = useState<string | null>(null)
+  // The list this phone last read, so a dropped connection shows his shops instead of a
+  // raw «Failed to fetch». Reading is not a right: the server still decides every action.
+  const [offline, setOffline] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -28,6 +41,7 @@ export default function ShopsPage() {
         navigate('/login', { replace: true })
         return
       }
+      const cacheKey = `jm-my-shops:${session.user.id}`
       try {
         const [list, isAdmin] = await Promise.all([myShops(), amIPlatformAdmin()])
         if (cancelled) return
@@ -37,14 +51,49 @@ export default function ShopsPage() {
           return
         }
         setShops(list)
+        setError(null)
+        setOffline(false)
+        setSavedAt(null)
+        try {
+          window.localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), list }))
+        } catch {
+          /* no storage: the list still shows for this visit */
+        }
       } catch (err) {
-        if (!cancelled) setError(friendlyStaffError(err, 'تعذر تحميل محلاتك'))
+        if (cancelled) return
+        // Could not ask is not an answer. The list this phone last read is shown, marked as
+        // the saved one, and no exception text ever reaches the screen.
+        let saved: { at: number; list: MyShop[] } | null = null
+        try {
+          const raw = window.localStorage.getItem(cacheKey)
+          const parsed = raw ? (JSON.parse(raw) as { at?: number; list?: MyShop[] }) : null
+          if (parsed && Array.isArray(parsed.list)) saved = { at: Number(parsed.at) || 0, list: parsed.list }
+        } catch {
+          saved = null
+        }
+        if (saved) {
+          setShops(saved.list)
+          setSavedAt(saved.at)
+          setOffline(true)
+          setError(null)
+        } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setOffline(true)
+          setError(null)
+        } else {
+          setError(friendlyStaffError(err, 'تعذر تحميل محلاتك'))
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
     }
     void load()
-    return () => { cancelled = true }
+    // The connection coming back is the moment this list can be itself again.
+    const onOnline = () => window.location.reload()
+    window.addEventListener('online', onOnline)
+    return () => {
+      cancelled = true
+      window.removeEventListener('online', onOnline)
+    }
   }, [navigate])
 
   return (
@@ -68,7 +117,26 @@ export default function ShopsPage() {
         {loading && <p className="text-[14px] leading-6 text-c-muted">جارٍ التحميل...</p>}
         {error && <p role="alert" className="rounded-xl bg-c-danger/10 px-4 py-3 text-[14px] leading-6 font-bold text-c-danger">{error}</p>}
 
-        {!loading && !error && shops.length === 0 && (
+        {offline && (
+          <div role="status" className="mb-4 rounded-2xl border border-c-line bg-c-card px-4 py-4">
+            <p className="text-[15px] font-bold text-c-ink">مفيش نت دلوقتي</p>
+            <p className="mt-1 text-[13px] leading-6 text-c-muted">
+              {savedAt
+                ? `دي آخر لستة محفوظة على التليفون، اتقرأت ${clockOf(savedAt)}. لسه مسجّل دخول زي ما إنت.`
+                : 'لسه مسجّل دخول زي ما إنت، بس مش قادرين نجيب محلاتك من غير شبكة.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => { if (typeof navigator === 'undefined' || navigator.onLine !== false) window.location.reload() }}
+              className="mt-3 inline-flex min-h-10 items-center rounded-full border border-c-line-strong px-5 text-[14px] font-bold text-c-ink"
+            >
+              جرّب تاني
+            </button>
+            <p className="mt-2 text-[12px] text-c-faint">هنحدّث لوحدنا أول ما الشبكة ترجع.</p>
+          </div>
+        )}
+
+        {!loading && !error && !offline && shops.length === 0 && (
           <div className="rounded-2xl border border-c-line bg-c-card p-6 text-center">
             <Store className="mx-auto h-8 w-8 text-c-faint" aria-hidden="true" />
             <p className="mt-3 text-[16px] font-bold text-c-ink">الحساب ده مش تابع لأي محل لسه</p>

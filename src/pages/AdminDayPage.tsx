@@ -21,6 +21,7 @@ import { isOrderSettled } from '../lib/settlement'
 import { formatMoney, formatOrderTime } from '../utils/format'
 import type { OrderWithItems } from '../types/order'
 import { ORDER_STATUS_LABELS_AR } from '../types/order'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 /**
  * /s/<slug>/admin/day: a trading day, or a stretch of them, order by order, with the
@@ -261,7 +262,7 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
         <ConsoleSectionNav current="day" />
 
         {!manager && (
-          <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-[#9fb8a8]">الشاشة دي لصاحب المحل أو المدير.</p>
+          <AccessDeniedOrOffline shopId={shop.id} />
         )}
 
         {manager && (

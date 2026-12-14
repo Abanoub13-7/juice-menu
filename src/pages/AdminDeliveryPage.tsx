@@ -25,6 +25,7 @@ import {
   type DeliverySettings,
   DeliveryError,
 } from '../lib/delivery'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 const DEFAULT_OPEN = '12:00'
 const DEFAULT_CLOSE = '23:00'
@@ -298,7 +299,7 @@ export default function AdminDeliveryPage() {
     return (
       <Message>
         <ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#c5683e]" aria-hidden="true" />
-        <p>الشاشة دي لصاحب المحل أو المدير.</p>
+        <AccessDeniedOrOffline shopId={shop.id} />
         <Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-white">العودة للطلبات</Link>
       </Message>
     )

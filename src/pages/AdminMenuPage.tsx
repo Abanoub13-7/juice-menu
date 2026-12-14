@@ -38,6 +38,7 @@ import { applyQueuedOps, looksOffline, useAdminQueue, type AdminOp } from '../li
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { shopAccessWithin, type ShopRole } from '../lib/staff'
+import AccessDeniedOrOffline from '../components/AccessDeniedOrOffline'
 
 type SizeDraft = { id: number; size: string; price: string }
 /** What the menu screen saves so it can open on a phone with no connection. */
@@ -287,7 +288,7 @@ export default function AdminMenuPage() {
   if (!isSupabaseConfigured) return <Message>إدارة المنيو غير متاحة، لم يتم ربط قاعدة البيانات</Message>
   if (!ready || loading) return <Message>جارِ تحميل إعدادات المنيو...</Message>
   if (!admin) {
-    return <Message><ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#ff9f1c]" aria-hidden="true" /><p>الشاشة دي لصاحب المحل أو المدير.</p><Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-[#07170f]">العودة للطلبات</Link></Message>
+    return <Message><ShieldAlert className="mx-auto mb-3 h-8 w-8 text-[#ff9f1c]" aria-hidden="true" /><AccessDeniedOrOffline shopId={shop.id} /><Link to={p('barista')} className="mt-4 inline-flex rounded-full bg-[#8ee035] px-4 py-2 font-bold text-[#07170f]">العودة للطلبات</Link></Message>
   }
 
   const products = allProducts
