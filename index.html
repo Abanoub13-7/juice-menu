@@ -63,7 +63,15 @@
         var mark = null
         try { mark = localStorage.getItem('jm-shop-mark') } catch (e) { mark = null }
         var img = document.getElementById('jm-boot-mark')
-        if (img) img.src = mark || '/splash-mark.png'
+        if (img) {
+          // Offline, a remembered shop logo may not be in this phone's cache yet. A broken
+          // picture on the first frame is worse than the platform mark, so it falls back to
+          // the one file the worker always keeps.
+          img.onerror = function () {
+            if (img.src.indexOf('/splash-mark.png') === -1) img.src = '/splash-mark.png'
+          }
+          img.src = mark || '/splash-mark.png'
+        }
         var links = document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')
         for (var i = 0; i < links.length; i++) {
           var fallback = links[i].getAttribute('data-fallback')
