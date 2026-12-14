@@ -101,8 +101,33 @@ function refreshOnce(): Promise<string | null> {
  * the new token, is the whole fix. When the refresh is refused, the device is signed out
  * properly instead, so the next screen is the sign-in and not a dead one.
  */
+/** How long a read may take before it counts as a network that is not there.
+ *
+ *  A dropped connection does not fail a request in the browser: the request sits there
+ *  until the platform gives up, which on a phone can be minutes, and every screen waiting
+ *  on it waits too. A read that has not answered by now is not going to answer usefully,
+ *  and every console screen already has the copy this phone last read for exactly this
+ *  case. Only reads are cut: a write is never abandoned mid-flight, because a write that
+ *  failed after the server applied it is worse than one that is slow. */
+const READ_DEADLINE_MS = 5000
+
+function withReadDeadline(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  const method = String(init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET')).toUpperCase()
+  if (method !== 'GET' || !DATA_CALL.test(target)) return fetch(input, init)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), READ_DEADLINE_MS)
+  let signal: AbortSignal = controller.signal
+  const outer = init?.signal
+  const anySignal = (AbortSignal as unknown as { any?: (signals: AbortSignal[]) => AbortSignal }).any
+  if (outer && typeof anySignal === 'function') {
+    try { signal = anySignal([outer, controller.signal]) } catch { signal = controller.signal }
+  }
+  return fetch(input, { ...init, signal }).finally(() => clearTimeout(timer))
+}
+
 const retryingFetch: typeof fetch = async (input, init) => {
-  const response = await fetch(input, init)
+  const response = await withReadDeadline(input, init)
   if (response.status !== 401 || !client) return response
   const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   if (!DATA_CALL.test(target)) return response
@@ -120,7 +145,7 @@ const retryingFetch: typeof fetch = async (input, init) => {
   }
   const headers = new Headers(init?.headers ?? undefined)
   headers.set('Authorization', `Bearer ${token}`)
-  return fetch(target, { ...init, headers })
+  return withReadDeadline(target, { ...init, headers })
 }
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
