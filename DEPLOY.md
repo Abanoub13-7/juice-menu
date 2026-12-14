@@ -17,7 +17,9 @@ Two environments, one database.
    staging. A non-zero exit stops the deploy; do not work around it.
 3. **A deploy is live only when the served `index.html` names the new asset.** Fetch the
    site's own `/`, read `assets/index-*.js` out of it and quote that hash. A READY
-   deployment, a green pipeline and a build log are not proof.
+   deployment, a green pipeline and a build log are not proof. A change that only touches
+   `index.html` keeps the same asset hash, so for those read the served HTML itself: the
+   hash cannot tell you whether the page changed.
 4. **Nothing that changes a shop can be pressed while a screen is showing a saved copy.**
    The suite checks that the copy is labelled as a copy.
 5. **The suite writes only inside the test shop.** Every row it creates has

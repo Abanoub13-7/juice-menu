@@ -78,6 +78,18 @@ async function clean() {
   }
 }
 
+/** The test shop's delivery switch: the guest form only exists while it is on, so the
+ *  suite turns it on for its own run and puts it back the way it found it. */
+const HOURS = {}
+for (let d = 0; d < 7; d += 1) HOURS[String(d)] = { open: '00:00', close: '23:59' }
+async function setDelivery(on) {
+  const body = on
+    ? { delivery_enabled: true, delivery_areas: [{ id: 'tl-area-1', name: 'تجربة', fee: 10, radius_km: 5, active: true }], delivery_hours: HOURS, delivery_estimate: '20-30 دقيقة', latitude: 30.0444, longitude: 31.2357 }
+    : { delivery_enabled: false, delivery_areas: [], delivery_hours: {}, delivery_estimate: null, latitude: null, longitude: null }
+  const r = await fetch(`${SB}/rest/v1/shops?id=eq.${SHOP}`, { method: 'PATCH', headers: { ...svc, Prefer: 'return=minimal' }, body: JSON.stringify(body) })
+  return r.ok
+}
+
 const counts = async (label) => {
   const c = await countRows()
   console.log(`-- ${label}: orders in ${SHOP} ${c.orders}, order_items ${c.items}`)
@@ -140,6 +152,7 @@ try {
   await clean()
   const base = await counts('at the baseline')
   record('the shop starts clean', base.orders === 0 && base.items === 0, JSON.stringify(base))
+  record('the test shop takes delivery for the run', await setDelivery(true), 'delivery switched on, restored at the end')
 
   // separation: one session, two shop ids, through the app's own RPC path
   const own = await rpc('get_menu_catalog_admin', { p_shop_id: SHOP }, owner.access_token)
@@ -240,6 +253,7 @@ try {
 } finally {
   await browser.close().catch(() => {})
   await counts('after the run, before the clean')
+  await setDelivery(false)
   await clean()
   const end = await counts('after the clean')
   record('the shop is left clean', end.orders === 0 && end.items === 0, JSON.stringify(end))
