@@ -13,6 +13,15 @@
   },
   "headers": [
     {
+      "source": "/s/test-lab(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
