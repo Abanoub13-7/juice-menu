@@ -176,7 +176,11 @@ export default function OrderPage() {
   const running = !cancelled && !finished
   // The shop confirms an online order by calling the customer. Until it does, the
   // first step is not a confirmation yet, so it must not be labelled as one.
-  const awaitingConfirm = channel === 'delivery' && shown.delivery_confirmed === false
+  // A table order is the kitchen's the moment the guest sends it. An order from outside
+  // the shop - delivery or pickup - is not: it sits in the cashier's queue until someone
+  // there confirms it. Reading only «delivery» here told a pickup customer their order was
+  // confirmed while it was still waiting.
+  const awaitingConfirm = shown.status === 'new' && (channel === 'delivery' || channel === 'pickup')
 
   const stepLabel = (status: OrderStatus) => {
     if (status === 'new') return awaitingConfirm ? t('trackAwaitingConfirm') : t('trackConfirmed')
@@ -190,7 +194,7 @@ export default function OrderPage() {
       : shown.status === 'preparing'
         ? t('trackHintPreparing')
         : shown.status === 'ready'
-          ? (channel === 'delivery' ? t('trackHintReadyDelivery') : t('trackHintReadyTable'))
+          ? (channel === 'delivery' ? t('trackHintReadyDelivery') : channel === 'pickup' ? t('trackHintReadyPickup') : t('trackHintReadyTable'))
           : shown.status === 'on_the_way'
             ? t('trackHintOnTheWay')
             : shown.status === 'delivered'

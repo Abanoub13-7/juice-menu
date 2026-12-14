@@ -101,6 +101,7 @@ export const STRINGS = {
   trackHintPreparing: { ar: 'المطبخ بيحضّر طلبك دلوقتي.', en: 'The kitchen is preparing your order now.' },
   trackHintReadyDelivery: { ar: 'طلبك جاهز، والسواق هيستلمه ويوصله لك.', en: 'Your order is ready and the driver is picking it up.' },
   trackHintReadyTable: { ar: 'طلبك جاهز وهنقدمه لك حالاً.', en: 'Your order is ready and coming to your table.' },
+  trackHintReadyPickup: { ar: 'طلبك جاهز، تعال استلمه من الكاشير.', en: 'Your order is ready. Collect it from the counter.' },
   trackHintOnTheWay: { ar: 'السواق استلم طلبك وهو في الطريق إليك.', en: 'The driver has your order and is on the way to you.' },
   trackHintDelivered: { ar: 'وصل طلبك، بالف هنا.', en: 'Your order arrived. Enjoy.' },
   trackHintCompleted: { ar: 'طلبك خلص، بالف هنا.', en: 'Your order is complete. Enjoy.' },

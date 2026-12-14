@@ -451,9 +451,9 @@ export default function AdminOrdersReviewPage({ embedded = false }: { embedded?:
                 className={`${PANEL} transition ${focus?.state === 'found' && focus.id === order.id ? 'ring-2 ring-[#8ee035] shadow-[0_0_0_5px_rgba(142,224,53,0.16)]' : ''}`}
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span dir="ltr" className="font-mono text-[13px] font-bold text-[#8ee035]">{order.display_code}</span>
+                  <span dir="ltr" className="font-mono text-[13px] font-bold text-[#eef6ea]">{order.display_code}</span>
                   <span className="flex items-center gap-1.5">
-                    <span className="rounded-md bg-[#ff9f1c]/15 px-1.5 py-0.5 text-[11px] font-extrabold text-[#ffcf8a]">أونلاين</span>
+                    <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-extrabold text-[#9fb8a8]">أونلاين</span>
                     <span className="text-[11px] text-white/40">{when}</span>
                   </span>
                 </div>
