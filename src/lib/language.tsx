@@ -30,16 +30,19 @@ function storedLanguage(): Lang | null {
   }
 }
 
-/** First visit follows the phone's own language: Arabic if the device is Arabic, English
- * otherwise. A shop's customers are mostly walk-ins, and a foreign phone is the clearest
- * signal we have that they will want to read it in English. */
-function deviceLanguage(): Lang {
-  const languages = typeof navigator === 'undefined' ? [] : [navigator.language, ...(navigator.languages ?? [])]
-  return languages.some((code) => typeof code === 'string' && code.toLowerCase().startsWith('ar')) ? 'ar' : 'en'
-}
+/**
+ * Arabic unless the person chose otherwise.
+ *
+ * This used to follow the phone's own language, so a customer whose phone was in English
+ * opened an Arabic shop's menu in English: the shop's own name, categories and products were
+ * all there in Arabic, and the screen around them was not. The platform is Arabic-first and
+ * its customers are mostly walk-ins, so Arabic is the default for every shop. The toggle is
+ * still there, and a person who has used it keeps their choice on that phone.
+ */
+const DEFAULT_LANGUAGE: Lang = 'ar'
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [chosen, setLangState] = useState<Lang>(() => storedLanguage() ?? deviceLanguage())
+  const [chosen, setLangState] = useState<Lang>(() => storedLanguage() ?? DEFAULT_LANGUAGE)
   // The staff screens are written in Arabic only, so they hold the page in Arabic while
   // they are open. It is a hold, not a choice: the person's own language comes back the
   // moment they leave the console, and nothing about it is written to the phone.
