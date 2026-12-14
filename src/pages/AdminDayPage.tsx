@@ -160,7 +160,12 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
 
   function applyPeriod(start: string, end: string) {
     const [lo, hi] = start <= end ? [start, end] : [end, start]
-    setParams({ from: lo, to: hi }, { replace: true })
+    // Only the period changes. Replacing the whole query string dropped the tab that says
+    // which orders page is open, so picking a range here threw him onto another tab.
+    const next = new URLSearchParams(params)
+    next.set('from', lo)
+    next.set('to', hi)
+    setParams(next, { replace: true })
   }
 
   const orders = useMemo(() => groups.flatMap((group) => group.orders.map((order) => ({ order, date: group.date }))), [groups])
@@ -250,7 +255,9 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
         <PageHeader
           brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
           title="اليوم"
-          subtitle={`يوم المحل من ${count(BUSINESS_DAY_START_HOUR)} الصبح لـ ${count(BUSINESS_DAY_START_HOUR)} الصبح: الطلبات واحد واحد، والكميات اللي خرجت.`}
+          subtitle={from === to
+            ? `يوم المحل من ${count(BUSINESS_DAY_START_HOUR)} الصبح لـ ${count(BUSINESS_DAY_START_HOUR)} الصبح: الطلبات واحد واحد، والكميات اللي خرجت.`
+            : `${periodLabel}: كل طلب في الفترة دي، والكميات اللي خرجت فيها. كل يوم فيها بيبدأ ${count(BUSINESS_DAY_START_HOUR)} الصبح زي يوم المحل.`}
         />
         <ConsoleSectionNav current="day" />
 
