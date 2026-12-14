@@ -259,6 +259,7 @@ export default function AdminDashboardPage() {
           />
         )}
         <PageHeader
+          brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
           icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
           title="نظرة عامة"
           subtitle="الطلبات والحركة والإيراد، النهارده وآخر ٧ أيام."

@@ -25,6 +25,13 @@ type Props = {
  * and the staff list. Add a section by adding one entry to the list below.
  */
 export default function StaffNav({ admin, role, shell = false }: Props) {
+  // This nav is only rendered on a shop's board, so it is the marker the console theme
+  // reads: a shop surface keeps its primary actions neutral, the platform keeps its lime.
+  useEffect(() => {
+    document.documentElement.dataset.surface = 'shop'
+    return () => { delete document.documentElement.dataset.surface }
+  }, [])
+
   const storeConfig = useStoreConfig()
   const subscription = useShopSubscription()
   const suspended = subscription?.subscription_status === 'suspended'

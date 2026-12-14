@@ -260,7 +260,7 @@ export default function AdminTablesPage() {
             onDropFailed={() => undefined}
           />
         )}
-        <PageHeader title="الطاولات" subtitle="كل طاولة ليها كود. العميل يمسحه، يطلب، والطلب يوصلك برقم الطاولة." />
+        <PageHeader brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }} title="الطاولات" subtitle="كل طاولة ليها كود. العميل يمسحه، يطلب، والطلب يوصلك برقم الطاولة." />
         {/* The strip lists the manager sections. A barista who opens this address is
             shown the refusal and his own way back, not a row of doors that all refuse him. */}
         {manager && <ConsoleSectionNav current="tables" />}

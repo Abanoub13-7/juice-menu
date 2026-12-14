@@ -404,6 +404,7 @@ export default function AdminAllOrdersPage({ embedded = false }: { embedded?: bo
           />
         )}
         <PageHeader
+          brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
           title="كل الطلبات"
           subtitle="كل طلب أخده المحل، الأحدث الأول. للقراءة فقط، واليوم فيها بيبدأ من 6 الصبح زي باقي الشاشات."
         />

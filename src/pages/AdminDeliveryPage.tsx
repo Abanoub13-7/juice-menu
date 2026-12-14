@@ -340,6 +340,7 @@ export default function AdminDeliveryPage() {
           />
         )}
         <PageHeader
+          brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
           icon={<Bike className="h-4 w-4" aria-hidden="true" />}
           title="التوصيل"
           subtitle="الطلبات اللي بتيجي من بره المحل: المواعيد، المناطق وأجرتها، والحد الأدنى."

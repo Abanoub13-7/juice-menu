@@ -260,8 +260,9 @@ export default function StaffPage() {
           />
         )}
       <PageHeader
+        brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
         title="الموظفين"
-        subtitle={shop.name_ar}
+        subtitle="مين بيشتغل في المحل، ودعوات الفريق اللي لسه مستنية."
         action={
           <button type="button" onClick={() => void refresh()} aria-label="تحديث" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-white/70">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />

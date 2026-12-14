@@ -93,8 +93,21 @@ html[data-console-theme] .pf-console .pf-head-icon[data-surface="shop"]{color:in
    three rules live here, in the generator, because a hand edit to console-theme.css is wiped
    the next time the theme is regenerated - which is exactly what happened once. */
 .pf-brand-head button[class*="bg-white/[0.06]"]{background:rgba(255,255,255,0.18)!important;border-color:rgba(255,255,255,0.45)!important;color:var(--pf-brand-ink,#fff)!important}
+/* Anything clickable inside the brand band takes the band's own ink, or the light theme's
+   dark grey lands on an orange band and the control disappears. */
+.pf-brand-head button,.pf-brand-head a{color:var(--pf-brand-ink,#fff)!important;border-color:rgba(255,255,255,0.45)!important}
 html[data-console-theme="light"] nav[aria-label] button[class*="bg-white/20"],
 html[data-console-theme="light"] button[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
 html[data-console-theme="light"] a[class*="bg-white/20"]{background:rgba(16,40,26,0.10)!important;border-color:rgba(16,40,26,0.32)!important;color:#10281a!important}
+/* A shop's board has no lime in it: the primary action is ink on paper and paper on ink,
+   and the switch that is on follows the same rule. The marker is set by the shop's own nav,
+   so the platform console keeps its lime without any per-page opt-in. */
+html[data-surface="shop"][data-console-theme="light"] button[class~="bg-[#8ee035]"],
+html[data-surface="shop"][data-console-theme="light"] a[class~="bg-[#8ee035]"],
+html[data-surface="shop"][data-console-theme="light"] [role="switch"] span[class~="bg-[#8ee035]"]{background-color:#10281a!important;border-color:#10281a!important;color:#fff!important}
+html[data-surface="shop"][data-console-theme="dark"] button[class~="bg-[#8ee035]"],
+html[data-surface="shop"][data-console-theme="dark"] a[class~="bg-[#8ee035]"],
+html[data-surface="shop"][data-console-theme="dark"] [role="switch"] span[class~="bg-[#8ee035]"]{background-color:#eef6ea!important;border-color:#eef6ea!important;color:#07170f!important}
+html[data-surface="shop"][data-console-theme="light"] [role="tablist"]{background-color:rgba(243,247,238,.95)!important;border-color:rgba(16,40,26,.16)!important}
 '''
 open('src/console-theme.css','w').write(head+'\n'.join(rules)+'\n'+'html[data-console-theme="light"] .pf-console select option{background-color:#fff;color:#10281a}\n')

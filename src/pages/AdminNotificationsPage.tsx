@@ -257,6 +257,7 @@ export default function AdminNotificationsPage() {
       <StaffNav admin={admin} role={role} shell />
       <div className="relative z-10 mx-auto w-full max-w-3xl pt-4">
         <PageHeader
+          brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
           title="الإشعارات"
           subtitle="كل اللي محتاج منك تصرف، الأحدث الأول. الإشعار يختفي من هنا لما تحل اللي وراه."
           badge={unread > 0 ? <span className="rounded-full bg-[#ff9f1c] px-2.5 py-1 text-[11.5px] font-bold text-[#07170f]">{count(unread)} جديد</span> : undefined}
