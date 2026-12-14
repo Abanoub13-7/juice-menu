@@ -1,0 +1,250 @@
+/**
+ * The gate for a deploy: the test shop's suite, run against one base URL.
+ *
+ * Every write it makes lands in shop_id = 'test-lab' and in the two test logins
+ * (test-owner@juicemenu.test, test-barista@juicemenu.test). It cleans that shop before it
+ * starts and again when it ends, and prints the row counts at each step, so a run that
+ * died halfway is cleaned by the next one. It exits non-zero on any failure.
+ *
+ * Run it through tests/suite.sh, which supplies the keys. See DEPLOY.md.
+ */
+import puppeteer from 'puppeteer-core'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const BASE = (process.env.BASE_URL || '').replace(/\/$/, '')
+const SB = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
+const ANON = process.env.VITE_SUPABASE_ANON_KEY || ''
+const SVC = process.env.SUPABASE_SERVICE_ROLE || ''
+const BYPASS = process.env.VERCEL_BYPASS || ''
+const SHOP = 'test-lab'
+const OTHER_SHOP = process.env.OTHER_SHOP_SLUG || 'alharam'
+const OWNER_EMAIL = 'test-owner@juicemenu.test'
+const BARISTA_EMAIL = 'test-barista@juicemenu.test'
+const AUTH_KEY = 'sb-' + SB.split('//')[1].split('.')[0] + '-auth-token'
+
+if (!BASE || !SB || !ANON || !SVC) {
+  console.error('suite: BASE_URL, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE are required (see DEPLOY.md)')
+  process.exit(2)
+}
+
+const results = []
+const record = (name, ok, detail) => {
+  results.push({ name, ok, detail })
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + ' :: ' + detail)
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const svc = { apikey: SVC, Authorization: 'Bearer ' + SVC, 'Content-Type': 'application/json' }
+
+/** A session for a test login, minted through the admin API: no password in the suite. */
+async function mintSession(email) {
+  const link = await fetch(`${SB}/auth/v1/admin/generate_link`, {
+    method: 'POST',
+    headers: svc,
+    body: JSON.stringify({ type: 'magiclink', email }),
+  })
+  const token = await link.json()
+  if (!token.hashed_token) throw new Error('generate_link failed for ' + email + ': ' + JSON.stringify(token).slice(0, 160))
+  const verify = await fetch(`${SB}/auth/v1/verify`, {
+    method: 'POST',
+    headers: { apikey: ANON, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'magiclink', token_hash: token.hashed_token }),
+  })
+  const session = await verify.json()
+  if (!session.access_token) throw new Error('verify failed for ' + email + ': ' + JSON.stringify(session).slice(0, 160))
+  return session
+}
+
+/** Rows the suite owns, and nothing else. */
+async function countRows() {
+  const head = async (path) => {
+    const r = await fetch(`${SB}/rest/v1/${path}`, { headers: { ...svc, Prefer: 'count=exact', Range: '0-0' } })
+    const range = r.headers.get('content-range') || '*/0'
+    return Number(range.split('/')[1] || 0)
+  }
+  const orders = await head(`orders?shop_id=eq.${SHOP}&select=id`)
+  const items = await head(`order_items?order_id=in.(select%20id%20from%20orders%20where%20shop_id%3D%27${SHOP}%27)&select=id`)
+  return { orders, items }
+}
+
+async function clean() {
+  // order_items first: the orders delete would cascade, but the suite states what it deletes.
+  const ids = await (await fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: svc })).json()
+  const list = Array.isArray(ids) ? ids.map((row) => row.id) : []
+  if (list.length) {
+    await fetch(`${SB}/rest/v1/order_items?order_id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc })
+    await fetch(`${SB}/rest/v1/orders?id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc })
+  }
+}
+
+const counts = async (label) => {
+  const c = await countRows()
+  console.log(`-- ${label}: orders in ${SHOP} ${c.orders}, order_items ${c.items}`)
+  return c
+}
+
+// ---------------------------------------------------------------- separation
+const rpc = async (fn, body, token) => {
+  const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: ANON, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return { status: r.status, body: (await r.text()).slice(0, 160) }
+}
+
+// ---------------------------------------------------------------- browser
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+  headless: true,
+  userDataDir: mkdtempSync(join(tmpdir(), 'suite-chrome-')),
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--window-size=430,932'],
+})
+async function open(session) {
+  const page = await browser.newPage()
+  await page.setViewport({ width: 390, height: 1000, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  if (BYPASS) await page.setExtraHTTPHeaders({ 'x-vercel-protection-bypass': BYPASS })
+  if (session) {
+    const auth = {
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+      token_type: 'bearer',
+      expires_in: session.expires_in,
+      expires_at: Math.floor(Date.now() / 1000) + 3000,
+      user: session.user,
+    }
+    await page.evaluateOnNewDocument((k, v) => { try { localStorage.setItem(k, v) } catch {} }, AUTH_KEY, JSON.stringify(auth))
+  }
+  return page
+}
+const text = (page) => page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '))
+const dialogState = (page) => page.evaluate(() => {
+  const d = document.querySelector('[role=dialog]')
+  if (!d) return null
+  const submit = Array.from(d.querySelectorAll('button')).find((x) => /تأكيد الطلب|أرسل الطلب/.test(x.innerText || ''))
+  return {
+    text: (d.innerText || '').replace(/\s+/g, ' '),
+    submit: submit ? { disabled: submit.disabled } : null,
+    token: (d.querySelector('input[name=cf-turnstile-response]') || {}).value || '',
+  }
+})
+
+let rc = 1
+try {
+  const owner = await mintSession(OWNER_EMAIL)
+  const barista = await mintSession(BARISTA_EMAIL)
+  record('the two test logins get a session', Boolean(owner.access_token && barista.access_token), 'minted through the admin API')
+
+  await counts('before the clean')
+  await clean()
+  const base = await counts('at the baseline')
+  record('the shop starts clean', base.orders === 0 && base.items === 0, JSON.stringify(base))
+
+  // separation: one session, two shop ids, through the app's own RPC path
+  const own = await rpc('get_menu_catalog_admin', { p_shop_id: SHOP }, owner.access_token)
+  record('the admin RPC answers for the account own shop', own.status === 200, `${own.status} ${own.body.slice(0, 50)}`)
+  const other = await rpc('get_menu_catalog_admin', { p_shop_id: OTHER_SHOP }, owner.access_token)
+  record('the admin RPC refuses another shop for the same account', other.status !== 200 && /Not allowed/i.test(other.body), `${other.status} ${other.body.slice(0, 70)}`)
+  const leak = await (await fetch(`${SB}/rest/v1/orders?shop_id=eq.${OTHER_SHOP}&select=id`, { headers: { apikey: ANON, Authorization: 'Bearer ' + owner.access_token } })).json()
+  record('another shop orders read returns no rows', Array.isArray(leak) && leak.length === 0, JSON.stringify(leak).slice(0, 60))
+
+  // the guest path
+  const guest = await open(null)
+  await guest.goto(`${BASE}/s/${SHOP}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+  await guest.evaluate(() => { try { localStorage.clear() } catch {} })
+  await guest.reload({ waitUntil: 'domcontentloaded' })
+  await sleep(5000)
+  record('the guest sees the menu', (await text(guest)).includes('عصير مانجا تجربة'), 'menu text present')
+  await guest.evaluate(() => { const r = document.querySelector('button[aria-expanded]'); if (r) r.click() })
+  await sleep(800)
+  const added = await guest.evaluate(() => {
+    const b = Array.from(document.querySelectorAll('button[aria-label]')).find((x) => (x.getAttribute('aria-label') || '').includes('أضف'))
+    if (!b) return false
+    b.click()
+    return true
+  })
+  await sleep(1200)
+  const cart = await guest.evaluate(() => {
+    const b = Array.from(document.querySelectorAll('button[aria-label]')).find((x) => (x.getAttribute('aria-label') || '').startsWith('طلبك'))
+    return b ? b.getAttribute('aria-label') : ''
+  })
+  record('the guest puts an item in the cart', added && /طلبك: 1/.test(cart), cart || 'no cart button')
+  await guest.evaluate(() => {
+    const b = Array.from(document.querySelectorAll('button[aria-label]')).find((x) => (x.getAttribute('aria-label') || '').startsWith('طلبك'))
+    if (b) b.click()
+  })
+  await sleep(1500)
+  const form = await dialogState(guest)
+  record('the order form offers delivery and pickup', Boolean(form && form.text.includes('توصيل') && form.text.includes('استلام من المحل')), form ? form.text.slice(0, 50) : 'no dialog')
+  record('delivery asks for the address and shows the check', Boolean(form && form.text.includes('العنوان') && form.text.includes('التحقق')), form ? form.text.slice(-60) : 'no dialog')
+  const picked = await guest.evaluate(() => {
+    const d = document.querySelector('[role=dialog]')
+    const b = d && Array.from(d.querySelectorAll('button')).find((x) => (x.innerText || '').trim() === 'استلام من المحل')
+    if (!b) return false
+    b.click()
+    return true
+  })
+  await sleep(1200)
+  const filled = await guest.evaluate(() => {
+    const d = document.querySelector('[role=dialog]')
+    if (!d) return 'no dialog'
+    const t = Array.from(d.querySelectorAll('input')).filter((i) => i.type === 'text')
+    if (t.length < 2) return 'text inputs: ' + t.length
+    const set = (el, v) => {
+      const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+      s.call(el, v)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    set(t[0], 'عميل تجربة')
+    set(t[1], '01000000009')
+    return 'ok'
+  })
+  await sleep(7000)
+  const gate = await dialogState(guest)
+  record('pickup takes a name and a phone', picked && filled === 'ok', filled)
+  record('the send button stays shut until the security check answers', Boolean(gate && gate.submit && gate.submit.disabled), gate && gate.submit ? `disabled=${gate.submit.disabled} token=${gate.token ? 'yes' : 'no'}` : 'no dialog')
+  record('the guest is told why, with a retry', Boolean(gate && /التحقق مش راضي يظهر|مستنيين التحقق/.test(gate.text)), gate ? gate.text.slice(-70) : 'no dialog')
+
+  // the console, the board, and another shop's console
+  const ownerPage = await open(owner)
+  await ownerPage.goto(`${BASE}/s/${SHOP}/admin/overview`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+  await sleep(9000)
+  const consoleText = await text(ownerPage)
+  record('the owner console opens on its own shop', consoleText.includes('نظرة عامة') && !consoleText.includes('الشاشة دي لصاحب المحل'), consoleText.slice(0, 70))
+
+  const board = await open(barista)
+  await board.goto(`${BASE}/s/${SHOP}/barista`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+  await sleep(9000)
+  const boardText = await text(board)
+  record('the barista board opens for the barista login', boardText.includes('لوحة الباريستا'), boardText.slice(0, 70))
+
+  const stranger = await open(owner)
+  await stranger.goto(`${BASE}/s/${OTHER_SHOP}/admin/overview`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+  await sleep(9000)
+  const strangerText = await text(stranger)
+  const otherShopName = process.env.OTHER_SHOP_NAME || ''
+  record('another shop console is refused', strangerText.includes('الشاشة دي لصاحب المحل'), strangerText.slice(0, 70))
+  if (otherShopName) record('another shop name is not drawn', !strangerText.includes(otherShopName), otherShopName)
+
+  // no network, on the shop this login does belong to
+  const offline = await open(owner)
+  await offline.setRequestInterception(true)
+  offline.on('request', (req) => (req.url().includes('supabase.co') ? req.abort() : req.continue()))
+  await offline.goto(`${BASE}/s/${SHOP}/admin/overview`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+  await sleep(9000)
+  const offlineText = await text(offline)
+  record('with no network the screen says it is the saved copy', /مفيش نت|آخر حاجة وصلت|مش لايف/.test(offlineText) && !offlineText.includes('جارِ التحقق'), offlineText.slice(0, 70))
+} catch (error) {
+  record('the suite ran to the end', false, String(error && error.message).slice(0, 160))
+} finally {
+  await browser.close().catch(() => {})
+  await counts('after the run, before the clean')
+  await clean()
+  const end = await counts('after the clean')
+  record('the shop is left clean', end.orders === 0 && end.items === 0, JSON.stringify(end))
+  const failed = results.filter((r) => !r.ok)
+  console.log('SUMMARY ' + JSON.stringify({ total: results.length, passed: results.length - failed.length, failed: failed.length }))
+  rc = failed.length === 0 ? 0 : 1
+}
+process.exit(rc)
