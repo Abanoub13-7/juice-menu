@@ -303,6 +303,7 @@ export default function AdminMenuPage() {
           <button type="button" onClick={() => setActiveSection('addons')} aria-current={activeSection === 'addons' ? 'page' : undefined} className={`flex min-h-11 items-center justify-center rounded-xl px-1.5 py-2 text-[11.5px] font-bold leading-tight transition sm:text-sm ${activeSection === 'addons' ? 'bg-[#8ee035] text-[#07170f]' : 'text-white/60 hover:bg-white/5'}`}>إضافات المنتجات</button>
         </nav>
         <PageHeader
+          brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
           title="إعدادات المنيو"
           subtitle="إدارة الفئات والمنتجات والإضافات من مكان واحد."
           action={activeSection === 'products' ? <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto"><button type="button" onClick={() => void refreshCatalog()} disabled={refreshing} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 text-[12px] font-bold text-white/80 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> تحديث</button><NewProductForm categories={productCategories} onCreated={async () => { await refreshCatalog(); setNotice('تمت إضافة المنتج بنجاح') }} /></div> : undefined}

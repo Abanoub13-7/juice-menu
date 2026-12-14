@@ -126,6 +126,39 @@ export function ConsoleGlow() {
   )
 }
 
+
+/**
+ * The shop's colour, read as a surface. The header is the one place in the console that
+ * wears it, so the text sitting on it has to survive it: a colour close to white or close
+ * to black is not a surface this header can paint, and the neutral head is kept instead of
+ * printing unreadable words on it.
+ */
+export function brandSurface(color: string | null | undefined): { tint: string; ink: string; muted: string } | null {
+  const hex = (color ?? '').trim()
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex)
+  if (!match) return null
+  const value = parseInt(match[1], 16)
+  const channel = (c: number) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  const luminance = 0.2126 * channel((value >> 16) & 255) + 0.7152 * channel((value >> 8) & 255) + 0.0722 * channel(value & 255)
+  // Too light or too dark to carry a band: the neutral header is the safe answer.
+  if (luminance > 0.78 || luminance < 0.02) return null
+  return {
+    tint: `#${match[1]}`,
+    ink: luminance > 0.4 ? '#10281a' : '#ffffff',
+    muted: luminance > 0.4 ? 'rgba(16,40,26,0.72)' : 'rgba(255,255,255,0.78)',
+  }
+}
+
+/** What a page's header looks like when it belongs to a shop: its colour, its mark, its name. */
+export interface HeaderBrand {
+  color?: string | null
+  logo?: string | null
+  name?: string | null
+}
+
 /**
  * The header every console page wears: the title, what it is for, and the one
  * action that belongs to it.
@@ -142,6 +175,7 @@ export function PageHeader({
   icon,
   bell = false,
   countdown = true,
+  brand,
 }: {
   title: string
   subtitle?: string
@@ -155,7 +189,37 @@ export function PageHeader({
   /** The days left on the plan, beside the bell. On the hub it is turned off because the
    *  countdown rides on the settings door there, and two of the same number is noise. */
   countdown?: boolean
+  /** A shop page's own header: the shop's colour as the band, its mark, its name. The
+   *  platform pages pass nothing and keep the plain head. */
+  brand?: HeaderBrand
 }) {
+  const surface = brandSurface(brand?.color)
+  if (brand && surface) {
+    return (
+      <div className="pf-brand-head mb-4 overflow-hidden rounded-2xl px-4 py-3" style={{ background: surface.tint, color: surface.ink, ['--pf-brand-ink' as string]: surface.ink, ['--pf-brand-tint' as string]: surface.tint }}>
+        <div className="flex items-center gap-2.5">
+          {brand.logo
+            ? <img src={brand.logo} alt="" className="h-9 w-9 shrink-0 rounded-xl object-contain" />
+            : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[15px] font-extrabold" style={{ background: surface.muted, color: surface.tint }}>{(brand.name ?? ' ').trim().charAt(0)}</span>}
+          <div className="min-w-0 flex-1">
+            {brand.name && <p className="truncate text-[12px] font-bold" style={{ color: surface.muted }}>{brand.name}</p>}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h1 className="font-display text-[21px] font-bold leading-tight">{title}</h1>
+              {badge}
+              {bell && (
+                <span className="ms-auto flex items-center gap-2">
+                  {countdown && <SubscriptionCountdown />}
+                  <ConsoleBell />
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        {subtitle && <p className="mt-1.5 max-w-[46ch] text-[12.5px] leading-6" style={{ color: surface.muted }}>{subtitle}</p>}
+        {action && <div className="mt-3">{action}</div>}
+      </div>
+    )
+  }
   return (
     <div className="mb-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
