@@ -35,9 +35,13 @@ export default function StallWatchdog() {
       const state = root.dataset.app
       // The shop gate says what it is doing on the root; a page waiting on its own data says
       // it in words. Both are the same thing to the person: nothing to tap.
-      const text = document.body ? document.body.innerText || '' : ''
+      const text = document.body ? (document.body.innerText || '').trim() : ''
       const waiting = WAITING_WORDS.some((word) => text.includes(word))
-      const stuck = (state === 'loading' || waiting) && Date.now() - started > LIMIT_MS
+      // A page showing the shop plus one line saying it is checking is not a stuck page:
+      // there is something to read and something to tap. Only a screen with nothing but a
+      // waiting line is the failure this exists for.
+      const thin = text.length < 220
+      const stuck = (state === 'loading' || (waiting && thin)) && Date.now() - started > LIMIT_MS
       if (stuck) {
         root.dataset.app = 'stalled'
         setStalled(true)

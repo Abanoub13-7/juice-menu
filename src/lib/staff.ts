@@ -153,6 +153,14 @@ export interface ShopAccess {
  *  «no role» from a real one without threading a second value through every page. */
 const lastAnswers = new Map<string, ShopAccess>()
 
+/** The answer this phone last got for the shop, read synchronously, for a first paint.
+ *  `reachable` is false: nothing was asked now, so a screen may use it to draw but may not
+ *  present it as the live answer. */
+export function savedShopAccess(shopId: string): ShopAccess | null {
+  const saved = readSavedAccess(shopId)
+  return saved ? accessFrom(shopId, saved, false) : null
+}
+
 /** The last answer this visit reached for the shop, or null when none was asked. */
 export function lastShopAccess(shopId: string): ShopAccess | null {
   return lastAnswers.get(shopId) ?? null

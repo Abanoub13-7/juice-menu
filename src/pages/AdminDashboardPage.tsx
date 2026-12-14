@@ -5,10 +5,10 @@ import { Banknote, ChevronLeft, ClipboardList, Clock, LayoutDashboard, ReceiptTe
 import StaffNav from '../components/StaffNav'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, PageHeader, orderPhrase } from '../components/console'
 import ConsoleSectionNav from '../components/ConsoleSectionNav'
-import { getBaristaSession } from '../lib/baristaAuth'
+import { getBaristaSession, lastUserId } from '../lib/baristaAuth'
 import OfflineBanner from '../components/OfflineBanner'
-import { loadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
-import { shopAccessWithin, type ShopRole } from '../lib/staff'
+import { loadAdminSnapshot, preloadAdminSnapshot, useAdminCopy } from '../lib/adminCache'
+import { savedShopAccess, shopAccessWithin, type ShopRole } from '../lib/staff'
 import { useShop, useShopPath } from '../context/ShopContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { addDaysToDateString, listOrdersForDay, todayInBusinessZone } from '../lib/dailyReport'
@@ -79,18 +79,51 @@ export default function AdminDashboardPage() {
   const shop = useShop()
   const p = useShopPath()
   const navigate = useNavigate()
-  const [checking, setChecking] = useState(true)
-  const [role, setRole] = useState<ShopRole | null>(null)
-  const [admin, setAdmin] = useState(false)
+  // First paint comes from what this phone already read: the role it last got for this
+  // shop and the figures it last saw. Nothing here waits for the network, because a page
+  // that waits for a session before it draws anything is a page that shows a splash on a
+  // phone that has just woken up with no signal. The live read replaces the numbers when
+  // it lands, and the banner keeps saying they are the saved ones until it does.
+  const seedUser = lastUserId()
+  const seedCopy = seedUser ? loadAdminSnapshot<OverviewCopy>('overview', shop.id, seedUser) : null
+  const seedAccess = savedShopAccess(shop.id)
+  const [checking, setChecking] = useState(!seedCopy && !seedAccess)
+  const [role, setRole] = useState<ShopRole | null>(seedAccess?.role ?? seedCopy?.data.role ?? null)
+  const [admin, setAdmin] = useState(Boolean(seedAccess?.platformAdmin))
   // One answer for every page: shopAccessWithin().canManage already counts a platform admin.
-  const [canManage, setCanManage] = useState(false)
-  const [days, setDays] = useState<DaySlice[]>([])
-  const [openTables, setOpenTables] = useState<ShopTable[]>([])
-  const [loading, setLoading] = useState(true)
+  const [canManage, setCanManage] = useState(
+    Boolean(seedAccess?.canManage) || Boolean(seedCopy?.data.canManage),
+  )
+  const [days, setDays] = useState<DaySlice[]>(seedCopy?.data.days ?? [])
+  const [openTables, setOpenTables] = useState<ShopTable[]>(seedCopy?.data.tables ?? [])
+  const [loading, setLoading] = useState(!seedCopy)
   const [error, setError] = useState<string | null>(null)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(seedUser)
+  // True while what is on screen is the phone's copy rather than a fresh read.
+  const [fromSaved, setFromSaved] = useState(Boolean(seedCopy))
   // The figures this phone last read, so the page opens on them with no connection.
   const copy = useAdminCopy<OverviewCopy>('overview', shop.id, userId)
+
+  // The copy lives in IndexedDB, which is asynchronous but local: reading it costs a few
+  // milliseconds and no network, so the page can open on the phone's own figures while the
+  // session is still being asked for.
+  useEffect(() => {
+    if (seedCopy || !seedUser) return
+    let cancelled = false
+    void preloadAdminSnapshot('overview', shop.id, seedUser).then(() => {
+      if (cancelled) return
+      const copy = loadAdminSnapshot<OverviewCopy>('overview', shop.id, seedUser)
+      if (!copy) return
+      setDays(copy.data.days)
+      setOpenTables(copy.data.tables)
+      setRole((current) => current ?? copy.data.role)
+      setCanManage((current) => current || copy.data.canManage)
+      setChecking(false)
+      setLoading(false)
+      setFromSaved(true)
+    })
+    return () => { cancelled = true }
+  }, [seedCopy, seedUser, shop.id])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -104,6 +137,7 @@ export default function AdminDashboardPage() {
       setDays(slices)
       setOpenTables(tables)
       setError(null)
+      setFromSaved(false)
       copy.save({ days: slices, tables, role, canManage: true })
     } catch {
       // No connection is not a broken page: the numbers on screen are the last ones
@@ -113,6 +147,7 @@ export default function AdminDashboardPage() {
         setDays(saved.days)
         setOpenTables(saved.tables)
         setError(null)
+        setFromSaved(true)
       } else {
         setError('تعذر تحميل الأرقام، جرّب تحديث الصفحة')
       }
@@ -247,10 +282,10 @@ export default function AdminDashboardPage() {
       <ConsoleGlow />
       <StaffNav admin={admin} role={role} shell />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl pt-4">
-        {copy.offline && (
+        {(copy.offline || fromSaved) && (
           <OfflineBanner
             offline
-            savedAt={copy.savedAt}
+            savedAt={copy.savedAt ?? seedCopy?.at ?? null}
             pending={0}
             failed={[]}
             syncing={false}

@@ -125,8 +125,13 @@ function storedSession(): Session | null {
     const ref = new URL(url).hostname.split('.')[0]
     const raw = window.localStorage.getItem(`sb-${ref}-auth-token`)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as { user?: unknown; access_token?: string; refresh_token?: string }
+    const parsed = JSON.parse(raw) as { user?: { id?: string }; access_token?: string; refresh_token?: string }
     if (!parsed || !parsed.user) return null
+    // Every path that finds a stored session teaches the phone which login it belongs to,
+    // so the copies it saved can be found on the next first paint without a network call.
+    if (parsed.user.id) {
+      try { window.localStorage.setItem(LAST_USER_KEY, parsed.user.id) } catch { /* no storage */ }
+    }
     return parsed as unknown as Session
   } catch {
     return null
@@ -237,8 +242,28 @@ async function resolveBaristaSession(): Promise<Session | null> {
 
 /** A signed-in session is the moment to ask the browser to keep this origin's storage:
  *  a phone that fills up otherwise evicts the session and the saved copies together. */
+const LAST_USER_KEY = 'jm-last-user'
+
+/** The login this phone was last signed in as.
+ *
+ *  Every saved copy is keyed by it, and the key is the only thing a first paint cannot get
+ *  without asking the network. Remembering it is what lets the console open on the phone's
+ *  own copy before any request is made; a real sign-out clears it. */
+export function lastUserId(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_USER_KEY) || null
+  } catch {
+    return null
+  }
+}
+
 function keepStorage(session: Session): Session {
   void requestPersistentStorage()
+  try {
+    window.localStorage.setItem(LAST_USER_KEY, session.user.id)
+  } catch {
+    /* no storage: the copy is keyed by the id this visit already has */
+  }
   return session
 }
 
