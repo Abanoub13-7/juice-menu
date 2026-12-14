@@ -105,6 +105,19 @@ export function fallbackShop(): Shop {
   }
 }
 
+/** A read that never answers is the same as a read that failed: the copy on the phone is
+ *  a better answer than a page that waits. supabase-js retries a dead request in the
+ *  background, so "never answers" is the normal shape of no network, not an edge case. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('shop read timed out')), ms)
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error) => { clearTimeout(timer); reject(error) },
+    )
+  })
+}
+
 export async function loadShop(slug: string): Promise<ShopLookup> {
   const hit = cache.get(slug)
   if (hit) return { status: 'found', shop: hit }
@@ -128,14 +141,14 @@ export async function loadShop(slug: string): Promise<ShopLookup> {
   try {
     // The menu bundle carries the shop record too, so the first paint costs one request
     // instead of one here plus five on the menu. Null when the function is not installed.
-    const bundle = await getMenuBundle(slug)
+    const bundle = await within(getMenuBundle(slug), 3500)
     const bundled = bundle ? asShop(bundle.shop) : null
     if (bundled) {
       cache.set(slug, bundled)
       saveMenuSnapshotShop(slug, bundled)
       return { status: 'found', shop: bundled }
     }
-    const { data, error } = await supabase.rpc('get_shop_by_slug', { p_slug: slug })
+    const { data, error } = await within(supabase.rpc('get_shop_by_slug', { p_slug: slug }), 3500)
     if (error) throw error
     const shop = asShop(data)
     if (!shop) return { status: 'missing' }
