@@ -200,7 +200,7 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
         // The same rule as the stats above: the quantity is every order the day had, the
         // money only what settled. A row that said 0 next to a «وحدات» stat of 2 was the
         // page disagreeing with itself.
-        if (!cancelled) current.quantity += Number(item.quantity || 0)
+        if (order.status !== 'cancelled') current.quantity += Number(item.quantity || 0)
         if (settled) current.revenue += Number(item.subtotal || 0)
         current.orders += 1
         totals.set(key, current)
