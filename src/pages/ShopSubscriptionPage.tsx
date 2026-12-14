@@ -329,12 +329,13 @@ export default function ShopSubscriptionPage() {
   })()
 
   return (
-    <div dir="rtl" className={CONSOLE_PAGE}>
+    <div dir="rtl" className={`${CONSOLE_PAGE} pf-console`}>
       <ConsoleStyle />
       <ConsoleGlow />
       <StaffNav admin role="owner" shell />
       <div className="relative z-10 mx-auto w-full max-w-3xl lg:max-w-5xl pt-4 lg:max-w-4xl">
         <PageHeader
+          brand={{ color: shop.brand_color, logo: shop.logo_url, name: shop.name_ar }}
           icon={<ReceiptText className="h-4 w-4" aria-hidden="true" />}
           title="الاشتراك"
           subtitle="الباقة اللي المحل شغال بيها، والباقات المتاحة، والرقم اللي بتحوّل عليه."
