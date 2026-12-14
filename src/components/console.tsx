@@ -154,10 +154,10 @@ export function brandSurface(color: string | null | undefined): { tint: string; 
   const luminance = 0.2126 * channel((value >> 16) & 255) + 0.7152 * channel((value >> 8) & 255) + 0.0722 * channel(value & 255)
   // Too light or too dark to carry a band: the neutral header is the safe answer.
   if (luminance > 0.78 || luminance < 0.02) return null
-  // The band carries the shop's own colour, so the text on it has to clear 4.5:1 against
-  // that colour and not against a convenient one: white on a mid orange is 3.6, which reads
-  // as a washed-out subtitle on every page. White stays the first choice and a near-black
-  // ink is the fallback, and the muted line only keeps its transparency when it still clears.
+  // The band carries the shop's own colour, so white text on it has to clear 4.5:1 against
+  // that colour. White is kept, and the band is darkened only as far as it takes to clear,
+  // inside a small cap so the shop still recognises its colour. A colour too light to clear
+  // even at the cap keeps its exact tint and takes dark ink instead.
   const rgb = [(value >> 16) & 255, (value >> 8) & 255, value & 255]
   const ratio = (a: number[], b: number[]) => {
     const lum = (c: number[]) => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2])
@@ -165,16 +165,23 @@ export function brandSurface(color: string | null | undefined): { tint: string; 
     const hi = Math.max(l1, l2), lo = Math.min(l1, l2)
     return (hi + 0.05) / (lo + 0.05)
   }
-  const blend = (ink: number[], alpha: number) => ink.map((c, i) => Math.round(c * alpha + rgb[i] * (1 - alpha)))
-  const inks: number[][] = [[255, 255, 255], [12, 12, 12]]
-  const chosen = inks.find((candidate) => ratio(candidate, rgb) >= 4.5) ?? (ratio(inks[0], rgb) > ratio(inks[1], rgb) ? inks[0] : inks[1])
-  const inkHex = '#' + chosen.map((c) => c.toString(16).padStart(2, '0')).join('')
-  const muted = [0.9, 0.8, 0.72]
-    .map((alpha) => ({ alpha, rgb: blend(chosen, alpha) }))
-    .find((option) => ratio(option.rgb, rgb) >= 4.5)
-  const mutedCss = muted ? `rgba(${chosen.join(',')},${muted.alpha})` : inkHex
+  const WHITE = [255, 255, 255]
+  const DARK = [16, 40, 26]
+  const shade = (f: number) => rgb.map((c) => Math.round(c * f))
+  const fit = [1, 0.97, 0.94, 0.91, 0.88, 0.85, 0.82].map(shade).find((candidate) => ratio(WHITE, candidate) >= 4.5)
+  const tintRgb = fit ?? rgb
+  const ink = fit ? WHITE : DARK
+  const hexOf = (c: number[]) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('')
+  const inkHex = hexOf(ink)
+  // The muted line keeps as much transparency as it can while still clearing 4.5:1 on the
+  // band it actually sits on.
+  const blend = (base: number[], alpha: number) => base.map((c, i) => Math.round(c * alpha + tintRgb[i] * (1 - alpha)))
+  const muted = [0.9, 0.85, 0.8, 0.75]
+    .map((alpha) => ({ alpha, rgb: blend(ink, alpha) }))
+    .find((option) => ratio(option.rgb, tintRgb) >= 4.5)
+  const mutedCss = muted ? `rgba(${ink.join(',')},${muted.alpha})` : inkHex
   return {
-    tint: `#${match[1]}`,
+    tint: hexOf(tintRgb),
     ink: inkHex,
     muted: mutedCss,
   }

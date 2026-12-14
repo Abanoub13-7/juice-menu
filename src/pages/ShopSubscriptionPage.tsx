@@ -491,7 +491,7 @@ export default function ShopSubscriptionPage() {
                       {planPrice(item.price_egp)}
                     </span>
                     {item.list_price_egp ? (
-                      <span className="text-[12px] font-bold text-[#9a9a92] line-through">{planPrice(item.list_price_egp)}</span>
+                      <span className="text-[12px] font-bold text-[#6f6f66] line-through">{planPrice(item.list_price_egp)}</span>
                     ) : null}
                     <span className="text-[12px] font-bold text-[#687268]">
                       ج.م {item.months === 1 ? '/ شهر' : `/ ${count(item.months)} شهر`}
@@ -535,7 +535,7 @@ export default function ShopSubscriptionPage() {
                       open
                         ? 'border border-[#10281a]/25 text-[#3d5646]'
                         : blocked
-                          ? 'border border-[#e7e3d8] text-[#9a9a92]'
+                          ? 'border border-[#e7e3d8] text-[#6f6f66]'
                           : best
                             ? 'bg-[#10281a] text-white'
                             : 'bg-[#f1efe6] text-[#20352a]'
