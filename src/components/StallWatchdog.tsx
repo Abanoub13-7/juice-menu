@@ -19,6 +19,10 @@ import { useEffect, useState } from 'react'
  *
  * Past the deadline the logo is replaced by the truth and one button, in Arabic.
  */
+/** The words the app uses while it is still waiting on something. A screen that says one
+ *  of these and nothing else has told the person nothing they can act on. */
+const WAITING_WORDS = ['جارٍ التحميل', 'جارِ التحميل', 'جارِ التحقق', 'جارِ تحميل', 'بنجهّز', 'بنحضّر', 'جارٍ تجهيز']
+
 const LIMIT_MS = 9000
 
 export default function StallWatchdog() {
@@ -29,13 +33,17 @@ export default function StallWatchdog() {
     const timer = window.setInterval(() => {
       const root = document.documentElement
       const state = root.dataset.app
-      if (state === 'ready') {
-        setStalled((was) => (was ? false : was))
-        return
-      }
-      if (state === 'loading' && Date.now() - started > LIMIT_MS) {
+      // The shop gate says what it is doing on the root; a page waiting on its own data says
+      // it in words. Both are the same thing to the person: nothing to tap.
+      const text = document.body ? document.body.innerText || '' : ''
+      const waiting = WAITING_WORDS.some((word) => text.includes(word))
+      const stuck = (state === 'loading' || waiting) && Date.now() - started > LIMIT_MS
+      if (stuck) {
         root.dataset.app = 'stalled'
         setStalled(true)
+      } else {
+        // The page finished while this was up: hand the screen back to it.
+        setStalled((was) => (was ? false : was))
       }
     }, 1000)
     // The connection coming back is the moment this screen can finish: it tries again on
