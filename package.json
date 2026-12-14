@@ -14,7 +14,8 @@
     "validate:catalog": "node scripts/validate-catalog.mjs",
     "check:migrations": "node scripts/check-migrations.mjs",
     "gate": "sh tests/suite.sh",
-    "predeploy": "sh tests/suite.sh"
+    "predeploy": "sh tests/suite.sh",
+    "deploy": "sh scripts/deploy.sh"
   },
   "dependencies": {
     "@mapbox/mapbox-gl-rtl-text": "0.2.3",

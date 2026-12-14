@@ -1,5 +1,8 @@
 /**
- * The gate for a deploy: the test shop's suite, run against one base URL.
+ * The deploy gate: the test shop's suite, run against one base URL.
+ *
+ * Against production it is a smoke test, not a staging gate: the staging project cannot be
+ * built at the moment (see DEPLOY.md), so this is what runs until it can.
  *
  * Every write it makes lands in shop_id = 'test-lab' and in the two test logins
  * (test-owner@juicemenu.test, test-barista@juicemenu.test). It cleans that shop before it
@@ -56,38 +59,65 @@ async function mintSession(email) {
   return session
 }
 
-/** Rows the suite owns, and nothing else. */
+/** Every call that has to work, or the run fails. A failed read is never a zero. */
+async function must(promise, what) {
+  const res = await promise
+  if (!res.ok) throw new Error(`${what}: HTTP ${res.status} ${(await res.text()).slice(0, 120)}`)
+  return res
+}
+
+/** Rows the suite owns, and nothing else. A read that fails fails the run. */
 async function countRows() {
-  const head = async (path) => {
-    const r = await fetch(`${SB}/rest/v1/${path}`, { headers: { ...svc, Prefer: 'count=exact', Range: '0-0' } })
-    const range = r.headers.get('content-range') || '*/0'
-    return Number(range.split('/')[1] || 0)
-  }
-  const orders = await head(`orders?shop_id=eq.${SHOP}&select=id`)
-  const items = await head(`order_items?order_id=in.(select%20id%20from%20orders%20where%20shop_id%3D%27${SHOP}%27)&select=id`)
-  return { orders, items }
+  const ordersRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: svc }), 'reading the shop orders')
+  const orders = await ordersRes.json()
+  if (!Array.isArray(orders)) throw new Error('reading the shop orders did not return a list')
+  const ids = orders.map((row) => row.id)
+  if (ids.length === 0) return { orders: 0, items: 0 }
+  const itemsRes = await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${ids.join(',')})&select=id`, { headers: svc }), 'reading the order items')
+  const items = await itemsRes.json()
+  if (!Array.isArray(items)) throw new Error('reading the order items did not return a list')
+  return { orders: ids.length, items: items.length }
 }
 
 async function clean() {
   // order_items first: the orders delete would cascade, but the suite states what it deletes.
-  const ids = await (await fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: svc })).json()
-  const list = Array.isArray(ids) ? ids.map((row) => row.id) : []
-  if (list.length) {
-    await fetch(`${SB}/rest/v1/order_items?order_id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc })
-    await fetch(`${SB}/rest/v1/orders?id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc })
-  }
+  const idsRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: svc }), 'reading the shop orders to clean')
+  const rows = await idsRes.json()
+  if (!Array.isArray(rows)) throw new Error('reading the shop orders to clean did not return a list')
+  const list = rows.map((row) => row.id)
+  if (list.length === 0) return
+  await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc }), 'deleting the order items')
+  await must(fetch(`${SB}/rest/v1/orders?id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc }), 'deleting the orders')
 }
 
-/** The test shop's delivery switch: the guest form only exists while it is on, so the
- *  suite turns it on for its own run and puts it back the way it found it. */
+/** The test shop's delivery switch, captured before the run and put back exactly. */
+const DELIVERY_FIELDS = ['delivery_enabled', 'delivery_areas', 'delivery_hours', 'delivery_estimate', 'latitude', 'longitude']
 const HOURS = {}
 for (let d = 0; d < 7; d += 1) HOURS[String(d)] = { open: '00:00', close: '23:59' }
-async function setDelivery(on) {
-  const body = on
-    ? { delivery_enabled: true, delivery_areas: [{ id: 'tl-area-1', name: 'تجربة', fee: 10, radius_km: 5, active: true }], delivery_hours: HOURS, delivery_estimate: '20-30 دقيقة', latitude: 30.0444, longitude: 31.2357 }
-    : { delivery_enabled: false, delivery_areas: [], delivery_hours: {}, delivery_estimate: null, latitude: null, longitude: null }
-  const r = await fetch(`${SB}/rest/v1/shops?id=eq.${SHOP}`, { method: 'PATCH', headers: { ...svc, Prefer: 'return=minimal' }, body: JSON.stringify(body) })
-  return r.ok
+
+async function readDelivery() {
+  const res = await must(fetch(`${SB}/rest/v1/shops?id=eq.${SHOP}&select=${DELIVERY_FIELDS.join(',')}`, { headers: svc }), 'reading the shop delivery settings')
+  const rows = await res.json()
+  if (!Array.isArray(rows) || rows.length !== 1) throw new Error('the test shop row was not returned')
+  return rows[0]
+}
+
+async function writeDelivery(body) {
+  await must(fetch(`${SB}/rest/v1/shops?id=eq.${SHOP}`, {
+    method: 'PATCH',
+    headers: { ...svc, Prefer: 'return=minimal' },
+    body: JSON.stringify(body),
+  }), 'writing the shop delivery settings')
+}
+
+/** The guest form only exists while the shop takes delivery. */
+const DELIVERY_ON = {
+  delivery_enabled: true,
+  delivery_areas: [{ id: 'tl-area-1', name: 'تجربة', fee: 10, radius_km: 5, active: true }],
+  delivery_hours: HOURS,
+  delivery_estimate: '20-30 دقيقة',
+  latitude: 30.0444,
+  longitude: 31.2357,
 }
 
 const counts = async (label) => {
@@ -143,6 +173,7 @@ const dialogState = (page) => page.evaluate(() => {
 })
 
 let rc = 1
+let baselineDelivery = null
 try {
   const owner = await mintSession(OWNER_EMAIL)
   const barista = await mintSession(BARISTA_EMAIL)
@@ -152,7 +183,9 @@ try {
   await clean()
   const base = await counts('at the baseline')
   record('the shop starts clean', base.orders === 0 && base.items === 0, JSON.stringify(base))
-  record('the test shop takes delivery for the run', await setDelivery(true), 'delivery switched on, restored at the end')
+  baselineDelivery = await readDelivery()
+  await writeDelivery(DELIVERY_ON)
+  record('the test shop takes delivery for the run', true, 'delivery switched on, restored to the captured baseline at the end')
 
   // separation: one session, two shop ids, through the app's own RPC path
   const own = await rpc('get_menu_catalog_admin', { p_shop_id: SHOP }, owner.access_token)
@@ -252,11 +285,26 @@ try {
   record('the suite ran to the end', false, String(error && error.message).slice(0, 160))
 } finally {
   await browser.close().catch(() => {})
+  // The cleanup itself may fail, and then the run has failed: say so and still print the
+  // summary, rather than dying with a stack trace that hides which assertion failed.
+  try {
   await counts('after the run, before the clean')
-  await setDelivery(false)
+  if (baselineDelivery) {
+    try {
+      await writeDelivery(baselineDelivery)
+      const back = await readDelivery()
+      const same = DELIVERY_FIELDS.every((k) => JSON.stringify(back[k]) === JSON.stringify(baselineDelivery[k]))
+      record('the shop delivery settings are back as they were', same, same ? 'matches the captured baseline' : JSON.stringify(back).slice(0, 120))
+    } catch (error) {
+      record('the shop delivery settings are back as they were', false, String(error && error.message).slice(0, 120))
+    }
+  }
   await clean()
   const end = await counts('after the clean')
   record('the shop is left clean', end.orders === 0 && end.items === 0, JSON.stringify(end))
+  } catch (error) {
+    record('the shop could not be cleaned', false, String(error && error.message).slice(0, 160))
+  }
   const failed = results.filter((r) => !r.ok)
   console.log('SUMMARY ' + JSON.stringify({ total: results.length, passed: results.length - failed.length, failed: failed.length }))
   rc = failed.length === 0 ? 0 : 1

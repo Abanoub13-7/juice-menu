@@ -12,9 +12,14 @@ Two environments, one database.
 1. **Staging deploys from the `staging` branch, production from `main`.** The staging
    project is linked to this repository, so a push to `staging` builds it as that project's
    deployment (its own URL, protected by SSO); nothing else deploys either environment.
-2. **No production deploy until the gate passes on staging.** The gate is
-   `npm run gate` (same thing as `npm run predeploy`), and it runs the suite against
-   staging. A non-zero exit stops the deploy; do not work around it.
+2. **The gate runs first, then the push.** Production deploys automatically from `main`:
+   the Vercel git pipeline builds every push, and nothing in this repo can refuse one. So
+   the order is the mechanism, and `npm run deploy` is the only supported way to reach
+   production - it runs the gate and only pushes when the gate exits zero. A bare
+   `git push origin main` skips the gate; do not do it.
+   Until the staging project can build (see "Staging is blocked"), the gate runs against
+   production, so it is a smoke test that writes only inside the test shop. It is not yet a
+   staging gate, and this file will not call it one.
 3. **A deploy is live only when the served `index.html` names the new asset.** Fetch the
    site's own `/`, read `assets/index-*.js` out of it and quote that hash. A READY
    deployment, a green pipeline and a build log are not proof. A change that only touches
@@ -34,8 +39,14 @@ Two environments, one database.
 ```sh
 . /home/sandbox/viteenv.sh          # VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE
 export VERCEL_BYPASS=...            # staging's protection-bypass secret, while staging is protected
-BASE_URL=https://<staging-url> npm run gate
+BASE_URL=https://<staging-url> npm run gate      # the gate alone
+BASE_URL=https://<staging-url> npm run deploy    # the gate, then the push to main
 ```
+
+Every read and every delete in the suite fails the run when it does not come back 2xx: a
+failed read is never a zero, so a cleanup cannot pass by proving nothing. The test shop's
+delivery settings are captured before the run and restored to exactly those values in a
+`finally` block, so a run that dies halfway still puts the shop back.
 
 It needs `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE` in the
 environment; the service role is used only to mint a session for the two test logins and to
@@ -55,6 +66,22 @@ What it asserts, in this order:
 6. with no network, a member's console says it is showing the saved copy instead of a
    spinner or a permission answer;
 7. the shop is left clean, with the counts printed.
+
+## Staging is blocked (15 Dec 2026)
+
+The staging project cannot be built right now, and this is why:
+
+- Vercel's API deployments for the account are used up (`api-deployments-free-per-day`,
+  100 of 100), which is how staging was deployed before.
+- The project is linked to this repository, but the link records `productionBranch: main`
+  and the API refuses to change it, and a push to `staging` produces no deployment on that
+  project: the link alone does not install the GitHub webhook for it. Deploy hooks are not
+  available on this account.
+
+Two ways out: wait for the quota reset, or install the Vercel GitHub integration on the
+staging project (Vercel -> the staging project -> Settings -> Git), after which a push to
+`staging` builds it with no API call. Until one of those happens, staging serves an older
+commit and the gate runs against production as a smoke test.
 
 ## Staging
 
