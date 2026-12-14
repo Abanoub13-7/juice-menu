@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Check, CheckCircle2, Clock3, Copy, ReceiptText, Sparkles, Wallet } from 'lucide-react'
 import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import StaffNav from '../components/StaffNav'
-import { CONSOLE_PAGE, ConsoleGlow, ConsoleStyle, HeaderBadge, PageHeader, PANEL, count } from '../components/console'
+import { CONSOLE_PAGE, ConsoleGlow, ConsoleSection, ConsoleStyle, HeaderBadge, PageHeader, PANEL, count } from '../components/console'
 import { SubscriptionCountdownBanner } from '../components/SubscriptionCountdown'
 import { useShop, useShopSubscription } from '../context/ShopContext'
 import { getBaristaSession } from '../lib/baristaAuth'
@@ -344,15 +344,16 @@ export default function ShopSubscriptionPage() {
           }
         />
 
-        <section className="mb-4 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3">
-          <p className="text-[13px] font-extrabold text-c-on-night">حساب المحل</p>
-          <p className="mt-1 text-[12.5px] leading-6 text-c-faint">
-            حساب صاحب المحل: <bdi dir="ltr">{shopOwnerEmail || '—'}</bdi>
-          </p>
-          <p className="text-[12.5px] leading-6 text-c-faint">
-            الحساب اللي انت داخل بيه: <bdi dir="ltr">{myEmail || '—'}</bdi>
-          </p>
-        </section>
+        <ConsoleSection icon={<Wallet className="h-4 w-4" aria-hidden="true" />} title="حساب المحل">
+          <section className="rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3">
+            <p className="text-[12.5px] leading-6 text-c-faint">
+              حساب صاحب المحل: <bdi dir="ltr">{shopOwnerEmail || '—'}</bdi>
+            </p>
+            <p className="text-[12.5px] leading-6 text-c-faint">
+              الحساب اللي انت داخل بيه: <bdi dir="ltr">{myEmail || '—'}</bdi>
+            </p>
+          </section>
+        </ConsoleSection>
 
         {copy.offline && (
           <OfflineBanner
@@ -444,9 +445,9 @@ export default function ShopSubscriptionPage() {
         )}
 
         {/* the plans, on their own light sheet: two cards that sell themselves */}
-        <section className="mb-3 rounded-[26px] bg-[#fbfaf6] p-3.5 text-[#20352a]">
-          <p className="font-display text-[17px] font-extrabold">اختار باقتك</p>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-[#687268]">
+        <ConsoleSection icon={<Sparkles className="h-4 w-4" aria-hidden="true" />} title="اختار باقتك" meta={`${count(plans.length)} باقات`}>
+        <section className="rounded-[26px] bg-[#fbfaf6] p-3.5 text-[#20352a]">
+          <p className="text-[11.5px] leading-relaxed text-[#687268]">
             الأسعار بالجنيه المصري، وكل باقة مكتوب فيها اللي بتشمله بالظبط.
           </p>
           <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
@@ -470,23 +471,23 @@ export default function ShopSubscriptionPage() {
                 <section
                   key={item.code}
                   className={`relative flex flex-col rounded-[22px] bg-white p-4 ${
-                    best ? 'border-2 border-[#2f805e]' : 'border border-[#e7e3d8]'
-                  }${best || isCurrent ? ' pt-6' : ''}${open ? ' ring-2 ring-[#2f805e]/35' : ''}`}
+                    best ? 'border-2 border-[#10281a]' : 'border border-[#e7e3d8]'
+                  }${best || isCurrent ? ' pt-6' : ''}${open ? ' ring-2 ring-[#10281a]/35' : ''}`}
                 >
                   {isCurrent ? (
-                    <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#2f805e] px-2 py-0.5 text-[10.5px] font-extrabold text-white">
+                    <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#10281a] px-2 py-0.5 text-[10.5px] font-extrabold text-white">
                       <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                       باقتك الحالية
                     </span>
                   ) : best ? (
-                    <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#2f805e] px-2 py-0.5 text-[10.5px] font-extrabold text-white">
+                    <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#10281a] px-2 py-0.5 text-[10.5px] font-extrabold text-white">
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       الأوفر
                     </span>
                   ) : null}
                   <p className="text-[13.5px] font-extrabold text-[#20352a]">{item.name_ar}</p>
                   <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
-                    <span className="font-display text-[32px] font-extrabold leading-none text-[#2f805e]">
+                    <span className="font-display text-[32px] font-extrabold leading-none text-[#10281a]">
                       {planPrice(item.price_egp)}
                     </span>
                     {item.list_price_egp ? (
@@ -497,12 +498,12 @@ export default function ShopSubscriptionPage() {
                     </span>
                   </div>
                   {item.months > 1 && (
-                    <p className="mt-1 text-[11.5px] font-extrabold text-[#2f805e]">
+                    <p className="mt-1 text-[11.5px] font-extrabold text-[#10281a]">
                       يعني {planPrice(Math.ceil(Number(item.price_egp) / item.months))} ج.م في الشهر
                     </p>
                   )}
                   {isCurrent && item.period_start && item.period_end && (
-                    <p className="mt-1 text-[11.5px] font-bold text-[#2f6b4c]">
+                    <p className="mt-1 text-[11.5px] font-bold text-[#3d5646]">
                       من {dayMonthLong(item.period_start)} لحد {dayMonthLong(item.period_end)}
                     </p>
                   )}
@@ -512,7 +513,7 @@ export default function ShopSubscriptionPage() {
                     </p>
                   )}
                   {saving !== null && !item.offer_note_ar && (
-                    <p className="mt-1.5 inline-flex w-fit rounded-full bg-[#eef5ea] px-2 py-0.5 text-[11px] font-extrabold text-[#2f6b4c]">
+                    <p className="mt-1.5 inline-flex w-fit rounded-full bg-[#f1f0e8] px-2 py-0.5 text-[11px] font-extrabold text-[#3d5646]">
                       بتوفّر {planPrice(saving)} ج.م عن الدفع الشهري
                     </p>
                   )}
@@ -520,7 +521,7 @@ export default function ShopSubscriptionPage() {
                     <ul className="mt-2.5 space-y-1.5">
                       {(item.features_ar ?? []).map((feature) => (
                         <li key={feature} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-[#3d5747]">
-                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2f805e]" aria-hidden="true" />
+                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#10281a]" aria-hidden="true" />
                           {feature}
                         </li>
                       ))}
@@ -532,18 +533,18 @@ export default function ShopSubscriptionPage() {
                     onClick={() => setChosen(open ? null : item.code)}
                     className={`mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-[12.5px] font-extrabold disabled:opacity-60 ${
                       open
-                        ? 'border border-[#2f805e]/50 text-[#2f6b4c]'
+                        ? 'border border-[#10281a]/25 text-[#3d5646]'
                         : blocked
                           ? 'border border-[#e7e3d8] text-[#9a9a92]'
                           : best
-                            ? 'bg-[#2f805e] text-white'
+                            ? 'bg-[#10281a] text-white'
                             : 'bg-[#f1efe6] text-[#20352a]'
                     }`}
                   >
                     {blocked ? 'التجديد لسه مقفول' : actionLabel}
                   </button>
                   {open && (
-                    <p className="mt-1.5 text-center text-[11px] font-bold text-[#2f6b4c]">
+                    <p className="mt-1.5 text-center text-[11px] font-bold text-[#3d5646]">
                       الطلب مفتوح تحت — كمّل بيانات التحويل وابعته.
                     </p>
                   )}
@@ -558,6 +559,7 @@ export default function ShopSubscriptionPage() {
             })}
           </div>
         </section>
+        </ConsoleSection>
 
         {/* how to pay, and the request that follows */}
         <section className={`${PANEL} mb-3`}>

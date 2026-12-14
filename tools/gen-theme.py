@@ -13,7 +13,7 @@ for c in ['border-white/10','border-white/15','border-white/20','border-white/5'
     if c.startswith('divide'): rules.append(f'{L}.{esc(c)}>:not([hidden])~:not([hidden]){{border-color:{LINE}}}')
     else: r(c,f'border-color:{LINE}')
 for c in ['text-white','text-[#eef6ea]','text-[#cfe3d3]','text-[#dceadf]','text-white/90','text-[#eef6ea]/90','text-[#eef6ea]/85','text-white/85','text-white/80']:
-    rules.append(f'{L}.{esc(c)}:not([class*="bg-[#8ee035]"]):not([class*="bg-[#ff9f1c]"]):not([class*="bg-[#2f805e]"]):not([class*="bg-emerald"]):not([class*="bg-[#ff6b6b]"]){{color:{INK}}}')
+    rules.append(f'{L}.{esc(c)}:not([class*="bg-[#8ee035]"]):not([class*="bg-[#ff9f1c]"]):not([class*="bg-[#2f805e]"]):not([class*="bg-[#10281a]"]):not([class*="bg-emerald"]):not([class*="bg-[#ff6b6b]"]){{color:{INK}}}')
 for c in ['text-white/75','text-white/70','text-white/65','text-white/60','text-[#9fb8a8]','text-[#a9c3b2]','text-[#eef6ea]/70','text-[#eef6ea]/60']: r(c,f'color:{MUT}')
 for c in ['text-white/55','text-white/50','text-white/45','text-white/40','text-white/35','text-white/30','text-white/25','text-[#7f9a88]','text-[#eef6ea]/50','text-[#eef6ea]/40','text-[#eef6ea]/35','text-[#eef6ea]/30']: r(c,f'color:{SUB}')
 for c in ['text-[#8ee035]','text-[#b9ef7a]','text-[#c8f08a]']: r(c,'color:#2c660e')
