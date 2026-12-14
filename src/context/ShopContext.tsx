@@ -72,24 +72,32 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setSubscriptionReady(true)
       setState({ status: 'error', slug })
     }, 8000)
-    void Promise.all([
-      loadShop(slug).catch((): ShopLookup => ({ status: 'error' })),
-      shopSubscriptionBySlug(slug).catch(() => null),
-    ]).then(([result, sub]) => {
-      if (cancelled || settled) return
-      settled = true
-      window.clearTimeout(deadline)
-      setSubscription(sub)
-      setSubscriptionReady(true)
-      if (result.status === 'found') {
-        setActiveShopId(result.shop.id)
-        // Kept for the next load's first frame and icon: see rememberShopMark below.
-        rememberShopMark(result.shop.logo_url)
-        setState({ status: 'ready', slug, shop: result.shop, config: shopToConfig(result.shop) })
-      } else {
-        setState({ status: result.status, slug })
-      }
-    })
+    // The shop and its serving decision are two different questions, and only the first one
+    // is needed to draw a page. Waiting for both used to hold the console on the deadline
+    // when the subscription read could not answer at all, so a phone with the shop's own
+    // record already saved showed «تعذر تحميل بيانات المحل» instead of the page it had.
+    void loadShop(slug)
+      .catch((): ShopLookup => ({ status: 'error' }))
+      .then((result) => {
+        if (cancelled || settled) return
+        settled = true
+        window.clearTimeout(deadline)
+        if (result.status === 'found') {
+          setActiveShopId(result.shop.id)
+          // Kept for the next load's first frame and icon: see rememberShopMark below.
+          rememberShopMark(result.shop.logo_url)
+          setState({ status: 'ready', slug, shop: result.shop, config: shopToConfig(result.shop) })
+        } else {
+          setState({ status: result.status, slug })
+        }
+      })
+    void shopSubscriptionBySlug(slug)
+      .catch(() => null)
+      .then((sub) => {
+        if (cancelled) return
+        setSubscription(sub)
+        setSubscriptionReady(true)
+      })
     return () => {
       cancelled = true
       window.clearTimeout(deadline)
