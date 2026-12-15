@@ -44,18 +44,31 @@ function money(value: number): string {
   return formatMoney(Number(value) || 0)
 }
 
+/**
+ * A day as a sentence. It answers '' for anything that is not a date, because this runs
+ * during a render and a formatter may not throw: the first paint of this page can carry an
+ * empty period (before the address is read, or from a copy saved by an older build that had
+ * no period in it), and an invalid Date reaching Intl throws a RangeError that takes the
+ * whole page to the error boundary.
+ */
 function dayLabel(date: string): string {
-  const [year, month, day] = date.split('-').map(Number)
-  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, month - 1, day, 12)),
-  )
+  const at = atNoonUtc(date)
+  if (!at) return ''
+  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(at)
 }
 
 function shortDayLabel(date: string): string {
+  const at = atNoonUtc(date)
+  if (!at) return ''
+  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(at)
+}
+
+/** Noon on that calendar day, or null when the string is not a yyyy-mm-dd date. */
+function atNoonUtc(date: string): Date | null {
+  if (!isValidDateString(date)) return null
   const [year, month, day] = date.split('-').map(Number)
-  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, month - 1, day, 12)),
-  )
+  const at = new Date(Date.UTC(year, month - 1, day, 12))
+  return Number.isNaN(at.getTime()) ? null : at
 }
 
 function daysBetween(from: string, to: string): string[] {
@@ -256,7 +269,8 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
   const isToday = from === today && to === today
   const isYesterday = from === addDaysToDateString(today, -1) && to === addDaysToDateString(today, -1)
   const isWeek = from === addDaysToDateString(today, -6) && to === today
-  const periodLabel = from === to ? dayLabel(from) : `${dayLabel(from)} لـ ${dayLabel(to)}`
+  // Empty until the period is known: a first paint may carry no date at all.
+  const periodLabel = !from || !to ? '' : from === to ? dayLabel(from) : `${dayLabel(from)} لـ ${dayLabel(to)}`
 
   const chip = (active: boolean) =>
     `min-h-9 rounded-full px-3 text-[12px] font-extrabold ${active ? 'bg-[#8ee035] text-[#07170f]' : 'bg-white/[0.05] text-[#9fb8a8] border border-white/10'}`
@@ -286,7 +300,9 @@ export default function AdminDayPage({ embedded = false }: { embedded?: boolean 
           title="اليوم"
           subtitle={from === to
             ? `يوم المحل من ${count(BUSINESS_DAY_START_HOUR)} الصبح لـ ${count(BUSINESS_DAY_START_HOUR)} الصبح: الطلبات واحد واحد، والكميات اللي خرجت.`
-            : `${periodLabel}: كل طلب في الفترة دي، والكميات اللي خرجت فيها. كل يوم فيها بيبدأ ${count(BUSINESS_DAY_START_HOUR)} الصبح زي يوم المحل.`}
+            : periodLabel
+              ? `${periodLabel}: كل طلب في الفترة دي، والكميات اللي خرجت فيها. كل يوم فيها بيبدأ ${count(BUSINESS_DAY_START_HOUR)} الصبح زي يوم المحل.`
+              : `كل طلب في الفترة دي، والكميات اللي خرجت فيها. كل يوم فيها بيبدأ ${count(BUSINESS_DAY_START_HOUR)} الصبح زي يوم المحل.`}
         />
         <ConsoleSectionNav current="day" />
 
