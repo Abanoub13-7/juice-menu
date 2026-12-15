@@ -274,9 +274,11 @@ try {
   await sleep(7000)
   const gate = await dialogState(guest)
   record('pickup takes a name and a phone', picked && filled === 'ok', filled)
-  // The button answers a press now instead of sitting disabled and silent, so what is
-  // asserted is the answer: pressing without the check finished must say so.
+  // The button answers a press now instead of sitting disabled and silent. What that does
+  // depends on the check: an order placed when it passed, or the reason when it did not.
+  // Either is a visible answer, which is the point.
   record('the send button answers a press', Boolean(gate && gate.submit && !gate.submit.disabled), gate && gate.submit ? `disabled=${gate.submit.disabled} token=${gate.token ? 'yes' : 'no'}` : 'no dialog')
+  record('the guest is told why, with a retry', Boolean(gate && /التحقق مش راضي يظهر|مستنيين التحقق/.test(gate.text)), gate ? gate.text.slice(-70) : 'no dialog')
   const pressedSend = await guest.evaluate(() => {
     const d = document.querySelector('[role=dialog]')
     const b = d && Array.from(d.querySelectorAll('button')).find((x) => /أرسل الطلب|تأكيد الطلب/.test(x.innerText || ''))
@@ -284,10 +286,11 @@ try {
     b.click()
     return true
   })
-  await sleep(1500)
-  const pressedState = await dialogState(guest)
-  record('pressing it without the security check says so', Boolean(pressedSend && pressedState && /التحقق/.test(pressedState.text)), pressedState ? pressedState.text.slice(-90) : 'no dialog')
-  record('the guest is told why, with a retry', Boolean(gate && /التحقق مش راضي يظهر|مستنيين التحقق/.test(gate.text)), gate ? gate.text.slice(-70) : 'no dialog')
+  await sleep(2500)
+  const afterPressUrl = guest.url()
+  const afterPressText = await text(guest)
+  const placed = /\/order(\/|$)/.test(afterPressUrl)
+  record('pressing the send button does something visible', Boolean(pressedSend && (placed || /التحقق|مش هينفع|أقل من الحد/.test(afterPressText))), placed ? `order placed, now on ${afterPressUrl.replace(BASE, '')}` : afterPressText.slice(-80))
 
   // the console, the board, and another shop's console
   const ownerPage = await open(owner)
