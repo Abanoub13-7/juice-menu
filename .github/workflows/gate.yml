@@ -1,0 +1,41 @@
+name: gate
+
+# The gate for main. It runs where a change is reviewed (every pull request) and on the
+# staging branch, never on a push to main: a hotfix must not be blocked by a test run at
+# the worst moment. What main requires is that nothing merges into it without this check.
+on:
+  pull_request:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+# One run at a time: the suite switches the test shop's delivery on and off and cleans the
+# shop before and after, so two runs at once would tread on each other.
+concurrency:
+  group: gate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+      BASE_URL: https://juice-menu-eight.vercel.app
+      OTHER_SHOP_NAME: سويت درينك الهرم
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: the suite, against the deployed build
+        run: npm run gate
