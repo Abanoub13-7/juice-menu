@@ -274,7 +274,19 @@ try {
   await sleep(7000)
   const gate = await dialogState(guest)
   record('pickup takes a name and a phone', picked && filled === 'ok', filled)
-  record('the send button stays shut until the security check answers', Boolean(gate && gate.submit && gate.submit.disabled), gate && gate.submit ? `disabled=${gate.submit.disabled} token=${gate.token ? 'yes' : 'no'}` : 'no dialog')
+  // The button answers a press now instead of sitting disabled and silent, so what is
+  // asserted is the answer: pressing without the check finished must say so.
+  record('the send button answers a press', Boolean(gate && gate.submit && !gate.submit.disabled), gate && gate.submit ? `disabled=${gate.submit.disabled} token=${gate.token ? 'yes' : 'no'}` : 'no dialog')
+  const pressedSend = await guest.evaluate(() => {
+    const d = document.querySelector('[role=dialog]')
+    const b = d && Array.from(d.querySelectorAll('button')).find((x) => /أرسل الطلب|تأكيد الطلب/.test(x.innerText || ''))
+    if (!b || b.disabled) return false
+    b.click()
+    return true
+  })
+  await sleep(1500)
+  const pressedState = await dialogState(guest)
+  record('pressing it without the security check says so', Boolean(pressedSend && pressedState && /التحقق/.test(pressedState.text)), pressedState ? pressedState.text.slice(-90) : 'no dialog')
   record('the guest is told why, with a retry', Boolean(gate && /التحقق مش راضي يظهر|مستنيين التحقق/.test(gate.text)), gate ? gate.text.slice(-70) : 'no dialog')
 
   // the console, the board, and another shop's console
