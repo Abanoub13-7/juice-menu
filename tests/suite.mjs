@@ -203,6 +203,15 @@ try {
   await writeDelivery(DELIVERY_ON)
   record('the test shop takes delivery for the run', true, 'delivery switched on, restored to the captured baseline at the end')
 
+  // What is being served, before anything else: the site stamps the commit it was built
+  // from, and the gate passes the candidate here. A deployment that answers a different
+  // commit is a stale build, and testing it would prove nothing about the candidate.
+  if (process.env.EXPECTED_COMMIT) {
+    const res = await must(fetch(`${BASE}/build-commit.txt`, { headers: BYPASS ? { 'x-vercel-protection-bypass': BYPASS } : {} }), 'reading the served build commit')
+    const served = (await res.text()).trim()
+    record('the deployment serves the candidate commit', served === process.env.EXPECTED_COMMIT, `${served.slice(0, 7)} vs ${process.env.EXPECTED_COMMIT.slice(0, 7)}`)
+  }
+
   // separation: one session, two shop ids, through the app's own RPC path
   const own = await rpc('get_menu_catalog_admin', { p_shop_id: SHOP }, owner.access_token)
   record('the admin RPC answers for the account own shop', own.status === 200, `${own.status} ${own.body.slice(0, 50)}`)

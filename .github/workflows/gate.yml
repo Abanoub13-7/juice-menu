@@ -9,8 +9,8 @@ on:
     branches: [staging]
   workflow_dispatch:
 
-# One run at a time: the suite switches the test shop's delivery on and off and cleans the
-# shop before and after, so two runs at once would tread on each other.
+# One run at a time: the suite switches the test shop's delivery on and off and cleans its
+# own rows, so two runs at once would tread on each other.
 concurrency:
   group: gate
   cancel-in-progress: false
@@ -22,20 +22,58 @@ jobs:
   gate:
     name: gate
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
-      BASE_URL: https://juice-menu-eight.vercel.app
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+      STAGING_PROJECT_ID: ${{ secrets.STAGING_PROJECT_ID }}
+      VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
+      CANDIDATE: ${{ github.event.pull_request.head.sha || github.sha }}
       OTHER_SHOP_NAME: سويت درينك الهرم
       CHROME_PATH: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: the suite, against the deployed build
+
+      # The candidate is deployed to staging first, so the suite runs against the build
+      # under review rather than against whatever production happens to be serving.
+      - name: deploy the candidate to staging
+        id: deploy
+        run: |
+          set -e
+          REF="${{ github.event.pull_request.head.ref || github.ref_name }}"
+          BODY=$(printf '{"name":"juice-menu-staging","project":"%s","target":"production","gitSource":{"type":"github","repoId":1367301106,"ref":"%s","sha":"%s"}}' "$STAGING_PROJECT_ID" "$REF" "$CANDIDATE")
+          RESP=$(curl -sS -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            "https://api.vercel.com/v13/deployments?teamId=$VERCEL_TEAM_ID&forceNew=1" -d "$BODY")
+          ID=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))')
+          if [ -z "$ID" ]; then echo "deploy failed: $RESP"; exit 1; fi
+          echo "deployment $ID"
+          for i in $(seq 1 60); do
+            STATE=$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$ID?teamId=$VERCEL_TEAM_ID" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("readyState","")+" "+d.get("url",""))')
+            READY=${STATE%% *}; URL=${STATE#* }
+            echo "state: $READY"
+            case "$READY" in
+              READY) echo "url=https://$URL" >> "$GITHUB_OUTPUT"; exit 0;;
+              ERROR|CANCELED) echo "deployment ended $READY"; exit 1;;
+            esac
+            sleep 10
+          done
+          echo "deployment did not become ready in time"; exit 1
+
+      # A READY deployment is not proof of which code it holds: the site stamps the commit
+      # it was built from, and the suite reads it back off the running URL and refuses a
+      # build that answers a different commit.
+      - name: the suite, against the staging deployment of this commit
+        env:
+          BASE_URL: ${{ steps.deploy.outputs.url }}
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npm run gate

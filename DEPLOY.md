@@ -17,9 +17,10 @@ Two environments, one database.
    the order is the mechanism, and `npm run deploy` is the only supported way to reach
    production - it runs the gate and only pushes when the gate exits zero. A bare
    `git push origin main` skips the gate; do not do it.
-   Until the staging project can build (see "Staging is blocked"), the gate runs against
-   production, so it is a smoke test that writes only inside the test shop. It is not yet a
-   staging gate, and this file will not call it one.
+   The gate deploys the candidate commit to staging itself, waits for that deployment, reads
+   `/build-commit.txt` off the running site to prove it is serving that commit, and only
+   then runs the suite against that URL. So it tests the build under review, not whatever
+   production is serving.
 3. **A deploy is live only when the served `index.html` names the new asset.** Fetch the
    site's own `/`, read `assets/index-*.js` out of it and quote that hash. A READY
    deployment, a green pipeline and a build log are not proof. A change that only touches
@@ -70,21 +71,13 @@ What it asserts, in this order:
    spinner or a permission answer;
 7. the shop is left clean, with the counts printed.
 
-## Staging is blocked (15 Dec 2026)
+## Staging
 
-The staging project cannot be built right now, and this is why:
-
-- Vercel's API deployments for the account are used up (`api-deployments-free-per-day`,
-  100 of 100), which is how staging was deployed before.
-- The project is linked to this repository, but the link records `productionBranch: main`
-  and the API refuses to change it, and a push to `staging` produces no deployment on that
-  project: the link alone does not install the GitHub webhook for it. Deploy hooks are not
-  available on this account.
-
-Two ways out: wait for the quota reset, or install the Vercel GitHub integration on the
-staging project (Vercel -> the staging project -> Settings -> Git), after which a push to
-`staging` builds it with no API call. Until one of those happens, staging serves an older
-commit and the gate runs against production as a smoke test.
+The staging project has no GitHub webhook, so a push to `staging` does not build it. The
+gate deploys it itself, through the Vercel API, at the exact candidate commit; that costs
+one API deployment per run (the free plan allows 100 a day). Each deployment gets its own
+URL and the project is protected by Vercel SSO, which is why the suite sends the project's
+protection-bypass secret in `x-vercel-protection-bypass`.
 
 ## Staging
 
