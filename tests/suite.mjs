@@ -22,6 +22,10 @@ const ANON = process.env.VITE_SUPABASE_ANON_KEY || ''
 const SVC = process.env.SUPABASE_SERVICE_ROLE || ''
 const BYPASS = process.env.VERCEL_BYPASS || ''
 const SHOP = 'test-lab'
+// The number the suite types into the guest form. It is the only marker the suite's own
+// rows carry, so the cleanup can delete exactly those and leave any order a person placed
+// in the test shop alone.
+const SUITE_PHONE = '01000000009'
 const OTHER_SHOP = process.env.OTHER_SHOP_SLUG || 'alharam'
 const OWNER_EMAIL = 'test-owner@juicemenu.test'
 const BARISTA_EMAIL = 'test-barista@juicemenu.test'
@@ -66,28 +70,38 @@ async function must(promise, what) {
   return res
 }
 
-/** Rows the suite owns, and nothing else. A read that fails fails the run. */
+/** Rows in the shop, and rows the suite itself made. A read that fails fails the run. */
 async function countRows() {
-  const ordersRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: svc }), 'reading the shop orders')
-  const orders = await ordersRes.json()
-  if (!Array.isArray(orders)) throw new Error('reading the shop orders did not return a list')
-  const ids = orders.map((row) => row.id)
-  if (ids.length === 0) return { orders: 0, items: 0 }
-  const itemsRes = await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${ids.join(',')})&select=id`, { headers: svc }), 'reading the order items')
-  const items = await itemsRes.json()
-  if (!Array.isArray(items)) throw new Error('reading the order items did not return a list')
-  return { orders: ids.length, items: items.length }
+  const allRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: svc }), 'reading the shop orders')
+  const all = await allRes.json()
+  if (!Array.isArray(all)) throw new Error('reading the shop orders did not return a list')
+  const mineRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&customer_phone=eq.${SUITE_PHONE}&select=id`, { headers: svc }), 'reading the suite orders')
+  const mine = await mineRes.json()
+  if (!Array.isArray(mine)) throw new Error('reading the suite orders did not return a list')
+  const ids = mine.map((row) => row.id)
+  let items = 0
+  if (ids.length) {
+    const itemsRes = await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${ids.join(',')})&select=id`, { headers: svc }), 'reading the suite order items')
+    const rows = await itemsRes.json()
+    if (!Array.isArray(rows)) throw new Error('reading the suite order items did not return a list')
+    items = rows.length
+  }
+  return { all: all.length, mine: ids.length, items }
 }
 
+/**
+ * Deletes the suite's own rows and nothing else: an order a person placed in the test shop
+ * survives a run. What that costs is stated where it is asserted - the suite can no longer
+ * claim the shop is empty, only that it left nothing of its own behind.
+ */
 async function clean() {
-  // order_items first: the orders delete would cascade, but the suite states what it deletes.
-  const idsRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: svc }), 'reading the shop orders to clean')
+  const idsRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&customer_phone=eq.${SUITE_PHONE}&select=id`, { headers: svc }), 'reading the suite orders to clean')
   const rows = await idsRes.json()
-  if (!Array.isArray(rows)) throw new Error('reading the shop orders to clean did not return a list')
+  if (!Array.isArray(rows)) throw new Error('reading the suite orders to clean did not return a list')
   const list = rows.map((row) => row.id)
   if (list.length === 0) return
-  await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc }), 'deleting the order items')
-  await must(fetch(`${SB}/rest/v1/orders?id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc }), 'deleting the orders')
+  await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc }), 'deleting the suite order items')
+  await must(fetch(`${SB}/rest/v1/orders?id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc }), 'deleting the suite orders')
 }
 
 /** The test shop's delivery switch, captured before the run and put back exactly. */
@@ -122,7 +136,7 @@ const DELIVERY_ON = {
 
 const counts = async (label) => {
   const c = await countRows()
-  console.log(`-- ${label}: orders in ${SHOP} ${c.orders}, order_items ${c.items}`)
+  console.log(`-- ${label}: orders in ${SHOP} ${c.all}, of them the suite's ${c.mine} (${c.items} items)`)
   return c
 }
 
@@ -182,7 +196,9 @@ try {
   await counts('before the clean')
   await clean()
   const base = await counts('at the baseline')
-  record('the shop starts clean', base.orders === 0 && base.items === 0, JSON.stringify(base))
+  // Weaker than it was, on purpose: the shop may hold orders a person placed, so the suite
+  // asserts only that nothing of its own was left behind by an earlier run.
+  record('no rows from an earlier suite run are left', base.mine === 0 && base.items === 0, JSON.stringify(base))
   baselineDelivery = await readDelivery()
   await writeDelivery(DELIVERY_ON)
   record('the test shop takes delivery for the run', true, 'delivery switched on, restored to the captured baseline at the end')
@@ -301,7 +317,7 @@ try {
   }
   await clean()
   const end = await counts('after the clean')
-  record('the shop is left clean', end.orders === 0 && end.items === 0, JSON.stringify(end))
+  record('the suite leaves nothing of its own behind', end.mine === 0 && end.items === 0, JSON.stringify(end))
   } catch (error) {
     record('the shop could not be cleaned', false, String(error && error.message).slice(0, 160))
   }

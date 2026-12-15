@@ -213,6 +213,13 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
   async function handleConfirm() {
     if (submitLock.current) return
     setError(null)
+    // The send button answers a press. A disabled button that swallows the tap tells a
+    // guest nothing, and a guest who pressed and saw nothing happen believes he ordered:
+    // every reason the button used to be shut for is said here, in words, on the press.
+    if (!online) return setError(L('مفيش نت — الطلب مش هينفع يتبعت دلوقتي. اختياراتك محفوظة على تليفونك.', 'No connection - the order cannot be sent now. Your picks are saved on your phone.'))
+    if (mode === 'delivery' && !collect && areas.length === 0 && !location) {
+      return setError(L('المحل مش بيوصّل عناوين دلوقتي. كلّم المحل، أو اختار «استلام من المحل».', 'This shop is not taking delivery addresses right now. Call the shop, or choose pickup.'))
+    }
 
     if (mode === 'delivery' && collect) {
       if (name.trim().length < 2) return setError(L('اكتب اسمك', 'Enter your name'))
@@ -781,7 +788,8 @@ export default function CartDrawer({ onClose, tableSession, delivery, tableMenu 
             <button
               type="button"
               onClick={handleConfirm}
-              disabled={!canSubmit}
+              disabled={submitting}
+              aria-disabled={!canSubmit}
               className="min-w-0 flex-1 rounded-xl bg-brand py-3 text-center text-[13.5px] font-bold text-on-brand transition-colors hover:bg-brand-29 active:scale-[0.98] disabled:opacity-40"
             >
               {submitting ? t('submitting') : mode === 'delivery' ? L('أرسل الطلب', 'Send order') : t('submitOrder')}

@@ -27,10 +27,13 @@ Two environments, one database.
    hash cannot tell you whether the page changed.
 4. **Nothing that changes a shop can be pressed while a screen is showing a saved copy.**
    The suite checks that the copy is labelled as a copy.
-5. **The suite writes only inside the test shop.** Every row it creates has
-   `shop_id = 'test-lab'`, plus the two logins `test-owner@juicemenu.test` and
-   `test-barista@juicemenu.test`. It cleans that shop before it starts and after it ends
-   and prints the counts each time. Never point it at a real shop's rows.
+5. **The suite writes only inside the test shop, and cleans only its own rows.** Every row
+   it creates has `shop_id = 'test-lab'` and the phone number it types into the guest form,
+   plus the two logins `test-owner@juicemenu.test` and `test-barista@juicemenu.test`. Its
+   cleanup deletes orders with that number and nothing else, so an order a person places in
+   the test shop survives a run. It prints the shop's count and its own count each time.
+   The cost, stated plainly: the suite can no longer assert that the shop is empty - only
+   that it left nothing of its own behind. Never point it at a real shop's rows.
 6. **Never force-push, and never resolve a conflict in a deploy by rewriting history.**
    If a push does not apply cleanly, stop and say so.
 
