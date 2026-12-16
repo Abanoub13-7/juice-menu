@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
+  ArrowRight,
   CalendarClock,
   CreditCard,
   LayoutDashboard,
@@ -24,6 +25,33 @@ import { useOverlayLock } from '../lib/overlayLock'
  * screens are not in this list yet - they still live inside the overview - and nothing is
  * listed that would open on a refusal.
  */
+/**
+ * Where "back" lands when there is no history to go back through - a page opened from a
+ * link outside the app, a fresh tab, a reload of a page that was itself the first one.
+ * Each platform screen names the one screen that holds it.
+ */
+function parentOf(pathname: string): string {
+  if (/^\/platform\/shop\/[^/]+/.test(pathname)) return '/platform/shops'
+  if (pathname === '/platform') return '/shops'
+  if (pathname.startsWith('/platform/')) return '/platform'
+  return '/platform'
+}
+
+/** One step back, in the app, never onto another site and never into nothing. */
+function useGoBack() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  return useCallback(() => {
+    const state = window.history.state as { idx?: number } | null
+    const idx = typeof state?.idx === 'number' ? state.idx : 0
+    if (idx > 0) {
+      navigate(-1)
+      return
+    }
+    navigate(parentOf(location.pathname), { replace: true })
+  }, [location.pathname, navigate])
+}
+
 export default function PlatformNav({ onRefresh }: { onRefresh?: () => void }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [railCollapsed, setRailCollapsed] = useState(() => {
@@ -33,6 +61,7 @@ export default function PlatformNav({ onRefresh }: { onRefresh?: () => void }) {
   const openScrollRef = useRef(0)
   const location = useLocation()
   const navigate = useNavigate()
+  const goBack = useGoBack()
 
   // The page behind the drawer is held still, exactly as in the shop console.
   useOverlayLock(drawerOpen)
@@ -160,6 +189,15 @@ export default function PlatformNav({ onRefresh }: { onRefresh?: () => void }) {
 
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#07170f]">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:px-6">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="رجوع خطوة"
+            title="رجوع خطوة"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 text-[#cfe3d3] transition hover:bg-white/[0.06]"
+          >
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
