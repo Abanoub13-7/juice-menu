@@ -412,6 +412,16 @@ export default function PlatformShopPage() {
     }
   }
 
+  /**
+   * Opens one of the shop's pages in a new tab, and goes there in this tab when the browser
+   * will not give it one. A phone's in-app browser refuses the popup outright, and a plain
+   * `target="_blank"` link then answers the press with nothing at all.
+   */
+  function openElsewhere(url: string) {
+    const opened = window.open(url, '_blank', 'noopener')
+    if (!opened) window.location.assign(url)
+  }
+
   async function openQr() {
     setExporting(true)
     setError(null)
@@ -796,8 +806,24 @@ export default function PlatformShopPage() {
             )}
           </div>
           <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
-            <a href={menuUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75">افتح المحل</a>
-            <a href={loginUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75">دخول المحل</a>
+            <a
+              href={menuUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => { event.preventDefault(); openElsewhere(menuUrl) }}
+              className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75"
+            >
+              افتح المحل
+            </a>
+            <a
+              href={loginUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => { event.preventDefault(); openElsewhere(loginUrl) }}
+              className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75"
+            >
+              دخول المحل
+            </a>
             <button type="button" onClick={() => void copy(signupUrl, 'reg-strip')} className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-[11.5px] font-bold text-white/75">
               {copied === 'reg-strip' ? 'اتنسخ' : 'انسخ رابط التسجيل'}
             </button>
@@ -1403,6 +1429,11 @@ export default function PlatformShopPage() {
         {tab === 'look' && (
           <>
 
+          {/* The poster draws the shop's code from this node, so it has to be in the page
+              while the poster button is pressable. It takes no space and is not read out. */}
+          <div ref={qrRef} aria-hidden="true" className="pointer-events-none h-0 w-0 overflow-hidden opacity-0">
+            <QRCodeSVG value={menuUrl} size={64} />
+          </div>
           <button
             type="button"
             onClick={() => void exportMenu()}
