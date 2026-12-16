@@ -6,21 +6,32 @@
  * inline script is blocked, which left the splash on the platform mark for every shop.
  */
 ;(function () {
+  /* Which mark the first frame draws.
+   *
+   * The shop's own, when this phone has already seen that shop - it is kept under the
+   * shop's slug, so opening one shop never draws another's mark. Otherwise the platform's
+   * own logo, which is a file on this origin and always there. Nothing here fetches: a
+   * mark that is not in storage yet is simply not used, and the splash never waits. */
+  var PLATFORM = '/platform-logo.webp'
+  var slug = ''
+  var match = /^\/s\/([^/?#]+)/.exec(window.location.pathname || '')
+  if (match) slug = decodeURIComponent(match[1])
   var mark = null
-  try {
-    mark = localStorage.getItem('jm-shop-mark')
-  } catch (e) {
-    mark = null
+  if (slug) {
+    try {
+      mark = localStorage.getItem('jm-shop-mark:' + slug)
+    } catch (e) {
+      mark = null
+    }
   }
   var img = document.getElementById('jm-boot-mark')
   if (img) {
-    // Offline, a remembered shop logo may not be in this phone's cache yet. A broken
-    // picture on the first frame is worse than the platform mark, so it falls back to the
-    // one file the worker always keeps.
+    // A remembered logo that is not in this phone's cache yet is a broken picture on the
+    // first frame, which is worse than the platform's own mark: fall back, do not wait.
     img.onerror = function () {
-      if (img.src.indexOf('/splash-mark.png') === -1) img.src = '/splash-mark.png'
+      if (img.src.indexOf(PLATFORM) === -1) img.src = PLATFORM
     }
-    img.src = mark || '/splash-mark.png'
+    img.src = mark || PLATFORM
   }
   var links = document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')
   for (var i = 0; i < links.length; i++) {

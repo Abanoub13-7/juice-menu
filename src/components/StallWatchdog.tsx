@@ -92,7 +92,7 @@ export default function StallWatchdog() {
         textAlign: 'center',
       }}
     >
-      <img src="/abn-code-logo.png" alt="" style={{ width: 64, height: 64, objectFit: 'contain' }} />
+      <img src="/platform-logo.webp" alt="" style={{ width: 64, height: 64, objectFit: 'contain' }} />
       <p style={{ fontSize: 17, fontWeight: 800, margin: '10px 0 0' }}>الصفحة بتاخد وقت أطول من المعتاد</p>
       <p style={{ fontSize: 13, margin: 0, opacity: 0.75, maxWidth: 280, lineHeight: 1.8 }}>
         لسه بنحاول نفتحها. جرّب تاني، ولو وقفت كده تاني اقفل التطبيق وافتحه من جديد.

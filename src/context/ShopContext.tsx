@@ -95,7 +95,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       settled = true
       window.clearTimeout(deadline)
       setActiveShopId(saved.id)
-      rememberShopMark(saved.logo_url)
+      rememberShopMark(slug, saved.logo_url)
       setState({ status: 'ready', slug, shop: saved, config: shopToConfig(saved) })
     }, 1200)
     void loadShop(slug)
@@ -117,7 +117,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         if (result.status === 'found') {
           setActiveShopId(result.shop.id)
           // Kept for the next load's first frame and icon: see rememberShopMark below.
-          rememberShopMark(result.shop.logo_url)
+          rememberShopMark(slug, result.shop.logo_url)
           setState({ status: 'ready', slug, shop: result.shop, config: shopToConfig(result.shop) })
         } else {
           setState({ status: result.status, slug })
@@ -256,10 +256,14 @@ export function useStoreConfig(): StoreConfig {
  * makes the browser fetch the platform's marks. A shop without one clears the key, which
  * leaves the platform path exactly as it was.
  */
-export function rememberShopMark(logoUrl: string | null | undefined): void {
+export function rememberShopMark(slug: string, logoUrl: string | null | undefined): void {
   try {
-    if (logoUrl) localStorage.setItem('jm-shop-mark', logoUrl)
-    else localStorage.removeItem('jm-shop-mark')
+    // Per shop, so a phone that has opened two shops never draws one's mark on the other.
+    const key = `jm-shop-mark:${slug}`
+    if (logoUrl) localStorage.setItem(key, logoUrl)
+    else localStorage.removeItem(key)
+    // The old single key is gone: it was the last shop this phone happened to open.
+    localStorage.removeItem('jm-shop-mark')
   } catch { /* storage is optional */ }
 }
 
