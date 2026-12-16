@@ -17,7 +17,7 @@ import ProofViewer, { type ProofToShow } from '../components/ProofViewer'
 import { getBaristaSession } from '../lib/baristaAuth'
 import { saveTrialDays, trialSettings } from '../lib/platformSubscriptions'
 import { amIPlatformAdmin } from '../lib/staff'
-import { confirmPayment, rejectPayment, subscriptionProofUrl, PLAN_ACTION_LABEL } from '../lib/platform'
+import { confirmPayment, markShopPaid, rejectPayment, subscriptionProofUrl, PLAN_ACTION_LABEL } from '../lib/platform'
 import {
   price,
   REQUEST_STATUS_LABEL,
@@ -97,7 +97,7 @@ const FILTERS: { key: ShopStateKey | 'all' | 'needs'; label: string }[] = [
 ]
 
 /** One shop, with its own history folded inside it so a long list stays short. */
-function ShopRow({ shop, windowDays }: { shop: SubShop; windowDays: number }) {
+function ShopRow({ shop, windowDays, plans, onActivated }: { shop: SubShop; windowDays: number; plans: SubPlan[]; onActivated: () => void }) {
   const state = shopState(shop, windowDays)
   return (
     <details className="group border-b border-white/10 last:border-b-0">
@@ -151,6 +151,12 @@ function ShopRow({ shop, windowDays }: { shop: SubShop; windowDays: number }) {
           )}
           {shop.note && <p className="mt-1.5 text-[11.5px] text-white/60">ملاحظتك: {shop.note}</p>}
         </div>
+
+        {/* He takes the money outside the platform - a transfer or cash - and this is how
+            that becomes a subscription: the period starts on the day he presses it, and the
+            expiry is the plan's months from that day. The database does the dates and
+            records who did it; this only picks the plan. */}
+        <ActivateControl shop={shop} plans={plans} onActivated={onActivated} />
 
         <p className="mt-3 mb-1.5 flex items-center gap-1.5 px-0.5 text-[11px] font-bold text-white/45">
           <History className="h-3.5 w-3.5" aria-hidden="true" />
@@ -560,7 +566,7 @@ export default function PlatformSubscriptionsPage() {
 
           <div className={`${PANEL} !rounded-[20px] !p-0 overflow-hidden`}>
             {shown.map((item) => (
-              <ShopRow key={item.shop.id} shop={item.shop} windowDays={windowDays} />
+              <ShopRow key={item.shop.id} shop={item.shop} windowDays={windowDays} plans={plans} onActivated={() => void load()} />
             ))}
             {shown.length === 0 && (
               <p className="px-3.5 py-5 text-center text-[12.5px] text-white/45">
@@ -722,6 +728,65 @@ function DecidedRow({ request }: { request: DecidedRequest }) {
         </p>
       </div>
       <Chip tone={tone}>{REQUEST_STATUS_LABEL[request.status]}</Chip>
+    </div>
+  )
+}
+
+function ActivateControl({ shop, plans, onActivated }: { shop: SubShop; plans: SubPlan[]; onActivated: () => void }) {
+  const active = plans.filter((plan) => plan.is_active !== false)
+  const [code, setCode] = useState(shop.plan_code ?? active[0]?.code ?? '')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  async function activate() {
+    if (busy || !code) return
+    setBusy(true)
+    setNote(null)
+    setProblem(null)
+    try {
+      const result = await markShopPaid(shop.id, code)
+      setNote(`اتفعّل · ${result.plan_name_ar ?? 'الباقة'} · الاستحقاق ${dayMonth(result.due_on)}`)
+      onActivated()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      setProblem(/two_step|aal2/i.test(message) ? 'محتاج الخطوة التانية (المصادقة) قبل التفعيل' : 'مش عرفنا نفعّل الاشتراك، جرّب تاني')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-2.5 rounded-2xl border border-[#8ee035]/30 bg-[#8ee035]/[0.06] px-3 py-2.5">
+      <p className="text-[11.5px] font-bold text-[#c8f08a]">فعّل من الآن</p>
+      <p className="mt-0.5 text-[10.5px] leading-5 text-white/50">
+        للمحل اللي دفع برة المنصة. الفترة بتبدأ من لحظة التفعيل، والاستحقاق بيطلع من مدة الباقة.
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <select
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          disabled={busy || active.length === 0}
+          className="min-h-9 rounded-xl border border-white/15 bg-[#0b2018] px-2 text-[11.5px] font-bold text-white"
+        >
+          {active.length === 0 && <option value="">مفيش باقات متاحة</option>}
+          {active.map((plan) => (
+            <option key={plan.code} value={plan.code}>
+              {plan.name_ar} · {plan.months === 1 ? 'شهر' : plan.months === 12 ? 'سنة' : `${count(plan.months)} شهر`} · {price(plan.price_egp)} ج.م
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => void activate()}
+          disabled={busy || !code}
+          className="min-h-9 rounded-xl bg-[#8ee035] px-3 text-[11.5px] font-extrabold text-[#07170f] disabled:opacity-50"
+        >
+          {busy ? 'بيفعّل...' : 'فعّل الاشتراك'}
+        </button>
+      </div>
+      {note && <p className="mt-1.5 text-[11px] font-bold text-[#c8f08a]">{note}</p>}
+      {problem && <p className="mt-1.5 text-[11px] font-bold text-[#ffb4b4]">{problem}</p>}
     </div>
   )
 }
