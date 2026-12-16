@@ -23,7 +23,17 @@ import { useEffect, useState } from 'react'
  *  of these and nothing else has told the person nothing they can act on. */
 const WAITING_WORDS = ['جارٍ التحميل', 'جارِ التحميل', 'جارِ التحقق', 'جارِ تحميل', 'بنجهّز', 'بنحضّر', 'جارٍ تجهيز']
 
-const LIMIT_MS = 12000
+/**
+ * Four and a half seconds.
+ *
+ * A screen that is waiting says so, and a person standing in a shop does not wait fifteen
+ * seconds to find out. This used to be twelve, which with the tick and the time before the
+ * app drew meant fourteen to fifteen seconds of nothing. The panel is not a verdict the
+ * person is stuck with: the screen keeps loading underneath and takes the panel back the
+ * moment it draws, so a phone on a slow connection sees "still working" and then its
+ * screen, and a phone that is really stuck gets the retry while it is still looking.
+ */
+const LIMIT_MS = 4500
 
 export default function StallWatchdog() {
   const [stalled, setStalled] = useState(false)
@@ -83,9 +93,9 @@ export default function StallWatchdog() {
       }}
     >
       <img src="/abn-code-logo.png" alt="" style={{ width: 64, height: 64, objectFit: 'contain' }} />
-      <p style={{ fontSize: 17, fontWeight: 800, margin: '10px 0 0' }}>الصفحة واقفة مش بتفتح</p>
+      <p style={{ fontSize: 17, fontWeight: 800, margin: '10px 0 0' }}>الصفحة بتاخد وقت أطول من المعتاد</p>
       <p style={{ fontSize: 13, margin: 0, opacity: 0.75, maxWidth: 280, lineHeight: 1.8 }}>
-        البيانات اللي على التليفون لسه موجودة. جرّب تاني، ولو وقفت تاني اقفل التطبيق وافتحه من جديد.
+        لسه بنحاول نفتحها. جرّب تاني، ولو وقفت كده تاني اقفل التطبيق وافتحه من جديد.
       </p>
       <button
         type="button"
