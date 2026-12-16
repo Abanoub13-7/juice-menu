@@ -79,6 +79,33 @@
     }
   }
 
+  /* Something to press within a few seconds.
+     The first frame is the document's own splash, and it is only taken away when the app
+     mounts. If the app never mounts - a bundle that is slow, a worker that is stuck, a
+     request that never answers - the person looks at «جارٍ التحميل…» with nothing to do
+     about it. This puts a retry on top of the splash at four seconds, without touching the
+     splash: a page that is merely slow still becomes the app, and the bar leaves with it. */
+  var WAIT_MS = 4000
+  function showWaiting() {
+    if (mounted()) return
+    if (document.getElementById('jm-boot-wait')) return
+    var bar = document.createElement('div')
+    bar.id = 'jm-boot-wait'
+    bar.setAttribute('role', 'status')
+    bar.style.cssText = 'position:fixed;inset-inline:0;bottom:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 14px;background:#0a3d33;color:#f6f3e9;font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:700'
+    bar.innerHTML = '<span>الصفحة بتاخد وقت أطول من المعتاد…</span>' +
+      '<button type="button" id="jm-boot-wait-retry" style="padding:8px 14px;border-radius:10px;background:#f6f3e9;color:#0a3d33;font-weight:800;font-size:13px;border:0">تحديث</button>'
+    document.body.appendChild(bar)
+    var button = document.getElementById('jm-boot-wait-retry')
+    if (button) button.addEventListener('click', clearAndReload)
+    var watch = window.setInterval(function () {
+      if (!mounted()) return
+      window.clearInterval(watch)
+      var gone = document.getElementById('jm-boot-wait')
+      if (gone && gone.parentNode) gone.parentNode.removeChild(gone)
+    }, 500)
+  }
+
   function recover() {
     if (mounted()) return
     var last = Number(read(AT_KEY) || 0)
@@ -109,5 +136,6 @@
     var target = event && event.target
     if (target && target.tagName === 'SCRIPT') window.setTimeout(recover, 400)
   }, true)
+  window.setTimeout(showWaiting, WAIT_MS)
   window.setTimeout(recover, 8000)
 })()
