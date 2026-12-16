@@ -145,6 +145,10 @@ function withinDeadline<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
   })
 }
 
+/* Three seconds: long enough for a phone on a slow cell to answer a small read, short
+   enough that a screen waiting on one still shows its saved copy while the person is
+   looking at it. Every console screen has that copy, so a read that misses this is not
+   lost data, it is a screen that stops waiting. */
 const READ_DEADLINE_MS = 3000
 
 function withReadDeadline(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
