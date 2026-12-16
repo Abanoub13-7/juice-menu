@@ -1,6 +1,6 @@
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { CONSOLE_PAGE, ConsoleStyle, PANEL } from './console'
+import { CONSOLE_PAGE, ConsoleStyle, PANEL } from './consoleTokens'
 import OfflineBanner from './OfflineBanner'
 import { deleteSnapshot, getLatestSnapshot } from '../lib/offlineStore'
 import { isSnapshotExpired } from '../lib/snapshotRetention'
