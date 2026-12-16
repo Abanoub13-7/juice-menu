@@ -12,7 +12,9 @@
    * shop's slug, so opening one shop never draws another's mark. Otherwise the platform's
    * own logo, which is a file on this origin and always there. Nothing here fetches: a
    * mark that is not in storage yet is simply not used, and the splash never waits. */
-  var PLATFORM = '/platform-logo.webp'
+  // a 208 px copy of the platform mark: the splash draws 104 CSS px, and the full-size
+  // logo is 94 KB of the first visit for nothing
+  var PLATFORM = '/splash-logo.webp'
   var slug = ''
   var match = /^\/s\/([^/?#]+)/.exec(window.location.pathname || '')
   if (match) slug = decodeURIComponent(match[1])
