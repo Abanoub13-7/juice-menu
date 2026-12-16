@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { shopBillingOverview, trialDaysLeft } from './platform'
+import { shopBillingOverview, trialDaysLeft } from './shopSubscription'
 import { useShopIfReady, useShopSubscription } from '../context/ShopContext'
 
 /**
