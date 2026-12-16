@@ -81,6 +81,9 @@ cleanup back; that is a schema change and is not in yet.
   it. The candidate's own code is only ever executed inside the deployed staging site, in a
   browser, against the test shop.
 
+The `staging-gate` environment holds those secrets and has no reviewers: the boundary is the
+harness coming from `main`, not a human pause before the job starts.
+
 What it asserts, in this order:
 
 1. the two test logins get a session, and the test shop starts with no orders and no items;
