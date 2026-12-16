@@ -1,16 +1,21 @@
 name: gate
 
-# The gate for main. It runs where a change is reviewed (every pull request) and on the
-# staging branch, never on a push to main: a hotfix must not be blocked by a test run at
-# the worst moment. What main requires is that nothing merges into it without this check.
+# Two jobs, two different amounts of trust.
+#
+# `build` runs on every pull request, with no secrets at all: it compiles and type-checks
+# the candidate and can be run by anyone, including a fork.
+#
+# `gate` is the credential-bearing job. It never runs candidate code: it checks out `main`
+# (reviewed code) for the harness, deploys the candidate commit to staging through the
+# Vercel API, proves the running site answers that commit, and drives it in a browser from
+# the harness on `main`. A pull request cannot reach it - only a push to `staging`, which
+# needs write access to the repository.
 on:
   pull_request:
   push:
     branches: [staging]
   workflow_dispatch:
 
-# One run at a time: the suite switches the test shop's delivery on and off and cleans its
-# own rows, so two runs at once would tread on each other.
 concurrency:
   group: gate
   cancel-in-progress: false
@@ -19,39 +24,69 @@ permissions:
   contents: read
 
 jobs:
-  gate:
-    name: gate
+  build:
+    name: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-      SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
-      STAGING_PROJECT_ID: ${{ secrets.STAGING_PROJECT_ID }}
-      VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
-      CANDIDATE: ${{ github.event.pull_request.head.sha || github.sha }}
-      OTHER_SHOP_NAME: سويت درينك الهرم
-      CHROME_PATH: /usr/bin/google-chrome
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          # Public keys only: this job holds no credential that can write anything.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
-      # The candidate is deployed to staging first, so the suite runs against the build
-      # under review rather than against whatever production happens to be serving.
+  gate:
+    name: gate
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The job that holds the deploy token and the CI logins waits for a person.
+    environment: staging-gate
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      CI_OWNER_PASSWORD: ${{ secrets.CI_OWNER_PASSWORD }}
+      CI_BARISTA_PASSWORD: ${{ secrets.CI_BARISTA_PASSWORD }}
+      # Used for one thing only: minting a session for the CI logins, because Supabase's
+      # captcha refuses password sign-in from a headless run. No shop data goes through it.
+      SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+      STAGING_PROJECT_ID: ${{ secrets.STAGING_PROJECT_ID }}
+      VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
+      CANDIDATE: ${{ github.sha }}
+      OTHER_SHOP_NAME: سويت درينك الهرم
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      # The harness comes from main, not from the candidate: nothing the candidate ships can
+      # change what runs here before the secrets are in the environment.
+      - name: checkout the harness from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: harness
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: harness/package-lock.json
+      - name: install the harness
+        working-directory: harness
+        run: npm ci
       - name: deploy the candidate to staging
         id: deploy
+        working-directory: harness
         run: |
           set -e
-          REF="${{ github.event.pull_request.head.ref || github.ref_name }}"
-          BODY=$(printf '{"name":"juice-menu-staging","project":"%s","target":"production","gitSource":{"type":"github","repoId":1367301106,"ref":"%s","sha":"%s"}}' "$STAGING_PROJECT_ID" "$REF" "$CANDIDATE")
+          BODY=$(printf '{"name":"juice-menu-staging","project":"%s","target":"production","gitSource":{"type":"github","repoId":1367301106,"ref":"staging","sha":"%s"}}' "$STAGING_PROJECT_ID" "$CANDIDATE")
           RESP=$(curl -sS -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
             "https://api.vercel.com/v13/deployments?teamId=$VERCEL_TEAM_ID&forceNew=1" -d "$BODY")
           ID=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))')
@@ -68,12 +103,9 @@ jobs:
             sleep 10
           done
           echo "deployment did not become ready in time"; exit 1
-
-      # A READY deployment is not proof of which code it holds: the site stamps the commit
-      # it was built from, and the suite reads it back off the running URL and refuses a
-      # build that answers a different commit.
       - name: the suite, against the staging deployment of this commit
+        working-directory: harness
         env:
           BASE_URL: ${{ steps.deploy.outputs.url }}
-          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: npm run gate

@@ -52,10 +52,34 @@ failed read is never a zero, so a cleanup cannot pass by proving nothing. The te
 delivery settings are captured before the run and restored to exactly those values in a
 `finally` block, so a run that dies halfway still puts the shop back.
 
-It needs `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE` in the
-environment; the service role is used only to mint a session for the two test logins and to
-clean the test shop's rows. `tests/suite.mjs` is the suite; `tests/suite.sh` is the entry
-point and `npm run predeploy` runs it, so a `npm run deploy` cannot skip it.
+It needs `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `CI_OWNER_PASSWORD`,
+`CI_BARISTA_PASSWORD` and `SUPABASE_SERVICE_ROLE` in the environment. The two CI logins
+(`test-ci-owner@juicemenu.test`, `test-ci-barista@juicemenu.test`) are the accounts that read
+the shop and write its settings back; the service role is used for one thing only, minting a
+session for those logins, because Supabase's captcha refuses password sign-in from a headless
+run. No shop data is read or written with it. `tests/suite.mjs` is the suite; `tests/suite.sh`
+is the entry point and `npm run predeploy` runs it, so a `npm run deploy` cannot skip it.
+
+The suite deletes nothing. Deleting an order needs `admin_delete_order`, which requires a
+platform admin, and there is no shop-scoped delete; a CI login must not be a platform admin.
+So the suite creates no order at all - the guest press stops at the below-minimum guard, which
+is answered in words - and a row carrying the suite's phone number fails the run for a person
+to look at instead of being removed. A shop-scoped cleanup function would bring automated
+cleanup back; that is a schema change and is not in yet.
+
+### In CI: two jobs, two amounts of trust
+
+`.github/workflows/gate.yml` splits the work:
+
+- `build` runs on every pull request, fork included, with **no secrets**: `npm ci`,
+  `npm run lint`, `npm run build`. A candidate commit can run here as much as it likes.
+- `gate` never runs on a pull request. It holds the Vercel token, the CI logins and the
+  service role, sits behind the `staging-gate` environment, and checks out **`main`** into
+  `harness/` - so the code that runs with those credentials is reviewed code, not the
+  candidate's. It deploys the candidate commit to staging through the Vercel API, proves the
+  served `/build-commit.txt` equals that commit, and runs the suite from the harness against
+  it. The candidate's own code is only ever executed inside the deployed staging site, in a
+  browser, against the test shop.
 
 What it asserts, in this order:
 
@@ -69,7 +93,7 @@ What it asserts, in this order:
 5. another shop's console is refused, with no shop name on the screen;
 6. with no network, a member's console says it is showing the saved copy instead of a
    spinner or a permission answer;
-7. the shop is left clean, with the counts printed.
+7. the shop is left with no order of its own, with the counts printed before and after.
 
 ## Staging
 

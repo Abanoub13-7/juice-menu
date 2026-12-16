@@ -19,7 +19,17 @@ import { join } from 'node:path'
 const BASE = (process.env.BASE_URL || '').replace(/\/$/, '')
 const SB = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
 const ANON = process.env.VITE_SUPABASE_ANON_KEY || ''
+// No service role: the gate signs in as two CI logins that belong to the test shop and
+// nothing else. What they cannot do is stated where it matters (the cleanup below).
+// The only thing the service role is used for is minting a session: Supabase's captcha
+// protection refuses a password sign-in from an automated client ("captcha_failed"), and
+// there is no project-scoped key that can do just this. Every read, every settings write
+// and every count below runs as the shop's own login, never as the service role.
 const SVC = process.env.SUPABASE_SERVICE_ROLE || ''
+const CI_OWNER_EMAIL = process.env.CI_OWNER_EMAIL || 'test-ci-owner@juicemenu.test'
+const CI_OWNER_PASSWORD = process.env.CI_OWNER_PASSWORD || ''
+const CI_BARISTA_EMAIL = process.env.CI_BARISTA_EMAIL || 'test-ci-barista@juicemenu.test'
+const CI_BARISTA_PASSWORD = process.env.CI_BARISTA_PASSWORD || ''
 const BYPASS = process.env.VERCEL_BYPASS || ''
 const SHOP = 'test-lab'
 // The number the suite types into the guest form. It is the only marker the suite's own
@@ -32,7 +42,7 @@ const BARISTA_EMAIL = 'test-barista@juicemenu.test'
 const AUTH_KEY = 'sb-' + SB.split('//')[1].split('.')[0] + '-auth-token'
 
 if (!BASE || !SB || !ANON || !SVC) {
-  console.error('suite: BASE_URL, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE are required (see DEPLOY.md)')
+  console.error('suite: BASE_URL, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE (session minting only) are required (see DEPLOY.md)')
   process.exit(2)
 }
 
@@ -42,24 +52,37 @@ const record = (name, ok, detail) => {
   console.log((ok ? 'PASS ' : 'FAIL ') + name + ' :: ' + detail)
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const svc = { apikey: SVC, Authorization: 'Bearer ' + SVC, 'Content-Type': 'application/json' }
+const as = (token) => ({ apikey: ANON, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' })
 
-/** A session for a test login, minted through the admin API: no password in the suite. */
+/** A session for a CI login. The service role is used for this one call and nothing else. */
 async function mintSession(email) {
   const link = await fetch(`${SB}/auth/v1/admin/generate_link`, {
     method: 'POST',
-    headers: svc,
+    headers: { apikey: SVC, Authorization: 'Bearer ' + SVC, 'Content-Type': 'application/json' },
     body: JSON.stringify({ type: 'magiclink', email }),
   })
+  if (!link.ok) throw new Error(`generate_link failed for ${email}: HTTP ${link.status} ${(await link.text()).slice(0, 120)}`)
   const token = await link.json()
-  if (!token.hashed_token) throw new Error('generate_link failed for ' + email + ': ' + JSON.stringify(token).slice(0, 160))
+  if (!token.hashed_token) throw new Error('generate_link returned no token for ' + email)
   const verify = await fetch(`${SB}/auth/v1/verify`, {
     method: 'POST',
     headers: { apikey: ANON, 'Content-Type': 'application/json' },
     body: JSON.stringify({ type: 'magiclink', token_hash: token.hashed_token }),
   })
   const session = await verify.json()
-  if (!session.access_token) throw new Error('verify failed for ' + email + ': ' + JSON.stringify(session).slice(0, 160))
+  if (!session.access_token) throw new Error('verify returned no token for ' + email)
+  return session
+}
+
+async function signIn(email, password) {
+  const r = await fetch(`${SB}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: ANON, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  if (!r.ok) throw new Error(`sign-in failed for ${email}: HTTP ${r.status} ${(await r.text()).slice(0, 120)}`)
+  const session = await r.json()
+  if (!session.access_token) throw new Error('sign-in returned no token for ' + email)
   return session
 }
 
@@ -70,18 +93,18 @@ async function must(promise, what) {
   return res
 }
 
-/** Rows in the shop, and rows the suite itself made. A read that fails fails the run. */
-async function countRows() {
-  const allRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: svc }), 'reading the shop orders')
+/** Rows in the shop, and rows the suite itself made, read as the shop's own login. */
+async function countRows(token) {
+  const allRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&select=id`, { headers: as(token) }), 'reading the shop orders')
   const all = await allRes.json()
   if (!Array.isArray(all)) throw new Error('reading the shop orders did not return a list')
-  const mineRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&customer_phone=eq.${SUITE_PHONE}&select=id`, { headers: svc }), 'reading the suite orders')
+  const mineRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&customer_phone=eq.${SUITE_PHONE}&select=id`, { headers: as(token) }), 'reading the suite orders')
   const mine = await mineRes.json()
   if (!Array.isArray(mine)) throw new Error('reading the suite orders did not return a list')
   const ids = mine.map((row) => row.id)
   let items = 0
   if (ids.length) {
-    const itemsRes = await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${ids.join(',')})&select=id`, { headers: svc }), 'reading the suite order items')
+    const itemsRes = await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${ids.join(',')})&select=id`, { headers: as(token) }), 'reading the suite order items')
     const rows = await itemsRes.json()
     if (!Array.isArray(rows)) throw new Error('reading the suite order items did not return a list')
     items = rows.length
@@ -90,52 +113,59 @@ async function countRows() {
 }
 
 /**
- * Deletes the suite's own rows and nothing else: an order a person placed in the test shop
- * survives a run. What that costs is stated where it is asserted - the suite can no longer
- * claim the shop is empty, only that it left nothing of its own behind.
+ * The suite no longer deletes anything, and that is deliberate.
+ *
+ * Deleting an order needs `admin_delete_order`, which requires a platform admin: there is
+ * no shop-scoped delete, and a CI login must not be a platform admin. So the suite creates
+ * no order at all - the guest press stops at a guard that is answered in words - and a row
+ * carrying the suite's phone number is reported as a failure for a person to look at
+ * rather than silently removed. A shop-scoped cleanup function would restore automated
+ * cleanup; that is a schema change and is written up in DEPLOY.md instead of being
+ * smuggled into a test run.
  */
-async function clean() {
-  const idsRes = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&customer_phone=eq.${SUITE_PHONE}&select=id`, { headers: svc }), 'reading the suite orders to clean')
-  const rows = await idsRes.json()
-  if (!Array.isArray(rows)) throw new Error('reading the suite orders to clean did not return a list')
-  const list = rows.map((row) => row.id)
-  if (list.length === 0) return
-  await must(fetch(`${SB}/rest/v1/order_items?order_id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc }), 'deleting the suite order items')
-  await must(fetch(`${SB}/rest/v1/orders?id=in.(${list.join(',')})`, { method: 'DELETE', headers: svc }), 'deleting the suite orders')
-}
-
-/** The test shop's delivery switch, captured before the run and put back exactly. */
-const DELIVERY_FIELDS = ['delivery_enabled', 'delivery_areas', 'delivery_hours', 'delivery_estimate', 'latitude', 'longitude']
-const HOURS = {}
-for (let d = 0; d < 7; d += 1) HOURS[String(d)] = { open: '00:00', close: '23:59' }
-
-async function readDelivery() {
-  const res = await must(fetch(`${SB}/rest/v1/shops?id=eq.${SHOP}&select=${DELIVERY_FIELDS.join(',')}`, { headers: svc }), 'reading the shop delivery settings')
+async function leftovers(token) {
+  const res = await must(fetch(`${SB}/rest/v1/orders?shop_id=eq.${SHOP}&customer_phone=eq.${SUITE_PHONE}&select=id,display_code`, { headers: as(token) }), 'reading the suite orders')
   const rows = await res.json()
-  if (!Array.isArray(rows) || rows.length !== 1) throw new Error('the test shop row was not returned')
-  return rows[0]
+  if (!Array.isArray(rows)) throw new Error('reading the suite orders did not return a list')
+  return rows
 }
 
-async function writeDelivery(body) {
-  await must(fetch(`${SB}/rest/v1/shops?id=eq.${SHOP}`, {
-    method: 'PATCH',
-    headers: { ...svc, Prefer: 'return=minimal' },
-    body: JSON.stringify(body),
+/** The test shop's delivery settings, read and written as the shop's own login. */
+async function readDelivery(token) {
+  const res = await must(fetch(`${SB}/rest/v1/rpc/admin_get_delivery_settings`, {
+    method: 'POST',
+    headers: as(token),
+    body: JSON.stringify({ p_shop_id: SHOP }),
+  }), 'reading the shop delivery settings')
+  const settings = await res.json()
+  if (!settings || typeof settings !== 'object') throw new Error('the shop delivery settings were not returned')
+  return settings
+}
+
+async function writeDelivery(token, settings) {
+  await must(fetch(`${SB}/rest/v1/rpc/admin_save_delivery_settings`, {
+    method: 'POST',
+    headers: as(token),
+    body: JSON.stringify({ p_shop_id: SHOP, p_settings: settings }),
   }), 'writing the shop delivery settings')
 }
 
+const HOURS = {}
+for (let d = 0; d < 7; d += 1) HOURS[String(d)] = { open: '00:00', close: '23:59' }
+
 /** The guest form only exists while the shop takes delivery. */
 const DELIVERY_ON = {
-  delivery_enabled: true,
-  delivery_areas: [{ id: 'tl-area-1', name: 'تجربة', fee: 10, radius_km: 5, active: true }],
-  delivery_hours: HOURS,
-  delivery_estimate: '20-30 دقيقة',
+  enabled: true,
+  minimum: 50,
+  areas: [{ id: 'tl-area-1', name: 'تجربة', fee: 10, radius_km: 5, active: true }],
+  hours: HOURS,
+  estimate: '20-30 دقيقة',
   latitude: 30.0444,
   longitude: 31.2357,
 }
 
-const counts = async (label) => {
-  const c = await countRows()
+const counts = async (label, token) => {
+  const c = await countRows(token)
   console.log(`-- ${label}: orders in ${SHOP} ${c.all}, of them the suite's ${c.mine} (${c.items} items)`)
   return c
 }
@@ -188,19 +218,19 @@ const dialogState = (page) => page.evaluate(() => {
 
 let rc = 1
 let baselineDelivery = null
+let token = null
 try {
-  const owner = await mintSession(OWNER_EMAIL)
-  const barista = await mintSession(BARISTA_EMAIL)
-  record('the two test logins get a session', Boolean(owner.access_token && barista.access_token), 'minted through the admin API')
+  const owner = await mintSession(CI_OWNER_EMAIL)
+  const barista = await mintSession(CI_BARISTA_EMAIL)
+  record('the two CI logins get a session', Boolean(owner.access_token && barista.access_token), 'minted with the service role; everything after runs as the shop login')
+  token = owner.access_token
 
-  await counts('before the clean')
-  await clean()
-  const base = await counts('at the baseline')
+  const base = await counts('at the start', token)
   // Weaker than it was, on purpose: the shop may hold orders a person placed, so the suite
   // asserts only that nothing of its own was left behind by an earlier run.
   record('no rows from an earlier suite run are left', base.mine === 0 && base.items === 0, JSON.stringify(base))
-  baselineDelivery = await readDelivery()
-  await writeDelivery(DELIVERY_ON)
+  baselineDelivery = await readDelivery(token)
+  await writeDelivery(token, DELIVERY_ON)
   record('the test shop takes delivery for the run', true, 'delivery switched on, restored to the captured baseline at the end')
 
   // What is being served, before anything else: the site stamps the commit it was built
@@ -279,6 +309,15 @@ try {
   // Either is a visible answer, which is the point.
   record('the send button answers a press', Boolean(gate && gate.submit && !gate.submit.disabled), gate && gate.submit ? `disabled=${gate.submit.disabled} token=${gate.token ? 'yes' : 'no'}` : 'no dialog')
   record('the guest is told why, with a retry', Boolean(gate && /التحقق مش راضي يظهر|مستنيين التحقق/.test(gate.text)), gate ? gate.text.slice(-70) : 'no dialog')
+  // Back to delivery before pressing: the cart is below the shop's minimum, so the press
+  // stops at a guard and is answered in words. The suite must not create an order it has no
+  // narrow way to remove (see leftovers above), so the press is aimed at that guard.
+  await guest.evaluate(() => {
+    const d = document.querySelector('[role=dialog]')
+    const b = d && Array.from(d.querySelectorAll('button')).find((x) => (x.innerText || '').trim() === 'توصيل')
+    if (b) b.click()
+  })
+  await sleep(1200)
   const pressedSend = await guest.evaluate(() => {
     const d = document.querySelector('[role=dialog]')
     const b = d && Array.from(d.querySelectorAll('button')).find((x) => /أرسل الطلب|تأكيد الطلب/.test(x.innerText || ''))
@@ -286,11 +325,10 @@ try {
     b.click()
     return true
   })
-  await sleep(2500)
+  await sleep(2000)
   const afterPressUrl = guest.url()
   const afterPressText = await text(guest)
-  const placed = /\/order(\/|$)/.test(afterPressUrl)
-  record('pressing the send button does something visible', Boolean(pressedSend && (placed || /التحقق|مش هينفع|أقل من الحد/.test(afterPressText))), placed ? `order placed, now on ${afterPressUrl.replace(BASE, '')}` : afterPressText.slice(-80))
+  record('pressing the send button says why it did not go', Boolean(pressedSend && /أقل من الحد|التحقق|مش هينفع/.test(afterPressText) && !/\/order(\/|$)/.test(afterPressUrl)), afterPressText.slice(-80))
 
   // the console, the board, and another shop's console
   const ownerPage = await open(owner)
@@ -328,20 +366,21 @@ try {
   // The cleanup itself may fail, and then the run has failed: say so and still print the
   // summary, rather than dying with a stack trace that hides which assertion failed.
   try {
-  await counts('after the run, before the clean')
+  await counts('after the run', token)
   if (baselineDelivery) {
     try {
-      await writeDelivery(baselineDelivery)
-      const back = await readDelivery()
-      const same = DELIVERY_FIELDS.every((k) => JSON.stringify(back[k]) === JSON.stringify(baselineDelivery[k]))
-      record('the shop delivery settings are back as they were', same, same ? 'matches the captured baseline' : JSON.stringify(back).slice(0, 120))
+      await writeDelivery(token, baselineDelivery)
+      const back = await readDelivery(token)
+      // Compare every key the shop had before the run. A key the server adds afterwards is
+      // not a difference; a key that changed value is.
+      const differs = Object.keys(baselineDelivery).filter((k) => JSON.stringify(back[k]) !== JSON.stringify(baselineDelivery[k]))
+      record('the shop delivery settings are back as they were', differs.length === 0, differs.length ? `differs on ${differs.join(',')}` : 'matches the captured baseline')
     } catch (error) {
       record('the shop delivery settings are back as they were', false, String(error && error.message).slice(0, 120))
     }
   }
-  await clean()
-  const end = await counts('after the clean')
-  record('the suite leaves nothing of its own behind', end.mine === 0 && end.items === 0, JSON.stringify(end))
+  const end = await counts('at the end', token)
+  record('the suite left no order of its own', end.mine === 0 && end.items === 0, JSON.stringify(end))
   } catch (error) {
     record('the shop could not be cleaned', false, String(error && error.message).slice(0, 160))
   }
