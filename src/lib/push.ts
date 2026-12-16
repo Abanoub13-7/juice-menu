@@ -18,6 +18,7 @@ export type PushState =
   | 'unsupported' // no service worker or no Push API
   | 'ios-install' // an iPhone that is not running as an installed app
   | 'denied' // the browser is blocking notifications for this site
+  | 'prompt-blocked' // the browser never asked: no permission prompt appeared
   | 'subscribed' // on, and this device is registered
   | 'off' // allowed, but this device is not registered
   | 'checking'
@@ -55,15 +56,21 @@ function keyBytes(base64: string): Uint8Array {
 
 async function registration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration('/')
-  if (existing) return existing
-  const created = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
-  // pushManager.subscribe() needs an active worker, not merely a registered one:
-  // called too early it throws InvalidStateError and the first enable silently fails.
+  // pushManager.subscribe() needs an active worker, not merely a registered one: a
+  // registration that is still installing or waiting throws InvalidStateError. The
+  // browser on a phone can sit in that state for a while after the page appears, so
+  // wait for it instead of handing back a registration that cannot subscribe.
+  if (existing?.active) return existing
+  if (!existing) {
+    const created = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+    await withTimeout(navigator.serviceWorker.ready, 8000)
+    // Ask for a newer worker on every console load. The browser's own check can be a day
+    // apart, and a fix inside the worker is worthless on a phone nobody reloads by hand.
+    void created.update().catch(() => undefined)
+    return created
+  }
   await withTimeout(navigator.serviceWorker.ready, 8000)
-  // Ask for a newer worker on every console load. The browser's own check can be a day
-  // apart, and a fix inside the worker is worthless on a phone nobody reloads by hand.
-  void created.update().catch(() => undefined)
-  return created
+  return (await navigator.serviceWorker.getRegistration('/')) ?? existing
 }
 
 async function currentUserId(): Promise<string> {
@@ -71,6 +78,22 @@ async function currentUserId(): Promise<string> {
   const id = data?.user?.id
   if (!id) throw new Error('no-session')
   return id
+}
+
+/**
+ * The permission question, with a deadline.
+ *
+ * A browser can leave `requestPermission()` pending forever: Samsung Internet does it when
+ * the browser app itself has no notification permission from Android, and the prompt it
+ * would show can never appear. Without a deadline the control spins for good and the
+ * person is told nothing, which is exactly what "it does not work at all" looks like.
+ */
+const PERMISSION_MS = 15000
+function requestPermission(): Promise<NotificationPermission> {
+  return Promise.race([
+    Notification.requestPermission(),
+    new Promise<NotificationPermission>((resolve) => window.setTimeout(() => resolve('default'), PERMISSION_MS)),
+  ]).catch(() => 'default' as NotificationPermission)
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
@@ -262,8 +285,12 @@ async function enablePushNow(shopId: string): Promise<PushState> {
   if (needsHomeScreenInstall()) return 'ios-install'
   if (!supabase) return 'unsupported'
 
-  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
-  if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off'
+  const permission = Notification.permission === 'granted' ? 'granted' : await requestPermission()
+  if (permission === 'denied') return 'denied'
+  // 'default' here means the question was never answered: either it was dismissed, or the
+  // browser could not show it at all. Saying "off" would hide a device that needs a switch
+  // turned on in Android's own settings, so it gets its own answer.
+  if (permission !== 'granted') return 'prompt-blocked'
 
   const reg = await registration()
   const existing = await reg.pushManager.getSubscription()
@@ -302,7 +329,8 @@ export const PUSH_MESSAGES_AR: Record<PushState, string> = {
   checking: 'بنتأكد من إعداد التنبيهات...',
   subscribed: 'تنبيهات الطلبات شغّالة على الجهاز ده.',
   off: 'تنبيهات الطلبات مقفولة على الجهاز ده.',
-  denied: 'المتصفح مانع التنبيهات للموقع ده. افتح إعدادات الموقع في المتصفح، وخلي «الإشعارات» مسموحة، وبعدها ارجع فعّلها من هنا.',
+  denied: 'المتصفح مانع التنبيهات للموقع ده. لو سامسونج إنترنت: من المتصفح ← الإعدادات ← المواقع والتنزيلات ← الإشعارات، وخلي «إشعارات المواقع» مفتوحة وسماح الموقع ده مسموح. ولو لسه مقفولة، اتأكد من إعدادات الأندرويد نفسها: الإعدادات ← التطبيقات ← Samsung Internet ← الإشعارات، إنها مفتوحة. وبعدها فعّل من هنا.',
+  'prompt-blocked': 'المتصفح مجابش سؤال السماح أصلاً، فالجهاز ده لسه مش مسموح له ينبّه. اتأكد من إعدادات الأندرويد: الإعدادات ← التطبيقات ← Samsung Internet ← الإشعارات (أو كروم لو بتستخدمه)، إنها مفتوحة، وبعدها ارجع واضغط تاني.',
   'ios-install': 'التنبيهات على الآيفون بتوصل بس لو الموقع مضاف للشاشة الرئيسية: من سفاري اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»، وافتحه من الأيقونة، وبعدها فعّل التنبيهات.',
   unsupported: 'الجهاز أو المتصفح ده مش بيدعم تنبيهات الويب. جرّب من كروم على الأندرويد أو من الآيفون بعد إضافته للشاشة الرئيسية.',
 }
