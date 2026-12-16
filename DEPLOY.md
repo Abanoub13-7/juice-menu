@@ -113,6 +113,14 @@ Staging is protected by Vercel SSO. Requests need the project's protection-bypas
 same Supabase project as production, so a staging change can touch real rows: that is why
 rule 5 exists.
 
+## A page that never finishes loading
+
+`public/boot.js` is unversioned and runs before the bundle. At four seconds without a
+mounted app it puts a retry on top of the splash, and at eight it reloads onto the current
+build once, then clears the worker and its caches and asks the server again. The worker
+itself takes a new build on the next load (skipWaiting, clients.claim, one cache per build)
+and answers a navigation network-first with a 2.5 second deadline before the saved shell.
+
 ## Rolling back
 
 Every deploy keeps its own URL. To roll back, redeploy the last commit that was live and
