@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { clearEverything, deleteSnapshot, getSnapshot, putSnapshot } from './offlineStore'
 import { isSnapshotExpired } from './snapshotRetention'
 
-export type AdminSnapshotKind = 'menu' | 'review' | 'overview' | 'day' | 'archive' | 'tables' | 'delivery' | 'staff' | 'orders-access' | 'hub' | 'notifications' | 'subscription' | 'platform' | 'platform-shop' | 'platform-billing' | 'platform-subscriptions'
+export type AdminSnapshotKind = 'menu' | 'review' | 'overview' | 'day' | 'archive' | 'tables' | 'delivery' | 'staff' | 'orders-access' | 'hub' | 'notifications' | 'subscription' | 'platform' | 'platform-shop' | 'platform-billing' | 'platform-subscriptions' | 'platform-shops'
 
 export interface AdminSnapshot<T> {
   at: number

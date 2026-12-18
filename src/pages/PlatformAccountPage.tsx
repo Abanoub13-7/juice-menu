@@ -6,7 +6,7 @@ import SecurityPanel from '../components/SecurityPanel'
 import TwoStepNotice from '../components/TwoStepNotice'
 import { CONSOLE_PAGE, ConsoleGlow, ConsoleSection, ConsoleStyle, PageHeader } from '../components/console'
 import { getBaristaSession } from '../lib/baristaAuth'
-import { amIPlatformAdmin } from '../lib/staff'
+import { platformAdminAnswer } from '../lib/staff'
 import { resetAccountPassword, type ResetResult } from '../lib/platform'
 
 /**
@@ -30,7 +30,10 @@ export default function PlatformAccountPage() {
       const session = await getBaristaSession()
       if (!session) { navigate('/login', { replace: true }); return }
       setMe(session.user?.email ?? null)
-      setPlatformAdmin(await amIPlatformAdmin().catch(() => false))
+      // Only a real answer turns the badge off: a phone with no connection is not a
+      // person without the role.
+      const answer = await platformAdminAnswer()
+      if (answer !== null) setPlatformAdmin(answer)
     })()
   }, [navigate])
 

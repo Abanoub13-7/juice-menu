@@ -126,6 +126,35 @@ export async function myRoleForShop(shopId: string): Promise<ShopRole | null> {
   }
 }
 
+/**
+ * The same question, with «could not ask» as its own answer.
+ *
+ * amIPlatformAdmin answers false when the RPC fails, which is right for a switch that
+ * only turns a badge on. A page that decides what to draw from it cannot take that: a
+ * phone with no connection is not a person without the role, and a screen that reads it
+ * that way prints «the platform has no shops» about a business that has three.
+ */
+export async function platformAdminAnswer(ms = 3000): Promise<boolean | null> {
+  // The read deadline in lib/supabase.ts covers GETs only: an RPC is a POST, and offline
+  // the browser keeps a POST open until the platform gives up, which is where a console
+  // that waits half a minute for its first screen comes from. This question gets its own
+  // ceiling, and past it the honest answer is «could not ask».
+  let timer: number | undefined
+  try {
+    const answer = await Promise.race([
+      client().rpc('am_i_platform_admin').then(({ data, error }) => ({ data, error })),
+      new Promise<null>((resolve) => { timer = window.setTimeout(() => resolve(null), ms) }),
+    ])
+    if (answer === null) return null
+    if (answer.error) return isRefusal(answer.error) ? false : null
+    return Boolean(answer.data)
+  } catch (error) {
+    return isRefusal(error) ? false : null
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer)
+  }
+}
+
 export function amIPlatformAdmin(): Promise<boolean> {
   return answerOnce('platform_admin', async () => {
     const { data, error } = await client().rpc('am_i_platform_admin')
